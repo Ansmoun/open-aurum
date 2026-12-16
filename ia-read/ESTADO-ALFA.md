@@ -4612,3 +4612,9 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   0 — claim invertida, con -1 make SÍ encuentra slots) y list[i] = 0
   ×32 (no offsets i*0x2c). Evidencia en fase0 §36.103. Notificado
   BRAVO+COORD; corrección = lane BRAVO.
+- A-V16 (contador real 79): cross-check de B-J1 [C12] (contract_jni
+  §6) — SUSTANCIA CONFORME (render+20FPS pacing, touch dispatch con
+  flag primario, teclado y purchase muertos, lifecycle: todo
+  verificado contra jni-dex commiteado). Defecto menor: citas de
+  línea desplazadas ~2-15 líneas vs los propios archivos de BRAVO.
+  Evidencia en fase0 §36.104.

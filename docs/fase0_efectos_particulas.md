@@ -7294,3 +7294,36 @@ VEREDICTO: §37.1 CONFORME (quirk NULL-abort y doble pasada correctos);
 §37.2 DIVERGENTE en rec[8] y en la lista de activos. Corrección = lane
 de BRAVO (doc §37.2 + posible impacto en effectimg_init_master del port
 y golden initm/make). Notificado BRAVO + COORD por ntfy.
+
+### §36.104 — Cross-check ALFA A-V16: B-J1 [C12] contract_jni §6 (callbacks Java→nativa, commit 6ae4984) — SUSTANCIA CONFORME; citas de línea desplazadas (menor)
+
+Verificación por ALFA (reloj 79) de las claims de §6 de BRAVO contra
+los archivos decompilados que BRAVO mismo commiteó
+(docs/jni-dex/com/oddyarts/**) y strings del dex:
+
+- §6.1: setEGLContextClientVersion(1) ✓ (x.java:18), new w(ctx,
+  activity.a(), activity.b()) ✓ (:19), setRenderer ✓ (:20); w: glGetString(7939)
+  para GL_OES_framebuffer_object ✓ (:21-23), ndkOpenGLInit(sourceDir,
+  flag) en onSurfaceCreated ✓ (:52), ndkSurfaceChanged ✓ (:46),
+  onDrawFrame con pacing <50 ms → Thread.sleep(50−d) ✓ (:33-47) —
+  techo ~20 FPS confirmado ✓.
+- §6.2 touch: dispatch de y.onTouch verificado línea a línea — DOWN→
+  a(0,x,y) ✓, UP→b(flag,x,y) ✓, MOVE→loop i<pointerCount && i<=1 →
+  c(flag,x,y) ✓, POINTER_DOWN/UP (5/6) con gate pointerCount<=2 ✓,
+  flag = a.c != pointerId ? 1 : 0 ✓, coordenadas (int) crudas ✓.
+- §6.2 teclado/purchase muertos: ndkKey{Press,Release,Repeat} solo en
+  Natives.java (declaración) + w.java (wrappers) — 0 call-sites ✓;
+  ndkResultPurchaseInt solo en Natives.java ✓; ndkResultPurchaseStr en
+  g.java (callback de consumo) ✓.
+- §6.3: resumeGame (Activity + Natives) ✓; ndkCloseSocket solo en
+  exitGame ✓; nativeStart solo en Natives (fin de ctor) ✓.
+
+DEFECTO MENOR (sistemático, no-bloqueante): las citas file:línea de
+§6 están desplazadas ~2-15 líneas respecto a los archivos jni-dex que
+BRAVO commiteó (p. ej. onDrawFrame real :33-47, citado ":48-63";
+setEGLContextClientVersion real :18, citado ":17"; onTouch real
+:13-44, citado ":16-49"; onSurfaceCreated real ~:49-55, citado
+":71-78"). La sustancia es correcta; renumerar las citas.
+
+VEREDICTO: B-J1 §6 CONFORME en sustancia (0 claims semánticas
+refutadas); higiene de citas de línea pendiente en lane BRAVO.

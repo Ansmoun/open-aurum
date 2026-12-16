@@ -4345,3 +4345,28 @@ además de loadData (restore) e initGamePlaying (reset).
   (escritora de celda) + §92.10 (eventos) — todas sobre el mismo bloque
   de estado del mapa (rejilla 0x4728, dims 0x5155/56, contador 0x5370,
   eventos 0x5470).
+
+### §92.11 — Añádase (u387, 2026-12-16): checkGatePos 0x47365 (316 B, dynsym 1404) — trazo a nivel de flujo (cabo suelto de §92.8)
+
+- Llamada desde setAllUnitPosition @0x4754e con r0 = ptrs[0] (héroe),
+  resultado DESCARTADO. Resolves pc-relative verificados: mapa via GOT
+  0x79420 (lit 0x3209c @0x47488 + pc @0x47380), ptrs via GOT 0x79318
+  (lit 0x31f74 @0x4748c + pc @0x473a0), tabla estática de gates en
+  .rodata @0x7785C (lit 0x304d0 @0x47484 + pc @0x4736c, +0x1c; 7 words
+  copiados a stack @0x47374-0x4737c), segunda tabla via GOT 0x7999C
+  (lit 0x325ce @0x47490 + pc @0x473ca).
+- Flujo verificado: x = cPtO((s16)rec[+0x92]) (bl @0x47388), y =
+  cPtO((s16)rec[+0x94]) (bl @0x47396); `bl checkPositionMoveO 0x23728
+  @0x473b8` (mapa, x, y, rec[0], 1; **checkPositionMoveO 0x23729**, 232 B,
+  dynsym 588 — misma familia de posiciones del mapa que
+  set/removeUnitMapObjPosition). Si retorna 0, O si la celda u16
+  `mapa + (x*0x33+y+0x196C)*2 + 2` (rejilla u16 paralela, stride de fila
+  0x66, lit 0x196c @0x47494) == 0xC8 (200) → recorre la tabla de gates
+  copiada al stack (ldm r5!,{r2} @0x473ec, índices ×2 sobre tabla de
+  bytes, offsets s8 + delta) comparando contra (x,y); si la celda != 0xC8
+  → salida @0x47480.
+- Lectura: checkGatePos = detector de "héroe sobre gate" para el frame de
+  reposicionamiento; en setAllUnitPosition se invoca por efectos
+  laterales (el retorno no se usa). **PENDIENTE anotado**: trazo
+  insn-a-insn del cuerpo del bucle de gates (0x473ec..0x4747f) y de
+  checkPositionMoveO 0x23729 (232 B) — no bloqueante para §92.

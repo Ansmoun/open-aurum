@@ -4890,3 +4890,6 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
 - u386 (contador real 141): putEvent 0x245dd trazado — anillo 40
   eventos (contador @mapa+0x5370 wrap >39, slots 0xC @+0x5470, u16s
   +0x5476..+0x5480); 39 callers censados. c05 §92.10.
+- u387 (contador real 141): checkGatePos 0x47365 trazo de flujo —
+  checkPositionMoveO 0x23729 + rejilla u16 (stride 0x66) marca 0xC8,
+  tabla gates .rodata 0x7785C; PENDIENTE loop-body anotado. c05 §92.11.

@@ -708,7 +708,7 @@ Leyenda de verificación:
 | ELF | Ghidra | Función | C (referencia en port) | Verificación | Golden(es) |
 |---|---|---|---|---|---|
 | 0x49fbc | 0x59fbc | `checkFreePowerDungeon` | ingamemenu.h | 1:1+golden | ingamemenu_golden.c |
-| 0x49f5c | 0x59f5c | `checkNewFreePowerDungeon` | zone.h | 1:1 | - |
+| 0x49f5c | 0x59f5c | `checkNewFreePowerDungeon` | zone.c, zone.h | 1:1+golden | zonefree_golden.c, zonefree_test.py |
 
 ### CARGA/GESTION IMAGENES
 

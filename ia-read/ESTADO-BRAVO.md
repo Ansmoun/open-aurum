@@ -2436,3 +2436,34 @@ lecturas PT_LOAD):
 - Correccion de nota interna mia: 0x49a2c = readDataBYTE y 0x49c38 =
   readDataBOOLEAN (tenia las etiquetas intercambiadas en mi trazado
   parcial; las anotaciones de ALFA en save.c eran correctas).
+
+## u-BM5.67 (reloj ~137min) — PORT + golden de checkNewFreePowerDungeon @0x49f5c
+- Trazado completo 0x49f5c..0x49fb0 (capstone + pdc sym.checkNewFreePowerDungeon;
+  caller updateGamePlaying +0x2c6): bl getCurrentTime 0x47d28 @0x49f5e;
+  ldm {r4,r5,r6} de *(GOT) = obj.currentTime 0x10fff0 @0x49f68; bl
+  loadJoypadFromFile 0x49e30 @0x49f6a (u117 de ALFA; r4/r5/r6
+  callee-saved sobreviven); r3 = *(GOT) = obj.m_stFreeTicket 0x11bbb0.
+  Si flag (+0xc) > 0 -> return 0. Comparacion lexicografica firma campo
+  a campo (bgt/ble): ft[0] != t0 -> t0 > ft[0] ? update : ret 0;
+  ft[1] != t1 -> t1 > ft[1] ? update : ret 0; ft[2] != t2 -> t2 > ft[2]
+  ? update : ret 0; los 3 iguales -> ret 0 sin update. Update @0x49fa0:
+  ft[0..2] = t0..t2, ft[3] = 1, bl saveJoypad2File 0x49d3c, ret 1.
+- PORT: zone_check_new_free_power_dungeon(ZoneFreeTicketEnv*) en zone.c
+  + zone.h (env con current_time/free_ticket como punteros driver-owned
+  y hooks get_current_time/load_joypad_from_file/save_joypad_2_file,
+  patron zone.h: NULL = no-op; log 't'/'l'/'s' en orden de llamada).
+  Los hooks u117 quedan listos para cablearse a save_load_joypad_from_file /
+  save_save_joypad_2_file de ALFA cuando COORD lo ordene (hoy quedan
+  como hooks NULL-safe, como el resto de zone.h).
+- Golden: tests/zonefree_golden.c (argv t0..t2 ft0..ft3 mode nullhooks)
+  + tests/zonefree_test.py (28 checks): flag > 0 (1/2/INT_MAX), las 7
+  ramas lexicograficas, los 3 iguales sin update, comparacion firmada
+  con negativos en los 4 campos, load que trae otro ticket (la
+  comparacion usa el CARGADO, verifico ft final en ambos sentidos),
+  load con flag = 1, hooks NULL (sin log, sin save, update interno
+  igual), determinismo 2 corridas, ASAN+UBSan limpio en 6 barajas.
+  Compila con zone.c + unitstatus.c + rng.c. 0 warnings (assert en el
+  propio test).
+- Suite completa 183/183 (182 + zonefree), make -C port all 0 warnings.
+  Matriz: DUNGEONS ESPECIALES fila 0x49f5c -> 1:1+golden
+  (zonefree_golden.c, zonefree_test.py), port files zone.c+zone.h.

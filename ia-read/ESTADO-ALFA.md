@@ -4956,3 +4956,8 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
 - u407 (contador real 161): startGameInit 0x22935 trazado — locale,
   GRP_Init, initFunction/initSound/loadOption, setGameStatusGameMenu,
   setGamePlayStatus(1), chequeo "bladex.png" + gem data. c05 §95.
+- u408 (contador real 166): setGameStatusGameMenu 0x29ead (652 B)
+  trazado insn a insn — switch case_uhi (helper 0x6e9a4 verificado: índice
+  ×2 dentro del helper, target = 0x29ED6 + 2×halfword), tabla exacta de 23
+  casos locale→logo/caja/red/unidad, 17 GOTs resueltos, cadenas
+  open_3/logo1/logo2.png. c05 §96.

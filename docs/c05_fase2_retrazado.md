@@ -4788,3 +4788,87 @@ r1=0x5374). **0 divergencias reales.**
   gemas, no imagen: existencia controla la (re)carga.)
 - Ventana GOT de §95: r4 = 0x79EB4 (misma base que §94.1/§94.2), offsets
   negativos 0xfffff5xx → GOTs 0x793E8..0x79400.
+
+## §96 u408 — setGameStatusGameMenu 0x29ead (652 B, dynsym 210) trazado insn a insn — despacho por locale del menú inicial
+
+- Prólogo @0x29eac: `push {r0, r1, r2, r4, r5, lr}`; r4 = 0x79EB4 (lit
+  0x4FFFC @0x2A0E4 + `add r4, pc` @0x29EB4, pc=0x29EB8) — misma ventana
+  GOT que §94.1/§94.2/§95, offsets negativos 0xfffff35c..0xfffff800.
+- r3 = r0 (locale) @0x29EB2; `*(u32*)(*(GOT 0x7969C→0x10EDEC)) = locale`
+  @0x29EB6-0x29EB8 (global del menú, .bss); `*(u32*)(*(GOT
+  0x79660→0x10EDE8)) = 0xFFFFFFFF` @0x29EBC-0x29EC4 (rsbs r2,#0);
+  `*(u8*)(*(GOT 0x796A0→0x10EDF0)) = 0xFF` @0x29EC6-0x29ECA.
+- Rango: `subs r0, #1` @0x29EBC; `cmp r0, #0x16` @0x29ECC; `bls
+  dispatch` — índice de tabla = locale−1 ∈ [0,22]; fuera de rango → pop
+  @0x2A0E2.
+- Dispatch: `bl __gnu_thumb1_case_uhi 0x6E9A4` (20 B, dynsym 348)
+  @0x29ED2. Helper disasemblado completo @0x6E9A4-0x6E9B6: `lsls r0,#1`
+  dentro del helper (índice×2) → `ldrh r1,[base+2i]` → `add lr, 2*valor`
+  → target = 0x29ED6 + 2×halfword. NO es case_uqi (regla nueva: identificar
+  el helper por dynsym antes de aplicar la regla de tabla).
+- Tabla de 23 halfwords @0x29ED6..0x2A003, extraída byte a byte exacta
+  (0017 0106 001C 0027 0106 0034 004C 0072 0072 0072 0072 0084 0106 0106
+  0106 0098 0106 0106 00AC 00C4 00DB 00DB 00F1). Mapa locale→target:
+  1→0x29F04, 2→default, 3→0x29F0E, 4→0x29F24, 5→default, 6→0x29F3E,
+  7→0x29F6E, 8..11→0x29FBA, 12→0x29FDE, 13..15→default, 16→0x2A006,
+  17..18→default, 19→0x2A02E, 20→0x2A05E, 21..22→0x2A08C, 23→0x2A0B8.
+  Default = pop @0x2A0E2.
+- Locale 1 @0x29F04: r1 = "res/img/open/open_3.png" (.rodata @0x75C43,
+  lit 0x4BD35+pc@0x29F0A) → cae al tramo común 0x29F2C: `bl createImage
+  0x60280` (8 B, dynsym 580) con r2=0 @0x29F2C; `*(u16*)(*(GOT
+  0x79658→0x11C5CA)) = 0` @0x29F30-0x29F36; `bl setLogoStatus 0x28D90`
+  (16 B) @0x29F38; exit.
+- Locale 3 @0x29F0E: r1 = "res/img/tmp/logo2.png" (.rodata @0x75C71, lit
+  0x4BD43+pc@0x29F14) → `bl createImage(r2=1)` @0x29F16; u16 @0x11C5CA=0;
+  exit (sin setLogoStatus).
+- Locale 4 @0x29F24: r1 = "res/img/tmp/logo2.png" → `bl createImage(r2=0)`
+  @0x29F2C; u16=0; setLogoStatus; exit.
+- Locale 6 @0x29F3E: `bl setPopupType(0) 0x29E14` (152 B) @0x29F40; `bl
+  GRP_SetScaleType(0) 0x6927C` (16 B) @0x29F46; si `*(u8)(*(GOT
+  0x79344→0x10673E)) != 0` @0x29F4A-0x29F50 → `bl BGM_StopMusic 0x6C124`
+  (16 B) @0x29F54 + `bl play(0,1) 0x58A20` (116 B) @0x29F5C; `*(u8)(*(GOT
+  0x7925C→0x10EDF1)) = 0` @0x29F60-0x29F66; `bl setProcessTime 0x61D9C`
+  (24 B) @0x29F68; exit.
+- Locale 7 @0x29F6E (red): byte @0x10EDF1 = 0; 3 s16 @0x110A22 (GOT
+  0x79278) offsets 0/2/4 — si ALGUNO ≥ 0 → byte @0x10EDF1 = 1
+  @0x29F7E-0x29F94; byte @0x10EA5E (GOT 0x796A4) = 0 @0x29F96-0x29F9C;
+  `bl getStartDataP 0x6B3A0` (12 B) @0x29F9E; si `*(u8)r0 != 0` → exit;
+  si no, segundo `bl getStartDataP` @0x29FAA, `*(u8)r0 = 1`
+  @0x29FAE-0x29FB0; `bl connectNetwork(0) 0x6B67A` (32 B) @0x29FB4; exit.
+- Locales 8..11 @0x29FBA: byte @0x10EDF1 = 0 y byte @0x10EDE0 (GOT
+  0x79238) = 0 @0x29FBA-0x29FC6; si locale == 9 (`cmp r3, #9` — r3 =
+  locale preservado del prólogo; case_uhi preserva r2/r3) → byte @0x10EDF1
+  = `*(u8)(*(GOT 0x7927C→0x110A20))` @0x29FCC-0x29FD2; byte @0x10EA5D
+  (GOT 0x796A8) = 1 @0x29FD4-0x29FDA; exit.
+- Locale 12 @0x29FDE (caja ranking): r0 = `*(u32)(*(GOT
+  0x7920C→0x1EC180)) − 0x118` (0x8C<<1); r1 = `*(u32)(*(GOT
+  0x79210→0x1EC188)) − 0x78`; r2=0x118, r3=0xF0; `bl
+  setBoxUIInfo 0x28CD0` (36 B) @0x29FF4; `bl getBoxUIInfo 0x28CF4` (12 B)
+  @0x29FF8; [sp]=5, r1=0xDC, r2=0x1C → `b 0x2A054`: `bl
+  setButtonUIInfoByBoxInfo 0x28D2C` (56 B) @0x2A054 (0xDC, 0x1C, 0xF0,
+  [sp]=5); `bl setMyRankingInfo 0x1DD34` (576 B) @0x2A058; exit.
+  (0x1EC180/0x1EC188 = .bss = dims de pantalla W/H.)
+- Locale 16 @0x2A006: r0 = W−0x67, r1 = H−0x54; setBoxUIInfo(r0, r1,
+  0xCF, 0xC2) + getBoxUIInfo @0x2A01A-0x2A01E; [sp]=8, r1=0x93, r2=0x20,
+  r3=3 → `b 0x2A0B2`: setButtonUIInfoByBoxInfo(0x93, 0x20, 3, [sp]=8)
+  @0x2A0B2; exit.
+- Locale 19 @0x2A02E: mismo box (W−0x67, H−0x54, 0xCF, 0xC2); [sp]=7,
+  r1=0xC1, r2=0x10, r3=4 → `b 0x2A054`: setButtonUIInfoByBoxInfo(0xC1,
+  0x10, 4, [sp]=7) @0x2A054 + setMyRankingInfo @0x2A058; exit.
+- Locale 20 @0x2A05E: `bl setSelectIndex(0) 0x28D70` (16 B) @0x2A060;
+  mismo box; [sp]=3, r1=0xC1, r2=0xE, r3=7 → `b 0x2A0B2`:
+  setButtonUIInfoByBoxInfo(0xC1, 0xE, 7, [sp]=3); exit.
+- Locales 21..22 @0x2A08C: mismo box; [sp]=0x25, r1=0xA7, r2=0x34, r3=2 →
+  `b 0x2A0B2`: setButtonUIInfoByBoxInfo(0xA7, 0x34, 2, [sp]=0x25); exit.
+- Locale 23 @0x2A0B8 (alta de unidad de menú): byte @0x10E998 (GOT
+  0x796AC) = 0; byte @0x7D110 (.data, GOT 0x796B0) = 0; `bl
+  loadDialogHeadImg 0x4A0B8` (72 B) @0x2A0C6; `bl addNewUnit(0,0)
+  0x46DF8` (192 B) @0x2A0CE → r0 = rec; `*(u32)(*(GOT
+  0x796B4→0x10EA94)) = rec` @0x2A0D2-0x2A0D6; rec[0xC9] = 0 y rec[0x82] =
+  0 @0x2A0D8-0x2A0E0; exit.
+- Exit único @0x2A0E2: `pop {r0, r1, r2, r4, r5, pc}`. Pool de literales
+  0x2A0E4..0x2A138 (23 palabras).
+- Enlace §95: startGameInit llama con r0 = 1 (locale==1) o 4 → solo los
+  casos locale 1 (open_3.png) y 4 (logo2.png) son alcanzables desde el
+  arranque; el resto de casos los alcanzan otros callers del menú
+  (gameMenuPaint etc., §94.8).

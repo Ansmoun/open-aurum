@@ -1647,3 +1647,16 @@ INT (estado de red), no bool. Guarda el mid en 0x1C742+0x5CAAE =
 saveData, checkNetworkStatus — §41 validado con 3 datos).
 
 Oráculo tools/jni_u471_audit.py: TODO CONFORME.
+
+## 43. isPlayingBGM: cuarta confirmación del modelo de wrapper (u472)
+
+Desglose a mano de isPlayingBGM (0x1C4E0-0x1C53C): struct familia
+0x1C4E8+0xE9DF0 = 0x1062D8; env2 0x1C4F6+0x5CCF6 = 0x791EC;
+GetStaticMethodID con nombre 0x1C510+0x58384 = 0x74896
+"isPlayingBGM" y firma 0x1C516+0x5838D = 0x748A3 "()Z"; mid guardado
+en 0x1C526+0x5CCCA = 0x791F0 (cuarto wrapper con el slot genérico);
+llamada vía CallStaticBooleanMethod (movs r3,#0xEA; lsls #1 -> 0x1D4).
+El modelo §40/§41 queda validado con 4 wrappers independientes
+(removeData, saveData, checkNetworkStatus, isPlayingBGM).
+
+Oráculo tools/jni_u472_audit.py: TODO CONFORME.

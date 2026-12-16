@@ -5974,3 +5974,12 @@ Contador: 7612 s.
   nombre 0x748E7, firma "()I" (devuelve int), mid al slot genérico
   0x791F0 — tercer wrapper que valida §41.
 - Oráculo tools/jni_u471_audit.py: 7 checks, TODO CONFORME.
+
+## u472 — contract_jni §43: isPlayingBGM, cuarta confirmación
+
+- Wrapper 0x1C4E0-0x1C53C: struct 0x1062D8, env2 0x791EC, nombre
+  0x74896, firma "()Z" 0x748A3, mid slot genérico 0x791F0,
+  CallStaticBooleanMethod. Modelo §40/§41 validado con 4 wrappers
+  independientes.
+- Corrección honesta del oráculo: pc del add = insn+4 (0x1C512).
+- Oráculo tools/jni_u472_audit.py: 7 checks, TODO CONFORME.

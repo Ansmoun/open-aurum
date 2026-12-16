@@ -448,7 +448,7 @@ Leyenda de verificación:
 | 0x4e284 | 0x5e284 | `setDropItemForEquip` | drop.h, reward.h | 1:1 | - |
 | 0x65b78 | 0x75b78 | `sortAllItemInven` | shop.c, shop.h | 1:1+golden | ingamemenu_golden.c, ingamemenu_test.py, shop_touch_test.py |
 | 0x629d8 | 0x729d8 | `sortInventory` | inventory.c, inventory.h, shop.c (u111; 6 casos via tabla uhi @0x629ea, caso 4 no-op; callers reales solo arg 0) | 1:1+golden | inven_rmitem_test.py, inven_sort_test.py, shop_delkey_test.py, shop_deltouch_test.py |
-| 0x65a40 | 0x75a40 | `sortItemInven` | shop.c, shop.h | 1:1 | - |
+| 0x65a40 | 0x75a40 | `sortItemInven` | inventory.c, inventory.h (u303; fila vieja decía shop.c/shop.h del pipeline viejo, código no estaba en el árbol) | 1:1+golden | sortinv_test.py |
 | 0x5fa70 | 0x6fa70 | `wearItem` | question.h | 1:1+golden | questionpopup_test.py, save_test.py, shop_inv_test.py |
 
 ### QUICKSLOTS

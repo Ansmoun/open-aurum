@@ -3970,3 +3970,42 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   documentado). Docs: contract_shop §32, c05_fase2 §26, fila 0x65f80
   ASM-VERIFICACION -> 1:1+golden. make all 0 warnings; suite completa
   en curso al cerrar la unidad (resultado en el commit/report).
+
+- u303 (min ~105-108 de jornada): sortItemInven @0x65a40..0x65b5c
+  (0x138 B) RETRAZADO insn a insn y PORTADO 1:1 como
+  `inven_sort_item_inven(arr, gather_n, maxn, kind)` en
+  inventory.c/inventory.h. HALLAZGO DE METADATA: ASM-VERIFICACION fila
+  0x65a40 decia "1:1 | -" (shop.c/shop.h) y contract_inventory SS10
+  (u10, pipeline viejo) documentaba `inven_sort_item_inven(..., env)`
+  con golden `sitem`, pero ese CODIGO NO ESTA EN EL ARBOL (grep sin
+  resultados en port/src y tests/): el sort nunca se habia portado en
+  la metodologia actual. Trazado verificado: ancla GOT r5 = W(0x65b60)
+  + pc 0x65a52 = 0x14462+0x65a52 = 0x79eb4; jt uqi @0x6e990 con
+  lr=0x65a7c, bytes {02,04,06,08} -> targets 0x65a80/84/88/8c
+  (IDENTIDAD); pools 0x65b68/6c/70/74 -> slots 0x792e4/0x794ac/
+  0x794b0/0x7988c -> globals 0x123b49/0x122e07/0x120645/0x11ebc3;
+  (unsigned)kind>3 (bhi @0x65a74) -> count=0; kind==3 (beq @0x65a64)
+  se salta gatherOverlapItem @0x65a6c; count SE RELEE de la global
+  (param_2 solo va al gather; confirma SS10 en lo que aun valia);
+  selection sort ascendente sobre (s16)rec[0] (ldrsh @0x65ad6/da,
+  swap solo si elem_m > elem_ij signed @0x65adc-de) con triple memcpy
+  0x6a (0x1ad04 @0x65ae6/af0/afa) + swap paralelo indices[i+j] <->
+  indices[m] u16 @0x65afe-b1c; indices = malloc(maxn*2) 0x1acb0
+  @0x65a98, fill (u16)i @0x65aa2-b0, free 0x6bfc4 @0x65b48; canario
+  GOT 0x792f4 (pool 0x65b64) omitido. EXTRA: PLT resuelto por RELOC
+  JUMP_SLOT (type 22) definitivo: 0x1ad04=memcpy, 0x1ad10=memset,
+  0x1acb0=malloc, 0x1ad40=__stack_chk_fail, 0x1ad28=strcpy,
+  0x1ad34=sprintf (los stubs son ARM add ip,pc/add ip,ip,0x5f000/
+  ldr pc,[ip,#Y]! -> GOT 0x79ec8-0x79ef8). Golden espejo
+  tests/sortinv_golden.c + tests/sortinv_test.py: 11 escenarios x 2 =
+  22 VERDE (4 kinds con global propia incl. stash kind 3 CON
+  gather_n=3 e ids apilables 0x2c2 -> SIN gather; kind 7; 0x80 ->
+  (s8)-128; negativos 0xfffe/0xffff; duplicados solo >; vacios id 0
+  primero; re-lectura de count con gather_n=5 e ids 5..9 no apilables
+  ITEM_DATA[id*9+5]=1 verificado; single). Los internos de gather NO
+  re-modelados (golden propio u137). Docs: contract_inventory §22
+  (con correccion de la metadata SS10 y nota para BRAVO sobre la fila
+  0x65b78 sortAllItemInven, tambien stale), c05_fase2 §27, fila
+  0x65a40 -> 1:1+golden | sortinv_test.py. make all 0 warnings.
+  Pendiente dejado abierto: sortAllItemInven 0x65b78 (solo hook en
+  ingamemenu.c). Tiempo real: ~35 min.

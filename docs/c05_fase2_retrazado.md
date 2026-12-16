@@ -829,3 +829,40 @@ re-trazado insn a insn corrige y cierra:
 
 Estado: RE-TRAZADO cerrado → 1:1+golden (fila 0x65f80 de
 ASM-VERIFICACION actualizada).
+
+## §27 Bloque 22 — sortItemInven 0x65a40 retrazado insn a insn y PORTADO 1:1 + golden (u303)
+
+Hallazgo de metadata: ASM-VERIFICACION fila 0x65a40 decia `1:1 | -`
+(shop.c/shop.h) y contract_inventory SS10 (u10, pipeline viejo)
+documentaba un `inven_sort_item_inven(..., env)` con golden `sitem`,
+pero el CODIGO NO ESTA EN EL ARBOL: el sort nunca se porto en la
+metodologia actual. u303 lo re-traza y lo porta de verdad.
+
+Trazado (verificado insn a insn contra 0x65a40..0x65b5c, 0x138 B):
+- Ancla GOT r5 = W(0x65b60)+pc 0x65a52 = 0x14462+0x65a52 = 0x79eb4;
+  canario slot 0x792f4 (pool 0x65b64 = 0xfffff440).
+- Selector de kind: jt uqi @0x6e990, lr = 0x65a7c, bytes
+  {02,04,06,08} -> targets 0x65a80/84/88/8c (IDENTIDAD 0..3);
+  pools 0x65b68/6c/70/74 = 0xfffff430/0xfffff5f8/0xfffff5fc/
+  0xfffff9d8 -> slots GOT 0x792e4/0x794ac/0x794b0/0x7988c ->
+  globals 0x123b49/0x122e07/0x120645/0x11ebc3; (unsigned)kind > 3
+  (bhi @0x65a74) -> count = 0. kind == 3 (beq @0x65a64) ademas SE
+  SALTA gatherOverlapItem.
+- PLT confirmado POR RELOC JUMP_SLOT (type 22): 0x1ad04=memcpy,
+  0x1ad10=memset, 0x1acb0=malloc, 0x1ad40=__stack_chk_fail.
+- Algoritmo: selection sort ascendente sobre (s16)rec[0] (solo swap
+  si elem_m > elem_ij signed), count RELEIDO de la global (param_2
+  solo va al gather), indices paralelos u16 malloc(maxn*2) no
+  observables (se liberan), canario omitido.
+
+Port: `inven_sort_item_inven(arr, gather_n, maxn, kind)` en
+inventory.c/inventory.h (sin env, sin hooks nuevos; gather real u137
+llamada directo). Golden espejo: `tests/sortinv_test.py`, 22 checks
+VERDE (4 kinds con global propia, kind 7, count 0x80 -> -128,
+negativos, duplicados, vacios, re-lectura de count tras gather_n,
+single). Contract: contract_inventory.md §22.
+
+Deja abierto: sortAllItemInven 0x65b78 (15 lineas, 4 llamadas a
+sortItemInven con (global+1, 0, cap, kind)) sigue solo como hook
+m->sort_all_item_inven en ingamemenu.c; su fila ASM-VERIFICACION
+cita goldens del pipeline viejo (avisado a BRAVO).

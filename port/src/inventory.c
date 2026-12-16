@@ -1557,6 +1557,86 @@ void inven_gather_overlap_item(unsigned char *arr, int n)
     free(ent);                                  /* bl 0x6bfc4 @0x65a34 */
 }
 
+/* --- u303: sortItemInven @ELF 0x65a40..0x65b5c ---------------------- *
+ * Ver trazado completo en inventory.h. Prologo @0x65a40-62: push
+ * {r4-r7,lr}; sub sp,#0x94; ancla GOT r5 = W(0x65b60) + pc 0x65a52 =
+ * 0x14462 + 0x65a52 = 0x79eb4; memset(tmp, 0, 0x6a) blx 0x1ad10
+ * @0x65a5e (r0 = sp+0x20); r6 = arg3 (kind) @0x65a44; r7 = arg1
+ * @0x65a52 (solo para gather, SOBREESCRITO con arr @0x65ab6); [sp,8] =
+ * arg2 (maxn) @0x65a4c; [sp,0x18] = arr @0x65a4a; canario [sp,0x8c] =
+ * *(GOT 0x792f4) @0x65a56-5c (omitido). */
+void inven_sort_item_inven(unsigned char *arr, int gather_n, int maxn,
+                           int kind)
+{
+    unsigned char tmp[INVEN_RECORD_STRIDE];
+    unsigned short *indices;
+    int count, m, i, j;
+    unsigned char *curp;
+
+    memset(tmp, 0, INVEN_RECORD_STRIDE);        /* blx 0x1ad10 @0x65a5e */
+    if (kind != 3)                              /* beq @0x65a64-6 */
+        inven_gather_overlap_item(arr, gather_n);
+                                                /* bl 0x65964 @0x65a6c */
+    count = 0;                                  /* movs r4,#0 @0x65a70 */
+    if ((unsigned)kind <= 3u) {                 /* cmp/bhi @0x65a72-4 */
+        switch (kind) {                         /* jt uqi @0x6e990, identidad */
+        case 0:
+            curp = &inven_main_cur_size;        /* GOT 0x792e4 @0x65a80 */
+            break;
+        case 1:
+            curp = &inven_stuff_cur_size;       /* GOT 0x794ac @0x65a84 */
+            break;
+        case 2:
+            curp = &inven_card_cur_size;        /* GOT 0x794b0 @0x65a88 */
+            break;
+        default:
+            curp = &inven_unk_11ebc3_cur;       /* GOT 0x7988c @0x65a8c */
+            break;
+        }
+        count = (signed char)*curp;             /* ldrsb @0x65a92 */
+    }
+
+    indices = malloc((size_t)maxn * 2);         /* lsls#1/blx 0x1acb0 */
+    for (i = 0; i < count; i++)                 /* @0x65aa2-b0 */
+        indices[i] = (unsigned short)i;         /* strh @0x65aa4 */
+
+    for (m = 0; m < count; m++) {               /* @0x65b40-4 */
+        i = (unsigned short)(m + 1);            /* [sp,0xc] u16 @0x65ab2 */
+        {
+            unsigned char *pa = arr + (size_t)m * INVEN_RECORD_STRIDE;
+                                                /* r7 @0x65ab6/65b32 */
+            unsigned char *pb = arr +
+                (size_t)(short)i * INVEN_RECORD_STRIDE;
+                                                /* r6 @0x65ac4-ce */
+            j = 0;                              /* [sp,0x14] @0x65ad0 */
+            while (i + j < count) {             /* @0x65b26-2c */
+                int ia = (short)((unsigned)pa[0] |
+                                 ((unsigned)pa[1] << 8));
+                int ib = (short)((unsigned)pb[0] |
+                                 ((unsigned)pb[1] << 8));
+
+                if (ia > ib) {                  /* @0x65adc-de */
+                    unsigned short t;
+
+                    memcpy(tmp, pb, INVEN_RECORD_STRIDE);
+                                                /* blx 0x1ad04 @0x65ae6 */
+                    memcpy(pb, pa, INVEN_RECORD_STRIDE);
+                                                /* @0x65af0 */
+                    memcpy(pa, tmp, INVEN_RECORD_STRIDE);
+                                                /* @0x65afa */
+                    t = indices[i + j];         /* ldrh @0x65b08 */
+                    indices[i + j] = indices[m];
+                                                /* @0x65b0c-14 */
+                    indices[m] = t;             /* @0x65b16-1c */
+                }
+                pb += INVEN_RECORD_STRIDE;      /* @0x65b20 */
+                j++;                            /* @0x65b22-4 */
+            }
+        }
+    }
+    free(indices);                              /* bl 0x6bfc4 @0x65b48 */
+}
+
 /* --- u139: itemUseFirstIdx @ELF 0x65344..0x6537a ------------------- *
  * r0 = arr (base de records 0x6a), r1 = count, r2 = id buscado.
  *   Prologo @0x65344-4e: r4 = 0 (desplazamiento negativo acumulado),

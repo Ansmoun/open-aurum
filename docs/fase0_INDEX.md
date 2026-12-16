@@ -1133,3 +1133,35 @@ EOF
 - Tests: tests/questionpopup_test.py 10/10 OK (golden sin cambios, no
   hubo corrección).
 - Siguiente: sceneinput (u74-u76), touchevent (u67-u73), uibox (u79-u81).
+
+## Rev. 113 (2026-12-16, B-F2) — B-F2.3: Fase 2 [C05] re-trazado sceneinput (u74-u76) — CONFORME
+
+- B-F2.3 (BRAVO): re-trazado insn-a-insn de las 3 PORTADAS de sceneinput
+  contra ELF (cutSceneKey 0x47244..0x47266, cutSceneTouch 0x4720c..0x4723e,
+  dialogTouch 0x4aae8..0x4ab84; ASM fresco capstone skipdata). **SIN
+  cambios de código: port CONFORME en las 3.**
+  - cutSceneKey (u74): ldrb *bkey; beq fin; *(int*)keycode cmp 0x23; bne
+    fin; strb 1 en *skip (@0x47244..64). 1:1 con port.
+  - cutSceneTouch (u75): getTouchEvent 0x22e24 + readyTouchPress 0x22d60
+    (procede con 0); rect (w-0x4b, 0, 0x4b, 0x23) con w = *(int*)slot
+    (ldr r2 x2 @0x47224-26, subs 0x4b @0x4722c), r3=0 en y; hit ->
+    pressTouchKeyEvent(0x23) bl 0x22f88 con r4=0x23 @0x47238. Quirk de
+    retorno por stack (push {r0,r1}) cubierto con rx/ry: [sp]=0x4b,
+    [sp+4]=0x23 se escriben ANTES del hit test @0x47228/2e = rx/ry
+    incondicionales del port. CONFORME.
+  - dialogTouch (u76): gate *counter bgt fin @0x4ab04-6; rect1
+    (w-0x4b, 0, 0x4b, 0x23) @0x4ab08..1c, hit -> clearAllDialogEmoticon
+    bl 0x4a68c @0x4ab24 + salto a cierre @0x4ab28; rect2 (0,0,w,h)
+    @0x4ab2a..3a (r2=r3=0 via adds r2,r3); hit==0 -> fin; gates
+    *flag1/*flag2 ldrb bne fin @0x4ab42..54; nextDialogSetting bl 0x4a6b8
+    ret 0 -> fin @0x4ab56..5c; cierre: clearDialogBuffer bl 0x4a71c
+    @0x4ab5e, putEvent(board, 2, 6, 9, *(int*)0x1109c0) bl 0x245dc
+    @0x4ab62..74 (stack 5º arg), setGameStatusGamePlaying((s8)*0x110f00)
+    bl 0x4a8c4 @0x4ab78..80. Stack de retorno [sp]/[sp+4]: 0x4b/0x23 ->
+    w/h = rx/ry del port. CONFORME.
+- Tests: tests/sceneinput_test.py 8/8 OK (golden sin cambios).
+- Nota frontera: main trae 3 commits de ALFA (u87 GL_SetAlpha/ScaleType,
+  selecthero, opciones); grp.c SIN corregir aún (FillBox modes 2/3 caen a
+  fill entero; DrawBox sin inset, esquinas doble-pintadas) — mis 2
+  flaggas siguen pendientes de su respuesta; nada que verificar.
+- Siguiente: touchevent (u67-u73), uibox (u79-u81).

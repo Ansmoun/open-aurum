@@ -506,7 +506,14 @@ Verificación del rebase (números):
   IZQ/DER/cerrar (a[2]+a[4]-0x19, a[3]+8, 0x28, 0x28), wearItem manos 3/4
   bl 0x5fa70, setPopupType(0) bl 0x29e14, play(0x1c,0) bl 0x58a20.
   Detalle en docs/fase0_INDEX.md rev. 112. Tests 10/10 OK.
-- Siguiente: sceneinput (u74-u76), touchevent (u67-u73), uibox (u79-u81)
-  — mismo estándar.
+- **B-F2.3** HECHA: Fase 2 [C05] sceneinput (u74-u76: cutSceneKey 0x47244,
+  cutSceneTouch 0x4720c, dialogTouch 0x4aae8) — CONFORME las 3, sin
+  cambios de código. cutSceneTouch rect (w-0x4b,0,0x4b,0x23) +
+  pressTouchKeyEvent(0x23) bl 0x22f88; dialogTouch gates counter/flag1/
+  flag2, rects y cierre putEvent(2,6,9)/setGameStatusGamePlaying
+  verificados insn-a-insn. Detalle en docs/fase0_INDEX.md rev. 113.
+  Tests 8/8 OK. Frontera: main +3 commits ALFA; grp.c sigue sin corregir
+  (FillBox 2/3, DrawBox inset) — pendiente de ALFA.
+- Siguiente: touchevent (u67-u73), uibox (u79-u81) — mismo estándar.
 - Cola del día: Fase 2 en mis carriles; verificación cruzada grp.c cuando
   ALFA la suba; U-F0.116 NO implementar ([C06]).

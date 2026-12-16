@@ -4920,3 +4920,7 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   c05 §93.2.
 - u396 (contador real 147): censo setUnitStatus — 78 callers en 42
   funciones; puerta única del byte +0x96. c05 §93.3.
+- u397 (contador real 151): setGamePlayStatus 0x22851 trazado — global
+  u32 @*(GOT 0x793D0→0x106758), byte @0x10EA41←0x19, status 4 ⇒
+  setUnitStatus(héroe,0). Regla pc-relative confirmada (pc=insn+4 sin
+  máscara). c05 §94.

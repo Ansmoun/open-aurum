@@ -4562,3 +4562,20 @@ positivos por formato del separador en el comparador; normalizado).
   según el contrato §93 (escrituras directas quedan PENDIENTES de censo
   byte-pattern si el COORD lo pide). Lista completa arriba; reproducible
   con el decodificador validado target 0x58df0.
+
+## §94 u397 — setGamePlayStatus 0x22851 (52 B, dynsym 370) trazado insn a insn — estado global de juego
+
+- Firma `(status)`. Flujo: `*(u32*)(*(GOT 0x793D0 → 0x106758)) = status`
+  (str @0x2285a; puntero global al estado de juego en .data) y
+  `*(u8*)(*(GOT 0x793D4 → 0x10EA41)) = 0x19` (strb @0x22862; byte global
+  ← 25). Si `status == 4` (entrar a jugar): `bl setUnitStatus 0x58df0
+  @0x22872` con r0 = `ptrs[0]` (héroe, GOT 0x79318 de §92) y r1 = 0 —
+  reset del estado del héroe al cambiar a juego.
+- Resolves pc-relative con regla CONFIRMADA: `add rX, pc` usa pc =
+  insn+4 SIN enmascarar bit1 (0x2285a+0x56b76 = 0x793D0 alineado ✓; mismo
+  criterio ya usado en §92.8 para 0x474b6+0x3200e = 0x794c4). Las GOTs
+  0x793D0/0x793D4 son slots nuevos (no de §92): estado global de juego
+  en 0x106758 (u32) y byte 0x10EA41.
+- Nota: función contigua 0x22885 (máquina mayor con bls a 0x60399,
+  initGamePlaying 0x536c9, setGamePlayStatus(2), 0x4a8c5) quedó vista en
+  el dump — PENDIENTE anotado para bloque de flujo de partida.

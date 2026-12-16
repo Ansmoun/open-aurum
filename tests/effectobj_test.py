@@ -23,6 +23,9 @@ class Mirror:
         self.img = [0] * 64
         self.camx = 0
         self.camy = 0
+        self.scrw = 0
+        self.scrh = 0
+        self.ftab = [0] * 256
         self.obj = bytearray(0x2c)
         self.log = []
 
@@ -40,6 +43,32 @@ class Mirror:
 
     def set_flip(self, f):
         self.log.append('SF %d' % f)
+
+    def draw_image(self, img, x, y, p3, a):
+        self.log.append('DI %d %d %d %d %d' % (img, x, y, p3, a))
+
+    def draw_sub(self, x, y, w, p3, img, s4, s8, sc, s10):
+        self.log.append('DS %d %d %d %d %d %d %d %d %d'
+                        % (x, y, w, p3, img, s4, s8, sc, s10))
+
+    def beam_tail(self, img, x, y, a, c4, c7):
+        self.set_alpha(a)
+        lim = y - c4
+        self.draw_image(img, x, y, 7, 1)
+        for i in range(lim):
+            self.set_alpha(a)
+            self.draw_sub(x, lim - 1 - i, c7, 1, img, 0, 0, 1, 1)
+
+    def beam_focus_consts(self, fr):
+        if fr == 0:
+            return 0xf, 0xff, 0x60, 0x52
+        if fr == 1:
+            return 6, 0xff, 6, 0x12
+        if fr == 2:
+            return 0x25, 0xff, 0x5a, 0xca
+        if fr == 3:
+            return 0x25, 0x7d, 0x5a, 0xca
+        return 0, 0, 0, 0
 
     def draw_ex(self, img, x, y, p3, flip, flag):
         px = s32(u32(self.obj[0x14]) | (u32(self.obj[0x15]) << 8)
@@ -84,6 +113,10 @@ class Mirror:
         ioff = is_id * 0xc + tipo * 0x120
         iw = self.iset[ioff // 4:ioff // 4 + 3]
         img_id = s32(iw[0])
+        x0 = s32(u32(o[0xc]) | (u32(o[0xd]) << 8) | (u32(o[0xe]) << 16)
+                 | (u32(o[0xf]) << 24))
+        y0 = s32(u32(o[0x10]) | (u32(o[0x11]) << 8) | (u32(o[0x12]) << 16)
+                 | (u32(o[0x13]) << 24))
         x = s32(u32(o[0xc]) | (u32(o[0xd]) << 8) | (u32(o[0xe]) << 16)
                 | (u32(o[0xf]) << 24)) + s32(iw[1]) - self.camx
         y = s32(u32(o[0x10]) | (u32(o[0x11]) << 8) | (u32(o[0x12]) << 16)
@@ -94,10 +127,18 @@ class Mirror:
         if img == 0:
             return
         if tipo == 0x62:
-            log.append('SP R %d %d' % (img, dirn))
+            if dirn & 1:
+                self.set_flip(3)
+            self.draw_ex(img, self.scrw, self.scrh, 4, 7, 1)
             return
         if tipo == 0x8a:
-            log.append('SP Y 0 0')
+            idx = s8(o[5])
+            t0 = s8(self.ftab[idx * 2] & 0xff)
+            t1 = s8(self.ftab[idx * 2 + 1] & 0xff)
+            bx = x0 + 0x3c * t0 - self.camx
+            by = y0 + 0x3c * t1 - self.camy
+            dy, a, c4, c7 = self.beam_focus_consts(frame)
+            self.beam_tail(img, bx, by + dy, a, c4, c7)
             return
         if tipo == 0xb9:
             log.append('SP L %d %d' % (img, frame))
@@ -106,10 +147,21 @@ class Mirror:
             log.append('SP S 0 0')
             return
         if tipo == 0xc5:
-            log.append('SP C 0 0')
+            bx = x0 - self.camx
+            by = y0 - self.camy
+            if frame == 0:
+                dy, c4, c7 = 0xf, 0x60, 0x52
+            elif frame == 1 or frame == 2:
+                dy, c4, c7 = 6, 6, 0x12
+            else:
+                dy, c4, c7 = 0, 0, 0
+            self.beam_tail(img, bx, by + dy, 0xff, c4, c7)
             return
         if tipo == 0xca:
-            log.append('SP M 0 0')
+            bx = x0 - self.camx
+            by = y0 - self.camy
+            dy, a, c4, c7 = self.beam_focus_consts(frame)
+            self.beam_tail(img, bx, by + dy, a, c4, c7)
             return
         alpha = s32(u32(alpha) * 255)
         alpha = int(alpha / 10)
@@ -144,6 +196,12 @@ def run_case(name, script):
             m.camx = v[0]
         elif c == 'camy':
             m.camy = v[0]
+        elif c == 'scrw':
+            m.scrw = v[0]
+        elif c == 'scrh':
+            m.scrh = v[0]
+        elif c == 'ftab':
+            m.ftab[:len(v)] = [x & 0xff for x in v]
         elif c == 'obj':
             m.obj = bytearray(0x2c)
             struct.pack_into('<I', m.obj, 0, v[0])
@@ -218,20 +276,65 @@ def main():
         'obj 0 0 4 0 0 0', 'draw', 'log',
     ])
 
-    # E3: los 6 tipos especiales se enrutan con sus args y sin GRP
+    # E3: los lasers (0xb9/0xba) siguen como hooks (B-M5.7)
     ok &= run_case('specials', [
         'total 0',
         'anim 0',
         'action 0 0 0 0 0',
         'iset 3 0 0',
         'img 0x5b0003',
-        'obj 0x62 0 2 0 0 3',
+        'obj 0xb9 0 0 0 0 3',
         'draw', 'log', 'logclr',
-        'obj 0x8a 0 0 0 0 3', 'draw', 'log', 'logclr',
-        'obj 0xb9 0 0 0 0 3', 'draw', 'log', 'logclr',
-        'obj 0xba 0 0 0 0 3', 'draw', 'log', 'logclr',
-        'obj 0xc5 0 0 0 0 3', 'draw', 'log', 'logclr',
-        'obj 0xca 0 0 0 0 3', 'draw', 'log',
+        'obj 0xba 0 0 0 0 3', 'draw', 'log',
+    ])
+
+    # E11: red rush — dir par sin flip, impar SetFlipType(3)
+    ok &= run_case('red_rush', [
+        'total 0', 'anim 0', 'action 0 0 0 0 0', 'iset 0 0 0',
+        'img 0x5b0001',
+        'scrw 480', 'scrh 320',
+        'obj 0x62 0 2 0 0 0',
+        'draw', 'log', 'logclr',
+        'obj 0x62 0 3 0 0 0', 'draw', 'log',
+    ])
+
+    # E12: yellow focus — tabla 0x79490, frames 0..3 + default, estela
+    ok &= run_case('yellow_focus', [
+        'total 5', 'anim 0', 'action 0 0 0 0 0',
+        'iset 0 0 0', 'img 0x5b0001',
+        'ftab 3 -2 1 1 -1 2 0 0',
+        'camx 100', 'camy 50',
+        'obj 0x8a 0 0 500 400 0',
+        'draw', 'log', 'logclr',
+        'obj 0x8a 0 0 500 400 1', 'draw', 'log', 'logclr',
+        'obj 0x8a 0 0 500 400 2', 'draw', 'log', 'logclr',
+        'obj 0x8a 0 0 500 400 3', 'draw', 'log', 'logclr',
+        'obj 0x8a 0 0 500 400 9', 'draw', 'log',
+    ])
+
+    # E13: boss canon — sin tabla, alpha siempre 0xff, frames 0..3
+    ok &= run_case('canon', [
+        'total 5', 'anim 0', 'action 0 0 0 0 0',
+        'iset 0 0 0', 'img 0x5b0001',
+        'ftab 9 9 9 9 9 9 9 9',
+        'camx 10', 'camy 20',
+        'obj 0xc5 0 0 500 250 0',
+        'draw', 'log', 'logclr',
+        'obj 0xc5 0 0 500 250 1', 'draw', 'log', 'logclr',
+        'obj 0xc5 0 0 500 250 2', 'draw', 'log', 'logclr',
+        'obj 0xc5 0 0 500 250 3', 'draw', 'log',
+    ])
+
+    # E14: marduk — NO lee la tabla (cambiarla no altera la salida)
+    ok &= run_case('marduk', [
+        'total 5', 'anim 0', 'action 0 0 0 0 0',
+        'iset 0 0 0', 'img 0x5b0001',
+        'ftab 7 7 7 7 7 7 7 7',
+        'camx 5', 'camy 6',
+        'obj 0xca 0 0 500 300 0',
+        'draw', 'log', 'logclr',
+        'ftab -9 -9 -9 -9 -9 -9 -9 -9',
+        'obj 0xca 0 0 500 300 3', 'draw', 'log',
     ])
 
     # E4: handle 0 -> no dibuja PERO posiciones escritas

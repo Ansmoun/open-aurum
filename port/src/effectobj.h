@@ -65,16 +65,32 @@ struct EffectObjDraw {
     /* GRP_DrawImageEX @0x69736: (img, x, y, p3=0, flip, flag). Hook. */
     void (*draw_image_ex)(int img, int x, int y, int p3, int flip,
                           int flag);
-    /* Draws especiales por tipo (port 1:1 pendiente, unidad aparte). */
-    void (*draw_red_rush_beam)(int img, int dir);        /* 0x67158, t=0x62 */
-    void (*draw_yellow_focus_beam)(void *obj);           /* 0x67190, t=0x8a */
+    /* Draws especiales pendientes de port 1:1 (B-M5.7, lasers). */
     void (*draw_laser_effect)(int img, int frame);       /* 0x673dc, t=0xb9 */
     void (*draw_boss_skill_laser)(void *obj);            /* 0x67568, t=0xba */
-    void (*draw_boss_canon_beam)(void *obj);             /* 0x67628, t=0xc5 */
-    void (*draw_boss_marduk_beam)(void *obj);            /* 0x676bc, t=0xca */
+
+    /* Beams portados 1:1 (B-M5.6): 0x79210/0x79214 (dims de pantalla
+     * para RedRush), *(0x79490) (tabla s8 de pares por obj[5] para
+     * YellowFocus), GRP_DrawImage 0x6964a y GRP_DrawSubImage 0x69618. */
+    const int32_t *screen_w;                /* *(0x79210) */
+    const int32_t *screen_h;                /* *(0x79214) */
+    const int8_t  *focus_type_table;        /* *(0x79490) */
+    void (*draw_image)(int img, int x, int y, int p3, int a);
+    void (*draw_sub_image)(int x, int y, int w, int p3, int img,
+                           int s4, int s8, int sc, int s10);
 };
 
 /* fcn.0006776c (ELF 0x6776c): dibuja un effect object activo. */
 void effectobj_draw(const EffectObjDraw *d, void *obj);
+
+/* Draws especiales portados 1:1 (B-M5.6, llamados por el dispatcher): */
+void effectobj_draw_red_rush_beam(const EffectObjDraw *d, int img,
+                                  int dir);                   /* 0x67158 */
+void effectobj_draw_yellow_focus_beam(const EffectObjDraw *d,
+                                      void *obj, int img);    /* 0x67190 */
+void effectobj_draw_boss_canon_beam(const EffectObjDraw *d,
+                                    void *obj, int img);      /* 0x67628 */
+void effectobj_draw_boss_marduk_beam(const EffectObjDraw *d,
+                                     void *obj, int img);     /* 0x676bc */
 
 #endif /* EFFECTOBJ_H */

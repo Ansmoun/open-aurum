@@ -43,6 +43,8 @@ static uint32_t action_buf[0x8000];
 static uint32_t iset_buf[0x4000];
 static uint32_t img_buf[64];
 static int32_t camx, camy;
+static int32_t scrw, scrh;
+static int8_t ftab[256];
 
 static uint8_t obj0[EFFECTOBJ_REC_SIZE];
 
@@ -104,23 +106,6 @@ static void h_draw_ex(int img, int x, int y, int p3, int flip, int flag)
     lput(b);
 }
 
-static void h_rrb(int img, int dir)
-{
-    char b[64];
-
-    snprintf(b, sizeof b, "SP R %d %d", img, dir);
-    lput(b);
-}
-
-static void h_yfb(void *obj)
-{
-    char b[64];
-
-    (void)obj;
-    snprintf(b, sizeof b, "SP Y 0 0");
-    lput(b);
-}
-
 static void h_le(int img, int frame)
 {
     char b[64];
@@ -138,21 +123,21 @@ static void h_bsl(void *obj)
     lput(b);
 }
 
-static void h_bcb(void *obj)
+static void h_draw_image(int img, int x, int y, int p3, int a)
 {
-    char b[64];
+    char b[96];
 
-    (void)obj;
-    snprintf(b, sizeof b, "SP C 0 0");
+    snprintf(b, sizeof b, "DI %d %d %d %d %d", img, x, y, p3, a);
     lput(b);
 }
 
-static void h_bmb(void *obj)
+static void h_draw_sub(int x, int y, int w, int p3, int img, int s4,
+                       int s8, int sc, int s10)
 {
-    char b[64];
+    char b[128];
 
-    (void)obj;
-    snprintf(b, sizeof b, "SP M 0 0");
+    snprintf(b, sizeof b, "DS %d %d %d %d %d %d %d %d %d", x, y, w, p3,
+             img, s4, s8, sc, s10);
     lput(b);
 }
 
@@ -166,17 +151,18 @@ static void reset_hooks(void)
     d->image_table = img_buf;
     d->camera_x = &camx;
     d->camera_y = &camy;
+    d->screen_w = &scrw;
+    d->screen_h = &scrh;
+    d->focus_type_table = ftab;
     d->mini_dir = md;
     d->set_alpha = h_set_alpha;
     d->set_scale = h_set_scale;
     d->set_flip_type = h_set_flip;
     d->draw_image_ex = h_draw_ex;
-    d->draw_red_rush_beam = h_rrb;
-    d->draw_yellow_focus_beam = h_yfb;
     d->draw_laser_effect = h_le;
     d->draw_boss_skill_laser = h_bsl;
-    d->draw_boss_canon_beam = h_bcb;
-    d->draw_boss_marduk_beam = h_bmb;
+    d->draw_image = h_draw_image;
+    d->draw_sub_image = h_draw_sub;
 }
 
 static uint32_t *tail_u32(uint32_t *buf, int *n, char **save)
@@ -223,6 +209,16 @@ int main(void)
                 ;
         } else if (!strcmp(c, "camx")) {
             camx = (int32_t)strtol(strtok(NULL, " "), NULL, 0);
+        } else if (!strcmp(c, "scrw")) {
+            scrw = (int32_t)strtol(strtok(NULL, " "), NULL, 0);
+        } else if (!strcmp(c, "scrh")) {
+            scrh = (int32_t)strtol(strtok(NULL, " "), NULL, 0);
+        } else if (!strcmp(c, "ftab")) {
+            char *t;
+            int k = 0;
+
+            while ((t = strtok(NULL, " ")) != NULL && k < 256)
+                ftab[k++] = (int8_t)strtol(t, NULL, 0);
         } else if (!strcmp(c, "camy")) {
             camy = (int32_t)strtol(strtok(NULL, " "), NULL, 0);
         } else if (!strcmp(c, "obj")) {

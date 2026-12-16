@@ -115,10 +115,10 @@ void effectobj_draw(const EffectObjDraw *d, void *obj)
     /* 0x67850-0x678a0: switch por tipo -> draws especiales. */
     switch (tipo) {
     case 0x62:
-        d->draw_red_rush_beam((int)img, dir);
+        effectobj_draw_red_rush_beam(d, (int)img, dir);
         return;
     case 0x8a:
-        d->draw_yellow_focus_beam(obj);
+        effectobj_draw_yellow_focus_beam(d, obj, (int)img);
         return;
     case 0xb9:
         d->draw_laser_effect((int)img, frame);
@@ -127,10 +127,10 @@ void effectobj_draw(const EffectObjDraw *d, void *obj)
         d->draw_boss_skill_laser(obj);
         return;
     case 0xc5:
-        d->draw_boss_canon_beam(obj);
+        effectobj_draw_boss_canon_beam(d, obj, (int)img);
         return;
     case 0xca:
-        d->draw_boss_marduk_beam(obj);
+        effectobj_draw_boss_marduk_beam(d, obj, (int)img);
         return;
     default:
         break;
@@ -160,4 +160,144 @@ void effectobj_draw(const EffectObjDraw *d, void *obj)
         memcpy(&y, o + 0x18, 4);
         d->draw_image_ex((int)img, x, y, 0, flip_arg, flag);
     }
+}
+
+/* ---- B-M5.6: beams con estela (port 1:1) ---- */
+
+/* Cola comun de 0x67190 (0x67206-0x67252): SetAlpha(a); limite =
+ * y - c4; GRP_DrawImage 0x6964a(img, x, y, 7, sp0=1); bucle i<limite
+ * con SetAlpha y GRP_DrawSubImage 0x69618(x, y_desc, c7, 1, sp0=img,
+ * sp4=0, sp8=0, spC=1, sp10=1), y de limite-1 a 0 (0x67248-4e: el
+ * subs r5,#1 ocurre ANTES del cuerpo). */
+static void beam_tail(const EffectObjDraw *d, int img, int x, int y,
+                      int a, int c4, int c7)
+{
+    int lim;
+    int i;
+
+    d->set_alpha(a);                            /* 0x67206-08 */
+    lim = y - c4;                               /* 0x6720e */
+    d->draw_image(img, x, y, 7, 1);             /* 0x6964a @0x6721a */
+    for (i = 0; i < lim; i++) {
+        d->set_alpha(a);                        /* 0x67226-28 */
+        d->draw_sub_image(x, lim - 1 - i, c7, 1, img, 0, 0, 1, 1);
+    }                                           /* 0x69618 @0x67242 */
+}
+
+/* drawRedRushBeam 0x67158-0x67186: (img, dir) desde el dispatcher.
+ * dir bit0 -> GRP_SetFlipType(3) 0x692a0; DrawImageEX 0x69736(img,
+ * *(0x79210), *(0x79214), 4, sp0=7, sp4=1) (lits 0x120ac/0x120ae
+ * verificados). */
+void effectobj_draw_red_rush_beam(const EffectObjDraw *d, int img,
+                                  int dir)
+{
+    if (dir & 1)                                /* tst r1, #1 @0x6716a */
+        d->set_flip_type(3);
+    d->draw_image_ex(img, *d->screen_w, *d->screen_h, 4, 7, 1);
+}
+
+/* drawYellowFocusBeam 0x67190-0x67252: (obj, img). Tabla de tipos
+ * *(0x79490) (lit 0x122f0 verificado): t0/t1 = s8 en [obj5*2],
+ * [obj5*2+1]; x/y = base + 0x3c*t − camara (slots 0x79468/0x7946c,
+ * lits 0x122b4/0x122a0). Switch obj[0x24] via case_uqi 0x6e990:
+ * 0 → y+=0xf, a=0xff, c4=0x60, c7=0x52; 1 → y+=6, 0xff, 6, 0x12;
+ * 2 → y+=0x25, 0xff, 0x5a, 0xca; 3 → y+=0x25, 0x7d, 0x5a, 0xca;
+ * default → 0,0,0. */
+void effectobj_draw_yellow_focus_beam(const EffectObjDraw *d,
+                                      void *obj, int img)
+{
+    uint8_t *o = (uint8_t *)obj;
+    int idx = (int8_t)o[5];
+    int t0 = d->focus_type_table[idx * 2];
+    int t1 = d->focus_type_table[idx * 2 + 1];
+    int32_t xo, yo, x, y, fr;
+    int a, c4, c7;
+
+    memcpy(&xo, o + 0xc, 4);
+    memcpy(&yo, o + 0x10, 4);
+    memcpy(&fr, o + 0x24, 4);
+    x = xo + 0x3c * t0 - *d->camera_x;
+    y = yo + 0x3c * t1 - *d->camera_y;
+    switch (fr) {
+    case 0:
+        y += 0xf; a = 0xff; c4 = 0x60; c7 = 0x52;
+        break;
+    case 1:
+        y += 6; a = 0xff; c4 = 6; c7 = 0x12;
+        break;
+    case 2:
+        y += 0x25; a = 0xff; c4 = 0x5a; c7 = 0xca;
+        break;
+    case 3:
+        y += 0x25; a = 0x7d; c4 = 0x5a; c7 = 0xca;
+        break;
+    default:
+        a = 0; c4 = 0; c7 = 0;
+        break;
+    }
+    beam_tail(d, img, x, y, a, c4, c7);
+}
+
+/* drawBossCanonBeam 0x67628-0x676b2: (obj, img). SIN tabla de tipos:
+ * x/y = base − camara (lits 0x11e34/0x11e28 verificados). Switch
+ * cadena cmp explicita: 0 → y+=0xf, c4=0x60, c7=0x52; 1,2 → y+=6,
+ * 6, 0x12; resto → 0,0. SetAlpha SIEMPRE 0xff (0x6766a/0x67688). */
+void effectobj_draw_boss_canon_beam(const EffectObjDraw *d,
+                                    void *obj, int img)
+{
+    uint8_t *o = (uint8_t *)obj;
+    int32_t xo, yo, x, y, fr;
+    int c4, c7;
+
+    memcpy(&xo, o + 0xc, 4);
+    memcpy(&yo, o + 0x10, 4);
+    memcpy(&fr, o + 0x24, 4);
+    x = xo - *d->camera_x;
+    y = yo - *d->camera_y;
+    if (fr == 0) {
+        y += 0xf; c4 = 0x60; c7 = 0x52;
+    } else if (fr == 1 || fr == 2) {
+        y += 6; c4 = 6; c7 = 0x12;
+    } else {
+        c4 = 0; c7 = 0;
+    }
+    beam_tail(d, img, x, y, 0xff, c4, c7);
+}
+
+/* drawBossMardukBeam 0x676bc-0x67760: (obj, img). CORRECCIÓN a §1.11
+ * de contract_combate.md: NO lee tabla de tipos ninguna — x/y
+ * relativos DIRECTOS (base − camara, lits 0x11da0/0x11d92
+ * verificados), igual que Canon; el switch/constantes SÍ son los de
+ * YellowFocus (mismo case_uqi 0x6e990 con 0x0f/0x60/0xff/0x52,
+ * 0x06/6/0xff/0x12, 0x25/0x5a/0xff|0x7d/0xca, default 0). */
+void effectobj_draw_boss_marduk_beam(const EffectObjDraw *d,
+                                     void *obj, int img)
+{
+    uint8_t *o = (uint8_t *)obj;
+    int32_t xo, yo, x, y, fr;
+    int a, c4, c7;
+
+    memcpy(&xo, o + 0xc, 4);
+    memcpy(&yo, o + 0x10, 4);
+    memcpy(&fr, o + 0x24, 4);
+    x = xo - *d->camera_x;
+    y = yo - *d->camera_y;
+    switch (fr) {
+    case 0:
+        y += 0xf; a = 0xff; c4 = 0x60; c7 = 0x52;
+        break;
+    case 1:
+        y += 6; a = 0xff; c4 = 6; c7 = 0x12;
+        break;
+    case 2:
+        y += 0x25; a = 0xff; c4 = 0x5a; c7 = 0xca;
+        break;
+    case 3:
+        y += 0x25; a = 0x7d; c4 = 0x5a; c7 = 0xca;
+        break;
+    default:
+        a = 0; c4 = 0; c7 = 0;
+        break;
+    }
+    beam_tail(d, img, x, y, a, c4, c7);
 }

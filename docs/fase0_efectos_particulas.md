@@ -6465,3 +6465,64 @@ habitual). Los 6 draws especiales llegan al port como hooks (su PORT
 
 NOTA: effectobj.c NO está en el Makefile (wiring = territorio COORD).
 U-F0.116 sigue NO implementado (pendiente COORD [C06]).
+
+## 36.85 B-M5.6 [M5] (2026-12-16, BRAVO, rev. 140) — PORT 1:1 de 4 draws especiales de beams: drawRedRushBeam 0x67158, drawYellowFocusBeam 0x67190, drawBossCanonBeam 0x67628, drawBossMardukBeam 0x676bc; CORRECCIÓN a §1.11: Marduk NO lee tabla de tipos
+
+PORT completo de los 4 beams con estela en `port/src/effectobj.c`
+(funciones públicas `effectobj_draw_*` llamadas por el dispatcher del
+0x6776c; los hooks de esos 4 tipos se retiran). Golden extendido a 14
+casos, 14/14 OK.
+
+### Trazado insn-a-insn (dumps frescos /tmp/bf2/beam_red_focus.asm y beam_canon_marduk.asm; literales crudos verificados con elfread)
+
+- **drawRedRushBeam 0x67158-0x67186** (0x2e B): args (img=r0, dir=r1
+  desde el dispatcher 0x6786e-72). `tst r1,#1` @0x6716a → dir impar →
+  GRP_SetFlipType(3) 0x692a0. GRP_DrawImageEX 0x69736(img, *(0x79210),
+  *(0x79214), 4, sp[0]=7, sp[4]=1) — lits 0x120ac/0x120ae @0x67188/8c
+  + pc → 0x79210/0x79214 (dims de pantalla). NOTA: §1.5 decía
+  "(obj, flags)": desde el dispatcher los args son (img, dir).
+- **drawYellowFocusBeam 0x67190-0x67252**: (obj, img — img pasa en r1
+  desde el dispatcher, str a sp+0x24 @0x67196). Tabla de tipos
+  *(0x79490) (lit 0x122f0 @0x67254): t0/t1 = (s8)[idx*2], [(idx*2)+1]
+  con idx = (s8)obj[5] (ldrsb). x = obj[0xc] + 0x3c*t0 − **(0x79468)
+  (lit 0x122b4 @0x67258); y = obj[0x10] + 0x3c*t1 − **(0x7946c) (lit
+  0x122a0 @0x6725c). Switch obj[0x24] vía case_uqi 0x6e990 (@0x671d4):
+  0 → y+=0xf, a=0xff, c4=0x60, c7=0x52; 1 → y+=6, 0xff, 6, 0x12;
+  2 → y+=0x25, 0xff, 0x5a, 0xca; 3 → y+=0x25, 0x7d, 0x5a, 0xca;
+  default (bhi @0x671d2) → 0,0,0. Cola común (0x67206-0x67252):
+  SetAlpha(a) 0x69230; lim = y − c4; GRP_DrawImage 0x6964a(img, x, y,
+  7, sp[0]=1) @0x6721a; bucle (0x67226-0x6724e): SetAlpha(a) +
+  GRP_DrawSubImage 0x69618(x, y_desc, c7, 1, sp[0]=img, sp[4]=0,
+  sp[8]=0, sp[0xc]=1, sp[0x10]=1) — el `subs r5,#1` @0x6724a ocurre
+  ANTES del cuerpo, y va de lim−1 a 0.
+- **drawBossCanonBeam 0x67628-0x676b2**: (obj, img en r1 → sp+0x1c).
+  SIN tabla de tipos: x = obj[0xc] − **(0x79468) (lit 0x11e34
+  @0x676b4); y = obj[0x10] − **(0x7946c) (lit 0x11e28 @0x676b8).
+  Switch cadena cmp explícita (@0x6764a-0x67654): 0 → y+=0xf, c4=0x60,
+  c7=0x52; 1,2 → y+=6, 6, 0x12; resto → 0,0. SetAlpha SIEMPRE 0xff
+  (0x6766a y 0x67688). Misma cola común (DI 0x6964a @0x6767e, bucle DS
+  0x69618 @0x676a4).
+- **drawBossMardukBeam 0x676bc-0x67760**: (obj, img en r1 → sp+0x24).
+  Mismo switch/constantes de YellowFocus (case_uqi @0x676e2). **CORREC-
+  CIÓN a §1.11 de contract_combate.md**: NO lee tabla de tipos ninguna
+  — x/y relativos DIRECTOS (x = obj[0xc] − **(0x79468), lit 0x11da0
+  @0x67764; y = obj[0x10] − **(0x7946c), lit 0x11d92 @0x67768), igual
+  que Canon; el redactado anterior ("la tabla de tipos NO es 0x79490:
+  usa lits...") daba a entender que sí leía una tabla distinta. Doc
+  corregido.
+
+### Golden
+
+- `tests/effectobj_golden.c`: + comandos scrw/scrh/ftab y hooks DI
+  (GRP_DrawImage) / DS (GRP_DrawSubImage).
+- `tests/effectobj_test.py`: mirror con beam_tail/beam_focus_consts +
+  4 casos nuevos: red_rush (dir par/impar), yellow_focus (frames 0..3 +
+  default con estela), canon (frames 0..3, alpha 0xff), marduk (cambiar
+  ftab no altera la salida → prueba de que no lee tabla). 14/14 OK.
+  (Los y de los casos se acotan para no desbordar el registro de 512
+  entradas del driver.)
+
+Quedan como hooks para B-M5.7: drawLaserEffect 0x673dc y
+drawBossSkillLaser 0x67568 (ambos componen drawLaser 0x67260, el más
+complejo: Bresenham + rand). Suite 153/153, make 0 warnings. wiring =
+COORD. U-F0.116 NO implementado.

@@ -228,14 +228,17 @@ Switch `obj[+0x24]` (cadena cmp explícita, sin trampolín):
 
 ### 1.11 drawBossMardukBeam(obj, arg1) — ELF 0x676bc / G 0x776bc
 
-ASM 0x676bc..0x67760. Idéntico a 1.6 drawYellowFocusBeam (mismo
-switch 0x6e990 sobre obj[+0x24] con los MISMOS constantes 0x0f/0x60/
-0xff/0x52, 0x06/0x06/0xff/0x12, 0x25/0x5a/0xff/0xca, 0x25/0x5a/0x7d/
-0xca, default 0), con dos diferencias 1:1:
-- la tabla de tipos NO es 0x79490: usa lits 0x11da0/0x11d92 → mismos
-  slots de cámara 0x79468/0x7946c para x/y rel;
-- sub sp de 0x2c (vs 0x2c) y sin el campo [sp+0x24] de img: recibe la
-  imagen por r1 como drawYellowFocusBeam.
+ASM 0x676bc..0x67760. Mismo switch 0x6e990 sobre obj[+0x24] con los
+MISMOS constantes que 1.6 (0x0f/0x60/0xff/0x52, 0x06/0x06/0xff/0x12,
+0x25/0x5a/0xff/0xca, 0x25/0x5a/0x7d/0xca, default 0) y misma cola
+(SetAlpha → DrawImage 0x6964a → bucle DrawSubImage 0x69618). Recibe la
+imagen por r1 como drawYellowFocusBeam. CORRECCIÓN B-M5.6 (verificación
+contra dump fresco): NO lee tabla de tipos NINGUNA — el redactado
+anterior ("la tabla de tipos NO es 0x79490: usa lits 0x11da0/0x11d92")
+era erróneo; los lits 0x11da0/0x11d92 (@0x67764/0x67768) son los slots
+de cámara 0x79468/0x7946c y x/y relativos son DIRECTOS:
+x_rel = obj[+0xc] − **(0x79468); y_rel = obj[+0x10] − **(0x7946c)
+(sin el 0x3c*t de 1.6), igual que 1.10 drawBossCanonBeam.
 
 ### 1.12 Callers observados
 

@@ -859,3 +859,29 @@ U-F0.116 NO implementado (pendiente COORD [C06]). Siguiente: port 1:1
 de los 6 draws especiales (B-M5.6, §1.5-§1.11) o wrappers de frame
 0x68e64/0x68ed8. docs: fase0_efectos_particulas.md §36.84, INDEX
 rev.139, contract_combate.md §19.1 corregido.
+
+## B-M5.6 (rev. 140, 2026-12-16, M5) — HECHA
+PORT 1:1 de los 4 beams con estela en port/src/effectobj.c (funcs
+públicas; hooks de esos 4 tipos retirados del struct). Trazado con
+dumps frescos /tmp/bf2/beam_red_focus.asm y beam_canon_marduk.asm +
+literales crudos (elfread): drawRedRushBeam 0x67158 (args reales desde
+dispatcher: (img, dir) — §1.5 decía (obj, flags); tst r1,#1 @0x6716a →
+SetFlipType(3) 0x692a0; DrawImageEX 0x69736(img, *(0x79210), *(0x79214),
+4, 7, 1), lits 0x120ac/0x120ae); drawYellowFocusBeam 0x67190 (tabla
+*(0x79490) lit 0x122f0: t0/t1 s8 pares por idx=(s8)obj[5]; x/y = base +
+0x3c*t − cámara (lits 0x122b4/0x122a0 → 0x79468/0x7946c); switch
+case_uqi 0x6e990: 0→y+=0xf,a=0xff,c4=0x60,c7=0x52; 1→6,0xff,6,0x12;
+2→0x25,0xff,0x5a,0xca; 3→0x25,0x7d,0x5a,0xca; def→0; cola: SetAlpha →
+lim=y−c4 → DrawImage 0x6964a(img,x,y,7,1) → bucle SetAlpha+DrawSubImage
+0x69618(x, y_desc, c7, 1, img,0,0,1,1) con subs ANTES del cuerpo);
+drawBossCanonBeam 0x67628 (sin tabla, x/y directos, lits 0x11e34/0x11e28;
+alpha SIEMPRE 0xff; switch cmp: 0→0xf/0x60/0x52; 1,2→6/6/0x12; resto→0);
+drawBossMardukBeam 0x676bc (switch de Focus; x/y DIRECTOS lits
+0x11da0/0x11d92 — CORRECCIÓN §1.11 de contract_combate.md: NO lee tabla
+de tipos, doc editado). Golden extendido: driver +scrw/scrh/ftab +hooks
+DI/DS; mirror +beam_tail/beam_focus_consts; 4 casos nuevos (red_rush,
+yellow_focus, canon, marduk-sin-tabla) — 14/14 OK (y acotados por el
+tope de 512 entradas del log del driver). Suite 153/153, make 0
+warnings. Quedan hooks: drawLaserEffect 0x673dc + drawBossSkillLaser
+0x67568 (componen drawLaser 0x67260) = B-M5.7. wiring = COORD.
+U-F0.116 NO implementado. docs: §36.85, INDEX rev.140, §1.11 corregido.

@@ -4907,3 +4907,5 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
 - u391 (contador real 144): setUnitObjPosition 0x58d95 (rec+0x92/94 =
   cOtP(x/y)) + cOtP 0x60d05 = (s16)(t*0x12+9), inversa de cPtO. Familia
   espacial completa. c05 §92.15.
+- u392 (contador real 145): auto-auditoría consolidada §92.4-§92.15 —
+  18/18 citas CONFORME por capstone, 0 divergencias. c05 §92.16.

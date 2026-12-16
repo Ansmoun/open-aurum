@@ -4463,3 +4463,16 @@ además de loadData (restore) e initGamePlaying (reset).
   mapa/juego consulta tiles (cPtO). Con §92.4-§92.15 el subsistema de
   posiciones del campo está trazado al 100% a nivel de contrato
   (13 funciones dynsym + 3 rejillas + anillo de eventos).
+
+### §92.16 — Añádase (u392, 2026-12-16): auto-auditoría consolidada §92.4-§92.15 — 18/18 CONFORME
+
+Re-lectura byte-level con capstone de 18 citas representativas del bloque
+§92.4-§92.15 (bls, stores y strides citados): 0x254bc/0x271ee (callers de
+deleteGroupUnit), 0x235be-0x235c0 (limpia 0xFF removeUnitPosition),
+0x4918a/0x49190 (cadena deleteUnit), 0x60d12 (cPtO /0x12), 0x474ee/
+0x4753e/0x475c6 (setAllUnitPosition), 0x23610 (escritor de celda),
+0x245e4-0x245f0 (contador anillo wrap >0x27), 0x473b8/0x23904/0x239b0
+(checkPositionMoveO ×3), 0x237c4 (rejilla aux +0xD), 0x4924c (stride
+0x1E0 searchUnitByPos), 0x58da4 (strh rec+0x92), 0x60d06 (cOtP *0x12+9).
+**18/18 CONFORME, 0 divergencias** (primera pasada reportó 6 falsos
+positivos por formato del separador en el comparador; normalizado).

@@ -110,3 +110,97 @@ La inferencia de §4 queda un paso más atrás: la lectura del dex es
 evidencia directa y el lector propio permite xrefs exactos (invoke/field
 escaneados con ids resueltos). Siguiente bloque natural de §2.2
 (callbacks ndkTouch*/ndkKey* → touch→pantalla) usando el mismo lector.
+
+## §6 — Touch→pantalla (u427, oráculo tools/jni_u427_audit.py: 117 checks TODO CONFORME)
+
+### 6.1 Bloque .bss de escala y dimensiones (0x1ec180..0x1ec1a3)
+
+Nueve globals accedidos vía 9 slots GOT contiguos (0x791f4..0x79214,
+R_ARM_GLOB_DAT, anchor r4 = 0x79eb4), re-verificados byte-crudo:
+
+| .bss | contenido | slot GOT |
+|------|-----------|----------|
+| 0x1ec180 | gate de escala (byte) | 0x7920c |
+| 0x1ec184 | SCREEN_H / 2 | 0x79214 |
+| 0x1ec188 | SCREEN_W / 2 | 0x79210 |
+| 0x1ec18c | SCREEN_H | 0x79200 |
+| 0x1ec190 | SCREEN_W | 0x791f8 |
+| 0x1ec194 | YM (mult Y) | 0x79208 |
+| 0x1ec198 | XM (mult X) | 0x79204 |
+| 0x1ec19c | YD (div Y) | 0x791fc |
+| 0x1ec1a0 | XD (div X) | 0x791f4 |
+
+SCREEN_W/H y sus mitades son leídas por ~500 sitios de todo el juego
+(barrido patrón-B exhaustivo); las mitades se escriben SIEMPRE como
+copia con `asrs r2, r2, #1` (dos sites: 0x1b2b6 y 0x1b2c2 en el
+escritor; 0x6e204/0x6e20a en el escritor de dims 0x6e1f0).
+
+### 6.2 Cadena Java (dexread.py)
+
+- `Lcom/oddyarts/AurumBladeEXNative/y;->onTouch` es el ÚNICO caller de
+  `w.a/b/c(III)` (shorty VIII).
+- `Lcom/oddyarts/AurumBladeEXNative/w;` (superclass `C`) implementa el
+  Renderer de GLSurfaceView: onDrawFrame→ndkOpenGLDraw,
+  onSurfaceChanged→ndkSurfaceChanged, onSurfaceCreated→ndkOpenGLInit.
+  Sus `a/b/c(VIII)` hacen iget de la instancia Natives (field@0x0e94) e
+  invoke-virtual con ids 3640/3641/3639 = ndkTouchPress/Release/Drag.
+- Conclusión: y.onTouch pasa (x, y, id) crudos de pantalla → ndkTouch*.
+
+### 6.3 Wrappers JNI y handlers (dynsym + insn)
+
+- `Java_..._ndkTouchPress @0x1b3ba` (12 bytes): `adds r0, r3, #0` (x en
+  r3), `ldr r1, [sp, #8]` (y), `bl 0x23104` pressTouchEvent; ídem
+  ndkTouchRelease @0x1b3c6 → 0x2318c y ndkTouchDrag @0x1b3d2 → 0x23204.
+- Los tres handlers tienen la MISMA forma (press disassembled completo):
+  1. `bl 0x60b88` (pre-gate; !=0 → out);
+  2. `ldrb [slot 0x7920c]` — gate de escala en 0x1ec180; si 0, salta
+     directo al setter SIN escalar;
+  3. escala: `x' = idiv(x * [0x1ec198], [0x1ec1a0])`,
+     `y' = idiv(y * [0x1ec194], [0x1ec19c])` vía `blx 0x6e9b8`
+     (__aeabi_idiv);
+  4. setter: SOLO press pasa por `bl 0x22d60` getS1 (struct feedback
+     0x1066d0, u424) y si !=0 llama `pressGameTouchEvent 0x22d74`;
+     release y drag llaman su setter DIRECTO
+     (`releaseGameTouchEvent 0x22dec` @0x231cc,
+     `dragGameTouchEvent 0x22db8` @0x2324c);
+  5. `bl 0x6c090` y dispatch: press→`gamePlayingPressTouch4iPad
+     0x5092c` si !=0, si no `gamePlayingPressTouch 0x5053c` (r2=0);
+     release→`gamePlayingReleaseTouch4iPad 0x50c84` /
+     `gamePlayingReleaseTouch 0x50854`; drag→0x2325c con `r2=1`.
+- Los pools de los tres handlers son idénticos (offsets negativos
+  respecto a r4: −0xCA8/−0xCB0/−0xCC0/−0xCAC/−0xCB8 → los 5 slots
+  gate/XM/XD/YM/YD): los TRES comparten el mismo cuarteto de escala.
+
+### 6.4 Escritores de la escala
+
+- **0x1b1f4** (único escritor de XM/YM/XD/YD/gate; caller único
+  `bl@0x1c876` en el método C++ con vtable 0x1c81c, con r2=0):
+  1. escribe arg0→XD(0x1ec1a0), arg0→SCREEN_W(0x1ec190), arg1→YD
+     (0x1ec19c), arg1→SCREEN_H(0x1ec18c);
+  2. rama arg2!=0: XM=arg0, YM=arg1, gate=0;
+  3. rama principal: float compare contra 1.5 (0x6f520 conv, 0x6f764
+     div?, 0x6f9ac cmp con 0x3FC00000=1.5f):
+     - ratio > 1.5 (landscape): `XM = idiv(W*320, H)`, `YM = 320`
+       (const 0xa0<<1);
+     - si no (portrait): `XM = 480` (0xf0<<1),
+       `YM = idiv(480*H, W)`;
+  4. `gate = 1` (str r1=1 @0x1b2a0) y copias: 0x1ec190=XM,
+     0x1ec18c=YM, mitades `asrs #1` → 0x1ec188, 0x1ec184.
+- **0x6e1f0** (escritor de dims sin touch): arg1→0x1ec190, arg2→
+  0x1ec18c, mitades→0x1ec188/0x1ec184; switch r3 (0/1/2) con log y
+  `bl 0x6c7b0` (GL_Init). Callers: 0x395a4/0x395c0/0x39780 (función
+  0x394e0 que también lee XD/YD) y 0x6e308/0x6e3bc.
+- **ndkSurfaceChanged @0x1b338** (wrapper JNI, llamado desde
+  w.onSurfaceChanged): log (`blx 0x1acc8`) + `bl GL_Init 0x6c7b0` +
+  `bl 0x6cce8` (re-escalador que lee XD/XM/YD/YM vía los 4 slots).
+
+### 6.5 Identidad del mapeo (deducción, marcada como tal)
+
+Como XD=SCREEN_W y YD=SCREEN_H, la escala equivale a un espacio
+virtual: landscape → altura fija 320 (x'=320·x/H, y'=320·y/H,
+conserva aspecto); portrait → ancho fijo 480. El par de dispatch
+`gamePlaying*Touch` vs `...4iPad` separa el flujo por dispositivo
+(coherente con `isThisTouchPhone @0x691b4`, `setTouchPhone`,
+`m_bTouchPhone @0x1d640c`). HIPÓTESIS abierta para la unidad de
+verificación cruzada: qué rama exacta alimenta 0x1c81c (vtable) y si
+0x6e1f0 es la ruta de los presets de dispositivo.

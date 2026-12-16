@@ -5101,3 +5101,29 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   actualizado). Además: cero movw/movt absolutos a los globals de vib
   en .text (barrido adicional, blinda "sin escritor nativo"). Siguiente
   bloque natural anotado: ndkTouch* -> mapping touch->pantalla (§2.2).
+- u427 (contador real ~56): contract_jni.md §6 nuevo — mapping
+  touch->pantalla CERRADO en ambos lados. Corrección honesta previa: los
+  "pools raros" 0x234b8/0x234c4 de la nota de u426 no eran pools: las
+  cargas @0x2312a/@0x23136 son ldr INDEXADO (ldr r3,[r4,r3]); el patrón
+  B correcto es ldr-literal (offset negativo) + ldr [r4,Rt], y el
+  decodificador equivocado de bits[8:6]/[5:3] había dejado 0 sitios.
+  Bloque .bss 0x1ec180..0x1ec1a3 completo con 9 slots GOT (0x791f4..
+  0x79214, R_ARM_GLOB_DAT re-verificados): gate 0x1ec180, SCREEN_H/2
+  0x1ec184, SCREEN_W/2 0x1ec188, SCREEN_H 0x1ec18c, SCREEN_W 0x1ec190,
+  YM 0x1ec194, XM 0x1ec198, YD 0x1ec19c, XD 0x1ec1a0 (W/H leídas por
+  ~500 sitios del juego; mitades SIEMPRE via asrs #1). Handlers
+  pressTouchEvent 0x23104 / releaseTouchEvent 0x2318c / dragTouchEvent
+  0x23204 con MISMO cuarteto x'=idiv(x*XM,XD), y'=idiv(y*YM,YD) y gate;
+  solo press pasa por getS1 0x22d60 antes del setter; setters dynsym
+  pressGameTouchEvent/ releaseGameTouchEvent/ dragGameTouchEvent;
+  dispatch gamePlaying{Press,Release}Touch{,4iPad}. Escritor de escala
+  0x1b1f4 (caller unico bl@0x1c876 en metodo C++ vtable 0x1c81c, r2=0):
+  W->XD/SCREEN_W, H->YD/SCREEN_H; ratio float vs 1.5f: landscape
+  XM=idiv(W*320,H), YM=320; portrait XM=480, YM=idiv(480*H,W); gate=1;
+  segundo escritor de dims 0x6e1f0 (sin touch). Lado Java: y.onTouch ->
+  w.a/b/c(VIII) (ids 3640/3641/3639) -> Natives.ndkTouch*; w es el
+  Renderer (onSurfaceChanged->ndkSurfaceChanged 0x1b338 -> log + GL_Init
+  0x6c7b0 + re-escalador 0x6cce8). Oraculo tools/jni_u427_audit.py TODO
+  CONFORME (117 checks). HIPOTESIS abierta (§6.5): ruta exacta que
+  alimenta 0x1c81c y papel de 0x6e1f0 en presets de dispositivo
+  (isThisTouchPhone/setTouchPhone/m_bTouchPhone anotados).

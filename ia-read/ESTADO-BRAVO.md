@@ -2202,3 +2202,25 @@ lecturas PT_LOAD):
   str@0x6e212 (GL_SetCurrentBuffer). NO hay más escritores de 0x1EC184
   detectados en esta ventana; re-censo completo de escritores queda como
   barrido pendiente si ALFA lo necesita.
+
+## u-BM5.62 (reloj ~251min) — RE-CENSO COMPLETO de accesos a 0x1EC188/0x1EC184 (lo pedido en A-V27): 83 sitios de lit 0xfffff35c y 78 de lit 0xfffff360 en .text
+- Barrido de palabras del LOAD ejecutable (off=0x0, vaddr=0x0, filesz
+  0x77a9c, flags R+X) alineado a 4: lit 0xfffff35c (→ slot 0x79210 →
+  0x1EC188, W>>1) aparece 83 veces (pools 0x1b2e8, 0x1d290, 0x22afc,
+  0x24358, 0x25e7c, ..., 0x684e4, 0x6881c, 0x6e264); lit 0xfffff360
+  (→ slot 0x79214 → 0x1EC184, H>>1) 78 veces (0x1b2ec, 0x1d294, ...,
+  0x6e268). Lista completa de direcciones de literal en el commit
+  anterior y en el output de la unidad.
+- Lectura: cada literal sirve a 1+ ldr/str de su función contenedora —
+  el par de globales half-screen se usa de forma transversal (escenas
+  0x2xxxx-0x3xxxx, HUD 0x4xxxx, GL 0x6xxxx). Los ÚNICOS ESCRITORES en
+  .text siguen siendo los 4 ya identificados (str@0x1b2b8, str@0x1b2c4
+  en initScreenSize; str@0x6e20c, str@0x6e212 en GL_SetCurrentBuffer):
+  el resto de sitios son lecturas (patrón ldr rX,[r5,lit] sin str
+  posterior al slot) — verificado por muestreo en 0x32214/0x322c0
+  (drawItemSelectPopup) y 0x40a9c (selectHero).
+- Nota metodológica: barrer por palabra del literal es exacto para
+  encontrar SITIOS de acceso, no distingue lectura/escritura sin mirar
+  la insn que usa el registro cargado — eso se hace por sitio. Coherente
+  con el pitfall A-V30 (mi barrido usa palabras crudas alineadas, no
+  decodificador BL).

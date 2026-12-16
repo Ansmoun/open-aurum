@@ -2262,3 +2262,38 @@ Re-trazado insn a insn. Sin cambios de codigo.
   0x58df0 @0x54f66.
 
 Tiempo real: ~9 min. Cola plain "1:1": 11 -> 9.
+
+## §65 u342 — drawPublishLogo 0x2a4e8 (736 B): re-trazado insn a insn
+
+Sin cambios de codigo (pantalla de logo/publish; no portada — el trazado
+fija la secuencia exacta para la fase render).
+
+- **drawPublishLogo @0x2a4e9** (0x2a4e8..0x2a7c8 + pool): void(void).
+  GRP_SetColor(0xffffff) bl 0x69228 @0x2a4f0; W = *(GOT 0x791f8 =
+  0x1ec190), H = *(GOT 0x79200 = 0x1ec18c); GRP_FillBox(0, 0, W, H, 0,
+  0) bl 0x69370 @0x2a50a (borrado blanco total). g = *(GOT 0x79660 =
+  0x10ede8) (estado del logo): si g <= 4 → return @0x2a51c. Tablas:
+  stringData = *(GOT 0x796b8 = 0x7ce1c) (bytes con signo, paso 3),
+  layout = *(GOT 0x796c0 = 0x7cf45) (u8), quads = *(GOT 0x796bc =
+  0x7ce46) (cuartetos {w, dx, dy, h} por glifo, c*4), img = *(GOT
+  0x7965c = 0x11c5cc), alphaCnt = 0x11c5ca (GOT 0x79658). idx(g) =
+  (g <= 0x18) ? (g-5)*2 : 0x26.
+- **Fase 1 (4 < g <= 0x22)** @0x2a52c-0x2a64a, loop i = 0..: cx = W/2
+  ([sp+0x1c], asrs #1), cy = H/2; off = layout[idx] + i; c = (s8)
+  stringData[3*off]; d0 = quads[c*4+0] → w, d1 = quads[c*4+1] → x = cx
+  + (s8)d1 (lsls/asrs #0x18 sign-extend @0x2a558-5a), d2 = quads
+  [c*4+2] → y = cy + (s8)d2, d3 = quads[c*4+3]; GRP_DrawSubImage(x, y,
+  w, h, img, d2, d3, 0, 0) bl 0x69618 @0x2a632. Bound: n = layout
+  [(g <= 0x18) ? g*2-9 : 0x27] @0x2a638-44; si i >= n → salir. Al
+  salir, si g == 0x22 @0x2a64c: bl setProcessTime 0x61d9c @0x2a652;
+  *(u16*)0x11c5ca = 0xff (strh) @0x2a65c; return.
+- **Fase 2 (g > 0x22)** @0x2a660: a = (s16)*(u16*)0x11c5ca (ldrsh);
+  GRP_SetAlpha(a) bl 0x69230 @0x2a668; MISMO loop de letras
+  @0x2a66c-0x2a776 (insn a insn identico al de fase 1, con la alpha
+  puesta); al salir: bl getProcessTime 0x61db4 @0x2a790; si r1 > 0 →
+  decae; si r1 == 0 y t <= 0x3e8 (0xfa<<2) → return; sino @0x2a7a2:
+  *(u16*)0x11c5ca = (u16)(valor - 15) @0x2a7a6-ae; si quedó <= 0: bl
+  freeTmpImgs 0x6066d @0x2a7b8 y bl setGameStatusGameMenu(4) 0x29eac
+  @0x2a7be. Epilogo @0x2a7c2.
+
+Tiempo real: ~12 min. Cola plain "1:1": 9 -> 8.

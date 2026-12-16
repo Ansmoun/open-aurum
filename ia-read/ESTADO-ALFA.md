@@ -4485,3 +4485,8 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   jumptable de unitWarMove 0x54809 via case_uhi @0x54820 → epilogo
   directo, confirma contract_move:93). Sin cambios de codigo. 2 filas
   ASM actualizadas. Cola: 11 -> 9.
+- u342 (contador real ~205): drawPublishLogo @0x2a4e9 (736 B) re-trazado
+  insn-a-insn (c05 §65): borrado blanco + blit por letra (quads 0x7ce46,
+  img 0x11c5cc) con fases por g 0x10ede8 y fade alpha 0x11c5ca -15 →
+  freeTmpImgs + setGameStatusGameMenu(4). Sin cambios de codigo. Fila
+  ASM actualizada. Cola: 9 -> 8.

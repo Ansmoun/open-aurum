@@ -674,7 +674,7 @@ Leyenda de verificación:
 | 0x40adc | 0x50adc | `drawSelectHero` | selecthero.c, selecthero.h, rayapp.c | 1:1 (re-trazado u321, 12 pasos @0x40afa-0x40c82; fuentes via uitext, adaptación documentada, c05 §45) | selecthero_test.py |
 | 0x3af70 | 0x4af70 | `drawNewGame` | mainmenu.h, rayapp.c, selecthero.h | 1:1 (re-trazado u335: caja 0x11 + titulo KEY_STR_0 + panel drawGameUIBox(W-0xa0, H-0x71, 0x140, 0x50) + 3 slots drawSaveSlot/"Empty" + selector GRP_DrawImage + drawCancelButton; sin port: fallo #10) | - |
 | 0x28e3c | 0x38e3c | `drawOddyArtsLogo` | boot.c | 1:1+golden | bootlogo_test.py |
-| 0x2a4e8 | 0x3a4e8 | `drawPublishLogo` | boot.c | 1:1 | - |
+| 0x2a4e8 | 0x3a4e8 | `drawPublishLogo` | boot.c | 1:1 (re-trazado u342, c05 §65: FillBox blanco W x H + fases por g=*(0x10ede8) (<=4 return; <=0x22 blit por letra GRP_DrawSubImage con quads 0x7ce46 + idx (g<=0x18?(g-5)*2:0x26); ==0x22 setProcessTime + *(u16*)0x11c5ca=0xff; >0x22 SetAlpha + decae -15 hasta 0 → freeTmpImgs + setGameStatusGameMenu(4)) | - |
 | 0x28db4 | 0x38db4 | `handleLogo` | boot.c, boot.h | 1:1+golden | bootlogo_test.py |
 
 ### AUDIO/VIBRACION

@@ -5919,3 +5919,9 @@ Contador: 7612 s.
 - save1/save2/option: sin refs con el patrón §29. HIPÓTESIS
   consistente con §26: construcción por aritmética o "save%d" sprintf.
 - Oráculo tools/jni_u464_audit.py: 5 checks, TODO CONFORME.
+
+## u465 — re-verificación de la matriz A6
+
+- gen_matriz_asm.py re-ejecutado: 624 portadas, 574 con golden,
+  0 citas a revisar, 167 omitidas — IDÉNTICO al último commit
+  (git status limpio tras regenerar). Estable, sin regresiones.

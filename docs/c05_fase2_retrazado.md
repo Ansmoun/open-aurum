@@ -3926,3 +3926,26 @@ getSkillObject(), ELF 0x6b88c..0x6b8b8). Última función con dynsym de
   con la tabla de globals de contract_combate).
 - Callers: barrido BL completo .text 0x16000..0x77000 → único
   0x6b8c2 en createSkillObject.
+
+## §90 u369 — showHideObject 0x45e29: PENDIENTE de §81 (u359) CERRADO — export puro, no hay tabla de eventos
+
+u359 documentó showHideObject 0x45e29 (232 B) sin callers bl y dejó
+PENDIENTE la "llamada indirecta (tabla de eventos)". Cierre por triple
+barrido exhaustivo (u369):
+
+1. Barrido BL completo .text 0x16000..0x77000 (decodificación J1/J2):
+   0 llamadas a 0x45e28/0x45e29.
+2. Barrido de words de 32 bits sobre el FICHERO COMPLETO buscando
+   0x45e28/0x45e29: única aparición = su PROPIA entrada dynsym
+   (st_value @file 0x5548, dentro de .dynsym 0x114..0x9da4) — `1347:
+   00045e29 232 FUNC GLOBAL DEFAULT 7 showHideObject`. Cero referencias
+   en .data/.rodata/.got: no hay JNINativeMethod ni tabla de handlers
+   que la contenga.
+3. Barrido ADR (add rd, pc, imm8, encoding 0xA000-0xA7FF) sobre .text
+   completo con targets 0x45e20..0x45e30: 0 hits.
+
+Conclusión: showHideObject es un EXPORT puro de dynsym (invocable por
+dlsym desde la capa host/Java); el binario no la llama por ningún medio
+estático. La rejilla de objetos (map+0x32da, stride 0x66) y su
+restauración quedan documentadas en §81; la vía de invocación real es
+externa a la librería. PENDIENTE cerrado sin cambios de código.

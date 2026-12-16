@@ -4768,3 +4768,7 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   -1 libre / índice ocupado); escribe el índice propio como marca,
   retorna el record o 0; caller único createSkillObject 0x6b8b9
   @0x6b8c2. Detalle en c05 §89.
+- u369 (contador real 112): PENDIENTE de §81/u359 CERRADO — showHideObject
+  0x45e29 es export puro de dynsym (triple barrido: 0 bl, única word =
+  st_value en .dynsym @0x5548, 0 ADR refs); no existe tabla de eventos
+  en el binario, invocación externa (dlsym/host). Detalle en c05 §90.

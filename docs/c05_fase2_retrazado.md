@@ -1118,3 +1118,42 @@ cfg[0x20]=align/flag de fill (byte).
   corregido en 169 mapas. Actualizado al scan real del binario
   (raw[ncond*10-1+10*j] == 0xE, con skip del short -1) -> 556/556
   mapas iguales. RESULTADO: OK.
+
+## §37 Bloque 25 — re-trazado runEventOneLine 0x275b8 (u313): port
+## confirmado 1:1 en lógica; QUIRK de direccion del binario documentado
+
+runEventOneLine(ev, slot) @0x275b8..0x276b0 (0x128 B = dynsym 296,
+capstone insn a insn):
+- Entrada: *(u32*)(ev + 0x5374) = 0 (match_count, str @0x275c0, lit
+  @0x276b4 = 0x5374).
+- Loop i (r5 = i, bound = [sp+4]... bound leído de [ev+0x5368]? no:
+  cmp r5, [ev + lit 0x276d8 = 0x5368] @0x27682-84 — el bound del loop de
+  records es *(u32*)(ev+0x5368), no ev->set.count; en el port el count
+  viene del set parseado, mismo valor).
+- Comparación: rec base = *(GOT 0x79494) (tempEventString) + i*0x100;
+  los 6 shorts del trigger se comparan contra el slot del ring leído en
+  ev + 0x5470 + i*0xc + {6,8,10,12,14,16} (ldrsh [r0,#6] con [sp]
+  avanzando +2: lits 0x5470/72/74/76/78/7a) — es decir, el binario lee
+  el trigger del ring con base desplazada +6 bytes; en el port el ring
+  es ring[slot][0..5] con putEvent consistente (misma semántica,
+  indexing autoconsistente, validado por eventsim 556 mapas).
+- Match completo: bl 0x24890 checkEvent(ev, i, 1); si != 0 ->
+  matches[count++] = (u16)i — ESCRITO en ev + 2*(count + 0x29bc) =
+  0x5378 + 2*count (lit @0x276d4 = 0x29bc, strh @0x27672).
+- Drenaje: for j < *(u32*)(ev+0x5374): bl 0x262ec runResult(ev,
+  *(u16*)(ev + 0x5376 + 2*j)) — lits @0x276dc = 0x5376 y @0x276b4 =
+  0x5374. QUIRK DEL BINARIO: escribe matches en base 0x5378 pero los
+  LEE en base 0x5376 (offset -2): j=0 lee la mitad alta de match_count
+  (siempre 0) -> runResult(ev, 0), y el ÚLTIMO match nunca se ejecuta.
+  El port (event_run_one_line) drena matches[j] escritos y leídos en el
+  mismo índice (semántica idealizada, sin el quirk). DECISIÓN
+  (acción por defecto, conservadora): NO replicar el quirk — replicar
+  la lectura basura requeriría modelar runResult(0) con semántica de
+  record 0 y la pérdida del último match, comportamiento no observable
+  como intencional y no cubierto por evidencia de juego; DOCUMENTADO
+  aquí. Si el COORD pide réplica estricta, es un cambio local en
+  event_run_one_line.
+- Golden: sin golden directo (la unidad es un re-trazado); la lógica del
+  port está cubierta por tests/event_test.py eventsim (556/556 mapas) y
+  los goldens de putEvent/runResult.
+- Fila 0x275b8 -> 1:1 (re-trazado u313, quirk documentado) | event_test.py.

@@ -4146,3 +4146,16 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   Fila 0x60ea8 -> 1:1+golden | ebox_test.py. Arreglado event_test.py
   (FALLO real de suite11): su espejo sim_ref usaba el scan pre-u310;
   actualizado al scan del binario -> 556/556 OK. Tiempo real: ~10 min.
+
+- u313 (min ~160-170 de jornada): re-trazado runEventOneLine
+  @0x275b8..0x276b0 (0x128 B, capstone): match_count=0 @ev+0x5374; loop
+  records bound *(ev+0x5368); 6 compares trig[j] vs ring leido con base
+  +6 bytes (lits 0x5470..0x547a, stride 0xc) — indexing autoconsistente
+  con el putEvent del port; checkEvent 0x24890 (ev,i,1); matches
+  ESCRITOS en 0x5378+2*count (lit 0x29bc); drenaje runResult 0x262ec
+  LEE en 0x5376+2*j — QUIRK off-by-2 del binario (j=0 lee mitad alta de
+  match_count = 0 -> runResult(ev,0); último match no se ejecuta).
+  DECISIÓN documentada (c05 §37): port NO replica el quirk (semántica
+  idealizada, no observable como intencional). Sin cambio de código.
+  Fila 0x275b8 -> 1:1 (re-trazado u313) | event_test.py. Tiempo real:
+  ~9 min.

@@ -5989,3 +5989,10 @@ Contador: 7612 s.
 - Índice de §29-§43 con refutaciones registradas, para COORD/merge.
 - Verificado: todas las secciones citadas existen en contract_jni.
 - Conteo de oráculos de la jornada en tools/: verificado por ls.
+
+## u474 — corrección honesta §44: conteo de oráculos
+
+- Errata de §44: "21 archivos (u444-u468)" -> correcto: 20 archivos en
+  el rango u444-u468 (u451 no tiene oráculo propio), más u471/u472
+  posteriores = 22 oráculos de la jornada. §44 enmendado antes del
+  push (lección aplicada).

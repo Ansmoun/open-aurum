@@ -1676,5 +1676,7 @@ Resumen de §29-§43 para el COORD y el merge:
 - Refutaciones registradas: §27 "0 referencias" (bug escáner),
   §31 HIPÓTESIS ruta rPI, §34 cifrado KEY_STR_4, §35 UPLOAD/DOWN
   nativos. Toda refutación con unidad de corrección propia.
-- Oráculos de la jornada: 21 archivos tools/jni_u4XX_audit.py
-  (u444-u468), 20/20 TODO CONFORME en la batería final.
+- Oráculos de la jornada: 22 archivos tools/jni_u4XX_audit.py
+  (u444-u468: 20, más u471/u472). Batería u469: 20/20 TODO CONFORME;
+  u471/u472 verificados individualmente al crearse. Errata "21
+  archivos" de la primera versión de §44 corregida aquí (u474).

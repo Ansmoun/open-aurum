@@ -1285,3 +1285,13 @@ lecturas PT_LOAD):
   (first-fit stride 0x5c ×50, marca=índice, caller único 0x6b8c2) y
   u369 showHideObject 0x45e29 CONFORME (export puro, 0 BL callers, única
   word ref = entrada .dynsym). Mensajes UVt6WzBBBCVO y 4MyaTjaQU9Wf.
+
+## u-BM5.19 (reloj ~118min) — A-V16 citas contract_jni §6 + cierre M4
+- §6.1/§6.2: citas file:línea re-verificadas contra docs/jni-dex y
+  corregidas (x.java:17→18 setEGLContextClientVersion; campo j →
+  AurumBladeEXNativeActivity.java:282; onSurfaceCreated :73-79 con
+  PackageManager :75; onDrawFrame :53-66, sleep :60; ctor w :10;
+  setOnTouchListener :24; onTouch :13-43). El resto (:19, :20, :68-70,
+  Natives.java:41/959, w.java:32-50, onKeyUp :307-316) ya era exacto.
+- M4: cabecera de fase0_updategameplaying_jt.md marcada CERRADA
+  (verificada A-V13 byte-level).

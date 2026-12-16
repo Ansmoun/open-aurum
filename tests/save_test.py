@@ -105,6 +105,10 @@ class Model:
         self.file_blob = b""
         self.file_size = 0
         self.share2 = 1
+        self.opt_cells = bytearray(13)
+        self.opt_getter = 0
+        self.opt_vol = 0
+        self.opt_ready = False
 
     def reset(self):
         self.buf = bytearray(0x1000)
@@ -833,6 +837,48 @@ def run_script(m, script):
                 expected.append(hexs(s, 2))
             for k in ("cnt70", "cnt20", "cnt30", "cnt8", "cnt22"):
                 expected.append(hexs(m.lx[k], 1))
+        elif cmd == "optinit":
+            m.opt_cells = bytearray(13)
+            m.opt_getter = 0
+            m.opt_vol = 0
+            m.opt_ready = True
+        elif cmd == "optset":
+            cell = int(parts[1])
+            raw = int(parts[2])
+            if cell == 13:
+                v = raw & 0xFFFFFFFF
+                m.opt_vol = v - 0x100000000 if v >= 0x80000000 else v
+            elif cell == 12:
+                m.opt_getter = raw & 0xFF
+            else:
+                m.opt_cells[cell] = raw & 0xFF
+        elif cmd == "opt":
+            if not m.opt_ready:
+                raise ValueError("opt sin optinit")
+            out = bytearray()
+            v = m.opt_vol
+            out.append(v & 0xFF)
+            out.append((v >> 8) & 0xFF)          # asrs #8 @0x4948a
+            out.append((v >> 16) & 0xFF)         # asrs #0x10 @0x49494
+            out.append((v >> 24) & 0xFF)         # lsrs #0x18 @0x4949c
+            # 8 writeDataBoolean @0x4993e-4a0 (quirk == 1)
+            for cell in (0, 4, 5, 6, 7, 8, 9, 10):
+                out.append(1 if m.opt_cells[cell] == 1 else 0)
+            # 5 writeDataByte @0x4994c-8/0x499c2-8 (el 4o via getter)
+            for cell in (1, 2, 3, 12, 11):
+                v = (m.opt_getter if cell == 12
+                     else m.opt_cells[cell]) & 0xFF
+                out.append(v)
+            m.trace = []
+            start = m.pos
+            for i, b in enumerate(out):
+                m.buf[start + i] = b & 0xFF
+            m.pos = start + len(out)
+            m.trace.append("S option 17")  # FILE_SaveNSData: r2 = 17
+            expected.extend(m.trace)
+            expected.append("P %d" % m.pos)
+        elif cmd == "optdump":
+            expected.append("D " + "".join("%02x" % b for b in m.buf[:int(parts[1])]))
         else:
             raise ValueError(cmd)
     return expected
@@ -1223,6 +1269,64 @@ def main():
         ["rand", "3", "200"],
         ["sd", "1"],
         ["adump"],
+    ])
+
+    # S25: saveOption patron (vol=7, todos 1, bytes impares) ->
+    # 07 00 00 00 + 8x01 + 01 01 01 01 01 = 17 bytes; S option 17
+    ok &= scenario("S25 saveOption patron", [
+        ["init"],
+        ["optinit"],
+        ["optset", "13", "7"],
+        ["optset", "0", "1"], ["optset", "4", "1"], ["optset", "5", "1"],
+        ["optset", "6", "1"], ["optset", "7", "1"], ["optset", "8", "1"],
+        ["optset", "9", "1"], ["optset", "10", "1"],
+        ["optset", "1", "1"], ["optset", "2", "3"], ["optset", "3", "5"],
+        ["optset", "11", "7"], ["optset", "12", "9"],
+        ["opt"],
+        ["optdump", "17"],
+    ])
+
+    # S26: quirk boolean (2 -> 0; solo 1 escribe 1) + getter = celda 12
+    ok &= scenario("S26 saveOption quirk bool", [
+        ["init"],
+        ["optinit"],
+        ["optset", "0", "2"], ["optset", "4", "255"], ["optset", "5", "0"],
+        ["optset", "6", "1"], ["optset", "7", "2"], ["optset", "8", "100"],
+        ["optset", "9", "1"], ["optset", "10", "0"],
+        ["opt"],
+        ["optdump", "17"],
+    ])
+
+    # S27: volumen negativo (s32): bytes LE de -1 = ff ff ff ff
+    ok &= scenario("S27 saveOption vol negativo", [
+        ["init"],
+        ["optinit"],
+        ["optset", "13", "-1"],
+        ["opt"],
+        ["optdump", "17"],
+    ])
+
+    # S28: 4 writes seguidos (buf/pos compartidos NO se resetean entre
+    # llamadas 1:1 con el binario: cada saveOption escribe desde pos)
+    ok &= scenario("S28 saveOption encadenado", [
+        ["init"],
+        ["optinit"],
+        ["optset", "13", "1"], ["optset", "6", "1"],
+        ["opt"],
+        ["optset", "13", "258"],
+        ["opt"],
+        ["optdump", "34"],
+    ])
+
+    # S29: volumen negativo y quirk boolean combinados: vol=-1 -> ff ff ff
+    # ff (LE de 0xffffffff); bool 2 -> 0
+    ok &= scenario("S29 vol -1 + bool quirk", [
+        ["init"],
+        ["optinit"],
+        ["optset", "13", "-1"],
+        ["optset", "6", "2"],
+        ["opt"],
+        ["optdump", "17"],
     ])
 
     print("save_test: %d checks %s" % (checks, "OK" if ok else "FALLO"))

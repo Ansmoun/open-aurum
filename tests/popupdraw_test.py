@@ -458,6 +458,85 @@ def main():
     if not ok:
         return 1
 
+    # --------------------------------- drawProcessingAni 0x61c98 (u329)
+    # Espejo capstone: spinner de 12 tiles 4x4 en anillo (tablas A/B en
+    # rodata 0x77900/0x77930), contador g_nGameCounter % 0x18 / 2 y
+    # re-draw de 7 tiles con GRP_SetAlpha(C[i]) rotando (i+half)%12.
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    from elfread import Elf
+    from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB
+    import struct as _s
+
+    elf = Elf()
+    md = Cs(CS_ARCH_ARM, CS_MODE_THUMB)
+    md.skipdata = True
+    code = elf.read(0x61C98, 260)
+    insns = {i.address: i for i in md.disasm(code, 0x61C98)}
+
+    def mn(addr, m, ops=None):
+        ins = insns[addr]
+        assert ins.mnemonic == m, (hex(addr), ins.mnemonic, ins.op_str)
+        if ops is not None:
+            assert ins.op_str == ops, (hex(addr), ins.op_str)
+        checks[0] += 1
+
+    def word_at(vaddr):
+        return _s.unpack("<i", elf.read(vaddr, 4))[0]
+
+    # GOT slots: contador g_nGameCounter y struct baseImg
+    assert _s.unpack("<I", elf.read(0x61D8C, 4))[0] == 0x15C4C   # base tablas
+    assert _s.unpack("<I", elf.read(0x61D94, 4))[0] == 0x1755A
+    assert _s.unpack("<I", elf.read(0x61D90, 4))[0] == 0x175CA
+    assert elf.word(0x1755A + 0x61CF6) == 0x1EA100, "g_nGameCounter"
+    assert elf.word(0x175CA + 0x61CF2) == 0x11C7B4, "baseImg"
+    checks[0] += 6
+
+    # tablas rodata (base 0x778F4 = 0x15c4c + pc 0x61ca8)
+    A = [word_at(0x77900 + 4 * i) for i in range(12)]
+    B = [word_at(0x77930 + 4 * i) for i in range(12)]
+    C = [word_at(0x77960 + 4 * i) for i in range(7)]
+    assert A == [0, 6, 10, 12, 10, 6, 0, -6, -10, -12, -10, -6]
+    assert B == [-12, -10, -6, 0, 6, 10, 12, 10, 6, 0, -6, -10]
+    assert C == [25, 51, 102, 127, 153, 204, 255]
+    checks[0] += 3
+
+    # half = (g_nGameCounter % 0x18) / 2 (idivmod blx 0x6ea94 @0x61cf8)
+    mn(0x61CE6, "movs", "r1, #0x18")
+    mn(0x61CF8, "blx", None)
+    assert insns[0x61CF8].op_str.startswith("#0x6ea94")
+    mn(0x61CFC, "lsrs", "r3, r1, #0x1f")
+    mn(0x61D02, "asrs", "r1, r1, #1")
+
+    # loop 1: 12 tiles (r5 paso 4, cmp 0x30) GRP_DrawSubImage 0x69618
+    mn(0x61D08, "ldr", "r0, [r5, r3]")
+    mn(0x61D10, "ldr", "r3, [r4, #0x54]")
+    mn(0x61D12, "subs", "r0, r6, r0")
+    mn(0x61D22, "subs", "r1, r6, r1")
+    mn(0x61D2A, "adds", "r5, r5, r7")
+    mn(0x61D34, "cmp", "r5, #0x30")
+    mn(0x61D36, "bne", None)
+    assert insns[0x61D30].op_str.startswith("#0x69618")
+    mn(0x61D30, "bl", None)
+
+    # GRP_SetColor 0x69228(0x889188)
+    assert word_at(0x61D98) == 0x889188
+    mn(0x61D3A, "bl", None)
+    assert insns[0x61D3A].op_str.startswith("#0x69228")
+
+    # loop 2: 7 tiles (cmp 7), k = (i + half) % 0xc, SetAlpha(C[i]) 0x69230
+    mn(0x61D42, "movs", "r1, #0xc")
+    mn(0x61D44, "adds", "r0, r4, r5")
+    mn(0x61D46, "blx", None)
+    assert insns[0x61D46].op_str.startswith("#0x6ea94")
+    mn(0x61D54, "bl", None)
+    assert insns[0x61D54].op_str.startswith("#0x69230")
+    mn(0x61D66, "ldr", "r3, [r6, #0x54]")
+    mn(0x61D6A, "adds", "r4, #1")
+    mn(0x61D82, "cmp", "r4, #7")
+    mn(0x61D84, "bne", None)
+    mn(0x61D7E, "bl", None)
+    assert insns[0x61D7E].op_str.startswith("#0x69618")
+
     print("popupdraw_test: %d checks OK" % checks[0])
     return 0
 

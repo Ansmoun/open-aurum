@@ -13,8 +13,9 @@ independiente que replica el pipeline GRP 1:1:
     muestreo nearest u = clamp(sx + (i-x)*w/dw, 0, iw-1). Convencion de
     muestreo fijada en ambos lados (el filtrado GL real no es reproducible
     offline; mismo precedente que tests/scaled_test.py).
-  - GRP_DrawBox(xc-0x60, screenH-0x18, 0xb4, 8, 0) @0x79468, color 0x413a2f
-    (pool @ELF 0x22b00)
+  - GRP_DrawBox(xc-0x60, screenH-0x18, 0xb4, 8, align 0, mode 1) @0x69468,
+    color 0x413a2f (pool @ELF 0x22b00): mode 1 = helper 0x68f50, borde 1px
+    con esquinas vacias (bl @0x22a6a; errata de la cita vieja 0x32a00)
   - GRP_FillBox modo 1 (@0x79370, caso FUN_00078f9e) con color 0xcf680d
     (pool @ELF 0x22b04) y
     fill_w = (signed char)paso * 0xb0 / (signed char)total
@@ -120,10 +121,10 @@ class Canvas:
 
     def draw_box(self, x, y, w, h, align, color):
         x, y = set_align(x, y, w, h, align)
-        self.fill_rect_alpha(x, y, w, 1, color)
-        self.fill_rect_alpha(x, y + h - 1, w, 1, color)
-        self.fill_rect_alpha(x, y, 1, h, color)
-        self.fill_rect_alpha(x + w - 1, y, 1, h, color)
+        self.fill_rect_alpha(x + 1, y, w - 2, 1, color)
+        self.fill_rect_alpha(x + 1, y + h - 1, w - 2, 1, color)
+        self.fill_rect_alpha(x, y + 1, 1, h - 2, color)
+        self.fill_rect_alpha(x + w - 1, y + 1, 1, h - 2, color)
 
     def draw_subimage_ex(self, img, iw, ih, x, y, w, h, sx, sy, align, f):
         if w <= 0 or h <= 0:

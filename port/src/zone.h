@@ -270,6 +270,14 @@ typedef struct ZoneLoadImgsEnv {
  * dynsym es engañoso: es un (re)cargador. */
 void zone_free_game_playing_imgs(ZoneLoadImgsEnv *env);
 
+/* u306: loadGamePlayingImgs @ELF 0x606a0..0x606b6 (0x18 B, Thumb,
+ * capstone): GEMEA de freeGamePlayingImgs 0x606b8 — push {r3,lr} + los
+ * MISMOS 5 bl a los LOAD en el MISMO orden (0x603cc playing @0x606a2,
+ * 0x6048c combatEffect @0x606a6, 0x60504 emoticon @0x606aa, 0x6057c
+ * itemIcon @0x606ae, 0x605f4 skillIcon @0x606b2) + pop {r3,pc}. Mismo
+ * env y semantica que zone_free_game_playing_imgs. */
+void zone_load_game_playing_imgs(ZoneLoadImgsEnv *env);
+
 /* ---- u287: familia free*Imgs (5 funciones) ---------------------------- */
 
 /* Env del destroy (GL_DestroyTexture 0x6cc84) + log de ids destruidos
@@ -304,6 +312,13 @@ void zone_free_skill_icon_imgs(unsigned int *slots, unsigned int *counter,
 /* freeTmpImgs @0x6066c: 5 slots (0x14/4). */
 void zone_free_tmp_imgs(unsigned int *slots, unsigned int *counter,
                         ZoneFreeImgsEnv *env);
+
+/* u308: freeCutSceneImage @0x471d8..0x47202 (0x34 B, capstone): scan de
+ * cutSceneImage 0x110008 (dynsym, 24 B = 6 slots word, GOT 0x79994);
+ * slot != 0 -> GL_DestroyTexture @0x6cc84 + slot = 0; luego
+ * *(GOT 0x79458) = 0 (tick 0x10670c, compartido con la familia u287). */
+void zone_free_cutscene_imgs(unsigned int *slots, unsigned int *counter,
+                             ZoneFreeImgsEnv *env);
 
 /* ---- u288: familia load*Imgs (5 funciones) ---------------------------- */
 
@@ -343,5 +358,60 @@ void zone_load_item_icon_imgs(unsigned int *slots, ZoneLoadImgEnv *env);
 /* loadSkillIconImgs @0x605f4: 3 slots (i 0..2),
  * res/img/skillicon/skillicon_%d.png. */
 void zone_load_skill_icon_imgs(unsigned int *slots, ZoneLoadImgEnv *env);
+
+/* ---- u305: releaseAllEffectObjects + clearAllUiEffects ---------------- */
+
+/* Env del pool de efectos para zone_release_all_effect_objects (los 4
+ * slots GOT de la seccion .data del motor): effect_recs = *(GOT 0x79d8c)
+ * -> 0x130a84 (m_stEffectObject, 32 records de 0x2c, campo +8 = -1
+ * libre); effect_ptr_tab = *(GOT 0x79d90) -> 0x130a04 (m_pstEffect, 32
+ * dwords); effect_count = *(GOT 0x79d94) -> 0x130a00
+ * (m_nCurrentEffectCount); effect_sort_flag = *(GOT 0x79d98) -> 0x1309fe
+ * (m_bCallSortEffect, byte). */
+typedef struct ZoneEffectPoolEnv {
+    unsigned int *effect_recs;
+    unsigned int *effect_ptr_tab;
+    int *effect_count;
+    unsigned char *effect_sort_flag;
+} ZoneEffectPoolEnv;
+
+/* releaseAllEffectObjects @ELF 0x66b80..0x66bb8 (Thumb, verificado con
+ * capstone en u305; contract_combate §18.3): reset del pool de efectos.
+ * Bucle @0x66b92-a6 (r4 = 0xb0<<3 = 0x580, paso 0x2c, 32 records):
+ * record[+8] = -1 (movs r6,#1; rsbs r6,r6,#0; str r6,[r0,#8] @0x66b94/
+ * 66b9e con r0 = off + *(GOT 0x79d8c)) y *tab++ = 0 (stm r3!,{r5} con
+ * r5 = 0 @0x66b96/66ba0, tab = *(GOT 0x79d90)); cola: *count = 0 (str
+ * r0,[r3] @0x66bae, count = *(GOT 0x79d94)) y *sort_flag = 0 (strb
+ * @0x66bb6, flag = *(GOT 0x79d98)). Espejo exacto de
+ * releaseAllSkillObjects 0x6b928 (skill.c, u168). */
+void zone_release_all_effect_objects(const ZoneEffectPoolEnv *env);
+
+/* Env de clearAllUiEffects: hooks de los 5 callees (patron u286;
+ * init_damage_print = 0x46b80 REAL hud_init_damage_print, clear_missile
+ * = 0x4b494 REAL skill_clear_missile, set_shake = 0x48124 hook del
+ * CombatEnv (real no portada como fn), release_all_skill_objects =
+ * 0x6b928 REAL skill_release_all_objects; releaseAllEffectObjects
+ * 0x66b80 se llama REAL via zone_release_all_effect_objects con el
+ * pool). log 1..5 = orden de llamada. */
+typedef struct ZoneClearUiEnv {
+    void (*init_damage_print)(void);
+    void (*clear_missile)(void);
+    void (*set_shake)(void *ud, int a, int b);
+    void *shake_ud;
+    void (*release_all_skill_objects)(void);
+    ZoneEffectPoolEnv pool;
+    unsigned char log[8];
+    int log_n;
+} ZoneClearUiEnv;
+
+/* clearAllUiEffects @ELF 0x4b4b4..0x4b4ce (0x1c B, Thumb, verificado
+ * con capstone en u305): push {r3,lr} + 5 bl en orden fijo:
+ * initDamagePrint 0x46b80 @0x4b4b6, clearMissile 0x4b494 @0x4b4ba,
+ * setShake 0x48124 con (0, 0) @0x4b4be-c2 (movs r0,#0; adds r1,r0),
+ * releaseAllEffectObjects 0x66b80 @0x4b4c6, releaseAllSkillObjects
+ * 0x6b928 @0x4b4ca + pop {r3,pc}. Sin pool, sin GOT propia. Caller en
+ * el motor: zone_step (hook z->hooks.clear_all_ui_effects, zone.h:44;
+ * rayapp lo deja NULL). */
+void zone_clear_all_ui_effects(ZoneClearUiEnv *env);
 
 #endif

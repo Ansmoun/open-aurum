@@ -683,3 +683,1146 @@ capstone insn-a-insn. Todo en port/src/inventory.c + inventory.h:
   getWeaponItemType/checkEquipItem). drop_test/droptick_test/reward_test
   actualizados para enlazar inventory.c+question.c (drop.c ahora llama
   a inven_put_item real).
+
+## §19 Bloque 15 — GRP_FillBorderBox @0x694ea portada + golden (u293)
+
+PORTADA falsa de la matriz (citada solo en un comentario de hud.h, sin
+implementacion). Portada 1:1 en grp.c/grp.h: firma (x,y,w,h,fill,
+border,align,mode); jt uqi 0x6e990, tabla @0x69544 = [02,16,2a,3e]
+verificada byte-exacto -> cuerpos 0x69548/0x69570/0x69598/0x695c0:
+mode 0 = GL_FillRect(x+1,y+1,w-2,h-2) + GL_DrawRect 0x6cf94; mode 1 =
+mismo fill + helper 0x68f50; mode 2 = 0x68f9e + 0x68fd6; mode 3 =
+0x6906c + 0x690c8; >3 sin dibujo (bhi @0x69536); cierre SetAlpha(0xff)
+@0x695e6 siempre. **Errata a §36.68 (BRAVO)**: bordes de modes 0/1
+intercambiados en el doc (mode 0 = GL_DrawRect). Golden grpbox_test
+extendido (+6 escenarios fbb, 974 px, 74 cmds). Matriz: 625 portadas /
+542 con golden / 82 sin golden.
+
+## §20 Bloque 16 — drawGage @0x39d50 portado 1:1 + golden (u294)
+
+PORTADA aproximada: hud_draw_gage_frame era un sustituto vectorial sin
+callers (firma con `type` inexistente en el binario). Trazado 1:1:
+drawGage @0x39d50 (0xca B) = FillBorderBox(x, y, w, len, 0x233145,
+0x233145, 0, 1) @0x39d6a + SetColor(0x38bde7) @0x39d6e/@0x39de0 +
+9 FillBox mode 0 (filas x+2, y+1..y+4, len, 1; pixeles x+1 y x+2+len en
+y+2/y+3). len alimenta tambien la altura de la caja ([sp+0x14]).
+Callers: drawNetProcessPopup @0x1d262 (w=0x50, len=0x4c*prog/total),
+drawProcessItem @0x39f2a (w=0x73, len=0x6f*val/0x14). Port:
+hud_draw_gage (hud.c/hud.h; aproximacion eliminada). Golden
+tests/hudgage_test.py (espejo ASM, 1385 px, 12 cmds). ASAN limpio.
+Suite 151/151; make all + rayapp 0 warnings.
+
+## §21 Bloque 17 — cluster BOSS-AI portado real + golden (u295)
+
+Portadas falsas de la matriz (hooks sin cuerpo): setBossTargetArea
+@0x5cb34, moveBoss2Target @0x5cc30 (+ checkPositionMoveBoss @0x23810
+como dependencia nueva). Portadas 1:1 en boss.c/boss.h (u295a):
+
+- setBossTargetArea: bossAreaIndex @0x11c44c (GOT 0x79c78) indexa
+  bossArea @0x11c450 (GOT 0x79c74, 16 s16) con stride 8 (lsls r2,#3
+  @0x5cb42); target = (e[0]+getRandom(e[2]), e[1]+getRandom(e[3])) y
+  setNewTarget(u,2,...,-1). getRandom @0x6baf4: 1 arg confirmado
+  (n<=0 -> 0; el r1=6 del caller es dead).
+- moveBoss2Target: moveFieldUnitToTarget(u,1) + llegada modo 2 +
+  gate de frame 0x1d < u[0xac] <= 0x45 + probe final con
+  checkPositionMoveBoss sobre cPtO del target; resultado rsbs/adcs
+  (1 si check <= 0).
+- checkPositionMoveBoss: CORREGIDO el QUIRK de §15.2 — occ==0x7f -> 0
+  (el pdc decia 1); margen interior con el tipo de unit_idx @0x23864,
+  tipo final con occ @0x238a6; sin consulta de walkable +0xd; retorno
+  final = carry de cmp tipo,#2 (sbcs @0x238b0), el 5o arg se cancela.
+
+Golden tests/bosstgt_test.py (espejo ASM; mft reusa espejo u70 de
+combo_test.py; LCG cronologico comparado linea a linea): 46
+escenarios, 0 fallos. Suite 152/152; make all + rayapp 0 warnings.
+Quedan del cluster: initEventBoss @0x5bd5c + createEventBoss @0x5bf4c
+(trazados, jt @0x5bf62 verificado) — unidad siguiente.
+
+## §22 Bloque 18 — initEventBoss + createEventBoss portados + golden (u296)
+
+PORTADAS falsas/hook del cluster boss-evento: initEventBoss @0x5bd5c y
+createEventBoss @0x5bf4c -> boss.c/boss.h (boss_init_event +
+boss_create_event + BossEventEnv). Jumptable uqi @0x5bd80 resuelto con
+el helper __gnu_thumb1_case_uqi @0x6e990 (target = (lr&~1) + 2*tabla,
+tabla = bytes en 0x5bd80 = [03,07,25,36,70,51,4b]). **CORRECCIÓN §15.1
+de contract_combate (u165)**: las 6 tablas de bossArea NO son
+{315,0x78,0x46,0x46}x4 — cada boss 0x6f..0x74 tiene la suya
+(decodificadas insn a insn; §15.1 reescrita). createEventBoss: jt
+@0x5bf62 -> {0x71,0x70,0x72,0x6f,0x74,0x73,0x74}; escaneo de objetos
+con QUIRK y=1..h (y=0 no se escanea, y=h se lee una vez), límites
+cruzados 0x5155 (x, stride 0x66) / 0x5156 (y, stride 2); la ÚLTIMA
+fila con tile 0xb6 gana; setAllUnitPosition @0x474a0 solo usa r0 (hook);
+sbn>6 -> el binario crashea (contrato de caller). §15.3 nueva.
+Golden tests/bossevt_test.py + bossevt_golden.c (29 escenarios; espejo
+addNewUnit via Sim de unitpool_test.py). Suite 153/153; make all +
+rayapp 0 warnings.
+
+## §23 Bloque 19 — cola de sonido ELF portada + golden (u297)
+
+PORTADAS del clúster audio lógico: soundq.c/soundq.h (paralelo al
+front-end raylib audio.c, que NO se toca): isValidChannel 0x6c0da,
+bgm set/get 0x6c114/0x6c168, play 0x58a94, request 0x58a20, runSound
+0x58ad0, stopTick 0x58b48, play2 0x58b64. Backend JNI como hooks
+(JNI_* @0x1c399..0x1c69d verificados en dynsym). Hallazgo insn: en
+play2 los checks rec[+0x12]==-1 y bgm>=0 saltan al TAIL (0x58c1c), no
+a la salida; counter = sbcs (vol!=0)?-1:1 @0x58b0a. contract_audio.md
+§3.6-3.8 nuevos. Golden tests/soundq_test.py (40 escenarios). Suite
+154/154; make all + rayapp 0 warnings.
+
+## §24 Bloque 20 — setAutoLootState + checkAutoLootItem portados + golden (u300)
+
+- **PORTADAS** en inventory.c/inventory.h: setAutoLootState 0x4edcc
+  (`inven_set_auto_loot_state`) y checkAutoLootItem 0x4f070
+  (`inven_check_auto_loot_item`, SIN params — usa los globals reales
+  inven_main 0x123b4a / inven_main_cur_size 0x123b49, como el asm).
+  Ambas verificadas insn a insn con capstone (contract_combate
+  §16.5). Escritura del estado via hook inven_hook_auto_loot_state
+  (patron drop_hook_*; estado real drop_auto_loot 0x1101e1 en drop.c
+  desde u290; wiring en la capa de integracion — los sets de link de
+  inventory/drop son disjuntos).
+- Resolución del bloqueo heredado: los slots de checkAutoLootItem NO
+  eran bKey/keyCode. Slots verificados por R_ARM_RELATIVE (type 23,
+  sym 0): 0x792e4 → 0x123b49 `currentMainInvenSize` (s8),
+  0x792e8 → 0x123b4a `mainItemInven` (112×0x6a), ancla del setter
+  0x79af4 → 0x1101e1 `m_bAutoLoot` (nombres de symtab: validación
+  fuerte). Anclas con pc = insn+4 SIN alinear (0x4edd2, 0x4f07c,
+  0x4f080): confirmadas en las tres.
+- Semántica 1:1: `m_bAutoLoot = (getItemTotalCount(mainItemInven,
+  (s8)currentMainInvenSize, 0x312) != 0)`; item fijo 0x312 (786) del
+  pool literal 0x4f09c; conversión bool vía asrs #31 / subs / lsrs #31
+  (@0x4f088..8c). Caller: updateDrawWar paso 8 @0x559d4 (hook
+  check_auto_loot_item en zone.c; sigue NULL en el demo, rayapp.c del
+  COORD).
+- Golden tests/dropaloot_test.py (12 escenarios, espejo Python
+  independiente desde ASM; getItemTotalCount real via inventory.c):
+  OK 12 escenarios. Fila 0x4f070 en ASM-VERIFICACION → 1:1+golden.
+
+## §26 Bloque 21 — shopItemSet 0x65f80 re-trazado insn a insn y PORTADO 1:1 + golden (u302)
+
+Re-trazado completo de shopItemSet @0x65f80..0x665e0 (1632 B, 0x75f80
+en Ghidra). El trazo previo (nivel contract) era esquemático; este
+re-trazado insn a insn corrige y cierra:
+
+- Proólogo: 7 (no 6) llamadas getfluctuantNumber(1): 3× +4 → bounds
+  A/B1/B2 ([sp+0x10/0x14/0x18]), 4× +3 → bounds B3-B7
+  ([sp+0x20/0x24/0x28/0x2c]).
+- Ancla GOT r5 = W(0x66314) + pc 0x66000 = 0x79eb4 CONFIRMADA; slots
+  = ancla + word relativo: 0x66318→0x79750 reset_cnt_a, 0x6631c→
+  0x79754 reset_recs_a, 0x66320/0x665d8→0x79758 reset_cnt_b,
+  0x66324/0x665dc→0x7975c reset_recs_b (mismos slots de
+  shopItemReset u25).
+- Jumptable del bloque A: los bytes `08 02 04 06` EN 0x66018 son la
+  TABLA (el desensamblador lineal los ve como 2 insns falsas); helper
+  0x6e990 (push {r1}/mov r1,lr/lsrs#1/lsls#1/ldrb/lsls#1/add lr/pop/
+  bx lr): target = (lr&~1) + 2*tabla[idx], lr = 0x66018 → casos
+  0x66028 (r6=0), 0x6601c (r6=1), 0x66020 (r6=2), 0x66024 (r6=3) =
+  MAPEO IDENTIDAD. Duda del trazo previo resuelta.
+- Cuerpo común de los 8 bloques idéntico (hoisteado): giis → scan dup
+  (s16)rec[j*0x6a]==id con j<(s8)*cnt → budget>0 && decide(0x50)==0 →
+  tail (nivel 2/1 vía rsbs/adcs/adds + budget--) → item_set(recs +
+  (s8)idx*0x6a, id, nivel) con adds r4,#1 tras el cómputo del offset.
+- B7 reusa el bound de B6 ([sp+0x14] = (s8)n7, sin re-carga).
+- Port 1:1 `shop_item_set` en shop.c + hooks fluctuant/decide_rate en
+  Shop; golden espejo tests/shop_sis_test.py 36 checks verde (9
+  escenarios: jt identidad, mapeos B1/B2, dup, tails 0/1/2, budgets
+  compartidos, bounds fl con wrap, giis -1).
+
+Estado: RE-TRAZADO cerrado → 1:1+golden (fila 0x65f80 de
+ASM-VERIFICACION actualizada).
+
+## §27 Bloque 22 — sortItemInven 0x65a40 retrazado insn a insn y PORTADO 1:1 + golden (u303)
+
+Hallazgo de metadata: ASM-VERIFICACION fila 0x65a40 decia `1:1 | -`
+(shop.c/shop.h) y contract_inventory SS10 (u10, pipeline viejo)
+documentaba un `inven_sort_item_inven(..., env)` con golden `sitem`,
+pero el CODIGO NO ESTA EN EL ARBOL: el sort nunca se porto en la
+metodologia actual. u303 lo re-traza y lo porta de verdad.
+
+Trazado (verificado insn a insn contra 0x65a40..0x65b5c, 0x138 B):
+- Ancla GOT r5 = W(0x65b60)+pc 0x65a52 = 0x14462+0x65a52 = 0x79eb4;
+  canario slot 0x792f4 (pool 0x65b64 = 0xfffff440).
+- Selector de kind: jt uqi @0x6e990, lr = 0x65a7c, bytes
+  {02,04,06,08} -> targets 0x65a80/84/88/8c (IDENTIDAD 0..3);
+  pools 0x65b68/6c/70/74 = 0xfffff430/0xfffff5f8/0xfffff5fc/
+  0xfffff9d8 -> slots GOT 0x792e4/0x794ac/0x794b0/0x7988c ->
+  globals 0x123b49/0x122e07/0x120645/0x11ebc3; (unsigned)kind > 3
+  (bhi @0x65a74) -> count = 0. kind == 3 (beq @0x65a64) ademas SE
+  SALTA gatherOverlapItem.
+- PLT confirmado POR RELOC JUMP_SLOT (type 22): 0x1ad04=memcpy,
+  0x1ad10=memset, 0x1acb0=malloc, 0x1ad40=__stack_chk_fail.
+- Algoritmo: selection sort ascendente sobre (s16)rec[0] (solo swap
+  si elem_m > elem_ij signed), count RELEIDO de la global (param_2
+  solo va al gather), indices paralelos u16 malloc(maxn*2) no
+  observables (se liberan), canario omitido.
+
+Port: `inven_sort_item_inven(arr, gather_n, maxn, kind)` en
+inventory.c/inventory.h (sin env, sin hooks nuevos; gather real u137
+llamada directo). Golden espejo: `tests/sortinv_test.py`, 22 checks
+VERDE (4 kinds con global propia, kind 7, count 0x80 -> -128,
+negativos, duplicados, vacios, re-lectura de count tras gather_n,
+single). Contract: contract_inventory.md §22. NOTA u304: el gather_n
+del caller real es el (s8)count actual, no 0 — ver §28.
+
+Deja abierto: sortAllItemInven 0x65b78 (15 lineas, 4 llamadas a
+sortItemInven con (global+1, 0, cap, kind)) sigue solo como hook
+m->sort_all_item_inven en ingamemenu.c; su fila ASM-VERIFICACION
+cita goldens del pipeline viejo (avisado a BRAVO).
+
+## §28 Bloque 23 — sortAllItemInven 0x65b78 retrazado y PORTADO 1:1 + golden (u304)
+
+Cierra el abierto de §27. Ancla GOT r4 = W(0x65bd4)+pc 0x65b80 =
+0x14334+0x65b80 = 0x79eb4. Gate arg0 != 0 (beq @0x65b7e-80) -> stash
+primero. 4 llamadas a sortItemInven con patron comun: r0 = *(GOT) =
+base del array (stash 0x7977c->0x11ebc4, main 0x792e8->0x123b4a,
+stuff 0x7961c->0x122e08, card 0x79314->0x120646), gather_n = (s8)
+count ACTUAL via ldrsb (0x7988c/0x792e4/0x794ac/0x794b0 ->
+0x11ebc3/0x123b49/0x122e07/0x120645), maxn 0x40/0x70/0x20/0x60, kinds
+3/0/1/2. CORRECION sobre u303: gather_n NO es 0 (u303 lo documento
+mal; corregido en §27 y contract §22). Consecuencia: el gather SI
+corre para main/stuff/card con apilables reales (merge via
+put_item); stash nunca (gate kind 3 del callee).
+
+Port: `inven_sort_all_item_inven(with_stash)` en inventory.c/h.
+Golden espejo: `tests/sortall_test.py`, 32 checks VERDE (4 escenarios
+x 4 arrays x records+cur; ids no apilables en main/stuff/card ->
+gather no-op demostrable no modelado; escenario 2 con 0x2c2 apilables
+en stash discrimina el gate por composicion; with_stash=0; cur
+0x80 -> (s8) doble). Contract: contract_inventory.md §23. Fila
+0x65b78 ASM-VERIFICACION -> 1:1+golden | sortall_test.py (la fila
+vieja citaba goldens del pipeline viejo).
+
+## §29 Bloque 24 — releaseAllEffectObjects 0x66b80 + clearAllUiEffects 0x4b4b4 portados + golden (u305)
+
+- releaseAllEffectObjects @0x66b80..0x66bb8 (0x38 B, capstone):
+  reset del pool de efectos. Bucle @0x66b92-a6 (r4 = 0xb0<<3 = 0x580,
+  paso 0x2c, 32 records): [rec+8] = -1 (movs r6,#1; rsbs r6,r6,#0;
+  str r6,[r0,#8] @0x66b94/66b9e, r0 = off + *(GOT 0x79d8c) = 0x130a84)
+  y *tab++ = 0 (stm r3!,{r5}, r5 = 0 @0x66b96/66ba0, tab = *(GOT
+  0x79d90) = 0x130a04); cola: count = 0 (str r0,[r3] @0x66bae, GOT
+  0x79d94 -> 0x130a00) y sort flag byte = 0 (strb @0x66bb6, GOT 0x79d98
+  -> 0x1309fe). Confirma contract_combate §18.3 slot a slot. Port:
+  zone_release_all_effect_objects(ZoneEffectPoolEnv*) en zone.c/h (los
+  4 slots del pool via env).
+- clearAllUiEffects @0x4b4b4..0x4b4ce (0x1c B, capstone): push {r3,lr}
+  + 5 bl en orden fijo SIN pool ni GOT propia: initDamagePrint 0x46b80
+  @0x4b4b6 (REAL hud_init_damage_print), clearMissile 0x4b494 @0x4b4ba
+  (REAL skill_clear_missile), setShake 0x48124 con (0,0) @0x4b4be-c2
+  (movs r0,#0; adds r1,r0 — real no portada como fn, hook del
+  CombatEnv), releaseAllEffectObjects 0x66b80 @0x4b4c6 (REAL arriba),
+  releaseAllSkillObjects 0x6b928 @0x4b4ca (REAL skill_release_all_
+  objects) + pop. Port: zone_clear_all_ui_effects(ZoneClearUiEnv*) en
+  zone.c/h con hooks inyectables + log de orden (patron u286); el hook
+  z->hooks.clear_all_ui_effects de zone.h:44 queda como estaba (rayapp
+  lo deja NULL; wiring del env real fuera de alcance, rayapp.c
+  intocable).
+- Golden: tests/clrui_golden.c + tests/clrui_test.py — 2 escenarios x
+  5 checks = 10 VERDE (orden 1..5, shake (ud,0,0) con ud=0x1234abcd /
+  hooks NULL -> shake no llamado, reset exacto del pool: 32 x
+  [rec+8] == -1 con el RESTO de bytes intactos, 32 tab a 0, count 0,
+  flag 0).
+
+## §30 Bloque 25 — loadGamePlayingImgs 0x606a0 portado + golden (u306)
+
+loadGamePlayingImgs @0x606a0..0x606b6 (0x18 B, capstone) es GEMEO de
+freeGamePlayingImgs 0x606b8 (u286): push {r3,lr} + los MISMOS 5 bl a
+los LOAD en el MISMO orden (0x603cc playing @0x606a2, 0x6048c
+combatEffect @0x606a6, 0x60504 emoticon @0x606aa, 0x6057c itemIcon
+@0x606ae, 0x605f4 skillIcon @0x606b2) + pop. Port:
+zone_load_game_playing_imgs(ZoneLoadImgsEnv*) en zone.c/h (mismo env y
+patron que zone_free_game_playing_imgs). Golden:
+tests/lgpi_golden.c + tests/lgpi_test.py — orden 1..5 (1 check VERDE).
+
+## §31 Bloque 25 — drawKeyInfo 0x3d2bc portado + golden (u307)
+
+drawKeyInfo(idx, x, y) @0x3d2bc..0x3d30c (0x50 B, capstone insn a insn):
+- Gate: bl 0x691b4 isThisTouchPhone; cmp/bne 0x3d2fe -> salida si != 0.
+- idx -= 0x23 (subs @0x3d2ce); cmp r4,#0x16; bhi 0x3d2dc salta el ldrsb
+  con r0 = retorno del gate (= 0); si no, ldrsb r0 = tabla s8 de 23
+  bytes @.rodata 0x77819 (verificada: [6,0,0,0,0,0,0,5,0,0,0,0,0,0,1,0,
+  2,0,0,0,3,0,4]).
+- Cola @0x3d2dc: r3 = W(0x3d308)=0x3bfd6 + pc 0x3d2e6 -> GOT 0x792bc
+  (R_ARM_RELATIVE addend 0x11c7b4 — struct .bss baseImg de la forja,
+  globals.md L323 / contract_hud §19.1); r3 = [r3+0x50] (atlas, runtime);
+  GRP_DrawSubImage @0x69618 con r0=x r1=y r2=r3=0xb, pila [sp]=atlas
+  [sp+4]=r0*11 [sp+8..0x10]=0 -> icono 11x11, sub-rect (off*11, 0).
+- CORRECCION de metadata: minimap.h:14 (u-sin-numero) decia
+  "drawKeyInfo(0x33,...) se omite (solo touch, deuda)" — falso; portado
+  en esta unidad. ASM-VERIFICACION fila 0x3d2bc tenia target minimap.h
+  "1:1 | -" (stale, sin port) — actualizado.
+- Port: minimap_draw_key_info(vp, idx, x, y, key_atlas, atlas_w, atlas_h)
+  en minimap.c/h; key_atlas = campo +0x50 del struct 0x11c7b4 (runtime,
+  lo suministra el llamador); iw/ih explicitos (el binario los lee de la
+  cabecera de imagen dentro de GL_DrawSubImage).
+- Golden: tests/keyinfo_golden.c + tests/keyinfo_test.py — 28 checks
+  VERDE (gate touch, 23 entradas de tabla por pixel, 2 fuera de rango ->
+  icono 0, rect destino exacto 11x11).
+
+## §32 Bloque 25 — freeCutSceneImage 0x471d8 portado + golden (u308);
+## re-trazado loadDialogHeadImg 0x4a0b8
+
+freeCutSceneImage @0x471d8..0x47202 (0x34 B, capstone insn a insn):
+- Bucle do-while (0x471e4..96): r6=0; r5 = r6 + *(GOT 0x79994) (addend
+  verificado = 0x110008 = dynsym `cutSceneImage`, 24 B = 6 slots word);
+  slot != 0 -> bl 0x6cc84 GL_DestroyTexture + slot = 0 (str 0x471f0);
+  r6 += 4 hasta 0x18 (6 iteraciones).
+- Cola (0x471f8..00): r3 = lit @0x47208 + pc 0x47200 -> GOT 0x79458
+  (addend 0x10670c, tick de campo s32 compartido con la familia u287);
+  *(0x10670c) = 0.
+- Port: zone_free_cutscene_imgs(slots, counter, ZoneFreeImgsEnv*) en
+  zone.c/h — reutiliza free_img_slots (patron u287). Golden
+  tests/csi_golden.c + tests/csi_test.py — 8 checks VERDE (mixto con
+  orden de destroy, vacio con tick a 0, 6 llenos en orden, hooks NULL).
+
+loadDialogHeadImg @0x4a0b8..0x4a0ec (0x48 B) — RE-TRAZADO (confirmacion
+de adaptacion, rayapp.c intocable):
+- ASM insn a insn: push; r4 = lit @0x4a0f0 + pc 0x4a0c0 -> GOT 0x798b8
+  (addend 0xb82ac = INGAMEMENU_STATUS_STR .data; el dword [0] reutilizado
+  como handle del retrato); bl 0x4a09c freeDialogHeadImg (1:1+golden,
+  dialog.c); si *(0xb82ac) != 0 -> return (ya cargado).
+- Si no: buffer = *(GOT 0x79228) = 0xc09ee GAME_VERSION (QUIRK: scratch
+  de ruta, patron contract_save §9); fmt @rodata 0x76ebe =
+  "res/dialogHead/dialogHead_%d.png"; idx = (s8)*(*(GOT 0x796ac) =
+  0x10e998 heroSel/dialogImgNumber); sprintf (PLT 0x1ad34) + createImage
+  @0x60280(out 0xb82ac, path).
+- El port (rayapp.c dlg_load_head) es ADAPTADO, no insn-a-insn: caching
+  por idx (vs. check de handle no-cero del asm), free incondicional, idx
+  por parametro (vs. leer dialogImgNumber del global), assets_root
+  prefix, image_load_png (vs. createImage). Semantica observable
+  equivalente para el flujo del juego. Fila 0x4a0b8 actualizada a
+  "adaptado (re-trazado u308)". Divergencias documentadas, sin cambio de
+  codigo (rayapp.c intocable por orden).
+
+## §33 Bloque 25 — settingDisplayTxt 0x48ff8 portado + golden (u309)
+
+settingDisplayTxt(str, color) @0x48ff8..0x49078 (0x90 B, capstone insn a
+insn) — productor de la cola de anuncios que updateDrawWar @0x4eec4
+(u269) rota:
+- Globals: displayList 0x110a3a (150 B, GOT 0x799c4; addend verificado),
+  displayColor 0x110adc (12 B, GOT 0x79384), displayCount 0x110ad0
+  (12 B, GOT 0x79388) — los mismos campos msg/timer/shift del WarEnv del
+  port (war.h u269). strcpy = PLT 0x1ad28 (resolucion u303).
+- Pagina destino: primera con primer byte a 0 (ldrb [0] @0x4900a,
+  [0x32] @0x4901c, [0x64] @0x49026); el asm SOLO mira el byte 0 de cada
+  pagina (no hay flag de ocupacion aparte).
+- Camino normal (0x49032-6): strcpy(msg + page*0x32, str); displayColor
+  [page] = color (lsls #2); displayCount[page] = 0.
+- Camino lleno (0x4904a-6): strcpy(line0, line1); strcpy(line1, line2);
+  shift[0]=shift[1], shift[1]=shift[2], timer[0]=timer[1],
+  timer[1]=timer[2]; strcpy(line2, str); shift[2]=color; timer[2]=0.
+  Los strcpy desplazan solo hasta el NUL (resto de la linea intacto).
+- Port: war_setting_display_txt(WarEnv*, const char*, int) en war.c/h.
+  Fila 0x48ff8 decia target zone.h "1:1 | -" (stale, sin port) ->
+  1:1+golden | settxt_test.py.
+- Golden: tests/settxt_golden.c + tests/settxt_test.py — 12 checks VERDE
+  (llenado 0/1/2, shift completo con contenido y shift/timers, timers de
+  paginas 0/1 intactos en camino normal, byte-0-solo -> pagina 2).
+
+## §34 Bloque 25 — re-trazado eventGateCheck 0x24658 (u310): corrección
+## off-by-one del scan + golden
+
+eventGateCheck @0x24658..0x2471c (0xc4 B = dynsym, capstone insn a insn):
+- Récords crudos de 0x100 B en *(GOT 0x79494) = 0x106a36 (dynsym
+  `tempEventString`, 32512 B; globals.md L200); count en *(board+0x5368)
+  (ldr [r0,0x5368] @0x24660, lit @0x2470c); r4 = i*0x100 (adds #1 + adds
+  #0xff @0x246fe-02); r1 = índice.
+- trig[0] (s16 rec[0]) == 2 (cmp @0x24674); sub = u16 rec[2] (ldrh
+  @0x24678).
+- Camino sub==0 (rec[2]==0): ncond = (s16)rec[6] con mask -1->0 (mvns/
+  asrs @0x24684-88); scan j < limit: short crudo en
+  rec[ncond*10 - 1 + 10*j] (r2 = base + i*0x100 + ncond*0x14, read en
+  r2-2+0x14*j @0x246aa-ae) == 0xe -> UNA escritura por record:
+  *(u16*)(map + 2 + 2*(trig[3]*0x33 + trig[4] + 0x196c)) = 200
+  (0x246b4-ce; 0x196c = lit @0x24714), y para (b 0x246fe). Para j=0 el
+  short es cond[ncond-1].b y para j>=1 es instr[j-1].b — el binario NO
+  llega a instr[limit-1].b. Con ncond==0 lee el short -1 (último short
+  del record anterior, buffer 0x100).
+- Camino sub==2 (rec[2]==2): trig[3] >= 0 y trig[4] >= 0 (blt
+  0x246e4/ec) -> map[0x4728 + 4 + trig[3]*0x33 + trig[4]] = 0x7f
+  (strb @0x246fc; 0x4728 = lit @0x24718).
+- CORRECCIÓN del port (event.c event_gate_check): el scan portado leía
+  instr[j].b (llega a instr[limit-1].b y no mira cond[ncond-1].b) —
+  off-by-one respecto al binario. Corregido a raw[ncond*10-1+10*j]
+  con guardas (o < 0 || o >= nraw -> skip; divergencia documentada del
+  caso ncond==0). Camino sub==2 y escrituras ya eran 1:1.
+- Golden: tests/gate_golden.c + tests/gate_test.py — 5 checks VERDE
+  (puerta 200 con match en cond[0].b, sin escritura cuando el match
+  cae en instr[limit-1].b, bloqueo 0x7f, trig[0]!=2 no-op).
+- Fila 0x24658 -> 1:1+golden | gate_test.py.
+
+## §35 Bloque 25 — re-trazado drawGameUIBaseWidthBox 0x61208 (u311):
+## confirmación 1:1 del port + golden de geometría
+
+drawGameUIBaseWidthBox(x, y, w, img, cfg) @0x61208..0x6131c (0x114 B =
+dynsym 276, capstone insn a insn): 9-slice horizontal dirigido por cfg
+(r4 = arg5): [0]=srcx base, [4]=srcy, [8]=cap_off, [0x10]=edge,
+[0x14]=slice_h, [0x18]=tile, [0x24]=alpha (GRP_SetAlpha @0x69230 antes de
+cada grupo), cfg[0x20]=align. Geometría verificada:
+- Borde izq: GRP_DrawSubImage(x, y, edge, slice_h, img, srcx, srcy, 0,
+  cfg[0x20]) @0x61240.
+- Borde der: (x + w - edge, y, edge, slice_h, img, srcx + cap_off -
+  edge, srcy, 0, cfg[0x20]) @0x61274.
+- Medios: n = (w - 2*edge) / tile (__aeabi_idiv 0x6e9b8 @0x61284); tiles
+  (x + edge + i*tile, y, tile, slice_h, img, srcx + edge, srcy, 0,
+  cfg[0x20]) @0x612be — src fijo (patrón repetido).
+- Restos: rem = (w - 2*edge) % tile (__aeabi_idivmod 0x6ea94 @0x612cc);
+  (x + edge + n*tile + i, y, 1, slice_h, img, srcx + edge, srcy, 0,
+  cfg[0x20]) @0x6130e.
+- El port grp_ui_width_box (skin duro caso 0xf: edge 0x1b, slice 0x20,
+  tile 7, src (0,0), cap 0x3c, alpha 0xff) REPRODUCE la geometría exacta
+  (confirmado insn a insn). Divergencias documentadas (comentarios
+  grp.c): el cfg del original es el global .bss 0x11c8b4 y align viene
+  de cfg[0x20]; el port pasa align 0 y alpha fijo por caso.
+- Golden NUEVO (no existía directo): tests/wbox_golden.c +
+  tests/wbox_test.py — espejo independiente en Python de la geometría:
+  3200 px, checksum 6163488, muestras izq/der/medio/resto/fuera
+  (2 checks VERDE). Fila 0x61208 -> 1:1+golden | wbox_test.py.
+
+## §36 Bloque 25 — re-trazado drawGameUIBase4EdgeBox 0x60ea8 (u312):
+## confirmación 1:1 del port + golden de geometría; espejo event_test
+## actualizado al scan real del binario
+
+drawGameUIBase4EdgeBox(x, y, w, h, img, cfg) @0x60ea8..0x61206 (0x360 B =
+dynsym 864, capstone insn a insn): 9-slice completo dirigido por cfg
+(r4 = arg6): [0]=srcx, [4]=srcy, [8]=cap_x, [0xc]=cap_y, [0x10]=edge,
+[0x14]=slice_h, [0x18]=htile, [0x1c]=vtile, [0x24]=alpha (GRP_SetAlpha
+0x69230 antes de cada grupo), [0x28]=color de fill (GRP_SetColor 0x69228),
+cfg[0x20]=align/flag de fill (byte).
+- Esquinas: TL (x, y, edge, slice_h, srcx, srcy, align 0) @0x60ee6; TR
+  (x + w, y, ..., srcx + cap_x - edge, srcy, align 2) @0x60f18 — el
+  align 2 del GRP desplaza x -= w (borde derecho efectivo x+w-edge); BL
+  (x, y + h, ..., srcx, srcy + cap_y - slice_h, align 6) @0x60f48; BR
+  (x + w, y + h, ..., align 8) @0x60f78.
+- Fill SOLO si cfg[0x20] == 0 (cmp/bne @0x60f8e): GRP_SetColor([0x28]) +
+  GRP_FillBox(x + edge, y + slice_h, w - 2e, h - 2s, cfg[0x20],
+  cfg[0x20]) @0x69370/bl 0x60fb0.
+- Tiras horizontales (par top/bottom por iteración): n = (w - 2e) /
+  htile (idiv 0x6e9b8); top (x + edge + i*htile, y, htile, slice_h,
+  srcx + edge, srcy, 0) @0x60ff6; bottom (mismo x, y + h - slice_h,
+  srcx + edge, srcy + cap_y - slice_h) @0x61038. Restos 1px (par)
+  @0x61086/610cc.
+- Tiras verticales (par izq/der): nv = (h - 2s) / vtile; izq (x, y +
+  slice_h + k*vtile, edge, vtile, srcx, srcy + slice_h, 0) @0x61116;
+  der (x + w - edge, ..., srcx + cap_x - edge, srcy + slice_h) @0x6115c.
+  Restos 1px alto (par) @0x611aa/611fa.
+- El port grp_ui_box (skin base_1 30x30: edge = slice_h = 10, htile =
+  vtile = 10, cap_x = cap_y = 0x1e, fill por caso) REPRODUCE la
+  geometría y el ORDEN exactos (esquinas -> fill -> tiras H par ->
+  restos H -> tiras V par -> restos V). Divergencias documentadas: fill
+  incondicional en el port vs gate cfg[0x20]==0 del asm; alpha por caso.
+- Golden NUEVO: tests/ebox_golden.c + tests/ebox_test.py — espejo
+  independiente en Python (con los desplazamientos de align 2/6/8 del
+  binario): 2332 px, checksum 2661762, muestras TL/TR/BL/BR/fill/tira
+  (2 checks VERDE). Fila 0x60ea8 -> 1:1+golden | ebox_test.py.
+- CONSECUENCIA de u310: el espejo de referencia de tests/event_test.py
+  (sim_ref) usaba el scan viejo (instrs[j].b) y divergía del port
+  corregido en 169 mapas. Actualizado al scan real del binario
+  (raw[ncond*10-1+10*j] == 0xE, con skip del short -1) -> 556/556
+  mapas iguales. RESULTADO: OK.
+
+## §37 Bloque 25 — re-trazado runEventOneLine 0x275b8 (u313): port
+## confirmado 1:1 en lógica; QUIRK de direccion del binario documentado
+
+runEventOneLine(ev, slot) @0x275b8..0x276b0 (0x128 B = dynsym 296,
+capstone insn a insn):
+- Entrada: *(u32*)(ev + 0x5374) = 0 (match_count, str @0x275c0, lit
+  @0x276b4 = 0x5374).
+- Loop i (r5 = i, bound = [sp+4]... bound leído de [ev+0x5368]? no:
+  cmp r5, [ev + lit 0x276d8 = 0x5368] @0x27682-84 — el bound del loop de
+  records es *(u32*)(ev+0x5368), no ev->set.count; en el port el count
+  viene del set parseado, mismo valor).
+- Comparación: rec base = *(GOT 0x79494) (tempEventString) + i*0x100;
+  los 6 shorts del trigger se comparan contra el slot del ring leído en
+  ev + 0x5470 + i*0xc + {6,8,10,12,14,16} (ldrsh [r0,#6] con [sp]
+  avanzando +2: lits 0x5470/72/74/76/78/7a) — es decir, el binario lee
+  el trigger del ring con base desplazada +6 bytes; en el port el ring
+  es ring[slot][0..5] con putEvent consistente (misma semántica,
+  indexing autoconsistente, validado por eventsim 556 mapas).
+- Match completo: bl 0x24890 checkEvent(ev, i, 1); si != 0 ->
+  matches[count++] = (u16)i — ESCRITO en ev + 2*(count + 0x29bc) =
+  0x5378 + 2*count (lit @0x276d4 = 0x29bc, strh @0x27672).
+- Drenaje: for j < *(u32*)(ev+0x5374): bl 0x262ec runResult(ev,
+  *(u16*)(ev + 0x5376 + 2*j)) — lits @0x276dc = 0x5376 y @0x276b4 =
+  0x5374. QUIRK DEL BINARIO: escribe matches en base 0x5378 pero los
+  LEE en base 0x5376 (offset -2): j=0 lee la mitad alta de match_count
+  (siempre 0) -> runResult(ev, 0), y el ÚLTIMO match nunca se ejecuta.
+  El port (event_run_one_line) drena matches[j] escritos y leídos en el
+  mismo índice (semántica idealizada, sin el quirk). DECISIÓN
+  (acción por defecto, conservadora): NO replicar el quirk — replicar
+  la lectura basura requeriría modelar runResult(0) con semántica de
+  record 0 y la pérdida del último match, comportamiento no observable
+  como intencional y no cubierto por evidencia de juego; DOCUMENTADO
+  aquí. Si el COORD pide réplica estricta, es un cambio local en
+  event_run_one_line.
+- Golden: sin golden directo (la unidad es un re-trazado); la lógica del
+  port está cubierta por tests/event_test.py eventsim (556/556 mapas) y
+  los goldens de putEvent/runResult.
+- Fila 0x275b8 -> 1:1 (re-trazado u313, quirk documentado) | event_test.py.
+
+## §38 u314 — GameMainInit @0x23098 (0x40 B, ELF; Ghidra 0x33098)
+
+- Wrapper de arranque: push {r3,lr}; 4 literales y 3 bl; pop {r3,pc}.
+- Literales (todos R_ARM_RELATIVE, type 23 sym 0, addend = global ELF, leído del
+  contenido del .got): GOT 0x791f8 -> **SCRWIDTH 0x1ec190**; GOT 0x79200 ->
+  **SCRHEIGHT 0x1ec18c**; GOT 0x791f4 -> **REAL_LCD_WIDTH 0x1ec1a0**; GOT
+  0x791fc -> **REAL_LCD_HEIGHT 0x1ec19c** (nombres dynsym; SCRHEIGHT/REAL_LCD_*
+  son dword, SCRWIDTH es puntero dword — se desreferencia igual).
+- Secuencia exacta: **GL_Init @0x6c7b0(\*SCRWIDTH, \*SCRHEIGHT,
+  \*REAL_LCD_WIDTH, \*REAL_LCD_HEIGHT)** (args r0-r3 @0x230a6..0x230b8) +
+  **GL_FontInit @0x6c2b8()** (@0x230c0) + **startGameInit @0x22934()**
+  (@0x230c4). startGameInit ya trazado (setLocaleType + setGameStatus* +
+  setGamePlayStatus 1 @0x106758, ver boot.h).
+- Estado del port: el port NO modela este wrapper como función — el init de GL
+  vive en rayapp (main loop del host, raylib window). La secuencia del binario
+  queda documentada aquí como referencia de orden de inicialización:
+  GL_Init -> GL_FontInit -> startGameInit (locale/estado). boot.h corregido
+  (antes describía solo startGameInit/setLocaleType, sin GL_Init/GL_FontInit).
+- Sin cambio de código portado; sin golden (wrapper de init, sin lógica).
+- Fila 0x23098 -> 1:1 (re-trazado u314, c05 §38) | -.
+
+## §39 u315 — drawDetailMiniMap2 @0x3d4f8 (0x348 B, ELF; Ghidra 0x4d4f8)
+
+Re-trazado insn a insn con correcciones REALES al port (el binario manda):
+
+- **Estructura**: push/sub sp 0x44; SetColor(0x6b5518) @0x3d516 (entrada,
+  persiste); X0 = *CX (0x1ec188, GOT 0x79210) - 0x43; Y0 = *CY (0x1ec184,
+  GOT 0x79214) - 0x3c; cur = MAP_DATA (0xbe2d6, GOT 0x79508, addend
+  EXACTO verificado en .rel.dyn) + (s16)currentFieldMap (0x110efe, GOT
+  0x79324) * 0x24; count = (s16)cur+0x1c; gate count <= 0 -> fallback;
+  gate (s8)byMinimapType (0x10e999, GOT 0x79774) == 0 -> fallback.
+- **CORRECCION 1 (campos MAP_DATA)**: el port leia +0x14 (grupo; en los
+  datos es constante 1000 -> gate siempre pasado), +0x16 (pos), +0x18
+  (conn), +0x1a (flag). El binario lee **+0x1c** (grupo, valores 0..N en
+  los datos), **+0x1e** (pos de rejilla), **+0x20** (conector), **+0x22**
+  (flag). La nota de minimap.h "puntero desplazado +8" era FALSA: la
+  relocations del GOT 0x79508 apunta a 0xbe2d6 exacto. Corregidos los 4
+  accessors y minimap.h.
+- **CORRECCION 2 (centrado de la rejilla)**: el binario posiciona con X0/Y0
+  = CX/CY - 0x43/0x3c CONSTANTES (sin termino de textura); el port sumaba
+  cx - tex_w/2 y cy - tex_h/2 adicionales. Corregido: bx = cx - 0x43 +
+  0x23*(pos%4), by = cy - 0x3c + 0x23*(pos/4) (@0x3d564..0x3d598, div/mod
+  por 4 con magic 0x80000003 y fixup con signo).
+- **CORRECCION 3 (diagonales espejadas)**: switch __gnu_thumb1_case_uqi
+  @0x3d5a6 (bl 0x6e990; tabla de bytes @0x3d5aa = 05 0c 14 1b 23 33 43
+  4a 52 5a, destinos = 0x3d5aa + 2*byte) sobre conn-1, casos 0..9. Los 4
+  casos diagonales del port tenian los endpoints espejados verticalmente.
+  Geometria correcta (insn a insn): case 7: (X-12,Y-12)->(X+2,Y+2);
+  case 8: (X-12,Y+38)->(X-2,Y+24); case 9: (X+24,Y-2)->(X+38,Y-12);
+  case 10: (X+24,Y+24)->(X+38,Y+38). Los 6 casos rectos confirmados 1:1.
+  draw_line del port extendido con Bresenham (antes dibujaba VERTICAL en
+  diagonales; GRP_DrawLine = GL_LINES, rasterizacion aproximada —
+  divergencia documentada).
+- **CORRECCION 4 (cajas)**: el port usaba minimap_ui_box (fill completo +
+  borde negro 2px) donde el binario usa grp_fill_box/grp_draw_box con
+  modes: seleccionado = FillBox(bx+1,by+1,0x18,0x18,align 0,mode 1)
+  0xcaa27c + FillBox(bx+5,by+5,0x10,0x10,0,1) 0xffe3a1 + DrawBox(bx,by,
+  0x1a,0x1a,0,mode 2) 0x8e7652 + pulso SetAlpha + DrawBox(bx-1,by-1,
+  0x1c,0x1c,0,mode 1) 0xffffff; generico = 0x8a6e3c/0xa38755/0x715c3c
+  mismos modes. Pilas del asm: [sp]=0 (align), [sp+4]=1/2 (mode).
+  Sustituido por grp_set_color + grp_fill_box/grp_draw_box (ports 1:1).
+- **Pulso**: idivmod(*g_nGameCounter (0x1ea100, GOT 0x79250), 12)
+  @0x3d6dc (blx __aeabi_idivmod 0x6ea94); rem<=5: alpha = 20*rem+10; si
+  no: 250-20*rem. Port ya correcto (tick % 12; rayapp pasa frame_no).
+- **Marcador del lider** @0x3d70a: GRP_DrawSubImage 0x69618(bx+0xd,
+  by+0xd, 13, 14, [sp]=*(baseImg (0x11c7b4, GOT 0x792bc)+0x64), [sp+4]=
+  heroID (0x11c5a1, GOT 0x794a4, s8)*13, [sp+8]=0, [sp+0xc]=4 (align,
+  centrado), [sp+0x10]=0). El port mantiene placeholder rojo 5x5
+  (atlas baseImg sin portar) — adaptacion documentada.
+- **Flag icono** @0x3d78e: si (s16)rec+0x22 == 0 -> GRP_DrawImage 0x6964a
+  (*(gamePlayingImg (0x11c670, GOT 0x792d4)+0x10c), bx+0xd, by+0xd,
+  r3=4, [sp]=0). Deuda mantenida (textura UI sin portar), condicion
+  documentada.
+- **Fallback** @0x3d7c0 (count<=0 o byMinimapType==0): drawDetailMiniMap
+  0x3d30c(*CX - (*m_nMiniMapWidth (0x10eae4, GOT 0x79844) >> 1), *CY -
+  (*m_nMiniMapHeight (0x10eae0, GOT 0x79848) >> 1), r2=1) @0x3d7da. El
+  camino r2=1 de 0x3d30c (trazado aqui como bonus): draw 0x69668(x, y,
+  m_nMiniMapWidth, m_nMiniMapHeight, textura) = textura COMPLETA centrada
+  + marcador: DrawSubImage(x + leader_px*m_nMiniMapWidth/mapW, y +
+  leader_py*m_nMiniMapHeight/mapH, 13, 14, *(baseImg+0x64), heroID*13, 0,
+  align 4) con leader = *(s16)(unidad+0x92/0x94) y divisor = (s16) del
+  struct 0x116508 (GOT 0x79420) +0x5158/+0x515a (map pixel size). Port:
+  mm_blit_full + placeholder rojo, dentro del gate group<=0. m_nMiniMap
+  Width/Height <-> mm->tex_w/tex_h (dims px de la textura). Quedado: el
+  gate byMinimapType del binario se modela a nivel caller
+  (g_mm_overlay_on); trazar drawMiniMap 0x51098 para confirmar orden.
+- **Golden nuevo**: tests/mm2_golden.c + mm2_test.py (espejo Python
+  independiente: fase fallback cur_map=0 y fase grupo 35 de MAP_DATA
+  (7 records, diagonal conn=7 en rec 142), painted/checksum + 12
+  muestras) — 4 checks VERDE.
+- Fila 0x3d4f8 -> 1:1 (re-trazado u315, c05 §39) | mm2_test.py.
+
+## §40 u316 — getSetNameDefineIdx @0x5c258 (0x5e4 B, ELF; Ghidra
+## 0x6c258): re-trazado completo, default del port corregido
+- Trazado insn a insn (dump capstone completo, 714 lineas). Prologo:
+  bl 0x58d48 -> gate `(s8)unit[0] == (s8)*(u8*)*(GOT 0x79314)` (tipo
+  heroe), [sp+4] = resultado; [sp] = arg2 (modo). Dispatch uhi
+  (0x6e9a4 = __gnu_thumb1_case_uhi, tabla u16 @0x5c27a =
+  [0004, 0242, 0242, 029c], target = 0x5c27a + 2*entry) sobre arg2+1:
+  modo -1 -> dispatch por estado; 0/1 -> 0x5c6fe; 2 -> 0x5c7b2; >=3 ->
+  exit 0x5c822 (return r3). Los modos 0/1/2 NO estan portados (los
+  callers del port solo usan modo -1) — quedado documentado.
+- Dispatch por (s8)unit[0x96] (switch uqi 0x6e990, tabla bytes
+  @0x5c2e2): 0/0x2d -> 0x5c2e2; 1,3 -> 0x5c35a; 2 -> 0x5c38e;
+  4 -> 0x5c482; 5 -> 0x5c568; 0xb -> 0x5c31a; 0xc -> 0x5c69c;
+  0xe -> 0x5c4e4; default -> 0x5c6be.
+- Formula comun (tail 0x5c5d8/0x5c5e0): resultado = (s8)DEF[set]
+  [0x388 + 0x42*block + frame], DEF = animDataDefine array (GOT slot
+  0xfffffa7c -> 0x79930), set = (s16)unit[4], frame = (s16)unit[0xac]
+  % len, len = getArrayDataLength 0x45d30 (fila del bloque, cap 0x42)
+  = n de frames del bloque. Cache global *(GOT 0xfffff950 -> 0x79504).
+- Cadenas verificadas EXACTAS contra paperdoll_state_block_full:
+  1/3: dir+4 -> 4 -> dir -> 0; 2: dir+8 -> 8 -> dir+4 -> 4 -> dir -> 0;
+  4: 12 -> 0; 5 heroe: dir -> 0 (frame = counter%len); 5 no-heroe:
+  12+dir -> 12 -> dir -> 0 con frame = row[4] si counter<=1 (r1=4 en
+  0x5c672) y row[len-1] (lit 0x387 @0x5c694) si counter>1; 0xb/0xc:
+  16+dir sin fallback, frame = getHeroSkillMotionAnimNumber 0x58d68
+  (= Ghidra 0x68d68) o 0x5c184/0x5c0bc si el gate 0x58d48 da 0;
+  0xe: 12+dir -> 0.
+- **CORRECCION**: el port fundia el caso 0/0x2d del binario (0x5c2e2:
+  bloque dir con fallback 0) con el default; el default REAL
+  (0x5c6be) = bloque 0 FIJO sin cadena (len = ADL(DEF[set]+0x388), sin
+  fallback; frame = counter%len). Port corregido: case 0/0x2d con
+  cadena dir->0, default = b=0. Cabecera de paperdoll_state_block_full
+  reescrita con la traza completa.
+- Quedado: frame del estado 5 no-heroe (counter<=1 -> frame 4) vive en
+  el frame-domain de rayapp, no en paperdoll.c — documentado, no
+  replicado aqui.
+- **Golden nuevo**: tests/gsdi_golden.c + gsdi_test.py (espejo Python
+  independiente de las cadenas; AnimData sintetico con 3 configs de
+  longitudes: all-full, solo-bloque-0, holes 4-7/12-15; 11 estados x
+  4 dirs x 2 hero x 3 configs) — 264 checks VERDE.
+- Fila 0x5c258 -> 1:1 (re-trazado u316, default corregido, c05 §40) |
+  gsdi_test.py.
+
+## §41 u317 — drawDialog @0x4ac54 (0x338 B, ELF; Ghidra 0x5ac54,
+## dynsym size 824): re-trazado insn a insn; fila ASM corregida (el
+## port NO es 1:1 aquí: adaptación funcional en rayapp.c)
+- Trazado completo (tools/fase0_dis2.py 0x4ac54 0x4af8c, 371 líneas
+  + pool). GOT base r5 = 0x4ac60 + 0x2f254 = 0x79eb4 (add r5,pc).
+- Gate de entrada @0x4ac5e-66: *dialogueCounter (0x110938, GOT
+  0x799e8) > 0 → return inmediato (emoticon activo tapa el diálogo;
+  consistente con §9/ESTADO-ALFA 1090).
+- Base: r6 = &SCRWIDTH (0x1ec190, GOT 0x791f8); r4 = &currentDialogNum
+  (0x110870, GOT 0x793ac); [sp+0x1c] = dialogHeadNumber (0x110954,
+  GOT 0x79a00, s16[49]); r7 = baseImg (0x11c7b4, GOT 0x792bc).
+- **Rama A** (*dialogBlackFlag 0x110953 != 0, @0x4ac90):
+  GRP_SetColor(0) 0x69228 + GRP_FillBox(0, 0, SCRWIDTH, SCRHEIGHT,
+  align 0, mode 0) 0x69370 — fundido a negro completo → tail.
+- **Rama B** (*dialogSpotFlag 0x110952 != 0, @0x4acaa): GRP_SetColor
+  (0xffffff); *tempDialogLine (0x1109b8, GOT 0x79a08) =
+  dialogBlockDPTR[idx] (0x110874 + 4*idx, GOT 0x79a04); head =
+  (s16)dialogHeadNumber[idx]:
+  - head == 0x6a @0x4acca: *dialogMonologueEnd (0x110950, GOT 0x799f0)
+    = (u8)drawCharString 0x624c4(0xffffff, CX - dialogWidth/2,
+    CY-0x32, dialogWidth, [sp]=0x14) (dialogWidth 0x11093c, GOT
+    0x79438; CX/CY 0x1ec188/0x1ec184 GOT 0x79210/0x79214).
+  - head == 0x6b/0x6e @0x4acfa: GL_SetFontType(3) 0x6c278;
+    drawTextImage 0x622cc(*tempDialogLine, CX-0x6e, CY-0x19, 0xdc,
+    [sp]=0x1e); GL_SetFontType(1); a = (s8)dialogueBlackCounter
+    (0x110951, GOT 0x799ec): a > 0x23 → a -= 0x23; a <= 4 →
+    a = 5-a; (5..0x23 → sin efecto); GRP_SetBufOPLevel(a) 0x692b0;
+    GRP_BufferEffect 0x69968(0, CY-0xa, SCRWIDTH, 0x28, [sp]=5,
+    [sp+4]=*g_cBackBuffer (0x1d64a8, GOT 0x7947c)).
+  - tail común @0x4ad5a: GRP_DrawImage 0x6964a(*(baseImg+0x78),
+    SCRWIDTH-0x3c, 2, 0, [sp]=0).
+- **Rama C** (ambas flags 0, @0x4ad6c): head = (u16)dialogHeadNumber
+  [idx]; head > 0x121 → solo tail. (s16)head <= 0xe @0x4ad7c-84:
+  REMAP por heroID (0x11c5a1, GOT 0x794a4): 1 → 5; 2 → 0xa; 0 → 0;
+  otro → sin escritura; strh a dialogHeadNumber[idx] @0x4ada4.
+  head = (s16) re-leído @0x4adac.
+  - x = [sp+0x14] = 0; si head > 0xb y *dialogHeadImg (0x11085c, GOT
+    0x798bc) != 0 @0x4adb4: x = SCRWIDTH - MC_grpGetImageProperty
+    0x6bff2(img, 0) (ancho) — retrato alineado a la derecha.
+  - Cabeza @0x4adce: si (u8)dialogImgNumber (0x7d110, GOT 0x796b0)
+    <= 0x7f y *dialogHeadImg != 0: h = prop(img, 1); y = SCRHEIGHT -
+    h - (x != 0 ? 0x64 : 0); (s8)cutSceneEffectGray (0x106994, GOT
+    0x794f0) == 3 → GRP_DrawImageEX 0x69736(img, x, y, 0, [sp]=3,
+    [sp+4]=0); si no GRP_DrawImage(img, x, y, 0, [sp]=0).
+  - Caja @0x4ae2e: drawGameUIDialogueBox 0x618ac(CX, SCRHEIGHT,
+    SCRWIDTH, 0x64, [sp]=7, [sp+4]=0xe, [sp+8]=1).
+  - Texto @0x4ae4c: textimg = *(baseImg+0x68); tw = prop(textimg,0);
+    th = prop(textimg,1); si x != 0 → x = SCRWIDTH - tw; y =
+    SCRHEIGHT - 0x64 - th; GRP_DrawImage(textimg, x, y, 0, [sp]=1).
+  - Nombre @0x4ae8a: GRP_SetColor(0xf9c408); cx = x + tw/2; cy =
+    y + th/2; GL_SetFontType(2); GL_DrawString 0x6c414(CHAR_NAME
+    (0x102210, GOT 0x797e0) + 0x39*head, cx, cy, 4) — clave de
+    strtable en +8 del record (contract_events §0x102210).
+  - Línea @0x4aec6: GRP_SetColor(0xefdcb0); *tempDialogLine =
+    dialogBlockDPTR[idx]; drawTextImage(*tempDialogLine,
+    dialogStartX (0x110944, GOT 0x79430), dialogStartY (0x110940,
+    GOT 0x79434) - 6, dialogWidth, [sp]=0x2d); GL_SetFontType(1).
+- Nombres de globals: TODOS verificados en .dynsym (dialogueCounter,
+  dialogBlackFlag, dialogSpotFlag, dialogHeadNumber, dialogBlockDPTR,
+  tempDialogLine, dialogHeadImg, dialogImgNumber, dialogStartX/Y,
+  dialogWidth, dialogMonologueEnd, dialogueBlackCounter, g_cBackBuffer,
+  cutSceneEffectGray, CHAR_NAME, baseImg, heroID, CX/CY/SCRWIDTH/
+  SCRHEIGHT). Funciones: GRP_SetColor/FillBox/DrawImage/DrawImageEX/
+  SetBufOPLevel/BufferEffect, GL_SetFontType/GL_DrawString,
+  MC_grpGetImageProperty, drawCharString, drawTextImage,
+  drawGameUIDialogueBox — todas dynsym.
+- **Estado del port**: la fila ASM decía "1:1 | -" (pre-Fase 2, sobre-
+  afirmación). El port renderiza el diálogo SOLO como adaptación
+  funcional en rayapp.c:3700-3742 (panel fe_* propio, retrato
+  g_dlg_head, placa de nombre, sin dialogBlackFlag/dialogSpotFlag, sin
+  BufferEffect, sin monólogo drawCharString, sin remap por heroID, sin
+  drawGameUIDialogueBox real). Corrección de fila aplicada; port 1:1
+  QUEDADO (rayapp.c intocable por regla de la jornada; la lógica
+  vive íntegra en el render de rayapp).
+
+## §42 u318 — searchDialogCheck @0x24d40 (0x134 B, ELF; Ghidra
+## 0x34d40) + checkNpcBox @0x2447c (0xb0 B, ELF; Ghidra 0x3447c):
+## re-trazado insn a insn; ncond del port alineado al clamp del binario
+- **searchDialogCheck** (ELF 0x24d40, dynsym size 308; GOT base r5 =
+  0x24d4e + 0x55166 = 0x79eb4). Gate: trig[0] (s16 rec+0) == 2,
+  sub (u16 rec+2) en {1,2} (u16: (sub-1) <= 1), checkEvent 0x24890
+  (ev, idx, 0) != 0. ncond = (s16)u16 rec+0xc con CLAMP: mvns+asrs #31
+  @0x24d8a-8c → mask = (ncond >= 0) ? -1 : 0; ncond &= mask → negativo
+  → 0 (NO abs). base = ncond*10 shorts.
+- limit = (s16) raw short (i*128 + base + 7) (ldrsh @0x24da2; el
+  record i vive en rawbase + i*0x100 bytes, stride verificado: adds
+  #1 + adds #0xff @0x24e42-4). QUIRK base+15 CONFIRMADO: adds r3,#0xf
+  @0x24da0 (Ghidra 0x34da0, cita del port correcta) → scan desde short
+  base+15, paso 10 shorts (adds #0x14 @0x24e36); comparaciones (s16):
+  [o]==9, [o+1]==p2, [o+2]==p3. occ = (u8)map[0x4728+4+ (s16)rec[+6]*
+  0x33 + (s16)rec[+8]] (sub 1) o 0x4727 (sub 2); occ == 0xff →
+  continue; return (s8)units[occ*0x1e0] (occ*15<<5, ldrsb, units via
+  GOT 0x7935c). Todo 1:1 con el port (que indexa rec->raw en SHORTS,
+  event.h:44 int16_t raw[]).
+- **CORRECCION menor**: el port usaba abs(ncond); el binario clampea a
+  0. Alineado (event.c event_search_dialog). Inalcanzable hoy: el
+  parse del port rechaza ncond < 0 (event.c event_set_parse), asi que
+  el cambio es de fidelidad, no de conducta. Documentado ademas: el
+  loadEvent del binario @0x24584 NO valida nada (lee n shorts por
+  record con wrap n<0 → n+0x100, stride 0x100); la validacion es
+  decision del port (datos reales: 2374 records sin ncond negativo).
+- **checkNpcBox** (ELF 0x2447c, dynsym size 176): EXACTO 1:1
+  confirmado insn a insn. tx = cPtO 0x60d10((s16)unit[0x92] +
+  (s8)dir_table[dir*2]*0x12, r1=0), ty = cPtO((s16)unit[0x94] +
+  (s8)dir_table[dir*2+1]*0x12, r1=1); dir_table via GOT 0x79490,
+  cPtO = (short)(x/0x12) (__divsi3). Gates: ty<0 || tx<0 → 1;
+  w = (s8)map[0x5155], h = (s8)map[0x5156]; tx >= w || ty >= h → 1.
+  occ = (u8)map[0x4728+4+tx*0x33+ty]; 0xff → 0; (s8)0x7f → 1;
+  status = (s16)[units + occ*0x1e0 + 0xa6] (ldrsh r2=[r2,#2] tras
+  adds #0xa4 — byte 0xa6 exacto); status==2 → 1; else truco
+  subs/rsbs/adcs @0x2450a-e: return = carry de rsbs(0, status-1) = 1
+  ssi status-1 == 0 ssi status == 1 — el port ya lo modela como
+  `return status == 1` (verificado signo del carry: carry=1 ssi
+  rn==0 unsigned).
+- Sin golden nuevo (sin cambio de conducta; questemoti_test.py ya
+  cubre searchDialogCheck — 1:1+golden vigente).
+
+## §43 u319 — checkHaveEvent @0x24640 (0x18 B, ELF; Ghidra 0x34640):
+## confirmación 1:1 insn a insn
+- r2 = *(ev+0x536c) (head), r3 = *(ev+0x5370) (tail); subs r3, r0, #1
+  (r0 = head-tail) + sbcs r0, r3 @0x2464a-c: resultado = carry de
+  (u32)head-tail >= 1 = (head != tail). El port ya lo modela como
+  `ev->head != ev->tail` (event.c event_have) — EXACTO 1:1. Offsets
+  head/tail consistentes con count @ev+0x5368 (§42).
+
+## §44 u320 — mainMenuKey @0x2a324 (0xac B) + mainMenuTouch @0x2a3d0
+## (0xdc B, ELF; Ghidra 0x3a324/0x3a3d0): re-trazado insn a insn; zona
+## back del touch PORTADA al port + golden
+- **mainMenuKey** (GOT base r4 = 0x2a32e + 0x4fb86 = 0x79eb4): gate
+  (u8)bKey (0x1066f8, GOT 0x79254) == 0 → return; key = (int)keyCode
+  (0x1066f4, GOT 0x79258). Teclas: -1/0x32 arriba (cursor = c==0 ? 3 :
+  c-1), -2/0x38 abajo (c==3 ? 0 : c+1), -0x10/0x30 → estado 6, -5/0x35
+  confirmar = play(0x1b, 0) 0x58a20 + setGameStatusGameMenu 0x29eac
+  ((s8)tabla[cursor] con cursor <= 4, si no 0); tabla @ELF 0x77788
+  (Ghidra 0x87788) = {8,9,10,11,12} ✓ port EXACTO (cursor @0x10edf1,
+  GOT 0x7925c). El wiring del port (rayapp pasa key solo si != 0)
+  cubre el gate keyCode; bKey es el flag del evento de teclado del
+  motor — equivalente por construccion del dispatcher.
+- **mainMenuTouch** (GOT base r5 = 0x2a3de + 0x4fad2 = 0x79eb4):
+  getTouchEvent 0x22e24 + gate readyTouchPress 0x22d60 != 0 → exit
+  (solo release ✓ port). 4 cajas closePointToRect 0x22fac(tx, ty,
+  SCRWIDTH-0xe2, CY-0x5b+i*0x32, 200, 0x20) → play(0x1b), cursor = i,
+  setGameStatus((s8)tabla[i]) con tabla @ELF 0x7778d ✓ port EXACTO.
+- **CORRECCION (u320)**: el port OMITIA la zona back del binario
+  @0x2a448: closePointToRect(tx, ty, SCRWIDTH-0x24, 4, 0x1f, 0x1f) →
+  setGameStatusGameMenu(6) @0x2a460 + cursor = [sp+0xc] = 0 (el slot
+  guarda el ultimo resultado del loop de cajas = 0, determinista).
+  Portada a mainmenu_touch (m->pending = 6, m->cursor = 0). La zona
+  gotoFaceBook (0, SCRHEIGHT-0x3c, 0x3c, 0x3c) → bl gotoFaceBook
+  0x1cf7c sigue sin efecto (JNI), documentado en mainmenu.h.
+  closePointToRect verificada inclusive (cmp/bgt + adcs tail
+  @0x22fac-f0) ✓.
+- mainmenu.h: struct MainMenu movido al header (patron QuestMenu) para
+  el golden; sin cambio de layout ni de API.
+- **Golden nuevo**: tests/mmenu_golden.c + mmenu_test.py (espejo
+  Python independiente de key y touch; 10 teclas x estados + 10
+  puntos: 4 cajas, miss, back-zone, facebook-zone, esquinas) — 20
+  checks VERDE (incluye conteo de sfx play(0x1b) en confirmar).
+
+## §45 u321 — drawSelectHero @0x40adc (0x1f0 B) + selectHeroTouch
+## @0x3a7b0 (0x188 B, ELF; Ghidra 0x50adc/0x4a7b0): re-verificación
+## insn a insn; filas AÑADIDAS a ASM-VERIFICACION (estaban ausentes)
+- Las 5 adaptaciones front-end del bloque 1 [C05] NO tenian fila en la
+  matriz. Verificadas esta unidad las 2 del selector de heroe:
+- **selectHeroTouch** (GOT base r4 = 0x3a7c6 + 0x3f6ee = 0x79eb4):
+  getTouchEvent 0x22e24 + gate readyTouchPress 0x22d60 (release);
+  4 rects closePointToRect 0x22fac: der (SCRWIDTH-0x4b, CY+0x32,
+  0x28, 0x28) @0x3a7fa, izq (SCRWIDTH-0xf5, CY+0x32, 0x28, 0x28)
+  @0x3a820, confirm (SCRWIDTH-0xf0, CY+0x6e, 0xc8, 0x20) @0x3a896,
+  cancel ([sp+0x10]-0x1f, 0, 0x1f, 0x1f) @0x3a8d2. Der/izq → sel
+  wrap 0..2 + loadDialogHeadImg 0x4a0b8 + deleteUnit 0x4911c +
+  addNewUnit 0x46df8 (+0xc9=0, +0x82=0); confirm → selectHeroIdx
+  (0x10e998, GOT 0x796ac) = sel + freeDialogHeadImg 0x4a09c +
+  deleteUnit + setLoadType(1) 0x22884, sin SFX. Port selecthero.c
+  EXACTO (golden selecthero_golden.c preexistente valida key+touch
+  contra espejo del ELF).
+- **drawSelectHero** (GOT base r4 = 0x40ae8 + 0x393cc = 0x79eb4): 12
+  pasos verificados en direcciones exactas @0x40afa-0x40c82:
+  DrawImage(dialogHeadImg, 0, SCRHEIGHT, 6, [sp]=1) 0x6964a;
+  drawDarkBackground 0x401b4; drawGameUIWidthBox(0, 0x14, 0xd2, 0,
+  0x11) 0x61964; SetColor(0x94a6c4) + SetFontType(3) +
+  GL_DrawString(0x35c0e "KEY_STR_5", 0x69, 0x1e, 4) 0x6c414;
+  drawGameUIBox(SCRWIDTH-0xfa, CY-0x64, 0xdc, 200, 0, 0) 0x61670;
+  SetColor(0xef7d6b) + drawThickString 0x61e82(HERO_STR+sel*0x10,
+  SCRWIDTH-0x8c, CY-0x4b, 4); drawUnit 0x5c83c(tmpHeroUnit,
+  SCRWIDTH-0x8c, CY-0x14, 0); SetFontType(1) + drawSimpleText
+  0x622ac(HERO_FEATURE_STRING+sel*0x9d, SCRWIDTH-0xe6, CY-0xa, 0xb4,
+  5, 0, 0xceb67b); flechas DrawImage(SCRWIDTH-0xe1/-0x37, CY+0x46);
+  dots DrawSubImage 0x69618(SCRWIDTH-0xa4+i*0xf, CY+0x46, 6, 6);
+  drawGameUIWidthBox(SCRWIDTH-0xf0, CY+0x6e, 200, 0, 0xf);
+  SetColor(0xded7de) + GL_DrawString(0x35ac8 "KEY_STR_6",
+  SCRWIDTH-0x8c, CY+0x7e, 4) + drawCancelButton 0x60bdc. Port
+  selecthero_paint conforme (sustituciones de fuente/texto ya
+  documentadas en selecthero.h).
+- Filas añadidas: 0x3a7b0 → 1:1+golden | selecthero_golden.c,
+  selecthero_test.py; 0x40adc → 1:1 (re-trazado u321) |
+  selecthero_test.py. Filas mainMenuKey/mainMenuTouch actualizadas a
+  re-trazado u320 | mmenu_test.py.
+- Quedan del bloque 1 sin fila: setAllUnitPosition 0x474a0,
+  updateOurUnit 0x5bacc, checkDialogHeadAndEmoticon 0x4a100.
+
+## §46 u322 — setAllUnitPosition 0x474a0: re-verificación de §2
+
+Dump independiente 0x474a0..0x475e0 (320 B = st_size de dynsym
+`setAllUnitPosition` 0x474a1) y cotejo insn a insn contra el trazado de
+§2 (u275). Confirmado sin divergencias:
+
+- GOT: literal 0x475d0 = 0x31e6c + pc 0x474ac = **0x79318** → word
+  0x11181c `unitIndex` (480 B); literal 0x475d4 = 0x3200e + pc 0x474b6
+  = **0x794c4** → word 0x111818 `unitIndexCount` (3 B). Igual que §2.
+- Bucle grupo 2 @0x474be-0x47502 (recs = unitIndex+0x140, count =
+  (s8)unitIndexCount[2] ldrsb @0x474fa) y bucle grupo 1 @0x4750c-0x4754a
+  (recs = unitIndex+0xa0, count = (s8)unitIndexCount[1] ldrsb
+  @0x47546): por rec, x = cPtO 0x60d10 (ldrsh rec[+0x92]), y =
+  cPtO(ldrsh rec[+0x94]), type = (s8)rec[0], `setUnitMapObjPosition
+  0x235d0(board, x, y, type, 1)` (sp[0]=1 @0x474e6/@0x47536).
+- checkGatePos 0x47364(unitIndex[0]) @0x4754c-0x4754e.
+- Héroe @0x47552-0x4759e: ldrsh hero[+0x92] >= 0 → x/y = cPtO(+0x92/94)
+  (@0x47560-0x47572); si no blt 0x47586 → x = (s8)board[0x5155] asrs #1,
+  y = (s8)board[0x5156] asrs #1 (ldrsb literales 0x475d8/0x475dc);
+  ambas ramas type = (s8)hero[0], `dropUnit 0x238cc(board, x, y, type, 1)`
+  @0x4759e.
+- putEvent 0x245dc(board, 2, 0, x, y) @0x475a2-0x475c6, con x/y
+  RE-leídos de hero[+0x92/94] tras el drop (ldrsh de nuevo @0x475a8 y
+  @0x475b6, cada uno pasado por cPtO). Calle 0x245dc verificado:
+  contador anillo board[0x5370] mod 0x28 (cmp #0x27 ble @0x245e8-ec),
+  records de 12 B en board+0x5476+cnt*0xC: [+6]=2, [+8]=0, [+0xA]=0>>8,
+  [+0xC]=x, [+0xE]=y, [+0x10]=y>>8 — el putEvent 1:1 ya portado y con
+  golden (fila 0x245dc).
+
+Port `zh_set_all_unit_position` (rayapp.c) y la delegación de los
+bucles a `npc_register_occ` (npc.c, llamada en load_map_world /
+carriles de main.c) ya cubren todo; sin cambios de código, sin golden
+nuevo. Fila 0x474a0 AÑADIDA a ASM-VERIFICACION (queda fuera del bloque
+1: updateOurUnit 0x5bacc, checkDialogHeadAndEmoticon 0x4a100).
+
+## §47 u323 — updateOurUnit 0x5bacc: re-trazado completo (u276 §3 confirmado)
+
+Dump 0x5bacc..0x5bd00 (0x244 B = 580 B, dynsym `updateOurUnit`
+0x5bacd) y cotejo insn a insn contra §3 (u276). Confirmado, con dos
+refinamientos:
+
+- **Dispatch**: switch sobre (s8)unit[+0x96] vía helper uqi 0x6e990
+  (bl @0x5bb3c); tabla tbb @0x5bb40 = bytes crudos `03 24 85 3a bf a9`,
+  base 0x5bb40 (lr del bl): st0→0x5bb46, st1→0x5bb88, st2→0x5bc4a,
+  st3→0x5bbb4, st4→0x5bcbe, st5→0x5bc92.
+- **st0** @0x5bb46: unit[+0xc9] = 0; searchAndSetEnemyTarget
+  0x47b80(unit, 1, global sin nombre @0x11cc4); si halló (ret != 0) →
+  setUnitStatus(unit, 3); si no: closeUnitBetweenP 0x47ae8(unit, héroe,
+  0xb64) → si cerca, return (sigue st0); si no, setNewTarget 0x5a870
+  (unit, 1, (s8)héroe[0], 8) + setUnitStatus(unit, 1).
+- **st1** @0x5bb88: si (s16)unit[+0xa0] != 1 → estado 0; si
+  closeUnitBetweenP(unit, héroe, 0xb64) → estado 0; si no,
+  moveFieldUnitToTarget 0x5a2b4(unit, 1) + estado 1.
+- **st2** @0x5bc4a: dir = getMiniDirectionOld((s8)unit[+0x97]); ptr =
+  m_nAnimDataMemoryId 0x10f8cc[(s16)unit[+4]] (GOT 0x79930); len =
+  getArrayDataLength 0x45d30(ptr + (dir+8)*0x42 + 0x388); si len > 0 y
+  (s16)unit[+0xac] % len == len-1 → ACTION_ATTACK_commonAct 0x54070.
+- **st3** @0x5bbb4: target = (s16)unit[+0xa2]; si -1 o
+  target[0x96] == 4 → estado 0 (+0xa0 = 0, +0xa2 = -1); si
+  closeUnitBetweenP(unit, directPoint 0x1119fc + target*0x1E0 (GOT
+  0x7935c), umbral POR UNIDAD *(u32*)(unit+0x14)) → divideDirection
+  0x60d3c + setUnitDirection 0x58de8, y si (s16)unit[+0xae] <= 0 →
+  estado 2; si lejos: si (s16)unit[+0xac] > 0x3b → estado 0, si no
+  moveFieldUnitToTarget(unit, 1) y sigue st3.
+- **st4** @0x5bcbe: REFINAMIENTO vs §3 — no es el timer +0x1da (ese
+  está en el PRÓLOGO para todos los estados: --(s16)unit[+0x1da] <= 0 →
+  setDamagePrint(8, x, y+0x28) + deleteUnit(0, (s8)unit[0])). El bloque
+  st4 borra la unidad cuando (s16)unit[+0xa6] == 0 y (s16)unit[+0xac] >
+  5 (mismo damage print + deleteUnit).
+- **st5** @0x5bc92: restauración — si (s16)unit[+0xac] > 1: unit[+0xc9]
+  = unit[+0xca] y *(u32*)(unit+0xcc) = *(u32*)(unit+0xd0), luego
+  setUnitStatus(unit, 0). (§3 lo asignaba bien a st5.)
+- **Globals del prólogo**: r5 = *unitIndex[0] (héroe, GOT 0x79318);
+  getBladeDataValue 0x5809c((s8)selectBlade 0x7d808 (GOT 0x7958c), 2) +
+  setSummonBuff 0x586b8; unit[+0x83] = héroe[+0x83] ✓.
+
+Port: `follow_leader` (rayapp.c) sigue siendo la desviación estructural
+justificada de u276 (st2/st4/st5 no aplican a compañeros permanentes;
+invocación sin portar, pendiente M2b). Sin cambios de código, sin
+golden nuevo. Fila 0x5bacc AÑADIDA a ASM-VERIFICACION. Bloque 1 [C05]
+queda solo con checkDialogHeadAndEmoticon 0x4a100 sin fila.
+
+## §48 u324 — checkDialogHeadAndEmoticon 0x4a100: re-trazado completo (§4/u277 confirmado)
+
+Dump 0x4a100..0x4a68c (0x58c B = 1420 B, dynsym
+`checkDialogHeadAndEmoticon` 0x4a101) cotejado insn a insn contra
+contract_paperdoll §9 (u151) y §4 (u277). Confirmado sin divergencias
+de conducta; refinamientos:
+
+- **Switch de cabeza** @0x4a124-0x4a16a EXACTO: speaker =
+  (s16)dialogHeadNumber 0x110954[arg] (GOT 0x79A00); 0x11→4, 0xf→3,
+  0x12→5, 0x14→6, 0x15→7, 0→*(u8*)heroID 0x11c5a1 (GOT 0x794A4),
+  resto→0xff; escrito en dialogImgNumber 0x7d110 (GOT 0x796B0); si
+  head <= 0x7f → loadDialogHeadImg 0x4a0b8 (0x4a318 y 0x4a578). Igual
+  que §9.1/§4.
+- **Bifurcación @0x4a184 es por LOCALE, no por clase de línea**:
+  class byte = *(u8*)game_locale 0x106978 (GOT 0x793E8, nombre dynsym
+  `game_locale`); locale == 2 → rama de marcadores ASCII (0x4a18a:
+  'EMOT_ATTE' 0x76EDF n9, '이티_눈물' 0x76EE9 n10, 'EMOT_GOOD' 0x76EF7
+  n9, 'EMOT_DOTO' 0x76F01 n10, 'EMOT_HATE' 0x76F0B n10, '이티_뚜뚜'
+  0x76F15 n6, 'EMOT_CLEA' 0x76F23 n10 — strncmp 0x6c02a); locale != 2 →
+  rama EUC-KR (0x4a378: '이티_주의' 0x76F37, '이티_눈물', '이티_좋아'
+  0x76F45, '이티_점점' 0x76F53, '이티_싫어' 0x76F61, '이티_뚜뚜',
+  '이티_해제' 0x76F6F). §4 hablaba de "líneas de clase 2": la lógica
+  observable es la misma, pero el discriminante es game_locale.
+- **Tipos de emoticon confirmados**: 주의/ATTE→2, 눈물→3, 좋아/GOOD→4,
+  점점/DOTO→5, 싫어/HATE→6, 뚜뚜→8; en TODOS los matches
+  dialogueCounter 0x110938 (GOT 0x799E8) = 0xa (§9.2 ✓).
+- **Target del emoticon** (0x4a5a8..0x4a642 y espejo 0x4a348..0x4a390):
+  strncpy(temp, línea+0xa, 4); '화자'/'SPEA' → searchUnit 0x491e4
+  ((s16)dialogHeadNumber[arg]); '좌표'/'COOR' → searchUnitByPos 0x49220
+  (atoi(línea+0xf), atoi(línea+0x12)); hallado → setEmoticionType
+  0x5aeac(unit, tipo). CLEA/해제 → [unit+0xc8] = 0xff directo. Temp
+  actual = tempDialogLine 0x1109b8 (GOT 0x79A08); líneas =
+  dialogBlockDPTR 0x110874 (GOT 0x79A04).
+- **Retornos**: marcador-emoticon aplicado → return 0 SIN renderizar;
+  CLEA o tipo 0xff → return 1; línea normal → calculTextImage 0x623c4
+  (línea, dialogWidth 0x11093c, 0x2d) @0x4a64e + return 0. Coincide con
+  §9/u277 (marcador jamás se renderiza).
+- **Pendiente se MANTIENE** (u277): efectos de marcador sin portar
+  (dialogueCounter = 0xa, setEmoticionType, searchUnit/searchUnitByPos,
+  [unit+0xc8] = 0xff) hasta la capa visual de emoticones (dex/post-A/B).
+  Sin cambios de código, sin golden nuevo.
+
+Fila 0x4a100 AÑADIDA a ASM-VERIFICACION. Con esto el BLOQUE 1 [C05]
+queda CERRADO: las 622 portadas del re-trazado tienen fila (u321 añadió
+las front-end; u322-u324 las tres que faltaban).
+
+## §49 u325 — Bloque 2: hooks verificados contra binario y filas añadidas
+
+Re-trazado/verificación de los 7 hooks del bloque 2 (§5, u278) contra el
+binario; sin divergencias, filas añadidas a ASM-VERIFICACION:
+
+- **clearDropItem 0x4e038** (64 B): idéntico a §5 — `strh -1,[rec]`
+  @0x4e04a ANTES del test, `[rec+0x1c] >= 0` → freeParticleObjectUsingIndex
+  0x67c10 + `[rec+0x1c] = -1` @0x4e054, 15 records × 0x54 (loop hasta
+  0x4ec @0x4e56-5c), dropItemCheckFlag (0x10fedf) = 0 @0x4e066. Portado
+  (drop_clear_all + hook) con golden drop_golden.c.
+- **loadFieldEnemy 0x47ab8** (32 B): 30 halfwords (r2 = 0x96<<1 = 0x12c
+  bytes) a 0 en board+0x523e, stride 0xa @0x47ac2-cc. Portado (hook).
+- **clearMapTile 0x23300** (88 B): *(s16*)(board[0]+0x515c) = -1
+  @0x2330a; GL_DestroyTexture 0x6cc84 sobre board[+4] y board[+8] con
+  NULL-out; reset GRP (push de -1s). NULL justificado (port reconstruye
+  board+atlas completos en load_map_world).
+- **freeObject 0x47330** (52 B): loop 0x91 records × 0x10 (base
+  *(GOT 0x79470)); [rec+4] != 0 → freeImageGameObject 0x45e14; contador
+  final *(GOT) = 0. NULL justificado (capa decorativa sin portar).
+- **loadObject 0x472a4** (140 B): loop 0x91; si board[0x51a7+i] == 0 →
+  free previo + newGameObject 0x45d46/loadImageGameObject 0x45d4c;
+  reset final de 0x1e bytes. NULL justificado (ídem).
+- **setGameReadyStatus 0x479e0** (16 B): *(u8*)(*GOT 0x79344) = r0
+  (m_byGPlayReadyStatus 0x1101e0); getter 0x479f0. NULL justificado
+  (init-path, sin consumers).
+- **setNewUnitAndItem 0x4d76c** (580 B): prólogo verificado
+  (addNewUnit 0x46df8(0,0) @0x4d772; carga de defaults por clase con
+  stride 0xc y flags de toggles stride 3 hasta 0x33); cuerpo conforme a
+  contract_unidades §2/§8 (trazado 1:1 en su unidad). NULL justificado
+  (world_setup del port es el equivalente, se ejecuta antes de la
+  máquina).
+
+Bloque 2 [C05] queda con TODAS sus unidades con fila. Suite completa
+relanzada en fondo (/tmp/suiteN.log) al abrir la unidad.
+
+## §50 u326 — loadMy* (11 setters de 16 B): re-trazado y filas
+
+Los 11 hooks loadMy* (dynsym, 16 B cada uno) re-trazados: patrón común
+"si el slot de la unidad es válido → bl al loader de la capa". Detalle:
+loadMyHelmet 0x58f70 ((s8)u[0x6] < 0 → no-op, si no 0x4357c),
+loadMyHead 0x58fc8 (u[0x7] / 0x43778), loadMyBody 0x59020 ((s16)u[+8] >= 0
+→ 0x43978), loadMySword 0x59074 (u[0xa] / 0x43b78), loadMyShield
+0x590c8 (u[0xb] / 0x43d94), loadMyAnim 0x59120 ((s16)u[+4] >= 0 →
+0x44a9c), loadMyArmor 0x59130 (u[0xc] / 0x43fdc), loadMyRighthand
+0x59184 (u[0xd] / 0x441f4), loadMyLefthand 0x591d8 (u[0xe] / 0x44410),
+loadMyBoots 0x5922c (u[0xf] / 0x44658), loadMyEtclayer 0x59280 (u[0x10]
+/ 0x44874). NULL justificado se mantiene (save del paperdoll propio del
+port, §3.1 u147). 11 filas añadidas a ASM-VERIFICACION.
+
+## §51 u327 — clearAllDialogEmoticon 0x4a68c: corrección 1:1 + golden
+
+Re-trazado 0x4a68c..0x4a6ae (44 B, dynsym 0x4a68d): r5 =
+*currentDialogNum 0x110870 (GOT 0x793ac); loop `while (r5 < (s8)
+*currentTotalLineNum 0x110868 (GOT 0x793a8))) { checkDialogHeadAndEmoticon
+0x4a100(r5); r5++; }` (bl @0x4a6a0, cmp/blt @0x4a6a8-0x4a6ac).
+
+DIVERGENCIA corregida en el port: `dhk_clear_emo` (rayapp.c) solo
+re-aplicaba la entry actual; ahora replica el loop literal sobre los
+campos del env (entry_idx → count). Los efectos de marcador dentro del
+check siguen pendientes (u277, §48). El caller dialog_key_pressed
+@0x5abac (llave 0x23, ya portado) no cambia.
+
+Golden: dlgkey_golden.c S8 nuevo (dos casos: entry=1/count=3 y
+entry=-1/count=2 — el -1 es el estado tras clearDialogVariable y el
+binario lo itera igual) + dlgkey_test.py: aserciones capstone del ASM
+(único bl a 0x4a100, literales GOT 0x2ed16/0x2ed0e, ldrsb+blt del
+bucle) + modelo S8. 61 checks VERDE. make all 0 warnings.
+
+## §52 u328 — drawMainMenu 0x29338: re-trazado completo (confirmado)
+
+Re-trazado 0x29338..0x2942c (276 B, dynsym 0x29339 "drawMainMenu").
+Prologo: 5 structs de 0x20 en stack (sp+0x10, stride 0x20, memset
+0xa0): "KEY_" (lit 0x5f59454b @0x29430) + "STR_" (0x5f525453 @0x29434)
++ id byte 0x30..0x34 (@0x2934a..0x29392) = "KEY_STR_0".."KEY_STR_4".
+La 5a clave se prepara y NUNCA se dibuja: el loop es `cmp r5,#4`
+(@0x293f8) — muerta; el port usa 4 claves, conforme.
+
+Geometria (resuelto contra binario): x = *(GOT 0x791F8) - 0xe2
+(@0x293ba); y0 = *(GOT 0x79214) - 0x5b (@0x293ca). Words: 0x791F8 ->
+0x1ec190 SCRWIDTH; 0x79214 -> 0x1ec184 CY. Es decir x = SCRWIDTH-0xe2,
+y0 = CY-0x5b = h/2-0x5b — IDENTICO al port. CORRECCION de mis
+anotaciones pre-u328 (y0=SCRHEIGHT-0x5b era errata de lectura; y el
+x del texto es r6=SCRWIDTH-0x7e @0x293ea, no r4): el port YA estaba
+conforme, SIN cambios de codigo.
+
+Loop x4 (r5=0..3, r4 += 0x32 @0x293f6): drawGameUIWidthBox 0x61964
+(r0=x, r1=y, r2=0xc8, r3=0, [sp]=0xf) @0x293d6; GRP_SetColor 0x69228
+(0xded7de, lit @0x29440) @0x293dc; GL_DrawString 0x6c414 (clave
+[r5*0x20], x=SCRWIDTH-0x7e, y=y+0x10, align 4) @0x293f2. Fuente:
+GL_SetFontType 0x6c278(3) @0x293c6 antes del loop y (1) @0x293fe
+despues — en el port queda subsumido por la fuente fija de
+fe_draw_uitext (sustitucion documentada, fase0_texto_fuente.md).
+
+Cancel: r0 = sub_691b4 @0x293a4 (20 B sin nombre: `*(u8*)(*(GOT
+0x79DD8))`, GOT -> m_bTouchPhone 0x1d640c, dynsym 1 B — hoy
+identificado); si !=0 -> drawCancelButton 0x60bdc @0x29408. El port lo
+omite: desviacion autorizada (documento en mainmenu.c).
+
+Facebook: GRP_DrawImage 0x6964a (*(gameOpenImg 0x11c798 + 0x18), 0x28,
+*(GOT 0x79200 -> SCRHEIGHT 0x1ec18c) - 0x28, 4, [sp]=0) @0x29426 —
+omitido (autorizado; gotoFaceBook via JNI). NOTA: mi primera lectura
+del slot 0x79200 fue 0x79600 (errata) que apunta a heroVit 0x11c58c.
+
+Golden: mmenu_test.py extendido con seccion capstone 0x29338 (slots
+GOT 0x791F8/0x79214 -> 0x1ec190/0x1ec184, literales 0x5f59454b/
+0x5f525453/0xded7de, ids 0x30..0x34, loop cmp r5,#4 + bne, bl targets
+0x691b4/0x6c278/0x61964/0x69228/0x6c414/0x60bdc/0x6964a, gameOpenImg+
+0x18, SCRHEIGHT-0x28, m_bTouchPhone). 68 checks VERDE (34 -> 68).
+make all 0 warnings. Fila 0x29338: 1:1 (re-trazado u328) + golden.
+
+## §53 u329 — drawProcessingAni 0x61c98: re-trazado completo (spinner)
+
+Re-trazado 0x61c98..0x61d9a (260 B, dynsym 0x61c99 "drawProcessingAni").
+Firma (x, y): r0 -> sp+0x1c, r1 -> sp+0x20. Copia 3 tablas de rodata
+(base 0x778F4 = lit 0x15c4c + pc 0x61ca8):
+  - A[12] @0x77900 = {0,6,10,12,10,6,0,-6,-10,-12,-10,-6} (offsets x)
+  - B[12] @0x77930 = {-12,-10,-6,0,6,10,12,10,6,0,-6,-10} (offsets y)
+  - C[7] @0x77960 = {25,51,102,127,153,204,255} (alphas)
+  (anillo de radio 12 px en pasos de 4x4).
+
+half = (*(g_nGameCounter 0x1ea100, GOT 0x79250) % 0x18) / 2
+(__aeabi_idivmod 0x6ea94 @0x61cf8 + asr #1 @0x61d02 -> sp+0x24).
+P = *(GOT 0x792BC) = baseImg 0x11c7b4 (dynsym 200 B); arg img =
+*(baseImg+0x54) (@0x61d10/@0x61d66).
+
+Loop 1 (12 iter, r5 paso 4, cmp #0x30 @0x61d34): GRP_DrawSubImage
+0x69618 (x - A[i], y - B[i], 4, 4, *(baseImg+0x54), [sp+4]=0, [sp+8]=0,
+[sp+0xc]=4, [sp+0x10]=1) @0x61d30 — dibuja el anillo completo.
+GRP_SetColor 0x69228(0x889188, lit @0x61d98) @0x61d3a.
+Loop 2 (7 iter, cmp #7 @0x61d82): k = (i + half) % 0xc (idivmod
+@0x61d46, resto en r1); GRP_SetAlpha 0x69230(C[i]) @0x61d54;
+GRP_DrawSubImage 0x69618 (x - A[k], y - B[k], 4, 4, *(baseImg+0x54),
+[sp+4]=4, [sp+8]=0, [sp+0xc]=4, [sp+0x10]=1) @0x61d7e — re-dibuja 7
+tiles consecutivos con alpha creciente, rotando con el contador:
+efecto de carga giratorio.
+
+Port: popupdraw.c llama por hook env->draw_processing_ani(x, y)
+(@popupdraw.c:119 desde drawProcessingPopup @0x27c34); el cuerpo real
+se cablea fuera del env (igual que los demas hooks GRP). SIN cambios
+de codigo: el hook ya cubre la llamada; el cableado de la
+implementacion pertenece a la fase de render (rayapp).
+Golden: popupdraw_test.py extendido con seccion capstone 0x61c98
+(slots GOT -> g_nGameCounter/baseImg, tablas A/B/C re-derivadas del
+ELF byte a byte, modulos 0x18/0xc, loops 12/7, bl targets 0x6ea94/
+0x69618/0x69228/0x69230, baseImg+0x54, color 0x889188) — 54 checks
+VERDE. make all 0 warnings. Fila 0x61c98: 1:1 (re-trazado u329).
+
+## §54 u330 — eventPopupTouch 0x4b3ba: re-trazado completo (no portado)
+
+Re-trazado 0x4b3ba..0x4b3f0 (54 B, dynsym 0x4b3bb "eventPopupTouch").
+Semantica exacta:
+  if (readyTouchPress 0x22d60() == 0) {
+      rec = getTouchEvent 0x22e24(); area = getPopupArea 0x277bc();
+      tx = rec[0]; ty = rec[1] (ldm r5!,{r0,r1} @0x4b3d0);
+      if (closePointToRect 0x22fac(tx, ty, *(area+0x18) @0x4b3d4,
+          *(area+0x1c) @0x4b3d6, *(area+0x30) @0x4b3d2,
+          *(area+0x34) @0x4b3da))
+          pressTouchKeyEvent 0x22f88(-5) (@0x4b3e6-0x4b3ea: movs r0,#5;
+          rsbs r0,r0,#0).
+  }
+Nombres dynsym verificados: getTouchEvent 0x22e25, getPopupArea
+0x277bd, readyTouchPress 0x22d61, closePointToRect 0x22fad,
+pressTouchKeyEvent 0x22f89. Rect del popup: (x,y,w,h) =
+(area+0x18, area+0x1c, area+0x30, area+0x34).
+
+Port: NO se porta — decision ya documentada en popup.h:56 (los 5
+llamados son motor de input touch, cluster pendiente). La fila "1:1"
+de la matriz era sobre el trazado, no sobre codigo portado; queda
+anotada como re-trazado con nota de no-porte.
+Golden: popup_test.py + seccion capstone 0x4b3ba (bl targets 0x22e24/
+0x277bc/0x22d60/0x22fac/0x22f88, ldm del record, campos del rect
+0x18/0x1c/0x30/0x34, rsbs -> -5) — 46 checks VERDE. make all 0
+warnings. Tiempo real: ~10 min (medido por contador, cierre en min 187).
+
+## §55 u331 — gamePlayingKeyPressed 0x4f75c / gamePlayingKeyReleased
+## 0x47274: re-trazado completo
+
+gamePlayingKeyPressed (10 B, dynsym 0x4f75d): wrapper — push {r3,lr};
+movs r1,#1; bl 0x4f5b8 (dispatch comun de teclas de juego, r0 = codigo
+de tecla, r1 = 1 pressed); pop. El dispatch 0x4f5b8 (~0x180+ B) es
+funcion aparte sin dynsym (queda para unidad propia si procede).
+
+gamePlayingKeyReleased (48 B, dynsym 0x47275):
+  b = *(u8*)gameStatus 0x110f01 (GOT 0x79374 = lit 0x320fa + pc
+  0x4727a); r2 = (s8)b (lsls/asrs @0x4727c-da);
+  if (b == 1) *(u8*)shotReleased 0x110004 (GOT 0x79440 = lit 0x321b6 +
+  pc 0x4728a) = r2; (@0x47280-0x4728a)
+  *(u8*)nextFieldMove 0x110f05 (GOT 0x79368 = lit 0x320d4 + pc
+  0x47294) = 8; (@0x4728c-0x47294)
+CORRECCION de lectura propia en vuelo: primer slot es gameStatus (no
+maxClearCashDungeon — esa lectura venia de un typo 0x79274 vs 0x79374)
+y el tercero es nextFieldMove 0x110f05 (no portalLastVisit — typo de
+pc: add @0x47290 -> pc = 0x47294, slot 0x79368). Globals verificadas
+por dynsym: gameStatus 0x110f01 (1 B), shotReleased 0x110004 (1 B),
+nextFieldMove 0x110f05 (1 B).
+
+Port: keyevt.c llama por hooks env->game_playing_key_pressed/released
+(keyevt.h:29-30); los cuerpos reales se cablean fuera del env. SIN
+cambios de codigo.
+Golden: keyevt_test.py + seccion capstone (wrapper bl 0x4f5b8/r1=1;
+slots GOT -> gameStatus/shotReleased/nextFieldMove; cmp #1; strb 8) —
+20 checks VERDE. make all 0 warnings. Fila 0x4f75c/0x47274
+actualizadas. Tiempo real: ~13 min (medido por contador, cierre en min
+179).

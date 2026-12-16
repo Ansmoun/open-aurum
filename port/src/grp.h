@@ -47,13 +47,31 @@ void grp_draw_subimage(Canvas *vp, const uint8_t *img, int iw, int ih,
                        int x, int y, int w, int h, int sx, int sy,
                        int align);
 
-/* GRP_FillBox @0x79370: mode 0 = rect completo; mode 1 = 3 rects (borde
- * sup/inf inset 1px + centro completo). Resetea alpha. */
+/* GRP_FillBox @0x69370 (insn-a-insn, jt uqi 0x6e990): mode 0 = rect
+ * completo (GL_FillRect); mode 1 = helper 0x68f9e (fill inset 1px);
+ * mode 2 = helper 0x6906c (fill biselado 2px); mode 3 = inline de 7
+ * fills (bisel 3px sup/inf + banda central); mode >3 = sin dibujo.
+ * Resetea alpha a 0xff siempre. */
 void grp_fill_box(Canvas *vp, int x, int y, int w, int h, int align,
                   int mode);
 
-/* GRP_DrawBox @0x79468: contorno 1px con el color actual; resetea alpha. */
-void grp_draw_box(Canvas *vp, int x, int y, int w, int h, int align);
+/* GRP_DrawBox @0x69468 (insn-a-insn, jt uqi 0x6e990): mode 0 = contorno
+ * 1px (GL_DrawRect 0x6cf94, esquinas compartidas); mode 1 = helper
+ * 0x68f50 (borde 1px, esquinas vacias); mode 2 = helper 0x68fd6 (borde
+ * 1px, esquinas cortadas 1px); mode 3 = helper 0x690c8 (borde 1px,
+ * esquinas cortadas 2px); mode >3 = sin dibujo. Resetea alpha a 0xff
+ * siempre. */
+void grp_draw_box(Canvas *vp, int x, int y, int w, int h, int align,
+                  int mode);
+
+/* GRP_FillBorderBox @0x694ea (insn-a-insn, jt uqi 0x6e990): fill+borde
+ * en una pasada con SetColor(fill)/SetColor(border): mode 0 = fill
+ * (x+1,y+1,w-2,h-2) + GL_DrawRect; mode 1 = mismo fill + helper 0x68f50;
+ * mode 2 = helper 0x68f9e + 0x68fd6; mode 3 = helper 0x6906c + 0x690c8;
+ * mode >3 = sin dibujo. Resetea alpha a 0xff siempre. */
+void grp_fill_border_box(Canvas *vp, int x, int y, int w, int h,
+                         uint32_t fill, uint32_t border, int align,
+                         int mode);
 
 /* drawGameUIBaseWidthBox @0x71208 (caso 0xf de drawGameUIWidthBox @0x71964):
  * caja ancha con skin base_0 (edge 0x1b, slice 0x20, tile 7, strip 0x3c,

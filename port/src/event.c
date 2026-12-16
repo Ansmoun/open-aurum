@@ -428,13 +428,16 @@ int event_search_dialog(struct EventEnv *ev, int p2, int p3,
             continue;
         if (!event_check(ev, i, 0))
             continue;
-        ncond = rec->ncond < 0 ? -rec->ncond : rec->ncond;
+        ncond = rec->ncond < 0 ? 0 : rec->ncond;
         base = ncond * 10;
         for (j = 0; j < rec->limit; j++) {
             /* QUIRK: el binario escanea desde short base+15, no desde
-             * base+8 (adds r3, #0xf @0x34da0); con el layout real nunca
-             * matchea. En el motor se leen shorts pasado el record
-             * (basura del buffer de 0x100); aqui raw esta a cero. */
+             * base+8 (adds r3, #0xf @0x34da0 Ghidra / 0x24da0 ELF); con
+             * el layout real nunca matchea. En el motor se leen shorts
+             * pasado el record (basura del buffer de 0x100); aqui raw
+             * esta a cero. ncond: el binario CLAMPEA negativo a 0
+             * (mvns/asrs #31 @0x34d8a-8c Ghidra), no abs; con el parse
+             * actual ncond >= 0 siempre (equivalente). */
             int o = base + 15 + j * 10;
             int occ;
             if (o + 2 >= rec->nraw)
@@ -470,8 +473,20 @@ void event_gate_check(struct EventEnv *ev, uint8_t *map_raw, int max_idx)
         if (idx < 0 || idx >= max_idx)
             continue;
         if (sub == 0) {
+            /* RE-TRAZADO u310 (c05 §34): el scan del binario lee el
+             * short crudo rec[ncond*10 - 1 + 10*j] (ldrsh @0x246ae
+             * sobre r2 = base + i*0x100 + ncond*0x14, r5 = 0x14*j):
+             * para j=0 es cond[ncond-1].b y para j>=1 es instr[j-1].b
+             * — NO instr[j].b como portaba el u-anterior (off-by-one).
+             * Con ncond==0 el binario lee el short -1 (ultimo short del
+             * record anterior, buffer 0x100); aqui fuera de rango ->
+             * skip documentado. */
+            int ncond = rec->ncond < 0 ? 0 : rec->ncond;
             for (j = 0; j < rec->limit; j++) {
-                if (rec->instr[j].b == 0xe) {
+                int o = ncond * 10 - 1 + j * 10;
+                if (o < 0 || o >= rec->nraw)
+                    continue;
+                if (rec->raw[o] == 0xe) {
                     *(uint16_t *)(void *)(map_raw + 2 + (idx + 0x196c) * 2) = 200;
                     break;
                 }

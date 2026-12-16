@@ -475,6 +475,50 @@ def main():
     if not ok:
         return 1
 
+    # --------------------------------- eventPopupTouch 0x4b3ba (u330)
+    # Espejo capstone (54 B; NO portado, popup.h:56 — motor touch):
+    # if (readyTouchPress() == 0 && closePointToRect(rec[0], rec[1],
+    #     area[0x18], area[0x1c], area[0x30], area[0x34]))
+    #     pressTouchKeyEvent(-5).
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    from elfread import Elf
+    from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB
+
+    elf = Elf()
+    md = Cs(CS_ARCH_ARM, CS_MODE_THUMB)
+    md.skipdata = True
+    code = elf.read(0x4B3BA, 54)
+    insns = {i.address: i for i in md.disasm(code, 0x4B3BA)}
+
+    def mn(addr, m, ops=None):
+        ins = insns[addr]
+        assert ins.mnemonic == m, (hex(addr), ins.mnemonic, ins.op_str)
+        if ops is not None:
+            assert ins.op_str == ops, (hex(addr), ins.op_str)
+        checks[0] += 1
+
+    mn(0x4B3BC, "bl", None)
+    assert insns[0x4B3BC].op_str.startswith("#0x22e24")   # getTouchEvent
+    mn(0x4B3C2, "bl", None)
+    assert insns[0x4B3C2].op_str.startswith("#0x277bc")   # getPopupArea
+    mn(0x4B3C8, "bl", None)
+    assert insns[0x4B3C8].op_str.startswith("#0x22d60")   # readyTouchPress
+    mn(0x4B3CC, "cmp", "r0, #0")
+    mn(0x4B3CE, "bne", None)
+    mn(0x4B3D0, "ldm", "r5!, {r0, r1}")                   # rec[0], rec[1]
+    mn(0x4B3D2, "ldr", "r5, [r4, #0x30]")                 # rect h
+    mn(0x4B3D4, "ldr", "r2, [r4, #0x18]")                 # rect x
+    mn(0x4B3D6, "ldr", "r3, [r4, #0x1c]")                 # rect y
+    mn(0x4B3DA, "ldr", "r4, [r4, #0x34]")                 # rect w
+    mn(0x4B3DE, "bl", None)
+    assert insns[0x4B3DE].op_str.startswith("#0x22fac")   # closePointToRect
+    mn(0x4B3E2, "cmp", "r0, #0")
+    mn(0x4B3E4, "beq", None)
+    mn(0x4B3E6, "movs", "r0, #5")
+    mn(0x4B3E8, "rsbs", "r0, r0, #0")                     # -5
+    mn(0x4B3EA, "bl", None)
+    assert insns[0x4B3EA].op_str.startswith("#0x22f88")   # pressTouchKeyEvent
+
     print("popup_test: %d checks OK" % checks[0])
     return 0
 

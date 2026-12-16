@@ -5,13 +5,14 @@
  * gamePlayingImg + 0xfc = indice 0x3f = playing_63.png (datos en handle+8).
  * El fill son slices de 2x6 px desde el tile (0x15, 0xb) para HP (type 0) o
  * (0x15, 0x5) para MP (type 1); slice impar de 1px y cap final de 2px desde
- * (0x17, srcy). El marco lo pinta el caller (funcion corrompida en el pdc):
- * aqui queda como FillBorderBox vectorial, la misma tecnica del motor
- * (drawGage @0x39d64 usa GRP_FillBorderBox/GL_FillRect). */
+ * (0x17, srcy). El marco del gauge de imagen lo pinta el caller (funcion
+ * corrompida en el pdc). drawGage @0x39d50 (barra de progreso de los
+ * popups de red) tiene port 1:1 propio: hud_draw_gage. */
 #ifndef HUD_H
 #define HUD_H
 
 #include "raster.h"
+#include "grp.h"
 #include "uitext.h"
 
 /* Carga playing_63/15/64/65.png (gauge, cara, retrato, fills de barras).
@@ -19,9 +20,10 @@
 int hud_load(const char *res_root);
 void hud_free(void);
 
-/* Marco vectorial del gauge (sustituto del drawHPMPGage del caller;
- * ancho total = fill_max + 2). */
-void hud_draw_gage_frame(Canvas *vp, int x, int y, int width, int type);
+/* drawGage @0x39d50 1:1: caja solida 0x233145 (FillBorderBox mode 1 con
+ * fill=border) + 9 FillBox mode 0 del color 0x38bde7; len alimenta la
+ * altura de la caja y la longitud de las filas (asm @0x39d54-0x39e12). */
+void hud_draw_gage(Canvas *vp, int x, int y, int w, int len);
 
 /* drawHPMPGage(x, y, value, max, type): pinta el fill exactamente como el
  * asm (segments 2px + impar 1px + cap 2px, alto 6). El caller original esta

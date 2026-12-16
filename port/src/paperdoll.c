@@ -221,14 +221,24 @@ int paperdoll_calc_scaled_size(int size, int scale)
     return (int)((float)size * f);
 }
 
-/* getSetNameDefineIdx @0x6c258, case -1 (despachado por unit[0x96]): bloque
- * de anim (0-19) por estado y mini-dir con la cadena de fallbacks EXACTA del
- * binario (cada paso solo si el bloque esta vacio; len = getArrayDataLength
- * @0x55d30 = primer 0xFF con tope 0x42). Estados de skill (0xb/0xc) usan los
- * bloques 16-19; el frame lo da hero_skill_motion (getHeroSkillMotionAnimNumber
- * @0x68d68, tabla ELF 0xd91c8: 63 skills x 35 counters, -1 = fin de motion ->
- * record 0). El estado 5 no-hero usa 12+dir y con contador > 1 sujeta el
- * ULTIMO frame valido (len + 0x387 = 0x388 + len - 1, DAT_6c830 = 0x387). */
+/* getSetNameDefineIdx @0x6c258, modo -1 (despachado por unit[0x96]): el
+ * binario devuelve (s8)animDataDefine[set][0x388 + 0x42*block + frame]
+ * (tail comun 0x5c5d8/0x5c5e0) con frame = (s16)unit[0xac] % len y
+ * len = getArrayDataLength(0x45d30) de la fila del bloque (cap 0x42); el
+ * port descompone en block (esta funcion) + frame en los callers. Cadena
+ * de fallbacks EXACTA por estado (cada paso solo si el bloque esta vacio):
+ * 0/0x2d (0x5c2e2): dir -> 0; 1/3 (0x5c35a): dir+4 -> 4 -> dir -> 0;
+ * 2 (0x5c38e): dir+8 -> 8 -> dir+4 -> 4 -> dir -> 0; 4 (0x5c482): 12 -> 0;
+ * 5 (0x5c568): hero (unit[0] == *(u8*)G_0x79314, 0x58d48) -> dir -> 0 con
+ * frame = counter%len; no-hero -> 12+dir -> 12 -> dir -> 0 con frame
+ * row[4] si counter<=1 y row[len-1] (lit 0x387 @0x5c694) si counter>1;
+ * 0xb (0x5c31a/0x5c6ae): 16+dir, frame = getHeroSkillMotionAnimNumber
+ * 0x58d68 (0x68d68) o 0x5c184 si el gate 0x58d48 da 0; 0xc (0x5c69c):
+ * 16+dir, frame = 0x5c0bc; 0xe (0x5c4e4): 12+dir -> 0; default (0x5c6be):
+ * bloque 0 FIJO sin cadena (u315: el port fundia este caso con 0/0x2d).
+ * Modos arg2 0/1/2 del binario (0x5c6fe/0x5c7b2) sin portar (los callers
+ * del port solo usan la semantica modo -1). Estados de skill (0xb/0xc)
+ * usan los bloques 16-19. */
 int paperdoll_state_block_full(const Paperdoll *p, int state, int dir, int is_hero)
 {
     int nb = anim_nblocks(p->anim, p->entry);
@@ -271,9 +281,15 @@ int paperdoll_state_block_full(const Paperdoll *p, int state, int dir, int is_he
         b = dir + 12;
         if (BLOCK_LEN(b) == 0) b = 0;
         break;
-    default:
+    case 0: case 0x2d:
+        /* casos propios del binario (0x5c2e2): bloque = dir con fallback 0. */
         b = dir;
         if (BLOCK_LEN(b) == 0) b = 0;
+        break;
+    default:
+        /* default real del binario (0x5c6be): bloque 0 FIJO, sin cadena
+         * (len = ADL(DEF[set]+0x388) y sin fallback; frame = counter%len). */
+        b = 0;
         break;
     }
 #undef BLOCK_LEN

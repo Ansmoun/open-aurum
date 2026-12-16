@@ -7848,6 +7848,193 @@ int shop_get_item_id_in_shop(Shop *s, int p0, int p1)
     return -1;                              /* tail 0x65edc */
 }
 
+/* =================== u302: shopItemSet @0x65f80 =================== */
+
+/* Cuerpo comun de los 8 bloques inline del asm (A @0x66006, B1
+ * @0x660cc, B2 @0x66190, B3 @0x66250, B4 @0x662ea, B5 @0x66398, B6
+ * @0x66432, B7 @0x664c4): los 8 son IDENTICOS salvo la categoria y el
+ * registro de presupuesto, hoisteado (sustitucion documentada; mismo
+ * patron que el loop por caso de u141). Secuencia 1:1:
+ *   id = getItemIdInShop(cat, 0) (bl 0x65dd0, p.ej. @0x66  2e); id < 0
+ *   -> fuera (blt @0x66 36). Scan de duplicados: cnt = (s8)*cnt_ptr
+ *   (ldrb + lsls/asrs @0x66 40-48), j = 0..cnt-1 (u8 con lsls/lsrs
+ *   @0x66 60-6), (s16)rec[j][0] == id -> dup (ldrsh @0x66 56, movs
+ *   r1,#1 @0x66 5e). dup -> fuera (bne @0x66 74). Presupuesto
+ *   *budget > 0 (cmp/ble @0x66 76-8) Y decideRunByRandomRate(0x50)
+ *   (bl 0x6bb80 @0x66 7c) == 0 -> TAIL @0x66552/62/72/82/92/a2/b2/c2:
+ *   nivel = decide(0x50)==0 ? 2 : 1 (rsbs/adcs/adds @0x66558-c),
+ *   presupuesto -= 1 (subs @0x6655e); si no nivel = 0 (movs r2,#0
+ *   @0x66086). item_set(recs + (s8)idx*0x6a, id, nivel) (bl 0x64230
+ *   @0x66098; muls #0x6a @0x6608e con (s8) del indice ANTES de
+ *   incrementarlo: adds r4,#1 @0x66094 va despues del computo de r3);
+ *   idx = (u8)(idx+1) (lsls/lsrs @0x6609e-a0); (*cnt_ptr)++ (ldrb/
+ *   adds/strb @0x660a2-a6). cnt/recs NULL -> sin escritura
+ *   (sustitucion documentada del grupo reset_*). */
+static void shop_sis_block(Shop *s, uint8_t *cnt, uint8_t *recs,
+                           int cat, int *budget, int *idx)
+{
+    int id, dup, level, n, j;
+
+    if (!cnt || !recs)
+        return;
+    id = shop_get_item_id_in_shop(s, cat, 0);   /* bl 0x65dd0 */
+    if (id < 0)
+        return;
+    n = (int)(int8_t)*cnt;                      /* ldrb + lsls/asrs */
+    dup = 0;                                    /* movs r1,#0 */
+    for (j = 0; (int)(int8_t)(uint8_t)j < n; j++) {
+        if ((int)(int16_t) * (uint16_t *)(recs + j * 0x6a) == id)
+            dup = 1;                            /* movs r1,#1 */
+    }
+    if (dup)
+        return;                                 /* bne 0x660a8 */
+    level = 0;                                  /* movs r2,#0 @0x66086 */
+    if (*budget > 0 &&                          /* cmp #0; ble */
+        (s->decide_rate ? s->decide_rate(0x50) : 0) == 0) {
+                                                    /* bl 0x6bb80; bne 0x66086 */
+        level = ((s->decide_rate ? s->decide_rate(0x50) : 0) == 0) ? 2 : 1;
+                                                    /* tail 0x66552: rsbs/
+                                                     * adcs/adds */
+        *budget -= 1;                               /* subs r7/r6,#1 */
+    }
+    item_set(recs + (int)(int8_t)(uint8_t)*idx * 0x6a, id, level);
+                                                    /* bl 0x64230 */
+    *idx = (uint8_t)(*idx + 1);                     /* adds + lsls/lsrs */
+    *cnt = (uint8_t)(*cnt + 1);                     /* ldrb/adds/strb */
+}
+
+/* shopItemSet @ELF 0x65f80..0x665e0 (u302). Repone el stock de la
+ * tienda al agotarse (caller updateDrawWar/zone paso 7 @0x55854: bl
+ * tras cmp r3,#0). GOT base r5 = W(0x66314) + pc 0x66000 = 0x79eb4
+ * (misma zona u298/u301); slots via words relativos:
+ *   0x66318 = 0xfffff89c -> GOT 0x79750 = reset_cnt_a (0x11d9ef)
+ *   0x6631c = 0xfffff8a0 -> GOT 0x79754 = reset_recs_a (0x11d9f0)
+ *   0x66320/0x665d8 = 0xfffff8a4 -> GOT 0x79758 = reset_cnt_b
+ *     (0x11ccad)
+ *   0x66324/0x665dc = 0xfffff8a8 -> GOT 0x7975c = reset_recs_b
+ *     (0x11ccae)
+ * (mismos slots que shopItemReset u25).
+ * Prologo @0x65f80-0x66002: budget_w = getRandom(2) (bl 0x6baf4
+ * @0x65f86 -> r7); 7 llamadas getfluctuantNumber(1) (bl 0x6bbd4):
+ *   n1 = (u8)(fl+4) -> [sp+0x10] @0x65f98 (bound bloque A, (s8)
+ *     re-cargado @0x65ff8-0x66002 -> [sp+0x34])
+ *   n2 = (u8)(fl+4) -> [sp+0x14] @0x65fa6 (bound B1 @0x660be-8)
+ *   n3 = (u8)(fl+4) -> [sp+0x18] @0x65fb4 (bound B2 @0x66182-8)
+ *   n4..n7 = (u8)(fl+3) -> [sp+0x20/0x24/0x28/0x2c] @0x65fc2-fe
+ *     (bounds B3/B4/B5/B6; B7 REUSA el bound de B6: [sp+0x14] no se
+ *     re-carga entre 0x6642e y 0x66546)
+ *   ( bound de A tambien se computa: (s8)n1 -> [sp+0x34] @0x66002 )
+ * shopItemReset() (bl 0x65f00 @0x65fee). r6 = 0 @0x65ff6 (categoria
+ * persistente entre bloques; default de los switch cuando el getRandom
+ * cae fuera de los casos cubiertos).
+ * Bloque A @0x66006-0x660bc (1 iteracion max: bound = (s8)getRandom(2)
+ * <= 1): cat = (s8)getRandom(4); switch via jt de bytes EN 0x66018
+ * (datos `08 02 04 06`, helper bl 0x6e990 @0x66014 con lr = 0x66018:
+ * target = (lr&~1) + 2*tabla[cat] -> 0x66028/0x6601c/0x66020/0x66024
+ * = movs r6,#0/1/2/3): MAPEO IDENTIDAD cat -> r6; (u8)cat > 3 ->
+ * sin cambio (bhi 0x6602a). Luego cuerpo comun con budget_w (r7) y
+ * recs_a (indice de colocacion r4, arranca 0 @0x65ffe y CONTINUA en
+ * B1/B2). B1 @0x660cc: bound n2; cat = (s8)getRandom(3): 1 -> r6=5,
+ * 2 -> r6=6, 0 -> r6=4 (beq-chain @0x660d6-e0). B2 @0x66190: bound
+ * n3; cat = (s8)getRandom(2): 0 -> r6=7, 1 -> r6=8 (@0x6619a-a4).
+ * @0x6623a-4c: budget_a = getRandom(2) (r6, SIN truncar (s8));
+ * indice armaduras r4 = 0; bound B3 = (s8)n4 -> [sp+0x18].
+ * B3 @0x66250: cat fijo 9; B4 @0x662ea: cat fijo 0xa, bound n5;
+ * B5 @0x66398: cat fijo 0xb, bound n6 (pools 2a copia 0x665d8/dc);
+ * B6 @0x66432: cat fijo 0xc, bound n7 -> [sp+0x14]; B7 @0x664c4:
+ * cat fijo 0xd, bound = MISMO [sp+0x14] = (s8)n7. B3-B7: cuerpo
+ * comun con budget_a (r6), recs_b (indice r4 armaduras, compartido
+ * entre los 5 bloques). Contador de loop: armas [sp+0xc] u8,
+ * armaduras r7 u8; comparacion (s8)contador < (s8)bound
+ * (p.ej. @0x660b2-bc). Epilogo @0x665d2 (sin valor de retorno).
+ * Hooks: fluctuant/decide_rate NULL -> 0 (determinista, patron
+ * get_random). */
+void shop_item_set(Shop *s)
+{
+    uint8_t *wcnt = s->reset_cnt_a;     /* 0x66318 -> GOT 0x79750 */
+    uint8_t *acnt = s->reset_cnt_b;     /* 0x66320 -> GOT 0x79758 */
+    uint8_t *wrecs = s->reset_recs_a;   /* 0x6631c -> GOT 0x79754 */
+    uint8_t *arecs = s->reset_recs_b;   /* 0x66324 -> GOT 0x7975c */
+    int n1, n2, n3, n4, n5, n6, n7;
+    int budget_w, budget_a;
+    int cat, widx, i;
+
+    n1 = (uint8_t)((s->fluctuant ? s->fluctuant(1) : 0) + 4);
+                                            /* bl 0x6bbd4 + adds #4 +
+                                             * lsls/lsrs @0x65f8e-96 */
+    n2 = (uint8_t)((s->fluctuant ? s->fluctuant(1) : 0) + 4);
+                                            /* @0x65f9c-a4 */
+    n3 = (uint8_t)((s->fluctuant ? s->fluctuant(1) : 0) + 4);
+                                            /* @0x65faa-b2 */
+    n4 = (uint8_t)((s->fluctuant ? s->fluctuant(1) : 0) + 3);
+                                            /* @0x65fb8-c0 */
+    n5 = (uint8_t)((s->fluctuant ? s->fluctuant(1) : 0) + 3);
+                                            /* @0x65fc6-ce */
+    n6 = (uint8_t)((s->fluctuant ? s->fluctuant(1) : 0) + 3);
+                                            /* @0x65fd4-dc */
+    n7 = (uint8_t)((s->fluctuant ? s->fluctuant(1) : 0) + 3);
+                                            /* @0x65fe2-ea */
+    shop_item_reset(s);                     /* bl 0x65f00 @0x65fee */
+    budget_w = s->get_random ? s->get_random(2) : 0;
+                                            /* bl 0x6baf4 @0x65f86 */
+    cat = 0;                                /* movs r6,#0 @0x65ff6 */
+    widx = 0;                               /* adds r4,r6,#0 @0x65ffe */
+    for (i = 0; (int)(int8_t)(uint8_t)i < (int)(int8_t)n1; i++) {
+                                            /* [sp+0x34] = (s8)n1
+                                             * @0x66002; loop @0x660b2-bc */
+        int r = (int)(int8_t)(s->get_random ? s->get_random(4) : 0);
+                                            /* bl 0x6baf4 @0x66008 */
+        if ((uint8_t)r <= 3u)               /* cmp #3; bhi @0x66010-12 */
+            cat = r;                        /* jt identidad @0x66018 */
+        shop_sis_block(s, wcnt, wrecs, cat, &budget_w, &widx);
+    }
+    for (i = 0; (int)(int8_t)(uint8_t)i < (int)(int8_t)n2; i++) {
+                                            /* [sp+0x30] = (s8)n2
+                                             * @0x660c8; loop @0x66176-80 */
+        int r = (int)(int8_t)(s->get_random ? s->get_random(3) : 0);
+                                            /* bl 0x6baf4 @0x660ce */
+        if (r == 1)                         /* beq 0x660e4 */
+            cat = 5;
+        else if (r == 2)                    /* beq 0x660e8 */
+            cat = 6;
+        else if (r == 0)                    /* beq 0x660ec */
+            cat = 4;
+        shop_sis_block(s, wcnt, wrecs, cat, &budget_w, &widx);
+    }
+    for (i = 0; (int)(int8_t)(uint8_t)i < (int)(int8_t)n3; i++) {
+                                            /* [sp+0x1c] = (s8)n3
+                                             * @0x6618c; loop @0x6622e-8 */
+        int r = (int)(int8_t)(s->get_random ? s->get_random(2) : 0);
+                                            /* bl 0x6baf4 @0x66192 */
+        if (r == 0)                         /* beq 0x661a4 */
+            cat = 7;
+        else if (r == 1)                    /* beq via 0x661a0 */
+            cat = 8;
+        shop_sis_block(s, wcnt, wrecs, cat, &budget_w, &widx);
+    }
+    budget_a = s->get_random ? s->get_random(2) : 0;
+                                            /* bl 0x6baf4 @0x6623c ->
+                                             * r6 @0x66244 */
+    widx = 0;                               /* movs r4,#0 @0x66242 */
+    for (i = 0; (int)(int8_t)(uint8_t)i < (int)(int8_t)n4; i++)
+        shop_sis_block(s, acnt, arecs, 9, &budget_a, &widx);
+                                            /* cat fijo 9 @0x66250 */
+    for (i = 0; (int)(int8_t)(uint8_t)i < (int)(int8_t)n5; i++)
+        shop_sis_block(s, acnt, arecs, 0xa, &budget_a, &widx);
+                                            /* cat fijo 0xa @0x662ea */
+    for (i = 0; (int)(int8_t)(uint8_t)i < (int)(int8_t)n6; i++)
+        shop_sis_block(s, acnt, arecs, 0xb, &budget_a, &widx);
+                                            /* cat fijo 0xb @0x66398 */
+    for (i = 0; (int)(int8_t)(uint8_t)i < (int)(int8_t)n7; i++)
+        shop_sis_block(s, acnt, arecs, 0xc, &budget_a, &widx);
+                                            /* cat fijo 0xc @0x66432 */
+    for (i = 0; (int)(int8_t)(uint8_t)i < (int)(int8_t)n7; i++)
+        shop_sis_block(s, acnt, arecs, 0xd, &budget_a, &widx);
+                                            /* cat fijo 0xd @0x664c4;
+                                             * bound REUSA (s8)n7
+                                             * ([sp+0x14] sin re-carga) */
+}
+
 /* =================== u26: popups crystal-equip =================== */
 
 /* getMainInvenItemIndex @0x28334 (B2 de BRAVO: inven_get_main_item_index

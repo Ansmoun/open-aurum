@@ -812,6 +812,8 @@ struct Shop {
     const void *gis_79318;              /* *(GOT 0x79318) */
     const void *gis_y_795f0;            /* *(GOT 0x795f0) */
     int (*get_random)(int n);           /* bl 0x6baf4 */
+    int (*fluctuant)(int n);            /* bl 0x6bbd4 (u302) */
+    int (*decide_rate)(int rate);       /* bl 0x6bb80 (u302) */
 
     /* --- u26 popups crystal-equip (extract/equip) ---
      * crystalExtractSelect @0x2b754 y crystalEquipPopupSelect
@@ -1934,6 +1936,45 @@ void shop_init_using_crystal_slot_info(Shop *s);
 int shop_get_crystal_socket_count(const Shop *s, const void *item);
 void shop_item_reset(Shop *s);
 int shop_get_item_id_in_shop(Shop *s, int p0, int p1);
+
+/* --- u302: shopItemSet @ELF 0x65f80..0x665e0 ---
+ *
+ * Repone el stock de la tienda al agotarse (caller updateDrawWar/zone
+ * paso 7 @0x55854). Prologo: budget_w = getRandom(2) (r7); 7x
+ * getfluctuantNumber(1): n1..n3 = (u8)(fl+4) (bounds A/B1/B2), n4..n7
+ * = (u8)(fl+3) (bounds B3/B4/B5/B6); shopItemReset() (bl 0x65f00
+ * @0x65fee); categoria persistente r6 = 0 @0x65ff6. GOT base r5 =
+ * W(0x66314) + pc 0x66000 = 0x79eb4; slots = r5 + word relativo:
+ * 0x66318 (-0x764) -> 0x79750 reset_cnt_a, 0x6631c -> 0x79754
+ * reset_recs_a, 0x66320/0x665d8 -> 0x79758 reset_cnt_b, 0x66324/
+ * 0x665dc -> 0x7975c reset_recs_b (mismos slots u25).
+ * Bloques (cuerpo comun identico hoisteado en shop_sis_block, 8
+ * copias inline en el asm): id = getItemIdInShop(cat, 0) (bl
+ * 0x65dd0); id < 0 -> fuera; scan dup (s16)rec[j][0] == id, j <
+ * (s8)*cnt (stride 0x6a); dup -> fuera; presupuesto > 0 Y
+ * decideRunByRandomRate(0x50) == 0 -> tail: nivel = decide(0x50)==0 ?
+ * 2 : 1 (rsbs/adcs/adds), presupuesto -= 1; si no nivel 0;
+ * item_set(recs + (s8)idx*0x6a, id, nivel) (bl 0x64230) con adds
+ * r4,#1 DESPUES del computo del offset; idx = (u8)(idx+1);
+ * (*cnt)++. Bloque A @0x66006 (armas, bound n1 = (s8)getRandom(2) <=
+ * 1 iter): cat = (s8)getRandom(4), jt de bytes EN 0x66018 (`08 02 04
+ * 06`, helper 0x6e990 con lr = 0x66018, target = (lr&~1) +
+ * 2*tabla[idx]) -> MAPEO IDENTIDAD 0..3 -> r6, (u8)>3 sin cambio.
+ * B1 @0x660cc (armas, bound n2): getRandom(3): 1->5, 2->6, 0->4.
+ * B2 @0x66190 (armas, bound n3): getRandom(2): 0->7, 1->8. Indice
+ * de colocacion r4 armas compartido A/B1/B2 (arranca 0 @0x65ffe).
+ * @0x6623a: budget_a = getRandom(2) (r6, sin (s8)); r4 = 0. B3
+ * @0x66250 (armaduras, bound n4): cat fijo 9. B4 @0x662ea (bound
+ * n5): 0xa. B5 @0x66398 (bound n6, pools 2a copia 0x665d8/dc): 0xb.
+ * B6 @0x66432 (bound n7): 0xc. B7 @0x664c4: 0xd, bound REUSA
+ * [sp+0x14] = (s8)n7 (sin re-carga desde 0x6642e hasta 0x66546).
+ * B3-B7 comparten budget_a e indice armaduras. Contadores de loop
+ * u8 comparados como (s8). Tails @0x66552..0x665c2: presupuesto
+ * r7 (armas) / r6 (armaduras) -= 1 y CONTINUA con la colocacion.
+ * Hooks: fluctuant/decide_rate NULL -> 0 (determinista, patron
+ * get_random); cnt/recs NULL -> bloque sin efecto (sustitucion
+ * documentada del grupo reset_*). */
+void shop_item_set(Shop *s);
 
 /* --- u26: popups crystal-equip ---
  *

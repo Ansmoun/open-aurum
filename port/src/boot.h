@@ -2,10 +2,14 @@
  *
  * Secuencia original (direcciones en espacio Ghidra = ELF + 0x10000):
  *   ndkOpenGLDraw @0x2b398 = updateGame() + paintGame() por frame.
- *   GameMainInit @0x33098 -> startGameInit @0x32934: setLocaleType
+ *   GameMainInit @0x23098 (re-trazado u314, capstone): GL_Init @0x6c7b0
+ *     (*SCRWIDTH 0x1ec190 GOT 0x791f8, *SCRHEIGHT 0x1ec18c GOT 0x79200,
+ *     *REAL_LCD_WIDTH 0x1ec1a0 GOT 0x791f4, *REAL_LCD_HEIGHT 0x1ec19c
+ *     GOT 0x791fc; addends verificados) + GL_FontInit @0x6c2b8 +
+ *     startGameInit @0x22934 (setLocaleType
  *     (ko_KR/ko->1, ja_JP/ja->2, resto->0); locale 1 ->
  *     setGameStatusGameMenu(1) (violencia), resto -> (4) (logo OddyArts);
- *     setGamePlayStatus(1) (0x106758).
+ *     setGamePlayStatus(1) (0x106758)).
  *   paintGame2 @0x32ec4 (jumptable de gamePlayStatus, ELF 0x22ede):
  *     playStatus 1 -> openPaint @0x50ccc (jumptable de gameMenuStatus
  *     0x10edec); playStatus 3 -> drawLoadStatus @0x32a00.

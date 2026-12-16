@@ -72,4 +72,10 @@ typedef struct WarEnv {
 /* updateDrawWar @0x4eec4 */
 void war_update_draw(WarEnv *env);
 
+/* u309: settingDisplayTxt(str, color) @0x48ff8 — productor de la cola
+ * msg/timer/shift (3 paginas de 0x32): escribe en la primera pagina con
+ * primer byte a 0; si las 3 ocupadas, shift line0<-line1<-line2 y escribe
+ * en la 2, con shift/timer desplazados y timer[2] = 0. */
+void war_setting_display_txt(WarEnv *env, const char *str, int color);
+
 #endif

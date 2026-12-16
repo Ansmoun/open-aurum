@@ -319,6 +319,46 @@ int inven_move_item_stash_to_inven(int idx);
  * quita los apilables y los re-inserta para fusionarlos. */
 void inven_gather_overlap_item(unsigned char *arr, int n);
 
+/* u303: sortItemInven @ELF 0x65a40..0x65b5c (symtab 0x138 B). arr = base
+ * de records 0x6a, gather_n = arg1 (SOLO va a gatherOverlapItem), maxn =
+ * arg2 (capacidad, solo tamano del malloc del array de indices), kind =
+ * arg3 (0 main / 1 stuff / 2 card / 3 stash). Si kind != 3 llama
+ * gatherOverlapItem(arr, gather_n) bl 0x65964 @0x65a6c. El count del sort
+ * NO es un parametro: se RELEE de los globals via selector jt uqi @0x6e990
+ * (lr 0x65a7c, tabla bytes {02,04,06,08} en 0x65a7c -> targets 0x65a80/84/
+ * 88/8c, identidad 0..3): kind 0 -> (s8)*inven_main_cur_size 0x123b49 (pool
+ * 0x65b68 = 0xfffff430 -> GOT 0x792e4), 1 -> 0x122e07 (0x65b6c -> 0x794ac),
+ * 2 -> 0x120645 (0x65b70 -> 0x794b0), 3 -> 0x11ebc3 (0x65b74 -> 0x7988c);
+ * (unsigned)kind > 3 -> count = 0 (bhi @0x65a74). indices = malloc(maxn*2)
+ * blx 0x1acb0 @0x65a98 (lsls #1); indices[i] = (u16)i para i < count
+ * @0x65aa2-b0. SELECTION SORT ASCENDENTE @0x65ab2-b44 sobre (s16)rec[0]
+ * (ldrsh @0x65ad6/da, swap si elem_m > elem_ij @0x65adc-de, signed): para
+ * m en [0, count): i = (u16)(m+1) ([sp,0xc] @0x65ab2/65b34-3a), barrido
+ * j con elem_ij = arr + (m+1+j)*0x6a (r6 @0x65ac4-ce/65b20) mientras
+ * (i+j) < count @0x65b26-2c; swap triple memcpy 0x6a (blx 0x1ad04
+ * @0x65ae6/af0/afa, buf tmp 0x6a memset 0 @0x65a5e) + swap paralelo
+ * indices[i+j] <-> indices[m] @0x65afe-b1c (u16). Cola: free(indices)
+ * bl 0x6bfc4 @0x65b48. Stack-protector (canario GOT 0x792f4, pool
+ * 0x65b64, __stack_chk_fail blx 0x1ad40 @0x65b56) omitido (artefacto,
+ * patron previo). Caller: sortAllItemInven 0x65b78 (arr = global+1,
+ * gather_n = 0, maxn = 0x70/0x20/0x60/0x40, kind = 0/1/2/3). */
+void inven_sort_item_inven(unsigned char *arr, int gather_n, int maxn,
+                           int kind);
+
+/* u304: sortAllItemInven @ELF 0x65b78..0x65bd2 (symtab 0x5a B).
+ * with_stash != 0 -> sort del stash ANTES de los otros 3 (beq
+ * @0x65b7e-80). Orden: stash, main, stuff, card (bl 0x65a40 @0x65b92/
+ * 65ba6/65bba/65bce). Cada llamada: r0 = base del array via GOT
+ * (stash 0x7977c -> 0x11ebc4; main 0x792e8 -> 0x123b4a; stuff 0x7961c
+ * -> 0x122e08; card 0x79314 -> 0x120646), gather_n = (s8)byte count
+ * ACTUAL de la categoria via ldrsb (GOT 0x7988c/0x792e4/0x794ac/
+ * 0x794b0 -> 0x11ebc3/0x123b49/0x122e07/0x120645 — el gather_n es el
+ * count actual con signo, NO 0), maxn = 0x40/0x70/0x20/0x60, kind =
+ * 3/0/1/2. Ancla GOT r4 = W(0x65bd4) + pc 0x65b80 = 0x14334 + 0x65b80
+ * = 0x79eb4. Callers (XREFS): 0x35684/0x35df6/0x37426/0x3772e/0x3c71a/
+ * 0x3caf6; en el port, hook m->sort_all_item_inven (ingamemenu.c). */
+void inven_sort_all_item_inven(int with_stash);
+
 /* u139: itemUseFirstIdx @ELF 0x65344..0x6537a. r0 = arr (base de
  * records 0x6a), r1 = count, r2 = id buscado. Barrido DESCENDENTE de
  * arr[count-1] hacia arr[0] (r4 -= 0x6a desde 0x6a*r1 @0x65350-4):
@@ -622,3 +662,23 @@ int inven_strip_item_inven(void *unit, int slot, InvenStripEnv *env);
 void inven_strip_item(void *unit, int slot, InvenStripEnv *env);
 
 #endif
+
+/* ---- u300: setAutoLootState + checkAutoLootItem ------------------------ */
+
+/* setAutoLootState @0x4edcc (contract_combate §16.5; contract_inventory
+ * SS11): strb r0 -> *(ancla GOT 0x79af4) = m_bAutoLoot 0x1101e1.
+ * Patron hook del repo (cf. drop_hook_*): el estado real vive en
+ * drop.c (drop_auto_loot, u290); wiring en la capa de integracion;
+ * NULL = no-op neutro. */
+extern void (*inven_hook_auto_loot_state)(int v);
+void inven_set_auto_loot_state(int v);
+
+/* checkAutoLootItem @0x4f070 (ELF, Thumb, 11 insns + pool 0x4f094..9f;
+ * u300, verificado capstone insn a insn): m_bAutoLoot =
+ * (getItemTotalCount @0x65018(mainItemInven 0x123b4a,
+ * (s8)currentMainInvenSize 0x123b49, 0x312) != 0). Item fijo 0x312
+ * (786) del pool literal 0x4f09c; bool via asrs #31/subs/lsrs #31
+ * (@0x4f088..8c); bl setAutoLootState @0x4f08e. Los slots GOT 0x792e4/
+ * 0x792e8 guardan punteros directos a los globals (NO son
+ * bKey/keyCode). Caller: updateDrawWar paso 8 @0x559d4. */
+void inven_check_auto_loot_item(void);

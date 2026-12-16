@@ -9,6 +9,8 @@
 #ifndef BOSS_H
 #define BOSS_H
 
+#include "enemyai.h"
+
 typedef struct BossUnit BossUnit;
 
 struct BossUnit {
@@ -56,6 +58,86 @@ void boss_use_skill(BossUnit *b, const BossHooks *h);
 /* getBossStatusGuardOff @0x6c068 (ELF 0x5c068): devuelve el byte de
  * guardia rota (global 0x11c43f via GOT 0x89c9c). */
 int boss_get_status_guard_off(const unsigned char *flag);
+
+/* ---- Cuerpos reales de las portadas falsas flaggeadas por [C05] (u295a) ----
+ * El motor trabaja sobre la unidad cruda (stride 0x1e0) y los globals
+ * bossArea/bossAreaIndex (0x11c450/0x11c44c); aqui van inyectados. */
+
+/* checkPositionMoveBoss @ELF 0x23810: valida el tile (x,y) del board para
+ * la unidad unit_idx (variante boss de checkPositionMoveO @0x23728: sin
+ * consulta de walkable +0xd y margen interior solo para tipo 1).
+ * strict es el 5o arg del binario; el resultado final no depende de el
+ * (sbcs @0x238b0 solo usa el carry de cmp tipo,#2). */
+int boss_check_position_move_boss(const unsigned char *units,
+                                  unsigned char *board, int x, int y,
+                                  int unit_idx, unsigned char strict);
+
+/* setBossTargetArea @ELF 0x5cb34: target de persecucion del boss.
+ * e = bossArea + area_index*4 (entrada de 4 s16 {x0,y0,rx,ry});
+ * setNewTarget(u, 2, (s16)(x0+getRandom(rx)), (s16)(y0+getRandom(ry)), -1). */
+void boss_set_target_area(unsigned char *u, const short *boss_area,
+                          int area_index, int (*rng)(int));
+
+/* moveBoss2Target @ELF 0x5cc30: 1 = llego al target (o no hay), 0 = en
+ * ruta. moveFieldUnitToTarget(u,1) + check final del tile target con
+ * checkPositionMoveBoss cuando 0x1d < u[0xac] <= 0x45. */
+int boss_move_2_target(unsigned char *u, EnemyAIEnv *env,
+                       int (*rng)(int));
+
+/* ---- initEventBoss / createEventBoss @ELF 0x5bd5c / 0x5bf4c (u296) ---- */
+
+/* initEventBoss @ELF 0x5bd5c: bossHitStatus[0..3] = 0xe (global 0x11c448
+ * via GOT 0x799a0, @0x5bd60..0x5bd6e); si boss_id - 0x6f <= 5 (@0x5bd62,
+ * cmp #5 / bls @0x5bd70) copia a bossArea la tabla de 16 s16 del boss
+ * (jumptable uqi @0x5bd80 via __gnu_thumb1_case_uqi @0x6e990, convencion
+ * target = (lr&~1) + 2*tabla[idx]: targets 0x5bd86/0x5bd8e/0x5bdca/
+ * 0x5bdec/0x5be60/0x5be22; tablas decodificadas insn a insn, ver
+ * contract_combate.md §15.1 — refuta la hipotesis de u165: cada boss
+ * tiene la suya). Tail @0x5be94..0x5bea6 incondicional:
+ * bossAreaIndex (0x11c44c via GOT 0x79c78) = -1, bossSkillNum
+ * (0x11c444 via GOT 0x79c7c) = -1. */
+void boss_init_event(int boss_id, short *boss_area,
+                     unsigned char *boss_hit_status, int *boss_area_index,
+                     int *boss_skill_num);
+
+typedef struct {
+    const UnitPoolEnv *pool;                     /* addNewUnit @0x46df8 */
+    unsigned char *board;                        /* fieldMap @0x116508 */
+    const unsigned char *special_battle_number;  /* [0] s8 @0x110a1f */
+    unsigned char *const *unit_index;            /* unitIndex: [0]=ptr unidad 0 */
+    unsigned char *last_hit_target_number;       /* @0x110a39 */
+    unsigned char *guard_flag;                   /* @0x11c43f */
+    short *boss_area;
+    unsigned char *boss_hit_status;              /* 4 bytes */
+    int *boss_area_index;
+    int *boss_skill_num;
+    void (*set_all_unit_position)(unsigned char *board);  /* @0x474a0 */
+    void (*set_camera)(unsigned char *board, int mode, int a, int b);
+    void (*update_camera)(unsigned char *board);
+} BossEventEnv;
+
+/* createEventBoss @ELF 0x5bf4c. setAllUnitPosition (@0x474a0, solo usa
+ * r0), setCamera (@0x23fe4, r0=board r1=2 r2=-1 r3=(s8)*unitIndex[0]) y
+ * updateCamera (@0x24098) van como hooks. Flujo:
+ *   sbn = (s8)specialBattleNumber[0] (@0x5bf58); si (u32)sbn <= 6
+ *   (@0x5bf5a bhi): jt uqi @0x5bf62 = {0x71,0x70,0x72,0x6f,0x74,0x73,
+ *   0x74} -> u = addNewUnit(id, 1) @0x46df8 + initEventBoss(id)
+ *   @0x5bd5c. Escaneo del mapa de objetos (base 0x32d8 en el binario;
+ *   con y empezando en 1 la primera lectura cae en 0x32da, la base real
+ *   del array): para x < (s8)board[0x5155], para y en 1..(s8)
+ *   board[0x5156] (QUIRK @0x5bfcc: y se incrementa antes de usarse, asi
+ *   que y=0 no se escanea y y=h se lee una vez; el limite del lazo
+ *   externo es 0x5155 y el del interno 0x5156): si (s16)objeto
+ *   [x*0x66 + y*2 + 0x32d8] == 0xb6 (@0x5bfd8) ->
+ *   setUnitObjPosition(u, x, y) @0x58d94 (r1=x -> u[0x92]=x*18+9,
+ *   r2=y -> u[0x94]) y corta el lazo interno; el externo sigue (la
+ *   ultima fila con match gana). Luego setAllUnitPosition(board),
+ *   setCamera(board, 2, -1, (s8)*unitIndex[0]), updateCamera(board),
+ *   lastHitTargetNumber = u[0] (@0x5c03a ldrb [r5]) y setBossGuardOff(0)
+ *   (@0x5c044, r0=0). El binario con sbn > 6 deja u=0 y crashea en el
+ *   scan/lastHit: contrato de caller (solo se invoca con sbn 0..6); el
+ *   port omite el uso de u si no hay unidad. */
+void boss_create_event(const BossEventEnv *env);
 #endif
 
 /* setBossGuardOff @0x6bf3c (ELF 0x5bf3c): escribe el byte de guardia

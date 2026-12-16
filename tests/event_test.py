@@ -245,7 +245,19 @@ def sim_ref(map_id, d):
         if idx < 0 or idx >= 0x8000:
             continue
         if r.trig[1] == 0:
-            if any(ins.b == 0xE for ins in r.instrs):
+            # RE-TRAZADO u310 (c05 §34): el binario escanea shorts crudos
+            # rec[ncond*10 - 1 + 10*j] == 0xE (off-by-one: cond[ncond-1].b
+            # para j=0, instr[j-1].b para j>=1; no llega a
+            # instr[limit-1].b). Con ncond==0 el short -1 cae fuera del
+            # record -> skip (divergencia documentada).
+            ncond = r.ncond if r.ncond >= 0 else 0
+            hit = False
+            for j in range(r.limit):
+                o = ncond * 10 - 1 + 10 * j
+                if 0 <= o < len(r.raw) and r.raw[o] == 0xE:
+                    hit = True
+                    break
+            if hit:
                 off = 2 + (idx + 0x196C) * 2
                 raw[off] = 200 & 0xFF
                 raw[off + 1] = 200 >> 8

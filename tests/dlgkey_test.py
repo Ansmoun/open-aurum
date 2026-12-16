@@ -65,6 +65,21 @@ checks += 1
 assert 0x28 in [v for _, v in imm_set(0x4A77C, 0x120)], "0x28 ausente en loadDialogBuffer"
 checks += 1
 
+# clearAllDialogEmoticon @ELF 0x4a68c (re-trazado u327): loop for (i =
+# *currentDialogNum 0x110870; i < (s8)*currentTotalLineNum 0x110868; i++)
+# checkDialogHeadAndEmoticon(i) @0x4a100. Fijamos la forma: un unico bl a
+# 0x4a100, carga GOT de 0x110870/0x110868 y el par cmp/blt del bucle.
+clear_emo = list(md.disasm(elf.read(0x4A68C, 0x22), 0x4A68C))
+bls = [i.op_str for i in clear_emo if i.mnemonic == "bl"]
+assert bls == ["#0x4a100"], f"clearAllDialogEmoticon: bl inesperado {bls}"
+# literales GOT: 0x4a6b0 = 0x2ed16 (-> 0x793ac = currentDialogNum
+# 0x110870), 0x4a6b4 = 0x2ed0e (-> 0x793a8 = currentTotalLineNum 0x110868).
+assert struct.unpack_from("<I", elf.read(0x4A6B0, 4), 0)[0] == 0x2ED16
+assert struct.unpack_from("<I", elf.read(0x4A6B4, 4), 0)[0] == 0x2ED0E
+mnems = [i.mnemonic for i in clear_emo]
+assert "ldrsb" in mnems and "blt" in mnems, f"bucle ausente: {mnems}"
+checks += 1
+
 
 # --------------------------------------------------------- modelo python
 class Env:
@@ -265,6 +280,17 @@ e = Env()
 e.entries_total = 4; e.head_flag = 3
 clear_buffer(e, expect)
 expect.append(f"S7 total={e.entries_total} head={e.head_flag} calls={e.calls}")
+
+# S8: clearAllDialogEmoticon @0x4a68c: for (i = entry_idx 0x110870;
+# i < (s8)count 0x110868; i++) check(i). El conductor C imprime
+# "hook.check entry=i" por llamada (rec_check_head), sin marks.
+def s8(entry_idx, count):
+    return [f"hook.check entry={i}" for i in range(entry_idx, count)]
+
+expect += s8(1, 3)
+expect.append("S8 mid entry=1 count=3")
+expect += s8(-1, 2)
+expect.append("S8 neg entry=-1 count=2")
 
 fails = 0
 n = max(len(expect), len(lines))

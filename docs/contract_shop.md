@@ -2355,3 +2355,78 @@ RENDER-ONLY (draw/touch/key triple del popup; touch 0x2ad0c y key
 
 Estado: ENTENDIDO 1:1; RENDER-ONLY, sin port esta sesión (regla 4 [G]);
 touch/key ya en §28. Sin golden nuevo (sin lógica de estado).
+
+## 32. shopItemSet @ELF 0x65f80..0x665e0 (u302)
+
+Port 1:1 en `shop.c` (`shop_item_set`, helper `shop_sis_block`) +
+`shop.h` (hooks `fluctuant`/`decide_rate` en Shop). Trazado completo
+insn a insn (capstone, Thumb).
+
+### 32.1 Estructura
+
+- Prólogo @0x65f80-0x66002: `budget_w = getRandom(2)` (bl 0x6baf4
+  @0x65f86 → r7); **7** llamadas `getfluctuantNumber(1)` (bl 0x6bbd4):
+  n1..n3 = (u8)(fl+4) → [sp+0x10/0x14/0x18] (bounds A/B1/B2), n4..n7 =
+  (u8)(fl+3) → [sp+0x20/0x24/0x28/0x2c] (bounds B3/B4/B5/B6; el bound
+  de A es (s8)n1 re-cargado @0x65ff8-0x66002 → [sp+0x34]).
+  `shopItemReset()` (bl 0x65f00 @0x65fee). r6 = 0 @0x65ff6
+  (categoría persistente entre bloques).
+- GOT base r5 = W(0x66314) + pc 0x66000 = **0x79eb4** (misma zona
+  u298/u301). Slots vía words relativos: 0x66318 (0xfffff89c) →
+  0x79750 `reset_cnt_a`, 0x6631c → 0x79754 `reset_recs_a`,
+  0x66320/0x665d8 → 0x79758 `reset_cnt_b`, 0x66324/0x665dc →
+  0x7975c `reset_recs_b` (mismos slots u25).
+- 8 bloques inline con cuerpo IDÉNTICO (hoisteado en `shop_sis_block`,
+  sustitución documentada): id = `getItemIdInShop(cat, 0)` (bl
+  0x65dd0); id<0 → fuera; scan dup (s16)rec[j][0]==id con j <
+  (s8)*cnt (stride 0x6a); dup → fuera; `*budget > 0` Y
+  `decideRunByRandomRate(0x50)` (bl 0x6bb80) == 0 → TAIL
+  @0x66552/62/72/82/92/a2/b2/c2: nivel = decide(0x50)==0 ? 2 : 1
+  (rsbs r2,r0,#0 / adcs r2,r0 / adds r2,#1), presupuesto -= 1; si no
+  nivel 0 (movs r2,#0). `setItem(recs + (s8)idx*0x6a, id, nivel)`
+  (bl 0x64230) con `adds r4,#1` DESPUÉS del cómputo del offset; idx
+  = (u8)(idx+1); (*cnt)++ (byte). Contadores de loop u8 comparados
+  como (s8).
+
+### 32.2 Bloques
+
+- A @0x66006 (armas, bound n1 = (s8)getRandom(2) ≤ 1 iter): cat =
+  (s8)getRandom(4); jumptable de bytes EN 0x66018 (datos `08 02 04
+  06`, helper bl 0x6e990 @0x66014, lr = 0x66018, target = (lr&~1) +
+  2*tabla[idx] → 0x66028/0x6601c/0x66020/0x66024): MAPEO IDENTIDAD
+  0..3; (u8)cat > 3 sin cambio (bhi 0x6602a).
+- B1 @0x660cc (armas, bound n2): getRandom(3): 1→5, 2→6, 0→4.
+- B2 @0x66190 (armas, bound n3): getRandom(2): 0→7, 1→8.
+- Índice de colocación r4 armas compartido A/B1/B2 (arranca 0
+  @0x65ffe). @0x6623a-4c: `budget_a = getRandom(2)` (r6, SIN (s8));
+  r4 = 0.
+- B3 @0x66250 (armaduras, bound n4): cat fijo 9. B4 @0x662ea (n5):
+  0xa. B5 @0x66398 (n6, pools 2ª copia 0x665d8/dc): 0xb. B6
+  @0x66432 (n7): 0xc. B7 @0x664c4: 0xd con bound REUSADO
+  ([sp+0x14] = (s8)n7 sin re-carga desde 0x6642e hasta 0x66546).
+  B3-B7 comparten budget_a e índice armaduras.
+- Epílogo @0x665d2 sin valor de retorno. Caller real:
+  updateDrawWar/zone paso 7 @0x55854.
+
+### 32.3 Hooks y sustituciones
+
+- `fluctuant` / `decide_rate` NULL → 0 (determinista, patrón
+  get_random). cnt/recs NULL → bloque sin efecto (sustitución
+  documentada del grupo reset_*).
+- El asm llama 0x6bbd4/0x6bb80 DIRECTAMENTE (no vía env); los hooks
+  permiten secuencia determinista en el golden.
+
+### 32.4 Golden
+
+`tests/shop_sis_golden.c` + `tests/shop_sis_test.py`: 9 escenarios ×
+4 checks (36) — identidad jt, defaults/persistencia r6, mapeos
+B1/B2, dup intra-bloque y contra recs previos, tails nivel 0/1/2 con
+budget compartido (r7 armas / r6 armaduras), bounds via fl (+4/+3 y
+wrap negativo −2+3=1), B6/B7 reusando n7, giis −1 global (ident 200
+→ clamp r7=0x63/r4=0x5a). Hooks con scripts por CLI; getItemIdInShop
+0x65dd0, item_set 0x64230 y shopItemReset 0x65f00 REALES del port.
+Nivel observable en rec[0x12] (ids elegidos con ITEM_DATA[id*9+1]≤2
+y check_equip≠0; ids 22..31 tienen b1=4 → tapado; dst[0x04] usa
+rng_get real y no se compara).
+
+Estado: PORTADO 1:1 + golden 36 checks verde.

@@ -1196,10 +1196,16 @@ static int dhk_check_head(void *ud, int entry)
     return 0;
 }
 
-/* clearAllDialogEmoticon @0x5a68c: re-aplica la entry en curso. */
+/* clearAllDialogEmoticon @0x5a68c (re-trazado u327, 0x4a68c..0x4a6ae):
+ * for (i = *currentDialogNum 0x110870; i < (s8)*currentTotalLineNum
+ * 0x110868; i++) checkDialogHeadAndEmoticon(i) — 0x110870 es entry_idx
+ * y 0x110868 el count del env; re-aplica el check desde la entry actual
+ * hasta el count. Los efectos de marcador dentro del check siguen
+ * pendientes (u277, c05 §48). */
 static void dhk_clear_emo(void *ud)
 {
-    dhk_check_head(ud, g_denv.entry_idx);
+    for (int i = g_denv.entry_idx; i < g_denv.count; i++)
+        dhk_check_head(ud, i);
 }
 
 /* freeDialogHeadImg @0x5a09c. */

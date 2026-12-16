@@ -1,8 +1,145 @@
 # ESTADO - lane ALFA (open-aurum)
 
-JORNADA 2026-12-15 (2ª sesión, arranque 11:48 UTC) — FASE DESCOMPILACIÓN/
-ENTENDIMIENTO ([C04]). Rebase de `agent/alfa` sobre main b17d86b (trivial,
-sin conflicto de contenido). Unidades cerradas:
+JORNADA 2026-12-16 (arranque 02:04 UTC) — divergencias grp.c (B-F1 de
+BRAVO) + Fase 2 [C05]. Rama `agent/alfa` rebasada sobre main `5d72b62`
+(trivial). Unidades cerradas:
+
+## u295 (2026-12-16) — [C05] bloque 17: cluster BOSS-AI portado real + golden
+
+Las 3 portadas del cluster eran FALSAS (hooks sin cuerpo en boss.h/
+comentario camera.h). Trazado insn-a-insn (capstone) y port real en
+boss.c/boss.h:
+- setBossTargetArea @0x5cb34 (0x4a B): idx = bossAreaIndex (global i32
+  @0x11c44c via GOT 0x79c78); e = bossArea (global 16 s16 @0x11c450 via
+  GOT 0x79c74, init por initEventBoss) + idx*8 (@0x5cb42 lsls r2,#3);
+  x = e[0] + getRandom(e[2]) @0x5cb58, y = e[1] + getRandom(e[3])
+  @0x5cb60; setNewTarget(u, 2, (s16)x, (s16)y, -1) @0x5cb78.
+  getRandom @0x6baf4 verificado: UN arg (r5=n; n<=0 -> 0; urand()%n),
+  el r1=6 del caller es dead. Port: boss_set_target_area (deps
+  inyectadas: tabla + idx + rng).
+- moveBoss2Target @0x5cc30 (0x7c B): moveFieldUnitToTarget(u,1)
+  @0x5cc36 (bl 0x5a2b4; port existente enemyai.c); llegada modo 2
+  (u[0x92]==u[0xa2] && u[0x94]==u[0xa4] @0x5cc48..6c) -> 1; frame
+  (s16)u[0xac] @0x5cc74: >0x45 -> 1, <=0x1d -> 0; sino probe final
+  checkPositionMoveBoss(fieldMap, cPtO(u[0xa2]), cPtO(u[0xa4]),
+  (s8)u[0], 0) @0x5cc82..a4 (cPtO @0x60d10 = /18) y rsbs/adcs
+  @0x5cca8 -> 1 si check <= 0. Port: boss_move_2_target.
+- checkPositionMoveBoss @0x23810 (0xa6 B, nueva): variante boss de
+  checkPositionMoveO @0x23728 — sin consulta walkable +0xd; margen
+  interior solo si occ s8 en [0,0x7e] (@0x23848 beq + @0x2384a mvns/
+  bpl) y tipo de unit_idx == 1 (@0x23864); occ==-1 -> 1, occ==idx -> 1,
+  occ==0x7f -> 0, tipo de occ == 2 -> 0, resto (u32)tipo > 2 (sbcs
+  @0x238b0 = carry de cmp tipo,#2; el 5o arg se cancela).
+  **CORRECCION al QUIRK de contract_combate §15.2 (u165)**: occ==0x7f
+  devuelve 0 (no 1); las dos lecturas de tipo son unit_idx @0x23864 y
+  occ @0x238a6 (no "y*480"). occ < -1 lee memoria previa al pool
+  (guardia a cero en el port, convencion unitpool.c).
+- Golden nuevo tests/bosstgt_test.py + bosstgt_golden.c (espejo ASM
+  independiente; mft reusa el espejo u70 de combo_test.py): 46
+  escenarios (bounds/margen/occ tipos/rng cronologico LCG/mft wall).
+- initEventBoss @0x5bd5c y createEventBoss @0x5bf4c trazados (jt uqi
+  tabla @0x5bf62 = [04,0b,12,19,27,20,27] -> bosses
+  {0x71,0x70,0x72,0x6f,0x74,0x73,0x74}; scan tile 0xb6 con stride 0x66
+  @0x5bff8; setCamera modo 2 @0x5c02e; lastHitTargetNumber = u[0]
+  @0x5c042) — quedan para la unidad siguiente con initEventBoss
+  (llenador de tablas por id, ~0x171 B).
+
+Verificacion: suite 152/152 verde; make all + make rayapp 0 warnings.
+
+## u294 (2026-12-16) — [C05] bloque 16: drawGage @0x39d50 portado 1:1 + golden
+
+La matriz lo tenia como PORTADA "citada en hud.h" pero el port tenia una
+APROXIMACION vectorial muerta (hud_draw_gage_frame, sin callers, firma con
+type que el binario no tiene). Trazado insn-a-insn (capstone):
+- drawGage @0x39d50 (0xca B; x=r0, y=r1, w=r2, len=r3): FillBorderBox(x, y,
+  w, len, fill=0x233145, border=0x233145, align 0, mode 1) @0x39d6a
+  (literal @0x39e1c; fill y borde del MISMO color = caja solida);
+  SetColor(0x38bde7) @0x39d6e y @0x39de0 (literal @0x39e20) + 9 FillBox
+  mode 0: filas (x+2, y+1..y+4, len, 1) y pixeles (x+1, y+2)/(x+1, y+3)/
+  (x+2+len, y+2)/(x+2+len, y+3). El 4º arg (len) alimenta TAMBIEN la
+  altura de la caja ([sp+0x14] reutilizado como ancho de las filas).
+- Callers reales: drawNetProcessPopup @0x1d262 (w=0x50,
+  len=0x4c*prog/total via __divsi3 0x6e9b8) y drawProcessItem @0x39f2a
+  (w=0x73, len=0x6f*val/0x14).
+- Port: hud_draw_gage en hud.c (reemplaza a hud_draw_gage_frame, que se
+  elimina: era aproximacion sin callers, ver [C05] bloque 2 clase
+  "aproximaciones"); hud.h actualizado (+include grp.h).
+- Golden nuevo tests/hudgage_test.py + hudgage_golden.c (espejo ASM
+  independiente): 1385 pixeles, 12 cmds (barrido len 0..0x4c + caja
+  justa w=len+4). ASAN+UBSAN limpio.
+
+Verificacion: suite 151/151 verde; make all + make rayapp 0 warnings.
+
+## u293 (2026-12-16) — [C05] bloque 15: GRP_FillBorderBox @0x694ea portada + golden
+
+PORTADA falsa detectada en la matriz (citada solo en un comentario de
+hud.h — la misma clase que la auditoria u61/u62): GRP_FillBorderBox
+0x694ea (262 B) NO existia en port/src. Portada 1:1 en grp.c:
+- Trazado insn-a-insn (capstone): firma (x,y,w,h, fill=[sp+0x40],
+  border=[sp+0x44], align=[sp+0x48], mode=[sp+0x4c]); SetAlign 0x6ccaa +
+  ResetDrawPos 0x692d0; jt uqi 0x6e990 con TABLA @0x69544 = [02,16,2a,3e]
+  verificada byte-exacto -> cuerpos 0x69548/0x69570/0x69598/0x695c0.
+  Por modo: SetColor(fill) + relleno + SetColor(border) + borde:
+  mode 0 = GL_FillRect(x+1,y+1,w-2,h-2) + GL_DrawRect 0x6cf94; mode 1 =
+  mismo fill + helper 0x68f50; mode 2 = helper 0x68f9e + 0x68fd6;
+  mode 3 = helper 0x6906c + 0x690c8; >3 sin dibujo (bhi @0x69536);
+  cierre GRP_SetAlpha(0xff) @0x695e6 SIEMPRE.
+- **Errata a §36.68 (carril EFECTOS)**: los bordes de los modes 0 y 1
+  estaban intercambiados en el doc de BRAVO (mode 0 usa GL_DrawRect, no
+  0x68f50); tabla y cuerpos verificados byte-exacto. Avisado por el
+  canal.
+- Golden: tests/grpbox_test.py extendido (+6 escenarios fbb: modes
+  0-3 + no-op mode 4 + align 5): 974 pixeles verificados, 74 cmds.
+- Matriz regenerada (tools/gen_matriz_asm.py): 625 portadas / 542 con
+  golden / 82 sin golden. Sin wiring nuevo (los callers reales de
+  FillBorderBox viven en subsistemas de UI aun no integrados).
+
+Verificacion: suite 150/150 verde; make all + make rayapp 0 warnings.
+
+## u292 (2026-12-16) — divergencias grp.c de B-F1 (U-F0.118): FillBox modes 2/3 + DrawBox jt de modos
+
+Re-trazado insn-a-insn contra el binario (capstone, direcciones ELF) de
+toda la familia de cajas y CORRECCION del port (port/src/grp.c):
+- **GRP_FillBox @0x69370** (0xf8 B; align=[sp+0x50], mode=[sp+0x54];
+  SetAlign 0x6ccaa + ResetDrawPos 0x692d0; jt uqi 0x6e990, bhi @0x693ba
+  para >3): mode 0 = GL_FillRect entero (bl 0x6d084 @0x6945a); mode 1 =
+  helper 0x68f9e (3 fills; YA OK en el port); **mode 2 = helper 0x6906c:
+  fill biselado 2px, 5 fills — ANTES caia a fill entero**; **mode 3 =
+  inline @0x693f0..0x6945a: 7 GL_FillRect (bisel 3px sup/inf + banda
+  central completa) — ANTES caia a fill entero**; >3 = sin dibujo;
+  cierre GRP_SetAlpha(0xff) @0x6945e SIEMPRE.
+- **GRP_DrawBox @0x69468** (0x82 B; align=[sp+0x30], mode=[sp+0x34];
+  jt uqi, bhi @0x694b2): mode 0 = GL_DrawRect 0x6cf94 (contorno
+  software de 4 franjas, esquinas compartidas); **mode 1 = helper
+  0x68f50: borde 1px con esquinas VACIAS (el port viejo pintaba el
+  contorno de esquinas dobles para TODOS los modos y no tenia
+  parametro mode — la firma era de 5 args y uibox.h ya declaraba el
+  hook de 6)**; mode 2 = helper 0x68fd6 (8 fills: 4 franjas inset 2px
+  + 4 pixeles de esquina); mode 3 = helper 0x690c8 (12 fills: 4
+  franjas inset 3px + 8 pixeles de esquina); >3 = sin dibujo; cierre
+  GRP_SetAlpha(0xff) @0x694e0 SIEMPRE. (Errata menor: §36.67 dice 11
+  fills para 0x690c8; el trazado da 12 bl 0x6d084 @0x690e0..0x69198.)
+- Callers reales verificados: DrawBox modes 0 (@0x1e580
+  drawServerRankingInfo), 1 (@0x22a6a drawLoadStatus, @0x61ade
+  drawGameUIMapBox), 2 (@0x2e154 drawItemSimpleInfo, @0x3d6ca
+  drawDetailMiniMap2) — jt de modos VIVO.
+- **boot.c draw_load_status**: la cita vieja @0x32a00 era errata (es
+  drawBladeSimpleInfo); el drawLoadStatus real es @0x22a01 y su
+  DrawBox @0x22a6a pasa mode 1 → el port pasa mode 1 (antes 0).
+- ResetDrawPos (cull de rects OOB) equivalente en el raster por
+  software: recorte por pixel de fill_rect_alpha (mismo resultado
+  visible; sin dibujo si w<=0).
+- Golden nuevo tests/grpbox_test.py + tests/grpbox_golden.c (espejo
+  Python independiente desde el ASM): 958 pixeles verificados, 68 cmds
+  (modos 0-3 + no-ops >3, aligns 1/2/5/8, alpha 0x80 + reset a 0xff,
+  cajas 1..4 px). ASAN+UBSAN limpio.
+- tests/loadstatus_test.py: espejo actualizado a mode 1 (esquinas
+  vacias del helper 0x68f50) — maxdiff 65→0, 8/8 OK.
+
+Verificacion: suite completa 150/150 verde (149 previos + grpbox);
+make all 0 warnings; make rayapp 0 warnings; smoke rayapp 960x640,
+60 colores (raylib+x11root reconstruidos hoy; sin claim de
+byte-identidad con el baseline B-F1).
 
 ## u284 (2026-12-15, sesion 3) — [C05] bloque 7: stripItemInven + stripItem
 
@@ -3658,3 +3795,617 @@ push (make all 0 warnings + goldens python).
 Pendiente del cluster war/drops: handleLootDropItem 0x4e9b0 (§17,
 ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
 (§4.1, jumptable ambiguo), updateDrawWar ya resuelto (u289).
+
+- u296: initEventBoss 0x5bd5c + createEventBoss 0x5bf4c PORTADOS
+  (boss.c/boss.h: boss_init_event + boss_create_event + BossEventEnv).
+  CORRECCIONES contract_combate: §15.1 refutada (las 6 tablas de
+  bossArea NO son {315,0x78,0x46,0x46}x4 — cada boss tiene la suya;
+  jumptable uqi @0x5bd80 resuelto con helper __gnu_thumb1_case_uqi
+  @0x6e990: target = (lr&~1) + 2*tabla[idx], tabla = bytes en 0x5bd80
+  = [03,07,25,36,70,51,4b]; tablas decodificadas insn a insn) y §15.3
+  nueva (createEventBoss: jt @0x5bf62 → bosses {0x71,0x70,0x72,0x6f,
+  0x74,0x73,0x74}; escaneo de objetos con QUIRK y=1..h (y=0 no se
+  escanea, y=h se lee una vez), límites cruzados 0x5155/0x5156; la
+  ÚLTIMA fila con tile 0xb6 gana; setAllUnitPosition @0x474a0 solo usa
+  r0; sbn>6 → el binario crashea, contrato de caller). Hooks: set_all_
+  unit_position / set_camera / update_camera (setAllUnitPosition aún
+  sin port). Golden tests/bossevt_test.py + bossevt_golden.c (29
+  escenarios, espejo addNewUnit via Sim de unitpool_test.py). Suite
+  153/153; make all + rayapp 0 warnings. C05 fase 2 sigue en cola
+  (re-trazado de portadas).
+
+- u297: cola de sonido PORTADA (soundq.c/soundq.h): isValidChannel
+  0x6c0da, bgm set/get 0x6c114/0x6c168, play 0x58a94, request 0x58a20,
+  runSound 0x58ad0, stopTick 0x58b48, play2 0x58b64. Backend JNI como
+  hooks (JNI_* @0x1c399..0x1c69d verificados en dynsym). Hallazgo
+  insn: en play2 los checks rec[+0x12]==-1 y bgm>=0 saltan al TAIL
+  (0x58c1c), no a la salida; counter = sbcs (vol!=0)?-1:1. contract_
+  audio.md §3.6-3.8 nuevos. NOTA: audio.c/audio.h del repo es el
+  front-end raylib (otra capa) — no tocado; soundq.c es paralelo.
+  Golden soundq_test 40 escenarios. Suite 154/154; make all + rayapp
+  0 warnings.
+
+- u298: saveOption @0x49914 PORTADA (save.c `save_save_option` +
+  save.h refs u298 + hook get_opt_byte). Trazado insn a insn: 0xd0
+  codigo + pool 0x499e4-0x49a28; malloc(100) @0x1acb0 (PLT malloc);
+  celdas compartidas 0x1109c4 (buffer)/0x1109c8 (contador) = los GOT
+  0x7945c/0x79460 de TODAS las writeData*; writeDataInt(*0x11c408
+  volumen bruto) + 8 writeDataBoolean + 5 writeDataByte (el 4o via
+  getter @0x1d33c = *(u8*)*(slot 0x7923a); lsls/asrs #0x18 no-op) =
+  17 bytes; FILE_SaveNSData("option" @0x7cd69, buf, contador=17)
+  @0x6c214 con retorno descartado + free @0x6bfc4. Slots GOT
+  resueltos via R_ARM_RELATIVE (23, sym #0): 0x799d4->0x11c418,
+  0x79330->0x106749, 0x79340->0x106746, 0x79344->0x10e99a,
+  0x79348->0x10673e, 0x7934c->0x10673d, 0x79350->0x10673c,
+  0x79354->0x106730, 0x799d8->0x10673b, 0x793c8->0x11bbac,
+  0x79358->0x106739, 0x799e0->0x106731, 0x799d0->0x11c408.
+  contract_save.md §u298 nuevo; ASM-VERIFICACION fila 0x49914 ->
+  1:1+golden. Golden S25-S29 en save_test.py (espejo Python
+  independiente; +30 checks). FRICCIÓN: depuración larga del golden
+  (stale binary + 2 bugs propios: getter omitido, gem_ref borrado por
+  error de edición — detectado y corregido con binario base).
+
+- u299: optionDataKey @0x2d660 TRAZADA insn a insn (contract_save.md
+  §9; sin port — optionsmenu.c del port ya cubre la semantica con
+  sustituciones documentadas). Confirmado 1:1: todos los toggles son
+  cell ^= 1 (eors/strb) sobre los MISMOS globals que saveOption u298
+  persiste; back (keyCode 0x30) siempre saveOption @0x49914 +
+  play(0x1c) @0x58a20; dos jumptables uqi @0x6e990 (tablas 6 y 5
+  bytes en 0x2d6ea/0x2d702); gate *bKey 0x1066f8 + keyCode
+  *(0x1066f4). Globales nuevas: 0x10ea41 estado, 0xbe2d6 (s8),
+  0x110efe/0x11bba8 (sfx condicional fila 2). Tiempo real: ~25 min.
+
+- u300: setAutoLootState @0x4edcc + checkAutoLootItem @0x4f070
+  PORTADAS 1:1 en inventory.c/inventory.h (inven_set_auto_loot_state /
+  inven_check_auto_loot_item, esta ultima SIN params: globals reales
+  inven_main/inven_main_cur_size como el asm; escritura de estado por
+  hook inven_hook_auto_loot_state (NULL = neutro; estado real
+  drop_auto_loot en drop.c u290; wiring en el golden/integracion). Bloqueo heredado del trazado parcial RESUELTO:
+  los slots 0x792e4/0x792e8 NO son bKey/keyCode — son punteros directos
+  a globals .bss validados por nombre de symtab: 0x123b49
+  currentMainInvenSize (s8), 0x123b4a mainItemInven (112×0x6a), y el
+  ancla del setter 0x79af4 -> 0x1101e1 m_bAutoLoot. El word "impar"
+  0x123b49 era la propia direccion del byte (ldrsb), no un slot roto.
+  Semantica: m_bAutoLoot = (getItemTotalCount 0x65018(mainItemInven,
+  (s8)currentMainInvenSize, 0x312) != 0) — item fijo 0x312 del pool
+  0x4f09c; bool via asrs #31/subs/lsrs #31 @0x4f088..8c; strb al
+  global via ancla GOT 0x79af4 (pc = insn+4 SIN alinear = 0x4edd2,
+  tercera confirmacion). Caller: updateDrawWar paso 8 @0x559d4 (hook
+  zone.c, NULL en demo — rayapp.c del COORD). Golden
+  tests/dropaloot_test.py: 11 escenarios OK (espejo Python
+  independiente; getItemTotalCount real via inventory.c).
+  contract_combate.md §16.5 nuevo; c05_fase2 §24; ASM-VERIFICACION
+  fila 0x4f070 -> 1:1+golden. Tiempo real: ~35 min (incluye ida y
+  vuelta drop.c->inventory.c por romper el link de dropget_test).
+
+## §25 Bloque 21 — drawOptionData @0x2944c re-trazado insn a insn (u301)
+
+- **CONFIRMADO** sin correccion del port (optionsmenu.c ya cubre la
+  semantica con las adaptaciones autorizadas documentadas: geometria
+  dinamica, paginas PORT/KEYS anadidas). Trazado completo (contract
+  detalle en contract_combate §16.6): funcion 0x2944c..0x295ec
+  (0x1a0 bytes), pool 0x29600..0x29637; inicio de funcion nueva tras
+  drawMainMenu @0x29339 size 0x114 (symof).
+- Ancla GOT r4 = w(0x29604) + 0x2945e (add rd,pc SIN alinear) =
+  0x79eb4 (misma zona que saveOption u298). Slots: 0x793d4 ->
+  inGameStatus 0x10ea41; 0x79330 -> vibFlag 0x106749; 0x79340 ->
+  minimapFlag 0x10e99a; 0x79344 -> bgmFlag 0x10673e; 0x79348 ->
+  fxsoundFlag 0x10673d; 0x79358 -> autosaveFlag 0x106739 (todos
+  R_ARM_RELATIVE 23/0, nombres de symtab).
+- HALLAZGO CLAVE (corrige lectura previa como "colores"): los words
+  del pool 0x29600/0x29608 son ASCII — 0x46464f = "OFF\0" y 0x4e4f =
+  "ON\0". Se copian a pila ([sp+0x28]="OFF", [sp+0x2c]="ON") y las
+  5 llamadas drawImageAlphabet 0x60998(r0 = &sp[flag*4] -> "OFF"/
+  "ON", r1 = x+0xd7, r2 = y+0x1b+i*0x24, r3 = 4, [sp]=0, [sp+4]=1,
+  [sp+8]=2, [sp+0xc]=0) dibujan el TEXTO OFF/ON con la font alphabet,
+  NO un color. Flags en orden vib/minimap/bgm/fxsound/autosave; los
+  dos primeros leidos con ldrsb (s8), los tres ultimos con ldrb (u8).
+- Estructura: gate (s8)inGameStatus == 9 (ldrsb @0x2946a) e isPad()
+  0x6c090 @0x29474 NO bloquean el dibujo: solo eligen la altura de
+  caja de drawGameUIBox 0x61670(x, y, 0x118, 0xec normal / 0xc4 alt,
+  0, 0) @0x2948c (via re-entrada 0x295ee..fc con b 0x2948c). Loop de
+  5 filas (counter [sp+0x14], step 0x24): GRP_SetColor 0x69228
+  (0xa8bbf8, literal 0x29610) @0x294a4; GL_DrawString 0x6c414
+  (&SYSTEM_OPTION_STRING 0xb8d70[i*0x10], x+0x46, y_fila, 4)
+  @0x294b8 (labels: "KEY_STR_20"/"KEY_STR_21"/"BGM"/"KEY_STR_22"/
+  "Auto Save", 16 B por entrada = 80 total); drawGameUIWidthBox
+  0x61964(x+0xd7, y_fila, 0x46, 4, [sp]=0x14) @0x294cc (toggles).
+  GRP_SetScale 0x69240(0) @0x294dc (quirk: queda en 0, sin restore).
+- Fila final (solo si inGameStatus==9 && isPad(), re-chequeado
+  @0x2959a..aa): drawGameUIWidthBox(x+0xd7, y+0xcf, 0x64, 4,
+  [sp]=0x10) @0x295ba; GRP_SetColor(0xded7de, literal 0x2962c)
+  @0x295c0; GL_DrawString("Customize" @0x75c25, x+0xd7, y+0xcf, 4)
+  @0x295ce; GRP_SetColor(0xa8bbf8) @0x295d4; GL_DrawString
+  ("KEY_STR_1913" @0x7622f, x+0x46, y+0xcf, 4) @0x295e2. SIEMPRE al
+  final: drawCancelButton 0x60bdc @0x295e6 (ambos caminos).
+- Args: r0 -> [sp+0x18] (x de la caja), r1 -> r7 (y). Caller:
+  gameMenuPaint caso 9 @0x426dc (contract_ingamemenu) con
+  optionDataTouch 0x2d7e8 + optionDataKey 0x2d660 (u299).
+- El port NO dibuja "KEY_STR_1913" literal (resuelve la key via
+  strtable — adaptacion documentada en optionsmenu.h); sin correccion:
+  el binario pasa el puntero crudo 0x7622f a GL_DrawString. Fila
+  0x2944c en ASM-VERIFICACION -> trazado cerrado u301.
+
+- u301: drawOptionData @0x2944c RE-TRAZADA insn a insn (c05_fase2
+  §25; CONFIRMADA sin correccion del port — optionsmenu.c adaptacion
+  autorizada). Hallazgo clave: los words del pool 0x29600/0x29608 son
+  ASCII "OFF\0"/"ON\0" copiados a pila; las 5 drawImageAlphabet
+  dibujan el TEXTO OFF/ON via &sp[flag*4] (vib/minimap ldrsb,
+  bgm/fxsound/autosave ldrb) — NO colores como se asumia. Gates
+  (s8)inGameStatus==9 e isPad() solo eligen altura de caja (0xec/
+  0xc4 via re-entrada 0x295ee->0x2948c); loop 5 filas step 0x24
+  (labels SYSTEM_OPTION_STRING[i*0x10] @0xb8d70, toggles
+  drawGameUIWidthBox(x+0xd7,y,0x46,4,0x14)); GRP_SetScale(0) quirk
+  sin restore; fila final "Customize"@0x75c25 + "KEY_STR_1913"
+  @0x7622f (puntero crudo, el port resuelve via strtable — sin
+  correccion) solo si status==9 && isPad(); drawCancelButton 0x60bdc
+  SIEMPRE. Ancla GOT 0x79eb4 (misma zona u298). ASM-VERIFICACION
+  fila 0x2944c -> trazado cerrado u301. Tiempo real: ~30 min.
+
+- u302 (min ~92-97 de jornada): shopItemSet @0x65f80..0x665e0 PORTADO
+  1:1 en shop.c (`shop_item_set` + helper `shop_sis_block`) y shop.h
+  (hooks `fluctuant`/`decide_rate` NULL->0, patron get_random). Trazado
+  insn a insn re-verificado contra el binario: 7 (no 6) llamadas
+  getfluctuantNumber(1) en el prologo (3x +4 bounds A/B1/B2, 4x +3
+  bounds B3-B7); ancla GOT r5 = W(0x66314)+pc 0x66000 = 0x79eb4
+  CONFIRMADA (slots 0x66318/1c/20/24 y 2a copia 0x665d8/dc ->
+  0x79750/54/58/5c = reset_cnt_a/recs_a/cnt_b/recs_b de u25);
+  jumptable del bloque A: bytes `08 02 04 06` EN 0x66018 son DATOS
+  (helper 0x6e990, lr = 0x66018, target = (lr&~1)+2*tabla[idx]) ->
+  MAPEO IDENTIDAD 0..3 (duda del trazo previo resuelta); 8 bloques con
+  cuerpo comun identico hoisteado: giis(cat,0) -> scan dup
+  (s16)rec[j*0x6a]==id, j<(s8)*cnt -> budget>0 && decide(0x50)==0 ->
+  tail 0x66552..0x665c2 (nivel = decide(0x50)==0?2:1 via
+  rsbs/adcs/adds; budget r7 armas / r6 armaduras --) -> item_set(recs +
+  (s8)idx*0x6a, id, nivel) con adds r4,#1 DESPUES del computo del
+  offset; B7 REUSA el bound de B6 ([sp+0x14]=(s8)n7 sin re-carga).
+  Golden espejo independiente tests/shop_sis_golden.c +
+  tests/shop_sis_test.py: 9 escenarios x 4 checks = 36 VERDE (jt
+  identidad, mapeos B1 1->5/2->6/0->4 y B2 0->7/1->8, persistencia
+  r6, dup intra y entre bloques, tails nivel 0/1/2, budgets
+  compartidos, bounds fl con wrap -2+3=1, giis -1 global con ident
+  200 -> clamp r7=0x63/r4=0x5a; giis/item_set/shopItemReset REALES
+  del port; nivel observable en rec[0x12] solo con
+  ITEM_DATA[id*9+1]<=2 && check_equip!=0 — ids 22..31 b1=4 tapado,
+  documentado). Docs: contract_shop §32, c05_fase2 §26, fila 0x65f80
+  ASM-VERIFICACION -> 1:1+golden. make all 0 warnings; suite completa
+  en curso al cerrar la unidad (resultado en el commit/report).
+
+- u303 (min ~105-108 de jornada): sortItemInven @0x65a40..0x65b5c
+  (0x138 B) RETRAZADO insn a insn y PORTADO 1:1 como
+  `inven_sort_item_inven(arr, gather_n, maxn, kind)` en
+  inventory.c/inventory.h. HALLAZGO DE METADATA: ASM-VERIFICACION fila
+  0x65a40 decia "1:1 | -" (shop.c/shop.h) y contract_inventory SS10
+  (u10, pipeline viejo) documentaba `inven_sort_item_inven(..., env)`
+  con golden `sitem`, pero ese CODIGO NO ESTA EN EL ARBOL (grep sin
+  resultados en port/src y tests/): el sort nunca se habia portado en
+  la metodologia actual. Trazado verificado: ancla GOT r5 = W(0x65b60)
+  + pc 0x65a52 = 0x14462+0x65a52 = 0x79eb4; jt uqi @0x6e990 con
+  lr=0x65a7c, bytes {02,04,06,08} -> targets 0x65a80/84/88/8c
+  (IDENTIDAD); pools 0x65b68/6c/70/74 -> slots 0x792e4/0x794ac/
+  0x794b0/0x7988c -> globals 0x123b49/0x122e07/0x120645/0x11ebc3;
+  (unsigned)kind>3 (bhi @0x65a74) -> count=0; kind==3 (beq @0x65a64)
+  se salta gatherOverlapItem @0x65a6c; count SE RELEE de la global
+  (param_2 solo va al gather; confirma SS10 en lo que aun valia);
+  selection sort ascendente sobre (s16)rec[0] (ldrsh @0x65ad6/da,
+  swap solo si elem_m > elem_ij signed @0x65adc-de) con triple memcpy
+  0x6a (0x1ad04 @0x65ae6/af0/afa) + swap paralelo indices[i+j] <->
+  indices[m] u16 @0x65afe-b1c; indices = malloc(maxn*2) 0x1acb0
+  @0x65a98, fill (u16)i @0x65aa2-b0, free 0x6bfc4 @0x65b48; canario
+  GOT 0x792f4 (pool 0x65b64) omitido. EXTRA: PLT resuelto por RELOC
+  JUMP_SLOT (type 22) definitivo: 0x1ad04=memcpy, 0x1ad10=memset,
+  0x1acb0=malloc, 0x1ad40=__stack_chk_fail, 0x1ad28=strcpy,
+  0x1ad34=sprintf (los stubs son ARM add ip,pc/add ip,ip,0x5f000/
+  ldr pc,[ip,#Y]! -> GOT 0x79ec8-0x79ef8). Golden espejo
+  tests/sortinv_golden.c + tests/sortinv_test.py: 11 escenarios x 2 =
+  22 VERDE (4 kinds con global propia incl. stash kind 3 CON
+  gather_n=3 e ids apilables 0x2c2 -> SIN gather; kind 7; 0x80 ->
+  (s8)-128; negativos 0xfffe/0xffff; duplicados solo >; vacios id 0
+  primero; re-lectura de count con gather_n=5 e ids 5..9 no apilables
+  ITEM_DATA[id*9+5]=1 verificado; single). Los internos de gather NO
+  re-modelados (golden propio u137). Docs: contract_inventory §22
+  (con correccion de la metadata SS10 y nota para BRAVO sobre la fila
+  0x65b78 sortAllItemInven, tambien stale), c05_fase2 §27, fila
+  0x65a40 -> 1:1+golden | sortinv_test.py. make all 0 warnings.
+  Pendiente dejado abierto: sortAllItemInven 0x65b78 (solo hook en
+  ingamemenu.c). Tiempo real: ~35 min.
+
+- u304 (min ~118-123 de jornada): sortAllItemInven @0x65b78..0x65bd2
+  (0x5a B) retrazado insn a insn y PORTADO 1:1 como
+  `inven_sort_all_item_inven(with_stash)` en inventory.c/h. Cierra el
+  abierto de u303. Trazado: ancla GOT r4 = W(0x65bd4)+pc 0x65b80 =
+  0x14334+0x65b80 = 0x79eb4; gate arg0 != 0 (beq @0x65b7e-80) -> stash
+  primero; 4 llamadas sortItemInven (bl 0x65a40 @0x65b92/65ba6/65bba/
+  65bce) con r0 = *(GOT) base array (0x7977c/0x792e8/0x7961c/0x79314
+  -> 0x11ebc4/0x123b4a/0x122e08/0x120646), gather_n = (s8)count
+  ACTUAL via ldrsb @0x65b8e/65ba2/65bb6/65bca (slots 0x7988c/0x792e4/
+  0x794ac/0x794b0 -> 0x11ebc3/0x123b49/0x122e07/0x120645), maxn
+  0x40/0x70/0x20/0x60, kinds 3/0/1/2. CORRECION de metadata propia:
+  u303 habia documentado "gather_n = 0 en todos los sitios" — FALSO,
+  es el (s8)count actual; corregido en contract §22, c05_fase2 §27,
+  comentarios de los goldens sortinv. Consecuencia: el gather SI
+  corre para main/stuff/card con apilables reales. Golden espejo
+  tests/sortall_golden.c + tests/sortall_test.py: 4 escenarios x 8
+  checks = 32 VERDE (ids no apilables 0,1,5..9,0x312 con
+  ITEM_DATA[id*9+5]=1 verificado -> gather no-op demostrable no
+  modelado; 0x2c2 apilable en stash discrimina el gate kind 3 por
+  composicion; with_stash=0; cur 0x80 -> (s8) doble; curs
+  inmutables). Docs: contract_inventory §23, c05_fase2 §28, fila
+  0x65b78 -> 1:1+golden | sortall_test.py. Tiempo real: ~15 min.
+
+- u305 (min ~117-122 de jornada): releaseAllEffectObjects
+  @0x66b80..0x66bb8 (0x38 B) + clearAllUiEffects @0x4b4b4..0x4b4ce
+  (0x1c B) trazados insn a insn (capstone) y PORTADOS en zone.c/h.
+  releaseAllEffectObjects: reset del pool (32 records 0x2c, [rec+8] =
+  -1 via rsbs; tab 32 dwords = 0 via stm r5; count = 0; sort flag
+  byte = 0; slots GOT 0x79d8c/0x79d90/0x79d94/0x79d98 -> 0x130a84/
+  0x130a04/0x130a00/0x1309fe, confirmados por pool words 0x13204/
+  0x131fe/0x131e6/0x131e2 + ancla 0x79eb4) — port
+  zone_release_all_effect_objects(ZoneEffectPoolEnv*). clearAllUiEffects:
+  5 bl en orden fijo (0x46b80, 0x4b494, 0x48124 con (0,0), 0x66b80,
+  0x6b928), sin pool/GOT propia — port zone_clear_all_ui_effects
+  (ZoneClearUiEnv*) con hooks inyectables + log (patron u286); 3 de
+  los callees son reales del port, setShake real no portada (hook).
+  Golden tests/clrui_golden.c + clrui_test.py: 10 checks VERDE (orden,
+  shake args, reset exacto con bytes ajenos intactos, hooks NULL).
+  Fila 0x4b4b4 -> 1:1+golden | clrui_test.py; fila nueva 0x66b80.
+  make all 0 warnings; suite7 (u304) 157/157 VERDE; suite8 (u305)
+  lanzada. Tiempo real: ~15 min.
+
+- u306 (min ~125-127 de jornada): loadGamePlayingImgs @0x606a0..0x606b6
+  (0x18 B) trazado capstone: GEMEO de freeGamePlayingImgs 0x606b8
+  (u286) — mismos 5 bl a los LOAD en el mismo orden. Port
+  zone_load_game_playing_imgs(ZoneLoadImgsEnv*) en zone.c/h (env
+  reutilizado). Golden tests/lgpi_golden.c + lgpi_test.py: orden 1..5
+  (1 check VERDE). Fila 0x606a0 -> 1:1+golden | lgpi_test.py.
+  Tiempo real: ~8 min.
+
+- u307 (min ~121-132 de jornada): drawKeyInfo @0x3d2bc..0x3d30c (0x50 B)
+  trazado capstone insn a insn: gate isThisTouchPhone @0x691b4 (bne
+  0x3d2fe), idx-=0x23, (unsigned)>0x16 bhi deja off=0, ldrsb tabla s8
+  @.rodata 0x77819 [6,0,...,5,...,1,0,2,0,0,0,3,0,4] (verificada contra
+  binario), cola: slot GOT **0x792bc** (W 0x3d308=0x3bfd6 + pc 0x3d2e6;
+  CORRECCION del corte anterior: NO era 0x78cb8 — dir en zona entre-LOADs
+  sin mapping; ADD rd,pc = insn+4) -> R_ARM_RELATIVE addend **0x11c7b4**
+  (struct .bss baseImg forja, globals.md L323); [r3+0x50] = atlas runtime;
+  GRP_DrawSubImage @0x69618 (x,y,11,11) sub-rect (off*11,0). Port
+  minimap_draw_key_info(vp, idx, x, y, key_atlas, atlas_w, atlas_h) en
+  minimap.c/h (atlas lo suministra el llamador; iw/ih explicitos).
+  Golden tests/keyinfo_golden.c + keyinfo_test.py: 28 checks VERDE
+  (gate, 23 entradas por pixel, 2 fuera de rango, rect exacto).
+  CORRECCION metadata: minimap.h:14 decia "drawKeyInfo se omite (deuda)"
+  — falso; fila 0x3d2bc "1:1 | -" stale -> 1:1+golden | keyinfo_test.py.
+  make all 0 warnings (minimap.c recompilado). Suite9 (u306+u307) lanzada.
+  Tiempo real: ~11 min.
+
+- u308 (min ~132-141 de jornada): freeCutSceneImage @0x471d8..0x47202
+  (0x34 B) trazado capstone: bucle do-while 6 slots word de cutSceneImage
+  0x110008 (GOT 0x79994, addend verificado; dynsym `cutSceneImage` 24 B);
+  slot!=0 -> GL_DestroyTexture 0x6cc84 + slot=0; cola *(GOT 0x79458)=0
+  (tick 0x10670c compartido u287). Port zone_free_cutscene_imgs en
+  zone.c/h (free_img_slots, patron u287). Golden tests/csi_golden.c +
+  csi_test.py: 8 checks VERDE. Fila 0x471d8 -> 1:1+golden | csi_test.py.
+  En paralelo, re-trazado loadDialogHeadImg @0x4a0b8 (0x48 B): slots
+  0x798b8->0xb82ac (INGAMEMENU_STATUS_STR[0] como handle), fmt
+  "res/dialogHead/dialogHead_%d.png" @0x76ebe, scratch GAME_VERSION
+  0xc09ee, idx (s8)*0x10e998, createImage 0x60280; port rayapp.c
+  dlg_load_head = ADAPTADO (caching por idx, assets_root, png) —
+  divergencias documentadas en c05 §32, fila 0x4a0b8 -> "adaptado".
+  make all 0 warnings. Tiempo real: ~9 min.
+
+- u309 (min ~127-135 de jornada): settingDisplayTxt @0x48ff8..0x49078
+  (0x90 B) trazado capstone: productor de la cola de anuncios (displayList
+  0x110a3a GOT 0x799c4, displayColor 0x110adc GOT 0x79384, displayCount
+  0x110ad0 GOT 0x79388 — mismos campos del WarEnv u269); pagina = primera
+  con byte 0 a 0 ([0]/[0x32]/[0x64]); lleno -> shift line0<-line1<-line2
+  + timers/shift desplazados + timer[2]=0; strcpy PLT 0x1ad28. Port
+  war_setting_display_txt(WarEnv*, str, color) en war.c/h. Golden
+  tests/settxt_golden.c + settxt_test.py: 12 checks VERDE (2 expectativas
+  del golden corregidas: timers intactos en camino normal; test
+  byte-0-solo con pags 0 y 1 ocupadas). Fila 0x48ff8 -> 1:1+golden |
+  settxt_test.py (era zone.h "1:1 | -" stale). make all 0 warnings
+  (war.c recompilado). Suite9: SUITE-DONE sin FALLOs (valida u306/u307).
+  Tiempo real: ~8 min.
+
+- u310 (min ~135-142 de jornada): re-trazado eventGateCheck
+  @0x24658..0x2471c (0xc4 B, capstone): récords crudos 0x100 B en
+  *(GOT 0x79494)=0x106a36 (dynsym tempEventString), count *(board+0x5368);
+  camino sub=0 escanea shorts crudos rec[ncond*10-1+10*j] == 0xe (QUIRK
+  off-by-one: cond[ncond-1].b / instr[j-1].b; NO llega a
+  instr[limit-1].b; ncond==0 lee short -1 del record anterior) ->
+  *(u16*)(map+2+2*(trig[3]*0x33+trig[4]+0x196c)) = 200, una vez;
+  camino sub=2 -> map[0x4728+4+trig[3]*0x33+trig[4]] = 0x7f. CORRECCION
+  del port en event.c (scan leia instr[j].b) + golden tests/gate_golden.c
+  + gate_test.py (5 checks VERDE; stub de unitpool_c_pto en el golden,
+  no ejercita checkNpcBox). Fila 0x24658 -> 1:1+golden | gate_test.py.
+  FALLO unitstat_test en suite10 = carrera con make paralelo (verificado
+  individual: 8642 checks ok). make all 0 warnings (event.c). Tiempo
+  real: ~7 min.
+
+- u311 (min ~142-150 de jornada): re-trazado drawGameUIBaseWidthBox
+  @0x61208..0x6131c (0x114 B, capstone): cfg-driven 9-slice horizontal
+  ([0]=srcx [4]=srcy [8]=cap [0x10]=edge [0x14]=slice_h [0x18]=tile
+  [0x24]=alpha cfg[0x20]=align); idiv 0x6e9b8 / idivmod 0x6ea94; medios
+  src fijo srcx+edge; restos 1px. Port grp_ui_width_box CONFIRMADO 1:1
+  en geometría (skin duro caso 0xf, divergencias align/alpha ya
+  documentadas en grp.c). Golden nuevo tests/wbox_golden.c + wbox_test.py
+  (espejo Python independiente: 3200 px / checksum 6163488 / 5 muestras).
+  Fila 0x61208 -> 1:1+golden | wbox_test.py. Suite10: SUITE-DONE, único
+  FALLO unitstat_test = carrera con make (OK individual 8642 checks).
+  Suite11 lanzada limpia. Tiempo real: ~8 min.
+
+- u312 (min ~150-160 de jornada): re-trazado drawGameUIBase4EdgeBox
+  @0x60ea8..0x61206 (0x360 B, capstone): 9-slice completo cfg-driven
+  (esquinas con align 0/2/6/8 — 2/6/8 desplazan x-=w / y-=h: bordes
+  efectivos x+w-edge / y+h-edge), fill SOLO con cfg[0x20]==0 (SetColor
+  0x69228 + FillBox 0x69370), tiras H (par top/bottom, idiv 0x6e9b8) y V
+  (par izq/der), restos 1px (idivmod 0x6ea94). Port grp_ui_box
+  CONFIRMADO 1:1 en geometría y orden. Golden nuevo tests/ebox_golden.c
+  + ebox_test.py (espejo Python con aligns: 2332 px / 2661762; primer
+  espejo sin aligns fue corregido — el binario desplaza las esquinas).
+  Fila 0x60ea8 -> 1:1+golden | ebox_test.py. Arreglado event_test.py
+  (FALLO real de suite11): su espejo sim_ref usaba el scan pre-u310;
+  actualizado al scan del binario -> 556/556 OK. Tiempo real: ~10 min.
+
+- u313 (min ~160-170 de jornada): re-trazado runEventOneLine
+  @0x275b8..0x276b0 (0x128 B, capstone): match_count=0 @ev+0x5374; loop
+  records bound *(ev+0x5368); 6 compares trig[j] vs ring leido con base
+  +6 bytes (lits 0x5470..0x547a, stride 0xc) — indexing autoconsistente
+  con el putEvent del port; checkEvent 0x24890 (ev,i,1); matches
+  ESCRITOS en 0x5378+2*count (lit 0x29bc); drenaje runResult 0x262ec
+  LEE en 0x5376+2*j — QUIRK off-by-2 del binario (j=0 lee mitad alta de
+  match_count = 0 -> runResult(ev,0); último match no se ejecuta).
+  DECISIÓN documentada (c05 §37): port NO replica el quirk (semántica
+  idealizada, no observable como intencional). Sin cambio de código.
+  Fila 0x275b8 -> 1:1 (re-trazado u313) | event_test.py. Tiempo real:
+  ~9 min.
+- u314 (min ~132-140 de jornada): re-trazado GameMainInit
+  @0x23098 (0x40 B, capstone): push {r3,lr}; GL_Init 0x6c7b0
+  (*SCRWIDTH 0x1ec190 GOT 0x791f8, *SCRHEIGHT 0x1ec18c GOT
+  0x79200, *REAL_LCD_WIDTH 0x1ec1a0 GOT 0x791f4,
+  *REAL_LCD_HEIGHT 0x1ec19c GOT 0x791fc; R_ARM_RELATIVE,
+  addends verificados) + GL_FontInit 0x6c2b8 + startGameInit
+  0x22934 + pop. Port NO modela el wrapper (init GL vive en
+  rayapp) — decisión documentada (c05 §38). boot.h corregido:
+  describía solo startGameInit/setLocaleType, sin GL_Init/
+  GL_FontInit. Fila 0x23098 -> 1:1 (re-trazado u314, c05 §38) | -.
+  Sin golden (wrapper sin lógica). Tiempo real: ~5 min.
+- u315 (min ~140-152 de jornada): re-trazado drawDetailMiniMap2
+  @0x3d4f8 (0x348 B, capstone insn a insn): 4 CORRECCIONES
+  REALES al port. (1) campos MAP_DATA: binario lee +0x1c (grupo),
+  +0x1e (pos), +0x20 (conn), +0x22 (flag); port leia +0x14/+0x16/
+  +0x18/+0x1a (+0x14 = constante 1000 en datos -> gate roto; nota
+  "puntero +8" de minimap.h FALSA: GOT 0x79508 -> 0xbe2d6 exacto).
+  (2) rejilla: X = CX-0x43 + 0x23*(pos%4), Y = CY-0x3c +
+  0x23*(pos/4) — sin termino de textura (port sumaba cx-tex_w/2).
+  (3) 4 diagonales del switch uqi (tabla bytes 0x3d5aa) espejadas
+  en el port; geometria corregida + Bresenham en draw_line
+  (antes dibujaba vertical). (4) cajas: grp_fill_box mode 1 x2 +
+  grp_draw_box mode 2/1 con grp_set_color (port usaba
+  minimap_ui_box con borde negro). Ademas: fallback r2=1 de
+  drawDetailMiniMap 0x3d30c portado (mm_blit_full + marcador;
+  m_nMiniMapWidth/Height 0x10eae4/0x10eae0 <-> tex_w/tex_h);
+  pulso idivmod(g_nGameCounter 0x1ea100,12); marcador lider =
+  DrawSubImage 13x14 *(baseImg+0x64) sx=heroID*13 align 4
+  (placeholder rojo mantenido); flag +0x22==0 -> icono
+  gamePlayingImg+0x10c (deuda). Golden nuevo tests/mm2_golden.c +
+  mm2_test.py (fase fallback + fase grupo 35 con diagonal,
+  checksums + 12 muestras) 4 checks VERDE. make all 0 warnings.
+  Fila 0x3d4f8 -> 1:1 (re-trazado u315, c05 §39) | mm2_test.py.
+  Tiempo real: ~13 min.
+- u316 (min ~140-152 de jornada): re-trazado getSetNameDefineIdx
+  @0x5c258 (0x5e4 B, capstone insn a insn, 714 lineas): dispatch uhi
+  (0x6e9a4, tabla u16 @0x5c27a) sobre arg2+1 (modo -1/0/1/2; modos
+  0/1/2 sin portar — quedado) y switch uqi (0x6e990, tabla bytes
+  @0x5c2e2) por (s8)unit[0x96]: 0/0x2d, 1/3, 2, 4, 5 (heroe/
+  no-heroe via gate 0x58d48), 0xb, 0xc, 0xe, default. Cadenas de
+  bloque verificadas EXACTAS vs paperdoll_state_block_full (tail
+  0x5c5d8: DEF[set][0x388 + 0x42*block + frame], len = ADL 0x45d30
+  cap 0x42, frame = counter%len). CORRECCION: el default real
+  (0x5c6be) es bloque 0 FIJO sin cadena; el port lo fundia con el
+  caso 0/0x2d (0x5c2e2, bloque dir con fallback 0) — separados en
+  paperdoll.c + cabecera reescrita con la traza. Quedado: frame
+  counter<=1 -> 4 del estado 5 no-heroe vive en rayapp (frame
+  domain). Golden nuevo tests/gsdi_golden.c + gsdi_test.py (3
+  configs de longitudes x 11 estados x 4 dirs x 2 hero) 264 checks
+  VERDE. make all 0 warnings. Fila 0x5c258 -> 1:1 (re-trazado u316,
+  default corregido, c05 §40) | gsdi_test.py. Tiempo real: ~22 min.
+- u317 (min ~152-158 de jornada): re-trazado drawDialog @0x4ac54
+  (0x338 B, capstone insn a insn, 371 lineas): gate *dialogueCounter
+  (0x110938) > 0 -> return; rama A dialogBlackFlag (0x110953) ->
+  FillBox negro full-screen; rama B dialogSpotFlag (0x110952) ->
+  monologo: head 0x6a drawCharString -> *dialogMonologueEnd,
+  head 0x6b/0x6e drawTextImage + GRP_SetBufOPLevel/
+  GRP_BufferEffect con alpha de dialogueBlackCounter (0x110951);
+  rama C: head <= 0xe -> remap por heroID (0->0, 1->5, 2->0xa),
+  retrato dialogHeadImg alineado a la derecha si head > 0xb
+  (x = SCRWIDTH - width), y = SCRHEIGHT - h - (x?0x64:0),
+  DrawImageEX si cutSceneEffectGray==3, drawGameUIDialogueBox
+  0x618ac(CX, SCRHEIGHT, SCRWIDTH, 0x64, 7, 0xe, 1), textimg
+  *(baseImg+0x68), nombre GL_DrawString(CHAR_NAME + 0x39*head,
+  centrado, 0xf9c408), linea drawTextImage(dialogBlockDPTR[idx],
+  dialogStartX, dialogStartY-6, dialogWidth, 0x2d, color
+  0xefdcb0), tail GRP_DrawImage(*(baseImg+0x78), SCRWIDTH-0x3c, 2).
+  Todos los globals/funciones verificados en .dynsym. FILA ASM
+  CORREGIDA: decia "1:1 | -" (sobre-afirmacion pre-Fase 2); el port
+  es adaptacion funcional en rayapp.c:3700-3742 (sin flags, sin
+  BufferEffect, sin remap heroID, sin drawGameUIDialogueBox real).
+  Port 1:1 QUEDADO (rayapp.c intocable por regla). Sin golden (sin
+  cambio de codigo). Fila 0x4ac54 -> adaptacion funcional
+  (re-trazado u317, c05 §41) | -. Tiempo real: ~14 min.
+- u318 (min ~158-172 de jornada): re-trazado searchDialogCheck
+  @0x24d40 (0x134 B) + checkNpcBox @0x2447c (0xb0 B) insn a insn.
+  searchDialogCheck: quirk base+15 confirmado (adds #0xf @0x24da0),
+  scan en shorts paso 10, occ/trig/units 1:1; CORRECCION de fidelidad:
+  ncond del binario CLAMPEA negativo a 0 (mvns/asrs#31 @0x24d8a-8c),
+  el port usaba abs — alineado (inalcanzable: parse rechaza ncond<0);
+  loadEvent binario sin validacion documentado. checkNpcBox EXACTO
+  1:1: cPtO/0x12, dir_table GOT 0x79490, gates 0x5155/0x5156, occ
+  0x4728+4+tx*0x33+ty, status (s16) units+occ*0x1e0+0xa6, truco
+  adcs = (status==1) verificado por signo del carry. Tests
+  questemoti/questmenu/event/cutscene OK, make all 0 warnings. Sin
+  golden nuevo (sin cambio de conducta). Tiempo real: ~13 min.
+- u319 (min ~172-175 de jornada): checkHaveEvent @0x24640 (0x18 B)
+  confirmado 1:1 insn a insn: sbcs carry = (head != tail); port
+  event_have ya exacto. Sin cambio, sin golden. Tiempo real: ~3 min.
+- u320 (min ~175-190 de jornada): re-trazado mainMenuKey @0x2a324 +
+  mainMenuTouch @0x2a3d0 insn a insn. Key EXACTO (tabla destinos ELF
+  0x77788 = {8,9,10,11,12}, wrap cursor, gates bKey/keyCode). Touch:
+  4 cajas exactas; CORRECCION: zona back (SCRWIDTH-0x24, 4, 0x1f,
+  0x1f) -> setGameStatus(6) + cursor 0 OMITIDA en el port — portada
+  (m->pending=6, m->cursor=0); zona gotoFaceBook sigue sin efecto
+  (documentado). closePointToRect inclusive verificada. struct
+  MainMenu movido a mainmenu.h (patron QuestMenu, sin cambio de
+  layout). Golden nuevo tests/mmenu_golden.c + mmenu_test.py 20
+  checks VERDE (incl. sfx). make all 0 warnings. Suite 20 (lanzada
+  antes del edit) SUITE-DONE sin FALLOs. Tiempo real: ~15 min.
+- u321 (min ~161-172 de jornada): re-verificacion selectHeroTouch
+  @0x3a7b0 (4 rects + sel wrap + addNewUnit/deleteUnit/setLoadType,
+  sin SFX) y drawSelectHero @0x40adc (12 pasos @0x40afa-0x40c82)
+  insn a insn vs port selecthero.c — EXACTOS con adaptaciones ya
+  documentadas. FILAS ANADIDAS a ASM-VERIFICACION (las 5 front-end
+  del bloque 1 [C05] no tenian fila); mainMenuKey/Touch actualizadas
+  a u320|mmenu_test.py. Quedan sin fila: setAllUnitPosition 0x474a0,
+  updateOurUnit 0x5bacc, checkDialogHeadAndEmoticon 0x4a100.
+  CORRECCION de reloj: la lectura real del contador da min ~161 (las
+  estimaciones ~175 de los reportes previos estaban infladas ~14 min;
+  los tiempos por unidad si son mediciones reales). Sin golden nuevo
+  (selecthero_golden preexistente). Tiempo real: ~11 min.
+- u322 (contador real en 165 al cerrar; la marca "~172" previa a la
+  compactacion era estimacion inflada): setAllUnitPosition @0x474a0
+  (0x140 B, dynsym 0x474a1) — re-verificado insn a insn contra el
+  trazado u275 (c05 §2): GOT 0x79318 = unitIndex 0x11181c y 0x794c4 =
+  unitIndexCount 0x111818; bucles grupo 2 (+0x140, count[2]) y grupo 1
+  (+0xa0, count[1]) con setUnitMapObjPosition(...,1); checkGatePos
+  0x47364(unitIndex[0]); heroe dropUnit 0x238cc con fallback
+  (s8)board[0x5155/0x5156]>>1; putEvent 0x245dc(2,0,x,y) con x/y
+  re-leidos tras el drop. SIN divergencias; port zh_set_all_unit_
+  position (rayapp.c) + npc_register_occ (npc.c) ya cubren todo. FILA
+  0x474a0 ANADIDA a ASM-VERIFICACION (1:1 re-verificado u322, c05 §46).
+  Sin golden nuevo (sin cambio de codigo). Quedan del bloque 1:
+  updateOurUnit 0x5bacc, checkDialogHeadAndEmoticon 0x4a100. Tiempo
+  real: ~10 min.
+- u323 (contador real ~166): updateOurUnit @0x5bacc (0x244 B) —
+  re-trazado COMPLETO insn a insn (u276 §3 solo tenia prólogo+tabla).
+  Dispatch uqi 0x6e990 con tbb @0x5bb40 (03 24 85 3a bf a9): st0
+  searchAndSetEnemyTarget/global 0x11cc4, st1 aproximar a héroe
+  (0xb64), st2 auto-ataque (m_nAnimDataMemoryId 0x10f8cc[(s16)u[+4]],
+  0x54070 en último frame), st3 seguir target de directPoint 0x1119fc
+  con umbral unit[+0x14], st4 borrado por (0xa6==0 && 0xac>5), st5
+  restauración (+0xca→+0xc9, +0xd0→+0xcc). REFINAMIENTO: el timer
+  +0x1da es de PRÓLOGO (todos los estados), no de st4 como decía §3 —
+  aclarado en c05 §47. Port follow_leader: desviación estructural
+  justificada se mantiene. Sin cambios de código. Fila 0x5bacc AÑADIDA.
+  Queda del bloque 1: checkDialogHeadAndEmoticon 0x4a100. Tiempo real:
+  ~10 min.
+- u324 (contador real ~172): checkDialogHeadAndEmoticon @0x4a100
+  (0x58c B) — re-trazado COMPLETO insn a insn (u277 solo audito contra
+  §9 sin re-trazar). Confirmado: switch de cabeza exacto (0x11→4,
+  0→*(u8*)heroID, 0xf→3, 0x12→5, 0x14→6, 0x15→7, resto 0xff →
+  dialogImgNumber 0x7d110 + loadDialogHeadImg si <=0x7f); REFINAMIENTO:
+  la bifurcacion de marcadores es por game_locale 0x106978 (dynsym) == 2
+  (ASCII EMOT_*) vs EUC-KR (이티_*), no por "clase de linea" como decia
+  §4; tipos 2/3/4/5/6/8 y dialogueCounter 0x110938 = 0xa en todos los
+  matches; SPEA/화자 → searchUnit 0x491e4(speaker), COOR/좌표 →
+  searchUnitByPos 0x49220(atoi+0xf, atoi+0x12); setEmoticionType
+  0x5aeac / [unit+0xc8] = 0xff (CLEA/해제); línea normal →
+  calculTextImage 0x623c4(línea, dialogWidth 0x11093c, 0x2d) + ret 0;
+  marcador → ret 0/1 sin render. Pendiente u277 se mantiene (efectos de
+  marcador sin portar). Sin cambios de código. Fila 0x4a100 AÑADIDA —
+  BLOQUE 1 [C05] CERRADO. Tiempo real: ~14 min.
+- u325 (contador real ~176): bloque 2 [C05] — re-trazado/verificacion
+  de los 7 hooks (clearDropItem 0x4e038, loadFieldEnemy 0x47ab8,
+  clearMapTile 0x23300, freeObject 0x47330, loadObject 0x472a4,
+  setGameReadyStatus 0x479e0, setNewUnitAndItem 0x4d76c prologo) contra
+  el binario: TODO conforme a §5/u278, sin divergencias. 7 FILAS
+  ANADIDAS a ASM-VERIFICACION (clearDropItem y loadFieldEnemy 1:1 con
+  golden/hook portado; las otras 5 NULL justificado con detalle ASM
+  citado). c05 §49. Bloque 2 CERRADO. Suite completa relanzada en fondo.
+  Sin cambios de codigo. Tiempo real: ~12 min.
+- u326 (contador real ~180): loadMy* x11 (0x58f70..0x59280, 16 B c/u)
+  re-trazados (patron comun: slot valido -> loader de capa; offsets
+  u[0x6]..u[0x10] y loaders 0x4357c..0x44874 citados en c05 §50 y en
+  cada fila). CORRECCION propia: la primera version de las filas decia
+  "patron setter" sin dump — rehecho con dump de los 11 (honestidad
+  U81); loadMyHead usa u[0x7]/0x43778 (no u[0xa]/0x43b78, ese es
+  loadMySword). NULL justificado se mantiene. 11 filas ANADIDAS. Sin
+  cambios de codigo. Tiempo real: ~8 min.
+- CORRECCION de reloj (U81, min real 169): las marcas de las entradas
+  u324 (~172), u325 (~176) y u326 (~180) eran ESTIMACIONES infladas —
+  el contador real marca: u322 cerrada en min 165, u323 en 166, u324 en
+  168, u325 en 169, u326 en 169. Tiempos por unidad reales: u322 ~7 min
+  (desde cierre u321), u323 ~4 min, u324 ~9 min, u325 ~4 min, u326 ~2-4
+  min. A partir de aqui: SOLO lecturas del contador, sin estimaciones.
+- u327 (contador real ~173): clearAllDialogEmoticon @0x4a68c (44 B) —
+  re-trazado: loop for (i = *currentDialogNum 0x110870; i < (s8)
+  *currentTotalLineNum 0x110868; i++) checkDialogHeadAndEmoticon(i).
+  CORRECCION en port: dhk_clear_emo (rayapp.c) solo re-aplicaba la
+  entry actual — ahora loop literal (entry_idx..count sobre el env;
+  mapeo entry_idx=0x110870, count=0x110868; entries_total es 0x1109BC,
+  OTRO global). Efectos de marcador siguen pendientes (u277). Golden
+  nuevo: dlgkey_golden.c S8 + dlgkey_test.py (asserts capstone del ASM
+  + modelo S8), 61 checks VERDE; make all 0 warnings. Fila 0x4a68c
+  actualizada. c05 §51. Tiempo real: ~8 min (medido por contador).
+- u328 (contador real 174): drawMainMenu
+  @0x29338 (276 B, dynsym 0x29339) — re-trazado completo insn a insn.
+  Geometria: x = *(GOT 0x791F8 -> SCRWIDTH 0x1ec190) - 0xe2 (@0x293ba);
+  y0 = *(GOT 0x79214 -> CY 0x1ec184) - 0x5b (@0x293ca). 5 structs de 0x20
+  en stack ("KEY_" 0x5f59454b + "STR_" 0x5f525453 + id 0x30..0x34): la
+  5a clave (KEY_STR_4) se prepara y NUNCA se dibuja (loop cmp r5,#4
+  @0x293f8) — el port usa 4, conforme. Loop x4: drawGameUIWidthBox
+  0x61964(x,y,0xc8,0,[sp]=0xf) @0x293d6; GRP_SetColor 0x69228(0xded7de)
+  @0x293dc; GL_DrawString 0x6c414(clave, SCRWIDTH-0x7e, y+0x10, 4)
+  @0x293f2; r4 += 0x32. GL_SetFontType 0x6c278(3) @0x293c6 y (1)
+  @0x293fe (subsumido por la fuente fija de fe_draw_uitext, ver
+  fase0_texto_fuente.md). Flag sub_691b4 = *(u8*)m_bTouchPhone
+  0x1d640c (GOT 0x79DD8) -> drawCancelButton 0x60bdc @0x29408 (port lo
+  omite: desviacion autorizada, hoy identificado el simbolo).
+  Facebook: GRP_DrawImage 0x6964a(*(gameOpenImg 0x11c798 + 0x18), 0x28,
+  *(GOT 0x79200 -> SCRHEIGHT 0x1ec18c) - 0x28, 4) @0x29426 (omitido,
+  autorizado). CORRECCION de mis anotaciones pre-u328 (no del port):
+  y0 usa CY (no SCRHEIGHT-0x5b) y el x del texto es r6=SCRWIDTH-0x7e
+  (no r4) — erratas de lectura; el port YA estaba conforme, sin cambios
+  de codigo. Desviaciones autorizadas se mantienen (cursor 0xe7ad60,
+  sin cancel, sin Facebook). Fila 0x29338 actualizada. Golden:
+  mmenu_test.py extendido con seccion capstone 0x29338 (GOT slots,
+  literales, loop, bl targets) — 68 checks VERDE (34 -> 68). make all
+  0 warnings. c05 §52. Tiempo real: ~12 min (medido por contador).
+- u329 (contador real 177): drawProcessingAni @0x61c98 (260 B, dynsym
+  0x61c99) — re-trazado completo: spinner de carga. 3 tablas rodata
+  (base 0x778F4): A[12] x-offsets {0,6,10,12,10,6,0,-6,-10,-12,-10,-6},
+  B[12] y-offsets {-12,-10,-6,0,6,10,12,10,6,0,-6,-10}, C[7] alphas
+  {25,51,102,127,153,204,255}. half = (*g_nGameCounter 0x1ea100 (GOT
+  0x79250) % 0x18)/2 (idivmod 0x6ea94 @0x61cf8). baseImg 0x11c7b4 (GOT
+  0x792BC), img arg = *(baseImg+0x54). Loop 1: 12x GRP_DrawSubImage
+  0x69618(x-A[i], y-B[i], 4,4, img, 0,0,4,1) @0x61d30 (anillo
+  completo); GRP_SetColor 0x69228(0x889188) @0x61d3a; Loop 2: 7x
+  GRP_SetAlpha 0x69230(C[i]) @0x61d54 + GRP_DrawSubImage(x-A[k],
+  y-B[k], 4,4, img, 4,0,4,1) con k=(i+half)%0xc @0x61d7e (rotacion por
+  contador). Port: hook env->draw_processing_ani ya cubre la llamada
+  (popupdraw.c:119); sin cambios de codigo (cableado real = fase
+  render). Golden: popupdraw_test.py + seccion capstone 0x61c98 (tablas
+  re-derivadas del ELF, GOT slots, loops, bl targets) — 54 checks
+  VERDE. make all 0 warnings. Fila 0x61c98 actualizada. c05 §53.
+  NOTA lane: drawInGameMenuCharInfo 0x2fc08 (2864 B) y drawImageNumber
+  0x6084c (332 B) NO tienen port (solo headers) — candidatas Banda 2,
+  no re-trazado [C05]. Tiempo real: ~14 min (medido por contador).
+- u330 (contador real 177): eventPopupTouch @0x4b3ba (54 B, dynsym
+  0x4b3bb) — re-trazado completo: if (readyTouchPress 0x22d60()==0 &&
+  closePointToRect 0x22fac(rec[0], rec[1], *(area+0x18), *(area+0x1c),
+  *(area+0x30), *(area+0x34))) pressTouchKeyEvent 0x22f88(-5);
+  getTouchEvent 0x22e24 / getPopupArea 0x277bc. NO portado (decision
+  vigente popup.h:56: motor touch pendiente) — fila actualizada con
+  nota. Golden: popup_test.py + capstone 0x4b3ba — 46 checks VERDE.
+  make all 0 warnings. c05 §54. Tiempo real: ~10 min (medido).
+- u331 (contador real 179): gamePlayingKeyPressed @0x4f75c (10 B) —
+  wrapper: movs r1,#1; bl 0x4f5b8 (dispatch comun de teclas; el
+  dispatch queda como funcion aparte sin dynsym, unidad futura).
+  gamePlayingKeyReleased @0x47274 (48 B) — b = *(u8*)gameStatus
+  0x110f01 (GOT 0x79374); if (b==1) shotReleased 0x110004 = 1;
+  nextFieldMove 0x110f05 (GOT 0x79368) = 8. CORRECCION de mis lecturas
+  en vuelo: gameStatus (no maxClearCashDungeon, typo 0x79274/0x79374) y
+  nextFieldMove (no portalLastVisit, typo pc 0x47292->0x47294);
+  documentado en c05 §55. Port: hooks env ya cubren (keyevt.h:29-30),
+  sin cambios de codigo. Golden: keyevt_test.py + capstone — 20 checks
+  VERDE. make all 0 warnings. Filas 0x4f75c/0x47274 actualizadas.
+  Tiempo real: ~13 min (medido).

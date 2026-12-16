@@ -11,17 +11,24 @@
  * drawDetailMiniMap(x, y, 0) @0x4d30c: marco drawGameUIBox a alpha 0xcc con
  * tamano clamp 0x2d (45 px), textura recortada con scroll clampeado hacia el
  * lider (progress = full*pos/mapPixel) y marcador rojo 4x4 del lider a
- * alpha 0x7d. drawKeyInfo(0x33,...) se omite (solo touch, deuda).
+ * alpha 0x7d. drawKeyInfo(0x33,...) @0x3d2bc: portado (u307,
+ * minimap_draw_key_info — gate touch + tabla 0x77819 + atlas 11x11).
  * drawMiniMap @0x51098 (overlay con tecla M): fondo oscuro alpha 0x7d, caja
  * UI 200x200 centrada, cajas de zona del grupo de MAP_DATA (drawDetailMiniMap2
- * @0x4d4f8: 0x1a x 0x1a en (x0 + (pos&3)*0x23 - 0x43, y0 + (pos>>2)*0x23 -
- * 0x3c), conexiones dir 1..10 con la geometria exacta del switch, mapa actual
- * resaltado con borde pulsante tick%12 y marcador del lider), titulo con el
- * nombre del mapa (MAP_NAME @0xbad9f, stride 0x31, clave getLocalizedString)
- * y prompt inferior (KEY_STR_192) si el grupo del mapa > 0.
- * NOTA MAP_DATA: el puntero del asm esta desplazado +8 bytes; los campos son
- * s16[10]=grupo, s16[11]=pos packed, s16[12]=dir, s16[13]=flag sobre la base
- * ELF 0xbe2d6.
+ * @0x3d4f8, re-trazado u315: grupo = (s16)rec+0x1c; rejilla X = CX - 0x43 +
+ * 0x23*(pos%4), Y = CY - 0x3c + 0x23*(pos/4) con pos = (s16)rec+0x1e;
+ * cajas FillBox mode 1 x2 + DrawBox mode 2; conector = (s16)rec+0x20 con
+ * switch uqi de 10 casos; seleccionado: borde pulsante g_nGameCounter%12
+ * + cara de heroe 13x14 de *(baseImg+0x64) con sx = heroID*13, align 4;
+ * fallback count<=0: drawDetailMiniMap(CX-w/2, CY-h/2, 1) textura completa
+ * + marcador; flag (s16)rec+0x22 == 0 -> icono gamePlayingImg+0x10c),
+ * titulo con el nombre del mapa (MAP_NAME @0xbad9f, stride 0x31, clave
+ * getLocalizedString) y prompt inferior (KEY_STR_192) si el grupo > 0.
+ * NOTA MAP_DATA (u315): el GOT 0x79508 apunta a la base ELF 0xbe2d6 EXACTA
+ * (R_ARM_RELATIVE verificado); los campos que lee drawDetailMiniMap2 son
+ * s16 +0x1c (grupo), +0x1e (pos), +0x20 (dir), +0x22 (flag). La nota
+ * anterior de "puntero desplazado +8" con campos +0x14..+0x1a era ERRONEA
+ * (+0x14 es constante 1000 en los datos reales).
  */
 #ifndef MINIMAP_H
 #define MINIMAP_H
@@ -62,6 +69,20 @@ int minimap_draw_overlay(Canvas *vp, const MiniMapTex *mm, int cx, int cy,
                          int facing, int tick, int map_pixel_w,
                          int map_pixel_h, const char *map_name,
                          UiTextList *text);
+
+/* u307: drawKeyInfo(idx, x, y) @0x3d2bc..0x3d30c (0x50 B, Thumb,
+ * capstone insn a insn): gate isThisTouchPhone @0x691b4 (salida si != 0,
+ * bne 0x3d2fe); idx -= 0x23 y (unsigned)idx > 0x16 (bhi 0x3d2dc) deja el
+ * offset en 0; si no, offset = tabla s8 de 23 bytes @.rodata 0x77819
+ * (ldrsb 0x3d2da). Luego GRP_DrawSubImage @0x69618 con destino 11x11 en
+ * (x,y) y sub-rect (off*11, 0). key_atlas es el campo +0x50 del struct
+ * .bss 0x11c7b4 (GOT 0x792bc, R_ARM_RELATIVE addend 0x11c7b4 — baseImg
+ * de la forja, cf. globals.md y contract_hud §19.1) — estado runtime que
+ * el llamador suministra; atlas_w/h son las dimensiones que el binario
+ * lee de la cabecera de imagen dentro de GL_DrawSubImage. */
+void minimap_draw_key_info(Canvas *vp, int idx, int x, int y,
+                           const unsigned char *key_atlas,
+                           int atlas_w, int atlas_h);
 
 /* Marco vectorial (sustituto de drawGameUIBox/drawGameUIWidthBox: borde 1px
  * + fill a alpha dado; el original usa 9-slice de texturas UI — deuda M3). */

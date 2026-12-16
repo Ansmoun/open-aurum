@@ -725,3 +725,67 @@ idéntico a newGameTouch/loadGameTouch: 3 slots 0x140x0x50 paso 0x54).
 Globals nuevas usadas: saveDate 0x1109d0 (stride 0x14, 5 u32),
 saveLevel 0x110a2c (s16), saveHeroId 0x110a28 (s8), MAP_NAME 0xbad9f
 (stride 0x31), HERO_STR 0xb7e4c (stride 0x10).
+
+## u298 (2026-12-16): saveOption @0x49914 (Ghidra 0x59914)
+
+Trazado insn a insn con capstone (ELF crudo). 0xd0 de codigo
+(0x49914-0x499e0) + literal pool 0x499e4-0x49a28 (17 palabras; los
+"bl" basura que capstone muestra desde 0x499e2 SON el pool).
+
+- Prologo push {r3-r7,lr} @0x49914; `movs r0,#0x64; blx 0x1acb0`
+  @0x49916-8 (malloc 100, PLT malloc — contract_save.md L159);
+  `r4 = *(0x499e4) + 0x49926` @0x4991c-22 (ancla GOT 0x79eb4; ADD
+  rd,pc SIN alinear: pc = insn+4 = 0x49926); `r5 = *(0x7945c)`
+  @0x4991e-24 (slot en anchor+0xfffff5a8, R_ARM_RELATIVE -> global
+  0x1109c4); `*0x1109c4 = r0` @0x49928; `r6 = *(0x79460)` @0x49926-2a
+  (anchor+0xfffff5ac -> 0x1109c8); `*0x1109c8 = 0` @0x4992c-e. Las
+  celdas 0x1109c4/0x1109c8 SON el buffer y el cursor compartidos de
+  TODAS las writeData* (GOT 0x7945c/0x79460).
+- `r0 = *0x11c408 (slot 0x799d0, anchor+0xfffffb1c); bl 0x49470`
+  @0x49930-6: writeDataInt del volumen bruto (docs/contract_audio.md).
+- 8 writeDataBoolean @0x4993e-4a0 (bl 0x498ec), fuentes ldrb via
+  slots: 0x799d4->0x11c418, 0x79348->0x10673e, 0x7934c->0x10673d,
+  0x79350->0x10673c, 0x79354->0x106730, 0x799d8->0x10673b,
+  0x793c8->0x11bbac, 0x79358->0x106739.
+- 5 writeDataByte @0x4994c-a/0x499c2-8 (bl 0x49404), fuentes ldrsb
+  via slots: 0x79330->0x106749, 0x79340->0x106746, 0x79344->0x10e99a,
+  y el 4o @0x499a6-8e llama al getter @0x1d33c
+  (`r0 = *(u8*)*(slot 0x7923a)`; `lsls #0x18; asrs #0x18` @0x49940-4
+  = no-op como byte) y el 5o es 0x799e0->0x106731 (ldrsb [r3,#0]
+  @0x499c4-6).
+- `r1 = *r5; r2 = *r6; r0 = 0x7cd69 ("option", rodata); bl 0x6c214`
+  @0x499ce-d6: FILE_SaveNSData("option", buf, 17). El 3er arg es el
+  CONTADOR de la celda (17 tras 4+8+5 writes), no un valor duro del
+  codigo. RETORNO DESCARTADO @0x499da. `free(r7) bl 0x6bfc4`
+  @0x499da-c; pop {r3-r7,pc} @0x499e0. SIN valor de retorno.
+- Port: `save_save_option(SaveCtx*)` en save.c (u298); el caller fija
+  s->buf/s->pos (= celdas compartidas); el getter es hook
+  `get_opt_byte` (retorna *(u8*)*(slot 0x7923a)); size paso a
+  file_save_ns = 17 fijo (el binario escribe el contador, que aqui es
+  constante). Golden: S25-S29 en tests/save_test.py (espejo Python
+  independiente: int LE + quirk boolean ==1 + orden 8 bool / 5 byte
+  con el 4o via getter).
+
+## §9 — optionDataKey (0x2d660..0x2d7b0, 336 B) — teclado de la pantalla de opciones — u299 (CERRADO trazado 1:1, sin port)
+
+`void optionDataKey(u8 *selIndex /*r0*/)` (capstone completo 0x2d660..0x2d7b0, pool 0x2d7b4..0x2d7da; hermano de optionDataTouch §6, mismo arg). Ancla GOT: lit @0x2d662 + `add r4,pc` @0x2d668 (pc = 0x2d66c sin alinear) → r4 = 0x79eb4.
+
+- **Gate @0x2d66a-72**: `*(u8*)*(slot 0x79254) = *bKey (0x1066f8)`; si 0 → exit (sin tecla encolada, no consume).
+- **keyCode @0x2d674-8**: `r3 = *(s32*)*(slot 0x79258) = *(int*)0x1066f4 = keyCode`.
+- **Switch keyCode** (negativos via chains cmp, positivos 0x30/0x32/0x34/0x35/0x36/0x38 directos):
+  - **−1 @0x2d6bc-8** (subir cursor): `*selIndex = (*selIndex == 0) ? 3 : *selIndex - 1`.
+  - **−2 @0x2d6c8-8** (bajar cursor): `*selIndex = (*selIndex == 3) ? 0 : *selIndex + 1`.
+  - **−5 @0x2d6da-702** (confirmar fila): `r0 = (s8)*selIndex; if (r0 > 3) exit`; jumptable uqi helper @0x6e990 (tabla 6 bytes en 0x2d6ea, lr = 0x2d6ea): idx 0→0x2d6ee, 1→0x2d6f2, 2→0x2d756 (`bl 0x6c124` = GL_IsPlaying? sin efecto visible — por confirmar semántica; sugerencia: play/stop de muestra), 3→0x2d77e, 4→0x2d766, 5→0x2d8aa (FUERA de la función: UB del binario con selIndex>4 — inaccesible con selIndex<=3; el port lo omite).
+    - 0x2d6ee/0x2d6f2: toggle `*0x10673e` / `*0x10673d` (eors/strb @0x2d76e-76).
+    - 0x2d766: toggle `*0x10673d` + `bl 0x58a20(0x1b, 0)` @0x2d7aa-c (play sfx 0x1b).
+    - 0x2d77e: `setGameStatusGameMenu(7)` @0x29eac + `*selIndex = 2`.
+  - **−0x10 @0x2d6f4-702** (cerrar): `r0 = (s8)*selIndex; if (r0 > 4) exit`; jumptable uqi (tabla 5 bytes en 0x2d702, lr = 0x2d702): idx 0→0x2d708, 1→0x2d71c, 2→0x2d720, 3→0x2d75c, 4→0x2d76c.
+    - 0x2d708: toggle `*0x106749` + `bl 0x60c40` (0x1f4=500? r0 = 0x1f4 tras lsls: `movs r0,#0xfa; lsls #1` = 500 — vibración).
+    - 0x2d71c: toggle `*0x10e99a`.
+    - 0x2d720: toggle `*0x10673e`; si el resultado != 0 → leer `*0xbe2d6` (s8) y si == 9 usar `*(s16*)(0x110efe + *(0x11bba8)*0x24 + 0x12)` como arg; `bl 0x58a20(arg, 1)` @0x2d7ac (play sfx condicional).
+    - 0x2d75c: toggle `*0x10673d` + `bl 0x58a20(0x1b, 0)` si el toggle dejó 1.
+    - 0x2d76c: toggle `*0x106739`.
+  - **0x30 @0x2d778-a6** (back/guardar): `r3 = *(int*)*(slot 0x793d0) = *0x106758`; == 1 → `setGameStatusGameMenu(7)` + `*selIndex = 2`; == 4 → `changeInGameMenu(7, 0)` @0x2cbb0 + `*(u8*)*(slot 0x793d4) = 1` (0x10ea41 = inGameStatus… por confirmar nombre); AMBOS casos caen en `bl 0x49914` (saveOption) @0x2d7a4 + `bl 0x58a20(0x1c, 0)` @0x2d7a8-c (play 0x1c)..keyCode fuera de la lista → exit @0x2d7b0.
+- **Síntesis 1:1**: TODOS los toggles son `cell ^= 1` (eors r3,r1 / strb) sobre u8 de opciones (los MISMOS globals que saveOption u298 persiste: 0x10673e/0x10673d/0x106749/0x10e99a/0x106739/0x106730); la única escritura no-toggle es `*selIndex` (cursor) y el estado 0x10ea41; el back (0x30) SIEMPRE llama saveOption + play(0x1c) — coincide con optionsmenu.h L7 del port.
+- Globales nuevas (slot → celda): 0x79254→0x1066f8 bKey, 0x79258→0x1066f4 keyCode, 0x793d4→0x10ea41 (estado), 0x79508→0xbe2d6 (s8), 0x79324→0x110efe (s16 entry ids), 0x79322→0x11bba8 (idx), 0x793d0→0x106758 (mode==2 en soundq u297), 0x796f0→0x10ea3e. Las celdas de opciones ya catalogadas en u298.
+- Port: NO portado en esta unidad (la capa optionsmenu.c del port ya cubre la semántica con sustituciones documentadas); trazado queda CERRADO y citado para auditoría. Los toggles mapean 1:1 a Settings del port (vibration/minimap/music/sfx).

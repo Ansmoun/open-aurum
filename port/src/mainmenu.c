@@ -13,15 +13,6 @@
 /* screenW/screenH 0x1ec190/0x1ec18c: ahora vienen del canvas dinamico
  * (vp->w/vp->h); en 480x320 es identico al layout 1:1 original. */
 
-struct MainMenu {
-    unsigned char cursor;        /* 0x10edf0 (GOT 0x8925c) */
-    int pending;                 /* setGameStatusGameMenu pendiente */
-
-    uint8_t *base0;              /* base_imgs[0] @0x11c7b4: skin de las cajas */
-    int base0_w, base0_h;
-    int w, h;                    /* canvas real (UI dinamica; default 480x320) */
-};
-
 /* closePointToRect @0x32fac: 1 si (px,py) dentro de (x,y,w,h) inclusive. */
 static int close_point_to_rect(int px, int py, int x, int y, int w, int h)
 {
@@ -123,8 +114,11 @@ void mainmenu_key(MainMenu *m, Audio *audio, int key)
     }
 }
 
-/* mainMenuTouch @0x3a3d0 (exacto, en release; sin zona cancel: ver
- * adaptaciones). */
+/* mainMenuTouch @0x3a3d0 (exacto, en release): 4 cajas (m->w-0xe2,
+ * CY-0x5b+i*0x32, 200, 0x20) = confirmar i; zona back (m->w-0x24, 4,
+ * 0x1f, 0x1f) = estado 6 + cursor 0 (u321); zona (0, h-0x3c, 0x3c,
+ * 0x3c) = gotoFaceBook(): sin efecto en el port (JNI), documentado en
+ * mainmenu.h. */
 void mainmenu_touch(MainMenu *m, Audio *audio, int tx, int ty)
 {
     static const signed char dest[5] = {8, 9, 10, 11, 12};  /* @Ghidra 0x8778d */
@@ -137,6 +131,11 @@ void mainmenu_touch(MainMenu *m, Audio *audio, int tx, int ty)
             return;
         }
         y += 0x32;
+    }
+    if (close_point_to_rect(tx, ty, m->w - 0x24, 4, 0x1f, 0x1f)) {
+        m->pending = 6;                  /* setGameStatusGameMenu(6) @0x2a460 */
+        m->cursor = 0;                   /* [sp+0xc] = 0 (ult. result del loop) */
+        return;
     }
     /* zona (0, screenH-0x3c, 60, 60) = open_6 -> gotoFaceBook(): sin efecto
      * en el port (abriria la pagina via JNI), documentado en mainmenu.h. */

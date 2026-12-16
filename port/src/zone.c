@@ -463,6 +463,32 @@ void zone_free_game_playing_imgs(ZoneLoadImgsEnv *env)
         env->load_skill_icon_imgs();        /* bl 0x605f4 @0x606b2 */
 }
 
+/* u306: loadGamePlayingImgs @ELF 0x606a0..0x606b6 — gemelo de
+ * zone_free_game_playing_imgs (ver zone.h). */
+void zone_load_game_playing_imgs(ZoneLoadImgsEnv *env)
+{
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = 1;
+    if (env->load_playing_imgs)
+        env->load_playing_imgs();           /* bl 0x603cc @0x606a2 */
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = 2;
+    if (env->load_combat_effect_imgs)
+        env->load_combat_effect_imgs();     /* bl 0x6048c @0x606a6 */
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = 3;
+    if (env->load_emoticon_imgs)
+        env->load_emoticon_imgs();          /* bl 0x60504 @0x606aa */
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = 4;
+    if (env->load_item_icon_imgs)
+        env->load_item_icon_imgs();         /* bl 0x6057c @0x606ae */
+    if (env->log_n < (int)sizeof env->log)
+        env->log[env->log_n++] = 5;
+    if (env->load_skill_icon_imgs)
+        env->load_skill_icon_imgs();        /* bl 0x605f4 @0x606b2 */
+}
+
 /* ---- u287: familia free*Imgs (asm verificado capstone u286-u287) ------ */
 
 static void free_img_slots(unsigned int *slots, int n,
@@ -513,6 +539,18 @@ void zone_free_tmp_imgs(unsigned int *slots, unsigned int *counter,
                         ZoneFreeImgsEnv *env)
 {
     free_img_slots(slots, 0x14 / 4, counter, env);    /* 5 @0x60678-8a */
+}
+
+/* u308: freeCutSceneImage @0x471d8 (capstone): bucle do-while r6=0..0x18
+ * paso 4 (0x471e4..96) sobre cutSceneImage 0x110008 (GOT 0x79994,
+ * addend verificado); beq salta el destroy si slot==0 (0x471e8);
+ * GL_DestroyTexture @0x6cc84 (bl 0x471ec) + slot=0 (str 0x471f0);
+ * al salir, *(GOT 0x79458) = 0 (lit @0x47208 + pc 0x47200, tick
+ * 0x10670c compartido con la familia u287). */
+void zone_free_cutscene_imgs(unsigned int *slots, unsigned int *counter,
+                             ZoneFreeImgsEnv *env)
+{
+    free_img_slots(slots, 0x18 / 4, counter, env);    /* 6 @0x471e4-96 */
 }
 
 /* ---- u288: familia load*Imgs (asm verificado capstone u288) ----------- */
@@ -591,4 +629,50 @@ void zone_load_item_icon_imgs(unsigned int *slots, ZoneLoadImgEnv *env)
 void zone_load_skill_icon_imgs(unsigned int *slots, ZoneLoadImgEnv *env)
 {
     load_img_slots(slots, 3, "res/img/skillicon/skillicon_%d.png", env);
+}
+
+/* ---- u305: releaseAllEffectObjects 0x66b80 + clearAllUiEffects 0x4b4b4 */
+
+/* releaseAllEffectObjects @ELF 0x66b80..0x66bb8 (ver zone.h): reset del
+ * pool de efectos, espejo de skill_release_all_objects (u168). */
+void zone_release_all_effect_objects(const ZoneEffectPoolEnv *env)
+{
+    unsigned char *recs = (unsigned char *)env->effect_recs;
+    unsigned int *tab = env->effect_ptr_tab;
+    unsigned int off;
+
+    for (off = 0; off != 0xb0u * 8u; off += 0x2c) {
+                                                /* @0x66b92-a6 */
+        *(int *)(recs + off + 8) = -1;          /* str r6,[r0,#8] @0x66b9e */
+        *tab++ = 0;                             /* stm r3!,{r5} @0x66ba0 */
+    }
+    *env->effect_count = 0;                     /* str r0,[r3] @0x66bae */
+    *env->effect_sort_flag = 0;                 /* strb r0,[r3] @0x66bb6 */
+}
+
+/* clearAllUiEffects @ELF 0x4b4b4..0x4b4ce (ver zone.h). */
+void zone_clear_all_ui_effects(ZoneClearUiEnv *env)
+{
+#define ZCUI_LOG(n)                                \
+    do {                                           \
+        if (env->log_n < (int)sizeof env->log)     \
+            env->log[env->log_n++] = (n);          \
+    } while (0)
+
+    ZCUI_LOG(1);
+    if (env->init_damage_print)
+        env->init_damage_print();               /* bl 0x46b80 @0x4b4b6 */
+    ZCUI_LOG(2);
+    if (env->clear_missile)
+        env->clear_missile();                   /* bl 0x4b494 @0x4b4ba */
+    ZCUI_LOG(3);
+    if (env->set_shake)
+        env->set_shake(env->shake_ud, 0, 0);    /* (0,0) @0x4b4be-c2 */
+    ZCUI_LOG(4);
+    zone_release_all_effect_objects(&env->pool);
+                                                /* bl 0x66b80 @0x4b4c6 */
+    ZCUI_LOG(5);
+    if (env->release_all_skill_objects)
+        env->release_all_skill_objects();       /* bl 0x6b928 @0x4b4ca */
+#undef ZCUI_LOG
 }

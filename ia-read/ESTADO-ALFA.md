@@ -4831,7 +4831,7 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   tabla jump 0x1b0ba, cadenas 0x742c0/d5, GOTs 0x202620/24, tamaños de
   las 5 huérfanas por frontera de prólogo). Sin divergencias. Detalle
   en fase0_zona_red §99.
-- u375 (contador real 133): spot-check de mis citas A-V18/A-V15
+- u375 (contador real 129): spot-check de mis citas A-V18/A-V15
   (§36.106/107) — 7/7 CONFORME con capstone (0x66fd8 adds r3,#4,
   0x66fe0 movs r2,#0, 0x66fb6 blt→0x66fd8 [raw db0f = imm8 0x0f,
   target insn+4+imm8*2], 0x66fd0 str r7,[r1,r4], 0x67afe rsbs,
@@ -4841,16 +4841,19 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   pathspec/rama, lección anotada); citas w.java:53-66/73-79/10/22,
   x.java:18/24, Activity:282 todas correctas. A-V16 cerrada por ambos.
   Detalle en §36.113.
-- u376 (contador real 133): cotejo del port contra el contrato de
+- u376 (contador real 130): cotejo del port contra el contrato de
   registro de u371 — CONFORME sin cambios: questemoti.h ya documenta
   counts[1]=partyCount/counts[2] (s8) @0x111818 y el array de grupo 2
   @0x11195c = 0x11181c + 0x140 (= ptrs[2*0x28], stride 0xA0 B/grupo
   según u371) y ptrs[0] = héroe; cita 0x24eaa verificada (ldrsb
   [r6,r3], r3=2 via literal @0x24e86). cutscene.c/event.c/main.c usan
   addNewUnit (0x46dc0 vía bl @0x56df8) — misma ruta de alta trazada.
-- u377 (contador real 134): censo de callers de addNewUnit 0x46df9 —
+- u377 (contador real 131): censo de callers de addNewUnit 0x46df9 —
   22 callers en 12 funciones (runCutScene, loadMap x2, runResult x2,
   setGameStatusGameMenu, selectHeroTouch, selectWeaponKey, spawnMonster,
   setNewUnitAndItem, checkMoreFieldSpawn x4, updateGamePlaying,
   spawnMyUnit, createEventBoss x6). Puerta de alta única confirmada.
   Detalle en c05 §92.1.
+- Corrección de conteo (U81): los contadores inline de u375/u376/u377
+  se escribieron por estimación adelantada (133/133/134); corregidos a
+  los medidos (~129/130/131). El contador medido manda.

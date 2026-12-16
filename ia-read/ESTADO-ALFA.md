@@ -4671,3 +4671,10 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   (s8)(*(*(0x79318→0x11181c)))[0x96]==0xb. Enlace con u351: lee el byte
   0x96 de la PRIMERA unidad del grupo 0 del registro de campo. Detalle
   en c05 §78.
+- u358 (contador real 87): familia checkAndFree* completa (10 × 72 B,
+  0x43731..0x44a55): esqueleto común byte-idéntico (solo difiere ADR,
+  imm del cmp y slot .got). Cada capa de equipo libera su array .bss
+  (slots 0x798e0..0x79928): COUNT texturas via GL_DestroyTexture
+  0x6cc85, holder via MC_knlFree 0x6bfc5, A[arg0]=0. Counts: helmet 12,
+  head 36, body 82, sword 72, shield 48, armor 21, rh/lh 50, boots/etcl
+  70. Tabla completa en c05 §79.

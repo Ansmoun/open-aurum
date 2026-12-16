@@ -3186,3 +3186,72 @@ dynsym: `00060b89 84 FUNC GLOBAL checkReturnKey` (567), `000277c9 16 FUNC GLOBAL
 - Dump 0x60b88..0x60be0 (disann); slots .got en .data: 0x783d0=58671000 (→0x106758), 0x78374=010f1100 (→0x110f01), 0x78318=1c181100 (→0x11181c).
 - Idioma rsbs/adcs verificado por tabla de flags (r5==0 → 1; r5!=0 → 0).
 - dynsym: checkReturnKey (567), getPopupType (775).
+
+## §79 u358 — familia checkAndFree* (10 × 72 B): checkAndFreeHelmet 0x43731, Head 0x43931, Body 0x43b31, Sword 0x43d4d, Shield 0x43f95, Armor 0x441ad, Righthand 0x443c9, Lefthand 0x44611, Boots 0x4482d, Etclayer 0x44a55: re-trazado insn a insn (esqueleto común + tabla)
+
+dynsym: `00043731 72 FUNC GLOBAL checkAndFreeHelmet` (1308); las 10 comparten esqueleto byte-idéntico salvo 4-9 bytes (ver tabla). Callees: `0006cc85 22 FUNC GLOBAL GL_DestroyTexture` (575) y `0006bfc5 12 FUNC GLOBAL MC_knlFree` (311).
+
+### Esqueleto común (r0 = arg0 índice; trazado en checkAndFreeHelmet 0x43730)
+
+```
+0x43730  push {r0,r1,r2,r4,r5,r6,r7,lr}      ; 3 locales en pila
+0x43732  ldr r4,[pc,#0x40] ; lit@+0x44 = offset ADR
+0x43734  lsls r6,r0,#2                       ; r6 = arg0*4
+0x43736  str r0,[sp,#4]
+0x43738  add r4,pc                           ; r4 = slot .got propio (ver tabla)
+0x4373a  ldr r4,[r4]                         ; A = *(u32**)(slot) → array .bss de punteros
+0x4373c  ldr r3,[r6,r4]                      ; r3 = A[arg0]
+0x4373e  cmp r3,#0
+0x43740  beq fin                             ; NULL → return sin tocar nada
+0x43742  movs r5,#0                          ; j = 0
+0x43744  ldr r3,[r4,r6]                      ; r3 = A[arg0] (re-leído tras cada destroy)
+0x43746  lsls r7,r5,#2
+0x43748  adds r3,r3,r7
+0x4374a  ldr r0,[r3,#4]                      ; r0 = *(u32*)(A[arg0] + 4 + 4*j)
+0x4374c  cmp r0,#0
+0x4374e  beq skip
+0x43750  bl 0x6cc84                          ; GL_DestroyTexture(ptr)
+0x43754  ldr r3,[r4,r6]
+0x43756  adds r7,r3,r7
+0x43758  movs r3,#0
+0x4375a  str r3,[r7,#4]                      ; A[arg0][4+4*j] = 0
+0x4375c  adds r5,#1
+0x4375e  cmp r5,#COUNT                       ; count propio (tabla)
+0x43760  bne 0x43744
+0x43762  ldr r3,[sp,#4]
+0x43764  lsls r5,r3,#2
+0x43766  ldr r0,[r4,r5]                      ; r0 = A[arg0]
+0x43768  bl 0x6bfc4                          ; MC_knlFree(A[arg0])
+0x4376c  movs r3,#0
+0x4376e  str r3,[r4,r5]                      ; A[arg0] = 0
+0x43770  pop {r0,r1,r2,r4,r5,r6,r7,pc}
+```
+
+Semántica: libera la capa de equipamiento `arg0`: destruye hasta COUNT texturas del holder A[arg0] (campo +4+4*j, stride 4), libera el holder con MC_knlFree y pone A[arg0]=0. Si A[arg0] ya es NULL, no-op.
+
+### Tabla por función (slot .got → array .bss; COUNT = imm del cmp r5 en +0x2e)
+
+| función | entrada | slot .got | array init (.bss) | COUNT |
+|---|---|---|---|---|
+| checkAndFreeHelmet | 0x43731 | 0x798e0 | 0x10f82c | 12 (0xc) |
+| checkAndFreeHead | 0x43931 | 0x798e8 | 0x10f750 | 36 (0x24) |
+| checkAndFreeBody | 0x43b31 | 0x798f0 | 0x10f4a0 | 82 (0x52) |
+| checkAndFreeSword | 0x43d4d | 0x798f8 | 0x10f3ac | 72 (0x48) |
+| checkAndFreeShield | 0x43f95 | 0x79900 | 0x10f2f0 | 48 (0x30) |
+| checkAndFreeArmor | 0x441ad | 0x79908 | 0x10f1a4 | 21 (0x15) |
+| checkAndFreeRighthand | 0x443c9 | 0x79910 | 0x10f0a8 | 50 (0x32) |
+| checkAndFreeLefthand | 0x44611 | 0x79918 | 0x10efe8 | 50 (0x32) |
+| checkAndFreeBoots | 0x4482d | 0x79920 | 0x10ef30 | 70 (0x46) |
+| checkAndFreeEtclayer | 0x44a55 | 0x79928 | 0x10ee80 | 70 (0x46) |
+
+Slots .got consecutivos (0x798e0..0x79928, paso 8), arrays .bss todos (sin bytes en fichero). Todas las funciones miden 72 B (dynsym) pero NO son contiguas (p.ej. 0x43730→0x43930 hay 0x200 con otro código entre medias).
+
+### Evidencia del esqueleto común
+
+- Diff byte a byte de cada cuerpo de 72 B (0x48) contra checkAndFreeHelmet: Helmet [] (idéntico); los demás difieren SOLO en: +0x20/+0x22/+0x23 (offset del ldr r4 y codificación ADR por posición), +0x2e (imm del cmp = COUNT), +0x38..+0x3b (lit del pool para el ADR), +0x44/+0x45 (lit del pool, mitad baja). Ninguna otra instrucción difiere → mismo flujo, distinto slot/count.
+
+### Verificación
+
+- Dump 0x43730..0x43780 (disann) + lectura cruda de pool/cmp por función (script con base ADR = (a+0xc)&~3).
+- dynsym: checkAndFreeHelmet (1308, 72), GL_DestroyTexture (575, 22), MC_knlFree (311, 12).
+- Nota: el destroy de textura aquí es GL_DestroyTexture 0x6cc85 (22 B) — no confundir con el destroy 0x6cc84 citado en unidades previas (misma entrada Thumb).

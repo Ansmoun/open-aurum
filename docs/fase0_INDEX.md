@@ -1257,3 +1257,24 @@ EOF
 - Suite 149/149 verde (desde raíz del repo; desde port/ los tests
   relativos fallan por CWD — no es regresión). make all/rayapp 0
   warnings. Frontera: grp.c de ALFA sigue sin corregir en main.
+
+## Rev. 117 (2026-12-16, B-F3) — B-F3.2: clasificación CERRADA de bloques 16-19 (skill-anim) vía getSetNameDefineIdx 0x5c258
+
+- B-F3.2 (BRAVO): trazado insn-a-insn del caso skill de
+  getSetNameDefineIdx 0x5c258 (1508 B) + getHeroSkillMotionAnimNumber
+  0x58d68 + getBossSkillMotionAnimNumber 0x5c184. Detalle y evidencia
+  en docs/Aurum.md §6 [CORREGIDO 2]. Hallazgos:
+  1. Tabla hero skill-anim = *(int*)0x79bb8 = **0xd91c8**, 0x3f x 0x23
+     (2205 B), valor = (s8)tabla[hero*0x23 + skill], gates 0x3e/0x22.
+  2. Record = *(ptr_array[(u16)unidad[4]<<2]) + (anim+8)*0x42 + 0x388
+     @0x5c338-56 → anim v = bloque (v+8): v 8-0xb = bloques 16-19
+     (0x7a8/0x7ea/0x82c/0x86e). CONFIRMA el hallazgo §16.5.
+  3. Clasificación: ÚNICO héroe con bloques 16-19 = **hero 0x0d**
+     (skills 3..6 mod 4 → bloques 16/17/18/19; skills 0-2 → bloque 8).
+     Héroes 1c-2b sin anim; 2c-3e todo bloque 8.
+  4. Callers (BL-sweep del texto completo, decodificador verificado
+     con 12 sites de setShake): los 3 indexadores tienen 1 caller cada
+     uno, todos DENTRO de getSetNameDefineIdx (casos 0xb y 0xe). Sin
+     callers desde otros subsistemas.
+- Sin cambios de código (unidad de trazado/documento; port de skills es
+  posterior al documento-maestro). Suite 149/149, 0 warnings.

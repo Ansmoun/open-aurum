@@ -534,5 +534,10 @@ Verificación del rebase (números):
   flaggeado), gate status 4/0x2d, barras con a6==0, nota metodológica
   ADD pc-registro sin alinear. Sin cambios de código (rayapp.c del
   COORD). Suite 149/149, 0 warnings.
+- **B-F3.2** HECHA: clasificación CERRADA bloques 16-19 (skill-anim):
+  tabla 0xd91c8 (0x3f x 0x23), anim v → bloque v+8, único héroe con
+  16-19 = hero 0x0d (skills 3..6 mod 4); callers = getSetNameDefineIdx
+  casos 0xb/0xe únicamente. docs/Aurum.md §6 [CORREGIDO 2] + rev. 117.
+  Sin cambios de código.
 - Cola del día: Fase 2 en mis carriles; verificación cruzada grp.c cuando
   ALFA la suba; U-F0.116 NO implementar ([C06]).

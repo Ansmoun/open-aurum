@@ -454,6 +454,44 @@ indexadas por `getBossSkillReadyMotionAnimNumber` (param_2+0x10) y
 rellena con 0xFF hasta 0x42 y la longitud efectiva la da
 `getArrayDataLength` (primer 0xFF).]
 
+[CORREGIDO 2 — B-F3.2 (2026-12-16, BRAVO, rev. 117), trazado insn-a-insn
+de getSetNameDefineIdx 0x5c258 (1508 B) y los indexadores — CONFIRMA y
+cierra la clasificación de los bloques 16-19]:
+- Ruta insn del caso skill (status 0xb @0x5c2ce-2d4 → 0x5c31a):
+  isHeroUnit bl 0x58d48 @0x5c260 guarda el flag en [sp,4] ANTES del
+  switch; en el caso 0xb: r1 = (s16)*(ctx)[0] (ctx = *(GOT slot literal
+  @0x5c2e2, leído @0x5c296-9a antes del switch); si isHeroUnit != 0 →
+  getHeroSkillMotionAnimNumber bl 0x58d68 @0x5c326; si == 0 →
+  getBossSkillMotionAnimNumber bl 0x5c184 @0x5c32c (r0=unidad,
+  r1=(s16)ctx[0]). Retorno < 0 → sin nombre (0x5c822).
+- getHeroSkillMotionAnimNumber 0x58d68 (44 B): gates hero byte@0x98 >
+  0x3e o skill > 0x22 → -1; valor = (s8)tabla[hero*0x23 + skill];
+  tabla = *(int*)0x79bb8 (GOT) = **0xd91c8**, 0x3f filas x 0x23.
+- Fórmula del record @0x5c338-56: record = *(ptr_array[(u16)unidad[4]
+  << 2]) + (anim + 8) * 0x42 + 0x388; valor devuelto = (s8)record[0]
+  (longitud efectiva vía getArrayDataLength bl 0x45d30 — igual al
+  hallazgo §16.5).
+- **Clasificación cerrada (tabla 0xd91c8 volcada completa, 0x3f x 0x23
+  = 2205 B)**: 12 valores distintos (0..0xb) + 0xff (1542 celdas sin
+  anim). anim v → bloque (v + 8) de animDataDefine: v 0-1 → bloques
+  8-9 (attack, 0x598/0x5da), v 2-3 → bloques 10-11, v 4-7 → bloques
+  12-15 (state4/muerte), **v 8-0xb → bloques 16-19 (0x7a8/0x7ea/0x82c/
+  0x86e)**. ÚNICO héroe con valores 8-0xb: **hero 0x0d**, patrón
+  periódico: skills 0-2 → bloque 8 (anim 0); skill (3+4k) → bloque 16,
+  (4+4k) → 17, (5+4k) → 18, (6+4k) → 19, k = 0..4 (skills 0x03..0x16).
+  Los demás héroes con anim (00-1c) usan sólo 0-1 (bloques 8-9), 2-3
+  (héroes 01/09/0a) o 4-7 (bloques 12-15); héroes 0x2c-0x3e todo anim 0
+  (bloque 8); filas 1c-2b (10 héroes) = todo 0xff. Los bloques 16-19
+  por tanto SÓLO se usan para las animaciones de skill del héroe 0x0d.
+- Callers (barrido BL del segmento texto completo, decodificador
+  verificado contra 12 sites de setShake): getHeroSkillMotionAnimNumber
+  1 caller (0x5c326), getBossSkillMotionAnimNumber 1 caller (0x5c32c) —
+  ambos DENTRO de getSetNameDefineIdx (caso status 0xb);
+  getBossSkillReadyMotionAnimNumber 1 caller (0x5c6a2, mismo archivo de
+  funciones, dentro de getSetNameDefineIdx caso 0xe → 0x5c4e4). Sin
+  llamadas BL desde otros subsistemas: las tablas de skill-anim sólo
+  alimentan el sistema de nombres/anim de unidad.]
+
 ---
 
 ## 7. SISTEMA DE DIÁLOGOS

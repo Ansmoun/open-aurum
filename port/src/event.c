@@ -428,13 +428,16 @@ int event_search_dialog(struct EventEnv *ev, int p2, int p3,
             continue;
         if (!event_check(ev, i, 0))
             continue;
-        ncond = rec->ncond < 0 ? -rec->ncond : rec->ncond;
+        ncond = rec->ncond < 0 ? 0 : rec->ncond;
         base = ncond * 10;
         for (j = 0; j < rec->limit; j++) {
             /* QUIRK: el binario escanea desde short base+15, no desde
-             * base+8 (adds r3, #0xf @0x34da0); con el layout real nunca
-             * matchea. En el motor se leen shorts pasado el record
-             * (basura del buffer de 0x100); aqui raw esta a cero. */
+             * base+8 (adds r3, #0xf @0x34da0 Ghidra / 0x24da0 ELF); con
+             * el layout real nunca matchea. En el motor se leen shorts
+             * pasado el record (basura del buffer de 0x100); aqui raw
+             * esta a cero. ncond: el binario CLAMPEA negativo a 0
+             * (mvns/asrs #31 @0x34d8a-8c Ghidra), no abs; con el parse
+             * actual ncond >= 0 siempre (equivalente). */
             int o = base + 15 + j * 10;
             int occ;
             if (o + 2 >= rec->nraw)

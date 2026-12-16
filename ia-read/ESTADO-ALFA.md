@@ -4233,3 +4233,15 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   Port 1:1 QUEDADO (rayapp.c intocable por regla). Sin golden (sin
   cambio de codigo). Fila 0x4ac54 -> adaptacion funcional
   (re-trazado u317, c05 §41) | -. Tiempo real: ~14 min.
+- u318 (min ~158-172 de jornada): re-trazado searchDialogCheck
+  @0x24d40 (0x134 B) + checkNpcBox @0x2447c (0xb0 B) insn a insn.
+  searchDialogCheck: quirk base+15 confirmado (adds #0xf @0x24da0),
+  scan en shorts paso 10, occ/trig/units 1:1; CORRECCION de fidelidad:
+  ncond del binario CLAMPEA negativo a 0 (mvns/asrs#31 @0x24d8a-8c),
+  el port usaba abs — alineado (inalcanzable: parse rechaza ncond<0);
+  loadEvent binario sin validacion documentado. checkNpcBox EXACTO
+  1:1: cPtO/0x12, dir_table GOT 0x79490, gates 0x5155/0x5156, occ
+  0x4728+4+tx*0x33+ty, status (s16) units+occ*0x1e0+0xa6, truco
+  adcs = (status==1) verificado por signo del carry. Tests
+  questemoti/questmenu/event/cutscene OK, make all 0 warnings. Sin
+  golden nuevo (sin cambio de conducta). Tiempo real: ~13 min.

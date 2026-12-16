@@ -1367,3 +1367,45 @@ Re-trazado insn a insn con correcciones REALES al port (el binario manda):
   drawGameUIDialogueBox real). Corrección de fila aplicada; port 1:1
   QUEDADO (rayapp.c intocable por regla de la jornada; la lógica
   vive íntegra en el render de rayapp).
+
+## §42 u318 — searchDialogCheck @0x24d40 (0x134 B, ELF; Ghidra
+## 0x34d40) + checkNpcBox @0x2447c (0xb0 B, ELF; Ghidra 0x3447c):
+## re-trazado insn a insn; ncond del port alineado al clamp del binario
+- **searchDialogCheck** (ELF 0x24d40, dynsym size 308; GOT base r5 =
+  0x24d4e + 0x55166 = 0x79eb4). Gate: trig[0] (s16 rec+0) == 2,
+  sub (u16 rec+2) en {1,2} (u16: (sub-1) <= 1), checkEvent 0x24890
+  (ev, idx, 0) != 0. ncond = (s16)u16 rec+0xc con CLAMP: mvns+asrs #31
+  @0x24d8a-8c → mask = (ncond >= 0) ? -1 : 0; ncond &= mask → negativo
+  → 0 (NO abs). base = ncond*10 shorts.
+- limit = (s16) raw short (i*128 + base + 7) (ldrsh @0x24da2; el
+  record i vive en rawbase + i*0x100 bytes, stride verificado: adds
+  #1 + adds #0xff @0x24e42-4). QUIRK base+15 CONFIRMADO: adds r3,#0xf
+  @0x24da0 (Ghidra 0x34da0, cita del port correcta) → scan desde short
+  base+15, paso 10 shorts (adds #0x14 @0x24e36); comparaciones (s16):
+  [o]==9, [o+1]==p2, [o+2]==p3. occ = (u8)map[0x4728+4+ (s16)rec[+6]*
+  0x33 + (s16)rec[+8]] (sub 1) o 0x4727 (sub 2); occ == 0xff →
+  continue; return (s8)units[occ*0x1e0] (occ*15<<5, ldrsb, units via
+  GOT 0x7935c). Todo 1:1 con el port (que indexa rec->raw en SHORTS,
+  event.h:44 int16_t raw[]).
+- **CORRECCION menor**: el port usaba abs(ncond); el binario clampea a
+  0. Alineado (event.c event_search_dialog). Inalcanzable hoy: el
+  parse del port rechaza ncond < 0 (event.c event_set_parse), asi que
+  el cambio es de fidelidad, no de conducta. Documentado ademas: el
+  loadEvent del binario @0x24584 NO valida nada (lee n shorts por
+  record con wrap n<0 → n+0x100, stride 0x100); la validacion es
+  decision del port (datos reales: 2374 records sin ncond negativo).
+- **checkNpcBox** (ELF 0x2447c, dynsym size 176): EXACTO 1:1
+  confirmado insn a insn. tx = cPtO 0x60d10((s16)unit[0x92] +
+  (s8)dir_table[dir*2]*0x12, r1=0), ty = cPtO((s16)unit[0x94] +
+  (s8)dir_table[dir*2+1]*0x12, r1=1); dir_table via GOT 0x79490,
+  cPtO = (short)(x/0x12) (__divsi3). Gates: ty<0 || tx<0 → 1;
+  w = (s8)map[0x5155], h = (s8)map[0x5156]; tx >= w || ty >= h → 1.
+  occ = (u8)map[0x4728+4+tx*0x33+ty]; 0xff → 0; (s8)0x7f → 1;
+  status = (s16)[units + occ*0x1e0 + 0xa6] (ldrsh r2=[r2,#2] tras
+  adds #0xa4 — byte 0xa6 exacto); status==2 → 1; else truco
+  subs/rsbs/adcs @0x2450a-e: return = carry de rsbs(0, status-1) = 1
+  ssi status-1 == 0 ssi status == 1 — el port ya lo modela como
+  `return status == 1` (verificado signo del carry: carry=1 ssi
+  rn==0 unsigned).
+- Sin golden nuevo (sin cambio de conducta; questemoti_test.py ya
+  cubre searchDialogCheck — 1:1+golden vigente).

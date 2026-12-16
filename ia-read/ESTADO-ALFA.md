@@ -4553,3 +4553,10 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   u16 vía case_uhi 0x6e9a4, no u32 — solo casos 5/8 de la lista de
   BRAVO coinciden. Evidencia en fase0 §36.95. Avisado BRAVO+COORD por
   ntfy. Lane BRAVO: sin cambios de código por mi parte.
+- A-V8 (contador real 63): cross-check de B-M5.4 (familia imágenes de
+  efectos 0x66b80..0x66ea8) insn-a-insn: CONFORME 7/7 (init, loader,
+  makeEffect, precarga 398, set/get current, release 0x66d70, freeAll
+  0x66e84). Dos descubrimientos adicionales en release sin
+  contradecir a BRAVO: segunda salida temprana (tipo compartido entre
+  recs del pool) y detalle de marcas (-1 por id compartido). Evidencia
+  en fase0 §36.96. Sin cambios de código (lane BRAVO).

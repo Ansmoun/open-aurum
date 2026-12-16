@@ -6922,3 +6922,55 @@ CONSECUENCIA: las atribuciones caso→cuerpo de §36.81 (excepto 5 y 8)
 y, potencialmente, los switch del port particle_update_all, necesitan
 re-verificación de BRAVO contra los targets reales de arriba. Este
 cross-check no modifica el código ni la sección de BRAVO.
+
+### §36.96 — Cross-check ALFA A-V8: B-M5.4 familia imágenes de efectos (0x66b80..0x66ea8) — CONFORME
+
+Verificación insn-a-insn por ALFA (reloj jornada 63 min) de la sección
+§36.83 de BRAVO. Todas las afirmaciones contrastadas contra el ELF
+(`extracted/lib/armeabi/libGameNDKLIB.so`); lectura de .data/GOT por
+vaddr vía PT_LOAD (delta 0x1000, rGOT base 0x79eb4). Sin modificaciones
+de código (lane de BRAVO).
+
+- init 0x66b80: pool en *(0x79d8c) 32 recs × 0x2c bytes; rec[8] = -1 en
+  cada alta; list *(0x79d90) = 0; count *(0x79d94) = 0; byte *(0x79d98)
+  = 0. CONFORME.
+- loader 0x66be0: fmt @0x773ea; ids vía *(0x79d9c) stride 0x20; id < 0
+  corta; handles *(0x79a3c); createImage 0x60280; canary 0x1ad40.
+  CONFORME.
+- makeEffect 0x66c64: alta del rec (rec[8] = idx, str @0x66c82) ANTES de
+  la cuota confirmada (count++ @0x66cac, list[count] = rec @0x66cae);
+  count > 0x20 → return -1 tras el alta (quirk confirmado @0x66cb4-d8);
+  campos +0 = tipo [sp+0x20] @0x66cc6, +4 = capa (r2, u8) @0x66cc0,
+  +5 = dir (r3, u8) @0x66cbc, +0xc = r0 original @0x66cba-c0,
+  +0x10 = r1 @0x66cc2, +0x24 = -1 @0x66cce, +0x28 = [sp+0x24] @0x66cc4;
+  bl loader @0x66cd2; return idx. CONFORME.
+- precarga 0x66ce8: barrido de 398 ids (r6 < 0xc7<<1 = 398
+  @0x66d2a-32); slot 0 → sprintf + createImage; idempotente. CONFORME.
+- set/get current 0x66d50/0x66d60: slot *(0x79da0); literales
+  0x1304a/0x1303a resueltos a 0x79da0. CONFORME.
+- release 0x66d70 (verificación nueva, cierra A-V8):
+  1. cur = get current (bl 0x66d60 @0x66d7a). Si cur >= 0, escanea la
+     fila cur de la tabla de tipos (stride 0x52, 41 s16 vía ldrsh,
+     r3 += 2 hasta 0x52, @0x66d82-9e): si algún s16 == rec[0] (tipo)
+     → retorno temprano SIN liberar (beq 0x66e64 @0x66d98). CONFORME
+     con el claim de §36.83.
+  2. Descubrimiento adicional (no contradictorio): segunda salida
+     temprana sin liberar si OTRO rec del pool comparte el mismo tipo
+     (barrido de count recs @0x66dde-32; beq 0x66e64 @0x66dee).
+  3. Marcas: fila de 8 u32 del tipo copiada a sp+0x18 (0x20 bytes,
+     @0x66db8-c8); si otro rec vivo comparte un id de esa fila
+     (cand_row[j] == our_row[j], @0x66e08-16) → marca marks[j] = -1
+     (rsbs). Barrido final por posición k (8 iter, r6 hasta sp+0x38):
+     marca < 0 corta (@0x66e3e-40); si no, handles[marca]
+     (*(0x79a3c)) != 0 → bl destroy 0x6cc84 @0x66e4e + handle = 0
+     @0x66e54. CONFORME ("marcas por posición k", "corte por
+     marks[j]<0", destroy 0x6cc84).
+  4. Al final: *(ptr global) = 0 (@0x66e5c-62, slot GOT 0x79e58) —
+     consistente con g_nFreeMemory = 0 del claim.
+- freeAll 0x66e84 (verificación nueva): barrido de 398 handles
+  (0xc7<<3 = 0x638 bytes, @0x66e9e-a6); handle != 0 → bl destroy
+  0x6cc84 @0x66e98 + handle = 0 @0x66e9c. No toca pool recs, count ni
+  current. CONFORME.
+
+VEREDICTO: B-M5.4 CONFORME (7/7 funciones; 2 descubrimientos
+adicionales documentados, sin divergencias). Sin cambios de código.

@@ -7500,3 +7500,27 @@ Límite declarado: A-V16 de BRAVO (dcba6a2, citas de contract_jni §6.1/
 docs/jni-dex (jadx) no está commiteado en el repo (lane local de
 BRAVO, [C13]); spot-check imposible sin el material. Sin divergencia
 reclamada; pendiente de que el insumo se suba o de un cross futuro.
+
+### §36.111 — A-V22 (2026-12-16, ALFA): cross u-BM5.22 (3eebe55) CONFORME — censo BLX glActiveTexture 8/8 exacto
+
+Re-verificación independiente del cierre de la hipótesis (b) de
+U-F0.50 (unit0 hereda la textura del caller en modos COMBINE 2/3):
+
+1. **PLT 0x1aefc = glActiveTexture** (rel.plt idx 51, readelf) ✓.
+2. **Censo propio BL/BLX (barrido por patrón de bytes sobre .text
+   completo, decodificador validado 5 BL + 2 BLX): EXACTAMENTE 8
+   llamadas, todas BLX** — EX @0x6d3f2 / 0x6d4f4 / 0x6d560 / 0x6d5f4,
+   cola @0x6d8f6 / 0x6d902 / 0x6d90e / 0x6d91a. Coincide 1:1 con el
+   censo de BRAVO ✓.
+3. **Restore GL_TEXTURE0**: literal @0x6d964 = 0x84c0 cargado por
+   `ldr r0,[pc,#0x48]` @0x6d918 justo antes del BLX @0x6d91a ✓
+   (lit @0x6d954 = 0x84c1 GL_TEXTURE1 para las ramas r4==2/3).
+4. **0 llamadas a glBindTexture (PLT 0x1ae24, censo propio = 10 en
+   .text completo) dentro de 0x6d288..0x6d3dc** ✓ — unit0 no hace bind
+   propio: muestrea la textura bound por el caller.
+
+CONFORME en los 4 puntos. U-F0.50 queda cerrada sin hipótesis
+pendientes en mi lado. Nota de fricción (mía, no de BRAVO): mi primer
+barrido dio 3/8 porque el decodificador no alineaba el PC a 4 para
+BLX (base = (addr+4) & ~3); corregido y validado. Capstone como
+árbitro en desacuerdos.

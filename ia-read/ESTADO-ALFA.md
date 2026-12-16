@@ -4815,3 +4815,9 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   u367→0x29b30/0x31f3c/0x2e0ec). Fricción anotada: decodificador BL
   manual propio da targets erróneos (J1/J2/I1/I2) — usar capstone
   (ya es el motor de fase0_dis2.py).
+- A-V22 (contador real 128): cross u-BM5.22 de BRAVO CONFORME — censo
+  BLX glActiveTexture 0x1aefc = 8/8 exacto (4 EX + 4 cola), lit
+  0x84c0 @0x6d964 (restore GL_TEXTURE0 @0x6d91a), 0 glBindTexture en
+  0x6d288..0x6d3dc. U-F0.50 cerrada sin hipótesis. Fricción: BLX
+  requiere base alineada (addr+4)&~3 — corregido y validado 7/7.
+  Detalle en §36.111.

@@ -4391,6 +4391,41 @@ externo libere el contenedor (freeParticleObjectUsingIndex 0x67c10).
   0x79250 = **g_nGameCounter** ✓.
 - randSigned = 0x6bbd4 (§36.34) reutilizado 3 veces en estado 2.
 
+### 36.36.5 U-BM5.28 [C04] (2026-12-16, BRAVO) — censo de escritores de 0x1EC188/0x1EC184: RESUELTO (mitades de pantalla)
+
+Censo completo de las 161 palabras de pool .text = `0xfffff35c` (slot
+0x79210 → 0x1EC188) / `0xfffff360` (slot 0x79214 → 0x1EC184): 161/161
+sitios resueltos insn-a-insn (ldr literal → ldr [GOTbase, lit] → acceso;
+GOTbase = 0x79EB4 verificada en ambos escritores: `add r5, pc` @0x1b1fe
+con lit 0x5ecb2 → 0x5ecb2+0x1b202 = 0x79EB4; `add r4, pc` @0x6e1f8 con
+lit 0xbcb8 → 0xbcb8+0x6e1fc = 0x79EB4).
+
+- **ESCRITORES (únicos, 4 str en 2 funciones; todo el resto son ldr):**
+  - `initScreenSize` 0x1b1f5: `str r2,[r3]` @0x1b2b8 → **0x1EC188** y
+    `str r2,[r3]` @0x1b2c4 → **0x1EC184**. Valor: r2 = *(slot 0x791F8)
+    (width, arg0 escrito @0x1b20e) `asrs r2,r2,#1` @0x1b2b6 →
+    **0x1EC188 = width>>1**; r2 = *(slot 0x791FC) (height, arg1 escrito
+    @0x1b21c) `asrs r2,r2,#1` @0x1b2c2 → **0x1EC184 = height>>1**.
+  - `GL_SetCurrentBuffer` 0x6e1f0: `str r1,[r0]` @0x6e20c → **0x1EC188**
+    y `str r2,[r1]` @0x6e212 → **0x1EC184**. Valor: r1 = arg1 (width,
+    escrito a *(0x791F8) @0x6e1fe) `asrs r1,r1,#1` @0x6e204 → width>>1;
+    r2 = arg2 (height, escrito a *(0x791FC) @0x6e206) `asrs r2,r2,#1`
+    @0x6e20a → height>>1.
+- **Nombres** (familia SCR*): **0x1EC188 = g_nHalfScreenWidth**,
+  **0x1EC184 = g_nHalfScreenHeight** (mitades exactas de SCRWIDTH
+  0x1EC190 / SCRHEIGHT 0x1EC18C, recalculadas en cada resize/buffer).
+- **HIPÓTESIS §36.36.4 RESUELTA (refinada)**: no son radios de
+  dispersión propios; son las MITADES de pantalla. En
+  updateAllParticleObject (lectores 0x68496/0x684a6 caso 9, 0x68728/
+  0x6873e caso 7) se usan como rango de spawn/dispersión respecto a la
+  cámara (p.ej. caso 9 @0x684ac..0x684b4: `ldr r3,[r3]` (=halfH) +
+  `asrs r3,r3,#1` + `adds r3, r2, r3` con r2 = *(g_nCameraY) →
+  rec[0x14] = cameraY + halfH/2; la dispersión cubre ±halfScreen/2).
+- **85 funciones lectoras** (UI paint/touch de todos los menús,
+  updateCamera 0x241f2/0x241f6, gamePlayingPaint 0x567d4/0x56852, etc.)
+  — listado completo en el censo; sin escritores ocultos: el censo es
+  exhaustivo (161/161 words, 0 sin resolver).
+
 ## 36.37 U-F0.79 [C04] (2026-12-15, tarde, rev. 69) — caso 10 del jt (0x6847e..0x685a4): lluvia hacia abajo — COMPLETO
 
 Entrada jt: 0x391 → **0x6847E** (0x67d5c + 2·0x391 = 0x67d5c+0x722 ✓).

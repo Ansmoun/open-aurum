@@ -1363,3 +1363,15 @@ lecturas PT_LOAD):
 - Nota: caché u367 (0x11c948←0x11c93c, .bss) confirmada como trazada
   insn-a-insn por ALFA (u367 68db89a); no la re-verifico (barrera
   elfread: .bss fuera de PT_LOAD filesz).
+
+## u-BM5.28 (reloj ~145min) — censo escritores 0x1EC188/0x1EC184 RESUELTO (§36.36.5)
+- PENDIENTE de §36.36.4 cerrado: censo exhaustivo 161/161 words de pool
+  (0xfffff35c/0xfffff360) → 4 str en 2 funciones: initScreenSize
+  (@0x1b2b8/@0x1b2c4) y GL_SetCurrentBuffer (@0x6e20c/@0x6e212).
+- Semántica verificada insn-a-insn: 0x1EC188 = width>>1 (g_nHalfScreenWidth),
+  0x1EC184 = height>>1 (g_nHalfScreenHeight); GOTbase 0x79EB4 verificada en
+  ambos escritores (add r5,pc @0x1b1fe; add r4,pc @0x6e1f8).
+- Hipótesis "radios de dispersión" refinada: mitades de SCRWIDTH/SCRHEIGHT;
+  en updateAllParticleObject casos 7/9 son el rango de spawn ±halfScreen/2
+  respecto a cámara (rec[0x14] = cameraY + halfH/2 @0x684b4).
+- 85 funciones lectoras (UI/cámara/partículas); sin escritores ocultos.

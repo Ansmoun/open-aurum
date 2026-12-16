@@ -490,3 +490,524 @@ Verificación del rebase (números):
 - **U-F0.117**: errata §36.74 (§36.76 + rev. 108): drawFrontScreenEffect 0x67a04 SÍ se usa — paintGame2 @0x22f2e (verificado insn-a-insn); mi frase "no existe en el render" era falsa; el port ya lo hace correcto (rayapp.c screenfx_draw_front). Verificación cruzada doc↔port del sistema de efectos (effectstate.c, skill.c, records 0x2c): CONFORME sin divergencias.
 - **U-F0.118**: verificación grp.c vs §36.67/§36.68 (§36.77 + rev. 109): mode 1 de FillBox exacto ✓; modes 2/3 sin implementar (caen a fill entero — impactará questbook/shop reales); grp_draw_box sin jt de modos y con esquinas doble-pintadas (binario: inset, esquinas vacías); flaggado a ALFA por el canal, no toco su zona.
 - **U-F0.119**: verificación rng.c (§36.78 + rev. 110): 2 erratas a §36.61 — semilla de getRandom son 16 WORDS (0x20,0x10,0x1,0xc1,0x15d,0xc8,0x324,0x929,0xcaf,0x11ec,0xd5c,0x16a9,0x926,0xb43,0xe00,0x573) y decideRunByRandomRate llama getRandom(10000) (literal 0x2710 @0x6bbd0), no 16; el port rng.c estaba BIEN en ambos (semilla words, rng_get(10000), quirks, urand 27 bits, srand48(time+word)) — conforme, sin cambios de código.
+
+## Jornada B-F2 (2026-12-16, Fase 2 [C05] — re-trazado de PORTADAS)
+
+- Arranque 02:05 UTC, rama agent/bravo rebased sobre main 5d72b62 (no-op).
+  Setup: x11root OK, raylib 6.2+rlsw OK, shim OK (pasos a mano: el script
+  del cuartel busca ia-read/ legacy). Suite/build en curso al inicio.
+- **B-F2.1** HECHA: Fase 2 [C05] questbookui (u64-u66) — 2 correcciones
+  (FillBox 5º arg = 0 no color; dots de paginación off invertido) + 2
+  erratas de citación (checkShowQuest 0x33db1, getLocalizedString 0x1cc75).
+  Detalle en docs/fase0_INDEX.md rev. 111.
+- **B-F2.2** HECHA: Fase 2 [C05] questionpopup (u77-u78: draw 0x27f50,
+  touch 0x2af78) — CONFORME ambas, sin cambios de código. draw:
+  0xcccccc @0x28068, KEY_STR_1977/1978 @0x4dbed/@0x4dbe0. touch: rects
+  IZQ/DER/cerrar (a[2]+a[4]-0x19, a[3]+8, 0x28, 0x28), wearItem manos 3/4
+  bl 0x5fa70, setPopupType(0) bl 0x29e14, play(0x1c,0) bl 0x58a20.
+  Detalle en docs/fase0_INDEX.md rev. 112. Tests 10/10 OK.
+- **B-F2.3** HECHA: Fase 2 [C05] sceneinput (u74-u76: cutSceneKey 0x47244,
+  cutSceneTouch 0x4720c, dialogTouch 0x4aae8) — CONFORME las 3, sin
+  cambios de código. cutSceneTouch rect (w-0x4b,0,0x4b,0x23) +
+  pressTouchKeyEvent(0x23) bl 0x22f88; dialogTouch gates counter/flag1/
+  flag2, rects y cierre putEvent(2,6,9)/setGameStatusGamePlaying
+  verificados insn-a-insn. Detalle en docs/fase0_INDEX.md rev. 113.
+  Tests 8/8 OK. Frontera: main +3 commits ALFA; grp.c sigue sin corregir
+  (FillBox 2/3, DrawBox inset) — pendiente de ALFA.
+- **B-F2.4** HECHA: Fase 2 [C05] touchevent (u67-u73, 7 fns) — CONFORME
+  todas, sin cambios de código. Gates checkReturnKey (release NO),
+  escala __divsi3, readyTouchPress solo en press, r2=0/1 gamePlaying*,
+  mirrors vista 2. Detalle en docs/fase0_INDEX.md rev. 114. Tests 10/10 OK.
+- **B-F2.5** HECHA: Fase 2 [C05] uibox (u79-u81) — CONFORME las 3, sin
+  cambios de código. u79: 4 esquinas + fill f==0 (args (f,f) binario =
+  (0,0) efectivo) + speaker 0x2d2e59 @0x6166c + 4 loops bordes div/mod;
+  u80: colores 0x2b2b2b/0xc6c6c6 @0x61ae4/8, DrawBox bl 0x69468;
+  u81: 0xffffe3 @0x39318, FillBox inset 0xb/0x16. Detalle en
+  docs/fase0_INDEX.md rev. 115. Tests 8/8 OK. **FASE 2 [C05] DE MI COLA
+  COMPLETA** (questbookui, questionpopup, sceneinput, touchevent, uibox).
+- Cola Fase 2 completa (B-F2.1..B-F2.5, rev. 111-115). Siguiente:
+  verificación cruzada grp.c cuando ALFA suba la corrección; mientras,
+  unidades del carril M5.
+- **B-F3.1** HECHA: trazado COMPLETO drawUnitEffect 0x5b464 (928 B) +
+  clearAllUiEffects 0x4b4b4 (§36.79 de fase0_efectos_particulas.md,
+  rev. 116). Hallazgos: latch SFX único 0x11c420 (rayapp.c usa dos —
+  flaggeado), gate status 4/0x2d, barras con a6==0, nota metodológica
+  ADD pc-registro sin alinear. Sin cambios de código (rayapp.c del
+  COORD). Suite 149/149, 0 warnings.
+- **B-F3.2** HECHA: clasificación CERRADA bloques 16-19 (skill-anim):
+  tabla 0xd91c8 (0x3f x 0x23), anim v → bloque v+8, único héroe con
+  16-19 = hero 0x0d (skills 3..6 mod 4); callers = getSetNameDefineIdx
+  casos 0xb/0xe únicamente. docs/Aurum.md §6 [CORREGIDO 2] + rev. 117.
+  Sin cambios de código.
+- Cola del día: Fase 2 en mis carriles; verificación cruzada grp.c cuando
+  ALFA la suba; U-F0.116 NO implementar ([C06]).
+- **B-F3.3** HECHA: getSetNameDefineIdx 0x5c258 COMPLETA (1508 B,
+  0x5c258-0x5c83c). Correcciones mayores: (1) mode = switch 4 vías por
+  veneer de salto computado (tabla inline @0x5c27a; bl 0x6e9a4 NO es
+  llamada), bloque de estados = caso mode -1 (11/14 callers);
+  (2) param1 = LUT5 {1,2,2,2,3} @0x778f4 de unit[0x97] (no dir_raw/2);
+  (3) estados truncados cerrados: 5 (héroe: quirk último byte len+0x387
+  @0x5c830; no-héroe param1→0), 12 = getBossSkillReadyMotionAnimNumber
+  0x5c0bc fila param1+16 (corrige §5.3 vieja), 14 = param1+12→0,
+  45 = igual a 0. Wrapper 0x5c83c: ret*11 + record via *(0x79930),
+  confirma §5.2. docs/Aurum.md §5.1 [CORREGIDO 3], §5.3 [CORREGIDO],
+  §5.3 bis + rev. 118. Sin cambios de código.
+- **B-F4.1** HECHA: llenado de los 0x8b0 B verificado en
+  checkAndCreateSetAndAnim 0x44a9c-0x44d20 — cierra el pendiente
+  "Bloques 0x7a8..0x8af" de la cola de skills. Slot structs = GOT
+  0x79930 (mismo del wrapper 0x5c83c); recurso 1 setNameDefine.dat
+  (records ×11), recurso 2 animDataDefine.dat (bloques ×0x42, padding
+  0xFF hasta 66); conteo de bloques = byte del .dat (no fijo 20).
+  docs/Aurum.md §6 [CORREGIDO 3] + rev. 119. Sin cambios de código.
+- **B-F4.2** HECHA: deuda §36.8.2 cerrada — el ".bss 0x11A07C" era
+  errata aritmética (0x6d386+0xa6f6 = 0x77A7C, literal pool); env-color
+  COMBINE = constantes estáticas {1,1,1,0.5} (argA=2) y {1,1,1,0.5} +
+  {1.2,1.0,0.8,1.0} (argA=3); 0 referencias a 0x11A07C en el texto.
+  docs §36.8.2/§36.8.3 [CORREGIDO] + rev. 120. Sin cambios de código.
+
+## B-F5.1 (rev. 121, 2026-12-16) — HECHA
+jumptable de updateGamePlaying 0x55718 (1804 B) trazada y verificada
+insn-a-insn: doble máquina de estados con veneer-switch 0x6e9a4 (tablas
+halfword inline @0x55734 st-g1 ×7 y @0x5575a g2 ×8). Handlers: st1 =
+loop principal, st2 = diálogo, st5 = popup, st6 = cutscene, st3/4 =
+RETURN sin acción (epilogue @0x55df4 confirmado; pools 0x55df8+ NO son
+código). g2 = carga en 8 fases (g2=7 setup de campo con loop dropUnit
+@0x55900-0x55978, g2=8 arranque con canISave/saveData/saveList y
+escritura de 8 en (s8)*(slot 0x79D68) @0x559d2). Sin cambios de código.
+docs: fase0_boot_dungeons_otros.md §5, fase0_INDEX.md rev. 121.
+
+## B-F5.2 (rev. 122, 2026-12-16) — HECHA
+updateLoad 0x22b90 (380 B) + wrapper de frame 0x22d0c verificados
+insn-a-insn. Veneer 0x6e990 identificado: __gnu_thumb1_case_uqi de
+libgcc (switch por tabla de BYTES, dynsym #3) — variante byte del
+halfword 0x6e9a4. updateLoad: getLoadType()==0 → 8 fases (1
+createTempBuffer+newGameMap, 2 resets de contadores, 3
+loadOption/loadList, 4 loadBaseImg, 5 loop 40× newGameUnit stride 480 +
+returnUnitToPool, 6 loadOpenImgs, 7 initGamePlaying, 8
+setGameStatusGameMenu(6)+setGamePlayStatus(1)); ==3 → 6 fases de red
+(con orden invertido initGamePlaying/loadOpenImgs y salteo base img);
+exit común incrementa byte de *(GOT 0x793d8) SIEMPRE. Wrapper 0x22d0c:
+runNetwork/runSound/runVib/updateScreenEffect + dispatch
+gamePlayStatus **(GOT 0x793d0): 2→updateGamePlaying, 3→updateLoad.
+HERRAMIENTA: regla literal ldr-literal en insns 2-mod-4 = (insn&~3)+4
+(validada 17×; corrige nota B-F3.1 que solo valía para 0-mod-4).
+Sin cambios de código. docs: fase0_boot_dungeons_otros.md §6,
+fase0_INDEX.md rev. 122.
+
+## B-F5.3 (rev. 123, 2026-12-16) — HECHA
+paintGame2 0x22ec4 (196 B) verificado insn-a-insn: keyPressed2 →
+dispatch por gamePlayStatus *(GOT 0x793d0) (mismo slot del wrapper
+0x22d0c) vía __gnu_thumb1_case_uqi (tabla @0x22ede = {26,02,05,08}):
+1→openPaint, 2→gamePlayingPaint, 3→drawLoadStatus, 4→gameMenuPaint con
+gate (gamePlayingPaint se salta si byte==21, s ∈ {0,1,2,4,5,27,29,33,34},
+se dibuja si s<0 o s ∈ 3..21\{4,5} o s>29\{33,34}); cola común:
+drawFrontScreenEffect, contador u8 *(GOT 0x7943c) con wrap, resets
+*(GOT 0x7940c)=0 / *(GOT 0x79440)=1 / *(GOT 0x79254)=0, drawTouchEffect,
+initTouchEvent, play2. Sin cambios de código. docs:
+fase0_boot_dungeons_otros.md §7, fase0_INDEX.md rev. 123.
+
+## B-F5.4 (rev. 124, 2026-12-16) — HECHA
+Flujo de frame completo verificado: updateTimeCount 0x22d40 incrementa
+el contador global *(GOT 0x79250) (mismo slot que getSetNameDefineIdx
+mode 2) con cap 1.000.000 (literal @0x22d5c = 0xf4240); frame_update
+0x230d8 = updateTimeCount + wrapper 0x22d0c; frame_paint 0x230e4 =
+paintGame2 + flag spawn diferido *(GOT 0x79450) → spawnMyUnit 0x5b898.
+Callers verificados por BL-sweep: bl @0x1b3b0 (update) y @0x1b3b4
+(paint), consecutivos en el loop principal ~0x1b3xx. Sin cambios de
+código. docs: fase0_boot_dungeons_otros.md §8, fase0_INDEX.md rev. 124.
+
+## B-F5.5 (rev. 125, 2026-12-16) — HECHA
+Superficie JNI raíz verificada: ndkOpenGLDraw 0x1b398 (exportada,
+sin callers internos) = glClear(0x4100) + glClearColor(0,0,0,1.0f)
+(PLT 0x1acd4/0x1ace0 → GOT 0x79ed4/0x79ed8, .rel.plt) + frame_update
+0x230d8 + frame_paint 0x230e4; ndkSurfaceChanged 0x1b338 =
+__android_log_print(INFO 4) + GL_Init 0x6c7b0 + GL_SetClip 0x6cce8;
+ndkTouchPress/Release/Drag 0x1b3ba/c6/d2 → pressTouchEvent 0x23104 /
+releaseTouchEvent 0x2318c / dragTouchEvent 0x23204. Cadena raíz Java→
+GL→frame_update→updateGamePlaying/updateLoad + frame_paint→paintGame2
+cerrada. Sin cambios de código. docs: fase0_boot_dungeons_otros.md §9,
+fase0_INDEX.md rev. 125.
+
+## B-F5.6 (rev. 126, 2026-12-16) — HECHA
+st2 (diálogo 0x55cfc) y st6 (cutscene 0x55d9e) de updateGamePlaying
+verificados insn-a-insn. st2: si estado (*(GOT 0x799f0))==2 lanza
+temporizador byte 20 (*(GOT 0x799ec)); doble temporizador (byte +
+int *(GOT 0x799e8)); al llegar a 0: si nextDialogSetting()!=0 →
+putEvent(map*(GOT 0x79420), 2, 6, 9, **(GOT 0x793a4)) +
+setGameStatusGamePlaying((s8)**(GOT 0x79378)). st6: loop
+updateUnitActionCount sobre *(GOT 0x79318)+0x140 stride 4 count
+(s8)r7[2], updateCamera(map), checkRunCutScene → runCutScene o loop
+MC_knlFree sobre array *(GOT 0x794d4) count (s16)**(GOT 0x794cc);
+updateAllEffectObject al final. Sin cambios de código. docs:
+fase0_boot_dungeons_otros.md §10, fase0_INDEX.md rev. 126.
+
+## B-F5.7 (rev. 127, 2026-12-16) — HECHA
+st5 (popup 0x55bec) de updateGamePlaying verificado insn-a-insn:
+contador *(GOT 0x79394) con cuenta atrás; v==5 → limpieza (stopVib,
+resetCutSceneAlphaEffect, clearAllUiEffects, initUnitAllBuffInfo(**GOT
+0x79318)); v==10 → searchItemFromInven(0x310): !=0 → setPopupInfo +
+*(GOT 0x79238)=0 + setPopupNextStepType(17); ==0 → **(GOT 0x79400)>1 ?
+setPopupInfo + tipo 18 : tipo 19. Literals 0xfff9d7/0xf03300 pasan
+directos como arg 4 de setPopupInfo. Sin cambios de código. docs:
+fase0_boot_dungeons_otros.md §11, fase0_INDEX.md rev. 127.
+
+## B-F5.8 (rev. 128, 2026-12-16) — HECHA
+st1 (loop principal 0x55b4a) verificado insn-a-insn: isAlert→
+setGameStatusGamePlaying(3); checkHaveEvent(pMap)→runEvent;
+updateOurLeader; loop updateOurUnit(pUnits[i]) i=1..(s8)pParty[0]-1;
+updateKill/updateDrawWar/updateCamera/runEvent ×2; gate (s8)*g1==1;
+updateMissile; loop updateEnemyParty(pUnits+i*4+0xa0) i=0..pParty[1];
+checkMoreFieldSpawn/updateDamagePrint/updateCriticalPrint/
+updateAllSkillObject/updateAllEffectObject. Estructura: *(GOT 0x794c4)
+= party record ([0] count unidades, [1] count parties), *(GOT 0x79318)
+= array punteros (+0xa0 enemigas, +0x140 cutscene). CORRECCIÓN §5:
+exit 0x55b40 incrementa byte g1 (ptr guardado en [sp,#0xc] en prólogo).
+Sin cambios de código. docs: fase0_boot_dungeons_otros.md §12,
+fase0_INDEX.md rev. 128.
+
+## B-F5.9 (rev. 129, 2026-12-16) — HECHA
+press/release/dragTouchEvent 0x23104/0x2318c/0x23204 verificados
+insn-a-insn: checkReturnKey (press/drag), escalado condicional
+(u8)**(GOT 0x7920c) != 0 → f(x**(GOT 0x79204), **(GOT 0x791f4)) via
+thunk 0x6e9b8 → helper 0x6f060 (sin nombre dynsym, no leído); gates:
+readyTouchPress (press), luego pressGameTouchEvent/releaseGameTouchEvent/
+dragGameTouchEvent y despacho isPad: gamePlayingPressTouch4iPad/
+gamePlayingPressTouch (press con 0 args extra, drag con flag 1),
+gamePlayingReleaseTouch4iPad/gamePlayingReleaseTouch. Sin cambios de
+código. docs: fase0_boot_dungeons_otros.md §13, fase0_INDEX.md rev. 129.
+
+## B-F2.1 (rev. 130, 2026-12-16, Fase 2 [C05]) — HECHA
+Portada touchevent.c (u67-u73) re-verificada contra el binario con el
+re-trazado fresco de §6/§7/§13: 7 afirmaciones del header confirmadas
+insn-a-insn (gates checkReturnKey/readyTouchPress, escalado con slots
+GOT 0x7920c/0x79204/0x791f4/0x79208/0x791fc, orden de escrituras
+t[0x10]/t[0x11], despacho isPad). CONFORME 1:1, sin correcciones, sin
+golden nuevo. Corrección de mi §13: 0x6e9b8 = __divsi3 (dynsym #2402,
+FUNC 220 B) — el port ya lo citaba bien. docs: fase0_boot_dungeons_otros.md
+§14 (+fix §13), fase0_INDEX.md rev. 130.
+
+## B-F2.2 (rev. 131, 2026-12-16, Fase 2 [C05]) — HECHA
+Portada sceneinput.c (u74-u76) re-verificada contra el binario:
+cutSceneKey 0x47244, cutSceneTouch 0x4720c y dialogTouch 0x4aae8
+re-trazadas insn-a-insn — gates (readyTouchPress, contador ≤ 0, flags
+0x110953/0x110952, nextDialogSetting), rects (w-0x4b/0x4b/0x23 y
+w/alto), putEvent con eventboard sin deref extra y stack arg
+**(GOT 0x1109c0), setGameStatusGamePlaying((s8)**(GOT 0x110f00)),
+quirks de retorno por pila. CONFORME 1:1, sin correcciones. docs:
+fase0_boot_dungeons_otros.md §15, fase0_INDEX.md rev. 131.
+
+## B-F2.3 (rev. 132, 2026-12-16, Fase 2 [C05]) — HECHA
+Portada questionpopup.c (u77-u78) re-verificada contra el binario:
+drawLeftRightQuestionPopup 0x27f50 (orden de 11 draws, literal
+0xcccccc @pool 0x28068, strings KEY_STR_1977/1978 @0x75bf1/0x75bfe,
+cursor izq/der según (s8)flag 0x10ede0) y
+leftRightQuestionPopupTouch 0x2af78 (rects izq/der → wearItem(id,
+sort, 3|4) con getSortIndex, icono → setPopupType(0) + play(0x1c),
+orden ASM respetado). CONFORME 1:1, sin correcciones. docs:
+fase0_boot_dungeons_otros.md §16, fase0_INDEX.md rev. 132.
+
+## B-F2.4 (rev. 133, 2026-12-16, Fase 2 [C05]) — HECHA
+Portada uibox.c (u79, drawGameUIBaseDialogueBox 0x6131c) re-verificada
+contra el binario: literal 0x2d2e59 @0x6166c, 4 esquinas GRP_DrawSubImage
+@0x69618 con SetAlpha previo, fill gate SetColor+FillBox interior,
+marcador de hablante FillBox 0x17/0x14, loops de bordes con blx
+__divsi3 @0x61458 y __aeabi_idivmod @0x614a6. CONFORME 1:1, sin
+correcciones. docs: fase0_boot_dungeons_otros.md §17, fase0_INDEX.md
+rev. 133.
+
+## B-F2.5 (rev. 134, 2026-12-16, Fase 2 [C05]) — HECHA
+Portada questbookui.c (u64-u66: touch 0x33c54, key 0x33e5c, draw
+0x34144) re-verificada contra ASM fresco — CONFORME 1:1 en
+comportamiento. 7 erratas de citación de hooks del header corregidas
+(solo comentarios; el port ya llamaba a los hooks correctos): los
+bl reales del draw son drawGameUIBox 0x61670, drawGameUIWidthBox
+0x61964, GRP_SetColor 0x69228, GL_SetFontType 0x6c278,
+drawThickString 0x61e82, GRP_FillBox 0x69370, drawSimpleText 0x622ac.
+Pools verificados con struct: touch 6 literales (ancla 0x4624e),
+key 23 (ancla 0x4604c), draw 27 (ancla 0x45d64) — todos contra base
+GOT ELF 0x79eb4 (slots del header son espacio Ghidra 0x89eb4).
+sprintf via PLT 0x1ad34 (dynsym #252, GOT 0x79ef4) vs snprintf(0xff)
+del port: desviación de seguridad documentada, sin corregir. Sin
+golden nuevo (sin corrección funcional). FASE 2 [C05] carril B2
+COMPLETA (touchevent ✓, sceneinput ✓, questionpopup ✓, uibox ✓,
+questbookui ✓). docs: fase0_boot_dungeons_otros.md §18, INDEX rev.134.
+
+## B-M5.1 (rev. 135, 2026-12-16, M5) — HECHA
+PORT de la familia de vida de partículas: port/src/particle.{h,c}
+NUEVOS (initParticleEffectObject 0x67a5c, createParticleObject 0x67b50,
+freeParticleObjectUsingIndex 0x67c10, releaseAllParticleObjects
+0x67c28, loadAllParticleImages 0x67c7c, freeAllParticleImages
+0x67ce0) con trazado propio insn-a-insn previo al port (ASM fresco).
+Quirks reproducidos: cuota comprobada DESPUÉS del alta (@0x67ba4),
+bytes de clase desfasados obj-8+k*0x28 (@0x67be6-bea, caen en la cola
+de m_pstParticle para obj0 — pst_list/pool contiguos como la .bss real
+0x126a48/0x126aa8). g_anParticleData embebida con bytes reales de
+0x7eee0 — CORRECCIÓN §17.3 (las filas de ejemplo del doc no eran los
+bytes reales). Desviaciones documentadas: acotación del free sin
+guardas, snprintf(0x40) + sin canary en load. Golden espejo nuevo
+(tests/particle_test.py + particle_golden.c): 7 casos, espejo
+independiente con datos leídos del ELF. Suite 150/150, make all 0
+warnings. wiring de particle.c en Makefile/rayapp = COORD (territorio
+suyo, como [B01]). Siguiente: B-M5.2 (updateAllParticleObject 0x67d14 +
+drawParticleObject 0x68d74). docs: fase0_efectos_particulas.md §36.80,
+INDEX rev.135.
+
+## B-M5.2 (rev. 136, 2026-12-16, M5) — HECHA
+PORT de updateAllParticleObject 0x67d14 (0x1060 B, dispatcher jt 18
+casos @0x67d5c): particle_update_all en port/src/particle.c + defines
+de layout (PARTICLE_SUB_SIZE 0x28, SUBS_OFF 0x20, container 0x660) y
+campos inyectables en ParticlePool (cámara/disp/screen/game_counter,
+tablas diag/fan, hooks rng/rate NULL=default). Trazado insn-a-insn con
+dump fresco (/tmp/bf2/part_update.asm, 1937 ln): jt 18/18 verificada
+byte a byte con 2 CORRECCIONES al doc §36.31 (caso 5 = 0x680b4, caso 8
+= 0x6832c); spawns casos 1-4 = m_anDiagonalDirection 0x79dcc (resuelve
+ambigüedad §36.29.2; .data 0x7EEC0 = 8×0; fan 0x7EEA8 =
+[0,0,0,6,7,8]); wave reset escribe sub[k-1][0] (desfase -8, quirk
+reproducido); caso 7 variante B NUEVA trazada; caso 7A dx =
+randSigned(estado) (corrige §36.34 randSigned(50)); cola 0x68928 vel =
+getRandom(5)+5 (corrige getRandom(3)+5); casos 2/3 sin persecución
+extra; caso 6 vida 0xff/0x7d vía decideRunByRandomRate(0x4b); 0x68810
+no es función (fall-through); Z-sort 0x68cd0-d66 (burbuja desc sobre
+lista completa + recontado clave≥0 + burbuja asc sobre prefijo).
+Helpers: mathSqrt 0x6bbf2, randSigned 0x6bbd4, getRandom 0x6baf4,
+__divsi3 0x6e9b8, __aeabi_idivmod 0x6ea94, case_uqi 0x6e990.
+Golden espejo nuevo tests/particle_update_test.py (10 casos:
+c2_spawn, c9_ciclo, c13_oleada, c5_orbita, zsort, c7_drift,
+c6_respawn, c12_spawn, c17_fan, gates) 10/10 OK contra
+tests/particle_golden.c. Suite 151/151, make all 0 warnings. wiring
+particle.c en Makefile = COORD. U-F0.116 NO implementado (pendiente
+COORD [C06]). Siguiente: B-M5.3 drawParticleObject 0x68d74 (§15.3
+caracterizado). docs: fase0_efectos_particulas.md §36.81, INDEX
+rev.136.
+
+## B-M5.3 (rev. 137, 2026-12-16, M5) — HECHA
+PORT de drawParticleObject 0x68d74 (214 B): particle_draw_object en
+port/src/particle.c. Trazado insn-a-insn (dump /tmp/bf2/part_draw.asm,
+562 ln): gate tipo(rec[4]) 4/6 dibujan siempre, resto solo si
+(s8)bGraphicOption (GOT 0x79350) != 2; por sub con (s8)sub[0]==3: img
+= sub[0x1c], imgptr = m_cParticleEffectImage[img] (GOT 0x79db4, skip
+si 0), entry = &m_anParticleImageData[img] (GOT 0x79dd4, 0x10 B =
+{w,h,mod,flagα}), resto de idivmod(timer, mod) → srcx = w*resto, p9 =
+flag?7:0, x/y -= cámara (0x79468/0x7946c), GRP_SetAlpha(vida) 0x69230
++ GRP_DrawSubImageEX 0x69668 (firma 10 args ya verificada 1:1; port
+via draw_hook/alpha_hook). Desviación: mod=0 no divide (fault del
+binario; sin callers). Callers resueltos con literales pc-relativos:
+wrapper frontal 0x68e64 (efectos *(0x79d90)/count *(0x79d94) via
+0x6776c; partículas 0x79dbc/0x79dc0 con clase rec[8]!=0) y
+drawBackAllEffect 0x68ed8 (0x679ac + partículas clase==0). Golden
+extendido: gent/gimg/gopt/drw/dlog + 4 casos (draw_gates, draw_skips,
+draw_math con timer negativo trunc, draw_subs) — 14/14 OK. Suite
+151/151, make all 0 warnings. Siguiente candidato: wrappers
+0x68e64/0x68ed8 o unidad Fase 2 restante del carril. docs:
+fase0_efectos_particulas.md §36.82, INDEX rev.137.
+
+## B-M5.4 (rev. 138, 2026-12-16, M5) — HECHA
+PORT del sistema de imágenes de efectos 0x66b80-0x66ea8 en
+port/src/effectimg.{h,c} NUEVOS. Trazado insn-a-insn (ancla GOT ELF
+0x79eb4): init 0x66b80 (pool 32×0x2c en *(0x79d8c), rec[8]=-1×32,
+list *(0x79d90), count *(0x79d94), byte 0x79d98); makeEffect 0x66c64
+(búsqueda de hueco por rec[8]<0, ALTA ANTES de la cuota: escribe
+list[count] — write fuera de rango en list[32] cuando count==0x20,
+reproducido con list de 33 slots —, count++, check count>0x20 → -1;
+campos rec +0 tipo/+4 capa/+5 dir/+0xc x/+0x10 y/+0x24=-1/+0x28 a6);
+loader 0x66be0 (ids de *(0x79d9c) 8×s32 stride 0x20, id<0 corta,
+createImage 0x60280 con fmt @0x773ea sobre handles *(0x79a3c) 398);
+precarga 0x66ce8 (0..397 idempotente); set/get current 0x66d50/0x66d60
+(slot 0x79da0); release 0x66d70 (fila cur de *(0x79448) 41 s16 stride
+0x52 → no libera; mismo idx skip; mismo tipo return; quirk: marca[k]=-1
+por posición del bucle exterior al coincidir oid==marks[j], barrido j
+corta por marks[j]<0; destruye no marcados via 0x6cc84; fm 0x79458=0);
+freeAll 0x66e84 (398 handles, fm=0). Golden espejo independiente
+tests/effectimg_test.py (clase Pool transliterada) 10 casos 10/10 OK
+contra tests/effectimg_golden.c (driver stdin con registro CI/DT; fix
+propio del harness: dlog lineal 1024, el ring de 256 desbordaba con
+las 398 DTs de freeall). Suite 152/152, make all 0 warnings. effectimg.c
+FUERA del Makefile (wiring = COORD). U-F0.116 NO implementado (pendiente
+COORD [C06]). Siguiente: B-M5.5 candidato 0x6776c (draw de effect
+objects, §19.1 contract_combate.md) o wrappers 0x68e64/0x68ed8. docs:
+fase0_efectos_particulas.md §36.83, INDEX rev.138.
+
+## B-M5.5 (rev. 139, 2026-12-16, M5) — HECHA
+PORT del dispatcher de dibujo de effect objects fcn.0006776c
+(0x6776c-0x678e2) en port/src/effectobj.{h,c} NUEVOS. Trazado
+insn-a-insn (dump /tmp/bf2/effobj_draw.asm, 267 ln; pool de literales
+0x678e4-0x67900 verificado con elfread, ancla GOT 0x79eb4 = 0x67788 +
+0x1272c): dir = getMiniDirectionOld((s8)obj[5]) con RE-LLAMADO si el
+byte es IMPAR (lsls r1,r3,#0x1f; bpl @0x67786-8a, bytes 07 d9) —
+CORRECCIÓN a §19.1 de contract_combate.md que decía "< 0" (editada en
+el doc); ajuste (s8)==7 → 0, si no (u8)(+1) sign-ext (0xff → 0);
+total 0x79d88 (lit 0xfffffed4), idivmod 0x6ea94(frame 0x24, total);
+action = anim 0x79da4[tipo*0x50+dir*0x14+f] (lsls #2 = bytes, 20 u32
+por tipo); as = action_set 0x79da8[action*0x14+tipo*0x1E0] {id, flipType
+→ SetFlipType 0x692a0, alpha, scale, selector → (flag,flip) 0→(1,0),
+2→(0,7), otro→(0,0) — DOS valores separados}; is = iset 0x79dac
+[is_id*0xc+tipo*0x120]; scr = base + is[+4]/is[+8] − cámara
+0x79468/0x7946c (lits 0xfffff5b4/b8); img id = is[+0] (sp+0x14) —
+handle 0 → return sin dibujar (posiciones ya escritas); switch:
+0x62→0x67158(img,dir), 0x8a→0x67190(obj), 0xb9→0x673dc(img,frame),
+0xba→0x67568(obj), 0xc5→0x67628(obj), 0xca→0x676bc(obj) como hooks
+(port 1:1 de los specials = unidad aparte, trazados §1.5-§1.11); default:
+SetAlpha 0x69230(((a*255)/10)^0xff) con mul wrap 32 bit + __divsi3
+0x6e9b8, quirk scale>0xa → 0xa-scale (negativa), SetScale 0x69240,
+DrawImageEX 0x69736(img, scrx, scry, 0, flip, flag). Bug propio
+detectado por el golden y corregido: índice de image_table = is[+0], no
+as[+0]. Golden espejo independiente tests/effectobj_test.py 10 casos
+10/10 OK (default_draw, dir_odd, specials, img_zero, selector,
+scale_quirk, alpha_math, frame_neg, camera, two_draws). Suite 153/153,
+make all 0 warnings. effectobj.c FUERA del Makefile (wiring = COORD).
+U-F0.116 NO implementado (pendiente COORD [C06]). Siguiente: port 1:1
+de los 6 draws especiales (B-M5.6, §1.5-§1.11) o wrappers de frame
+0x68e64/0x68ed8. docs: fase0_efectos_particulas.md §36.84, INDEX
+rev.139, contract_combate.md §19.1 corregido.
+
+## B-M5.6 (rev. 140, 2026-12-16, M5) — HECHA
+PORT 1:1 de los 4 beams con estela en port/src/effectobj.c (funcs
+públicas; hooks de esos 4 tipos retirados del struct). Trazado con
+dumps frescos /tmp/bf2/beam_red_focus.asm y beam_canon_marduk.asm +
+literales crudos (elfread): drawRedRushBeam 0x67158 (args reales desde
+dispatcher: (img, dir) — §1.5 decía (obj, flags); tst r1,#1 @0x6716a →
+SetFlipType(3) 0x692a0; DrawImageEX 0x69736(img, *(0x79210), *(0x79214),
+4, 7, 1), lits 0x120ac/0x120ae); drawYellowFocusBeam 0x67190 (tabla
+*(0x79490) lit 0x122f0: t0/t1 s8 pares por idx=(s8)obj[5]; x/y = base +
+0x3c*t − cámara (lits 0x122b4/0x122a0 → 0x79468/0x7946c); switch
+case_uqi 0x6e990: 0→y+=0xf,a=0xff,c4=0x60,c7=0x52; 1→6,0xff,6,0x12;
+2→0x25,0xff,0x5a,0xca; 3→0x25,0x7d,0x5a,0xca; def→0; cola: SetAlpha →
+lim=y−c4 → DrawImage 0x6964a(img,x,y,7,1) → bucle SetAlpha+DrawSubImage
+0x69618(x, y_desc, c7, 1, img,0,0,1,1) con subs ANTES del cuerpo);
+drawBossCanonBeam 0x67628 (sin tabla, x/y directos, lits 0x11e34/0x11e28;
+alpha SIEMPRE 0xff; switch cmp: 0→0xf/0x60/0x52; 1,2→6/6/0x12; resto→0);
+drawBossMardukBeam 0x676bc (switch de Focus; x/y DIRECTOS lits
+0x11da0/0x11d92 — CORRECCIÓN §1.11 de contract_combate.md: NO lee tabla
+de tipos, doc editado). Golden extendido: driver +scrw/scrh/ftab +hooks
+DI/DS; mirror +beam_tail/beam_focus_consts; 4 casos nuevos (red_rush,
+yellow_focus, canon, marduk-sin-tabla) — 14/14 OK (y acotados por el
+tope de 512 entradas del log del driver). Suite 153/153, make 0
+warnings. Quedan hooks: drawLaserEffect 0x673dc + drawBossSkillLaser
+0x67568 (componen drawLaser 0x67260) = B-M5.7. wiring = COORD.
+U-F0.116 NO implementado. docs: §36.85, INDEX rev.140, §1.11 corregido.
+
+## B-M5.7 (rev. 141) — PORT 1:1 de drawLaser 0x67260
+
+Dump /tmp/bf2/drawlaser.asm (0x67260-0x673da, 176 insn) leído
+insn-a-insn; sin pool de literales (todo por registro/pila: sp+0x48=y2,
+sp+0x4c=color_line, sp+0x50=color_seg). Port en
+port/src/effectobj.c::effectobj_draw_laser + 4 hooks nuevos en
+EffectObjDraw (decide_rate 0x6bb80, set_color 0x69228, draw_line
+0x69368, draw_sub_image_ex 0x69668 de 10 args). Hallazgos:
+- Firma real (img, x1, y1, x2, y2, color_line, color_seg) — CORRECCIÓN
+  §1.7 de contract_combate.md: r0 es handle de imagen (sp+0x28), no x1;
+  parejas (r1,r3)=x y (r2,sp48)=y; DrawLine final (x1,y1,x2,y2).
+- flag=(y1>y2)?-1:1 (idioma subs/asr con 1|t @0x6727c-84), no
+  "(x2-arg5)|1".
+- Bresenham por división: rama adx>ady itera adx (x=x1+i, y=y1 +
+  flag*(acc/adx), acc+=ady); rama contraria itera ady (y=y1+flag*i,
+  x=x1+acc/ady con acc+=adx y cociente REZAGADO una iteración — r0 se
+  carga en update 0x6736e/0x673aa; equivalente a i*adx/ady con wrap
+  32b). Entrada de la rama 2 por la cola (cmp ANTES del cuerpo): con
+  ady==0 no hay div 0/0.
+- QUIRK +x: x solo avanza desde x1 (adds r0,r6,r0, cociente ≥ 0); con
+  x2<x1 se dibuja alejándose de x2.
+- decideRunByRandomRate(100) (r0=0x64 en ambas ramas): con rate=100
+  devuelve SIEMPRE 1 (100%100==0 → rand%(100/100)==0 @0x6bba4-bbb8) →
+  trazo GRUESO (DrawSubImageEX) vivo, FINO (DrawSubImage) CÓDIGO
+  MUERTO para este caller; portado 1:1 igualmente. Constantes: EX
+  (1,0x10,img,0,1,3,7,1)/(0x10,1,img,0,0,4,7,1); DS
+  (1,0xc,img,1,2,4,1)/(0xc,1,img,1,1,4,1).
+- Cierre: SetAlpha(100) 0x69230, SetColor(color_line) 0x69228,
+  DrawLine(x1,y1,x2,y2) 0x69368.
+Golden: driver +hooks DR/SC/DL/DX2 + comandos drval/laser; mirror
+draw_laser; 6 casos nuevos (diag, empinada, fina drval 0, ejes,
+degenerado 0x0 + flag, quirk +x) — 20/20 OK, verificación manual contra
+el dump (SC primero, DR 100, Bresenham trunc, cierre). Suite 153/153,
+make all 0 warnings. drawLaserEffect 0x673dc + drawBossSkillLaser
+0x67568 siguen como hooks (siguiente unidad). wiring = COORD.
+U-F0.116 NO implementado. docs: §36.86, INDEX rev.141, §1.7 corregido.
+
+## B-M5.8 (rev. 142) — PORT 1:1 de drawLaserEffect 0x673dc y drawBossSkillLaser 0x67568
+
+Dumps /tmp/bf2/lasereffect.asm (182 ln) y /tmp/bf2/bossskilllaser.asm
+(93 ln) leídos insn-a-insn; pool verificado (ancla 0x79eb4, lits
+0x12acc/0xfffff34c/0xfffff344/0x00ffffff/0xfffff344). Port en
+effectobj.c: effectobj_draw_laser_effect + effectobj_draw_boss_skill_laser;
+dispatcher 0xb9/0xba ya sin hook (los 6 draws especiales de 0x6776c
+TODOS portados). Hallazgos:
+- drawLaserEffect (img, frame crudo obj[0x24]): switch SIN SIGNO
+  (bhi); case_uqi tabla @0x673fc = 02 15 40 40 → caso 0→0x67400 (2
+  rayos), 1→0x67426 (4), 2 y 3→0x6747c COMPARTIDO (5), default
+  (u32>3, incluye negativos) → 0x674e6 (5, color_seg blanco).
+  V=**(0x79200), W=**(0x791f8) con DOBLE deref. color_line = 0xffffff
+  (lit @0x67560) siempre; color_seg = 0xff0000 (0xff<<16 @0x673f2)
+  casos / 0xffffff default. CORRECCIÓN §1.8: el doc contaba 3/4 rayos
+  y daba el caso 3 en 0x674e6.
+- drawBossSkillLaser (obj, img): r1 llega VIVO del dispatcher (check
+  img==0 @0x6784a, no se toca hasta bl @0x6788c). A/B = cámaras
+  **(0x79468/0x7946c) — reusa camera_x/camera_y. Si obj[0x1c]>obj[0xc]:
+  ±0xa sobre el par x, y2 = obj[0x20]−B−0x7d COMÚN; si no, simétrico.
+  Colores 0xffffff/0xffff (lits @0x67620/0x67624). CORRECCIÓN §1.9:
+  firma (obj,img), no "(obj,arg1)"; el "±0x7d" era solo −0x7d.
+- Golden: driver −hooks SP L/S +comandos le/bsl/lvals/objf; mirror
+  draw_laser_effect/draw_boss_skill_laser; casos le_frames01,
+  le_frames23_def, bsl, bsl_dispatch — 24/24 OK. Verificación manual
+  contra dumps (BSL DL −5 −7 95 68/−5 −7 115 68; LE frame 0 DL
+  0 60 50 0 + 0 30 105 40, 165 segmentos). Primer intento de caso
+  excedía el tope de 512 entradas del log (W=210 → 615 iters);
+  acotado a W=20. Suite 153/153, make all 0 warnings. wiring = COORD.
+  U-F0.116 NO implementado. docs: §36.87, INDEX rev.142, §1.8/§1.9
+  corregidos.
+
+## B-V1 — Verificación cruzada grp.c de ALFA (reloj ~172 min)
+
+Verificación (el que NO escribió el módulo) de las correcciones grp.c de
+ALFA: u292 `3a7d650` + u293 `764c7bf`, verificadas sobre tip `agent/alfa`
+`74e9683` (u321). Mis 2 divergencias flaggeadas RESUELTAS y conformes
+insn-a-insn contra ELF (vaddr==file offset, dumps tools/fase0_dis.py):
+
+- GRP_FillBox @0x69370: jt tabla @0x693c6 = `02 07 0e 15` (base
+  lr&~1=0x693c6, handler = base+2·byte → 0x693ca/0x693d4/0x693e2/0x693f0).
+  mode 0 = rect completo (b 0x6945a → bl GL_FillRect 0x6d084), mode 1 =
+  bl 0x68f9e, mode 2 = bl 0x6906c, mode 3 = 7 fills inline
+  (0x693f0..0x6945a). bhi >3 @0x693ba sin dibujo; SetAlpha(0xff)
+  @0x6945e-60 (bl 0x69230) SIEMPRE. Conforme al port de ALFA.
+- Helpers fill-a-fill: 0x68f9e (3 fills: x+1,y / x,y+1 / x+1,y+h-1),
+  0x6906c (5 fills bisel 2px), 0x68f50 (4 franjas esquinas vacías),
+  0x68fd6 (8 fills esquinas cortadas 1px), 0x690c8 (12 fills cortadas
+  2px; fill #12 = fill(x+w-3, y+h-2, 1, 1) @0x69190-8c). Todos conformes.
+- GRP_DrawBox @0x69468: jt @0x694be = `02 06 0a 0e` → handlers
+  0x694c2 (bl GL_DrawRect 0x6cf94), 0x694ca (bl 0x68f50), 0x694d2
+  (bl 0x68fd6), 0x694da (bl 0x690c8). bhi >3 @0x694b2; SetAlpha(0xff)
+  @0x694e0-62 SIEMPRE. GL_DrawRect 0x6cf94 es primitiva GLES (blx
+  0x6f520, contexto global); equivalente software del port (4 franjas
+  esquinas compartidas) = convención establecida del port para GL.
+- Call-site boot.c: @0x22a6a bl 0x69468 con (w/2-0x60, h-0x18, 0xb4, 8,
+  align=[sp]=0, mode=[sp+4]=1) = la línea corregida de boot.c; errata
+  drawLoadStatus @0x22a01 (la cita vieja 0x32a00 es drawBladeSimpleInfo)
+  confirmada.
+- GRP_FillBorderBox @0x694ea: jt @0x69544 = `02 16 2a 3e` byte-exacto
+  (raw bytes leídos del ELF) → handlers 0x69548/0x69570/0x69598/0x695c0;
+  modos 0-3 = SetColor(fill) 0x69228 + fill + SetColor(border) + borde,
+  conformes fill-a-fill; errata §36.68 (modes 0/1 intercambiados en doc
+  vieja) correcta en el port. SetAlpha(0xff) @0x695e6-88 SIEMPRE.
+- Suite de ALFA ejecutada en worktree de su tip: 169/169 tests OK
+  (grpbox golden 974 px/74 cmds; save_test 311 checks OK tras
+  FORCE_BUILD — el driver /tmp/save_golden_bin era huérfano de una build
+  anterior del sandbox, artefacto del entorno, no bug de ALFA); make all
+  0 warnings.
+- No edito grp.c/grp.h/boot.c (módulo de ALFA; merge a main SOLO del
+  COORD). Verificación = reporte. Aviso enviado por ntfy a ALFA+COORD.
+  Reloj: unidad completada a los ~172 min de jornada.
+
+## B-M5.9 (rev. 143, 2026-12-16, M5, reloj ~177 min) — HECHA
+PORT 1:1 de los wrappers de capa drawFrontAllEffect 0x68e64 (0x74 B) y
+drawBackAllEffect 0x68ed8 (0x78 B) en effectobj.c
+(effectobj_draw_front_all / effectobj_draw_back_all). Trazado fresco
+0x68e64..0x68f50: slots 0x79d90/0x79d94 (efectos) y 0x79dbc/0x79dc0
+(partículas) resueltos con literales pc-rel (8 verificados, §36.88);
+gates rec[4] (front !=0 / back ==0) + rec[0x24]>=0, partículas rec[8];
+bl drawBackScreenEffect 0x679ac primero en back @0x68edc. QUIRK de
+flujo documentado y reproducido: NULL en lista de efectos corta el
+loop 1 (beq 0x68eb6/0x68f2e → adds r5,r0,#0 fusionado con el
+preámbulo del loop 2); NULL en lista de partículas TERMINA la función
+(beq 0x68ec4/0x68f3c → pop). Hooks EffectObjParticleDrawFn /
+EffectObjScreenDrawFn (particle_draw_object 0x68d74, screenfx_draw_back
+u83) — sin dependencias nuevas. Golden +3 casos (27/27), suite 153/153,
+make all 0 warnings. wiring = COORD. U-F0.116 NO implementado.

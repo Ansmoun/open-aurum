@@ -1,0 +1,351 @@
+#!/usr/bin/env python3
+# Golden espejo del sistema de imagenes de efectos (B-M5.4).
+# Espejo independiente de la semantica del asm trazado insn a insn
+# (fase0_efectos_particulas.md §36.83): init 0x66b80, makeEffect
+# 0x66c64 + loader 0x66be0, precarga 0x66ce8, set/get current
+# 0x66d50/0x66d60, release por tipo 0x66d70 (con los quirks de marcas),
+# freeAll 0x66e84. Ejecuta el mismo guion contra el driver C
+# tests/effectimg_golden.c y compara TODAS las respuestas.
+
+import struct
+import subprocess
+import sys
+
+POOL = 0x20
+REC = 0x2C
+HANDLES = 0x18E
+IDS_N = 8
+
+
+def s32(v):
+    return struct.unpack('<i', struct.pack('<I', v & 0xffffffff))[0]
+
+
+def s16(v):
+    return struct.unpack('<h', struct.pack('<H', v & 0xffff))[0]
+
+
+class Pool:
+    def __init__(self):
+        self.recs = [bytearray(REC) for _ in range(POOL)]
+        for r in self.recs:
+            struct.pack_into('<i', r, 8, -1)
+        self.lst = [0] * (POOL + 1)
+        self.count = 0
+        self.cur = 0
+        self.handles = [0] * HANDLES
+        self.ids = [-1] * (64 * IDS_N)
+        self.currow = [-1] * 41
+        self.fm = 0x1234abcd
+        self.dlog = []
+
+    def ld(self, buf, off):
+        return struct.unpack_from('<I', buf, off)[0]
+
+    def st(self, buf, off, v):
+        struct.pack_into('<I', buf, off, v & 0xffffffff)
+
+    def create_image(self, idx):
+        self.handles[idx] = 0x5b0000 + idx
+        self.dlog.append('CI %d' % idx)
+
+    def destroy(self, h):
+        self.dlog.append('DT %u' % h)
+
+    def init(self):                                 # 0x66b80
+        for r in self.recs:
+            self.st(r, 8, 0xffffffff)
+        self.lst = [0] * (POOL + 1)
+        self.count = 0
+
+    def load_for_tipo(self, rec):                   # 0x66be0
+        tipo = s32(self.ld(rec, 0))
+        for k in range(IDS_N):
+            i = self.ids[tipo * IDS_N + k]
+            if i < 0:
+                break
+            if self.handles[i] == 0:
+                self.create_image(i)
+
+    def make(self, x, y, capa, dirn, tipo, a6):     # 0x66c64
+        idx = -1
+        for i in range(POOL):
+            if s32(self.ld(self.recs[i], 8)) < 0:
+                idx = i
+                break
+        if idx < 0:
+            return -1
+        self.st(self.recs[idx], 8, idx)
+        cnt = self.count
+        if cnt < 0:
+            return -1
+        if 0 <= cnt < len(self.lst):
+            self.lst[cnt] = idx
+        cnt += 1
+        self.count = cnt
+        if cnt > POOL:
+            return -1
+        r = self.recs[idx]
+        self.st(r, 0, tipo)
+        r[4] = capa & 0xff
+        r[5] = dirn & 0xff
+        self.st(r, 0xc, x)
+        self.st(r, 0x10, y)
+        self.st(r, 0x24, 0xffffffff)
+        self.st(r, 0x28, a6)
+        self.load_for_tipo(r)
+        return s32(self.ld(r, 8))
+
+    def preload(self):                              # 0x66ce8
+        for i in range(HANDLES):
+            if self.handles[i] == 0:
+                self.create_image(i)
+
+    def release(self, rec):                         # 0x66d70
+        cur = self.cur
+        tipo = s32(self.ld(rec, 0))
+        if cur >= 0:
+            base = cur * 41
+            if base + 41 <= len(self.currow):
+                for i in range(41):
+                    v = s16(self.currow[base + i])
+                    if v < 0:
+                        continue
+                    if v == tipo:
+                        return
+        marks = [self.ids[tipo * IDS_N + k] for k in range(IDS_N)]
+        for i in range(self.count):
+            if i >= len(self.lst) or self.lst[i] == 0:
+                continue
+            r = self.recs[self.lst[i]]
+            rtipo = s32(self.ld(r, 0))
+            ridx = s32(self.ld(r, 8))
+            if ridx == s32(self.ld(rec, 8)):
+                continue
+            if rtipo == tipo:
+                return
+            for k in range(IDS_N):
+                oid = self.ids[rtipo * IDS_N + k]
+                for j in range(IDS_N):
+                    if marks[j] < 0:
+                        break
+                    if oid == marks[j]:
+                        marks[k] = -1
+        for k in range(IDS_N):
+            i = marks[k]
+            if i >= 0 and self.handles[i] != 0:
+                self.destroy(self.handles[i])
+                self.handles[i] = 0
+        self.fm = 0
+
+    def free_all(self):                             # 0x66e84
+        for i in range(HANDLES):
+            if self.handles[i] != 0:
+                self.destroy(self.handles[i])
+                self.handles[i] = 0
+        self.fm = 0
+
+
+class Golden:
+    def __init__(self):
+        self.m = Pool()
+
+    def run(self, script):
+        out = []
+        for cmd in script:
+            out.extend(self.do(cmd))
+        return out
+
+    def do(self, cmd):
+        m = self.m
+        p = cmd.split()
+        c = p[0]
+        v = [int(x, 0) for x in p[1:]]
+        if c == 'init':
+            self.m = Pool()
+        elif c == 'ids':
+            t = v[0]
+            m.ids[t * IDS_N:t * IDS_N + IDS_N] = v[1:9]
+        elif c == 'currow':
+            m.currow = [x & 0xffff for x in v[:41]]
+            while len(m.currow) < 41:
+                m.currow.append(0xffff)
+        elif c == 'setcur':
+            m.cur = v[0]
+        elif c == 'getcur':
+            return ['GC %d' % m.cur]
+        elif c == 'fm':
+            m.fm = v[0]
+        elif c == 'make':
+            r = m.make(*v[:6])
+            return ['MK %d' % r]
+        elif c == 'preload':
+            m.preload()
+            return ['PL']
+        elif c == 'rel':
+            m.release(m.recs[v[0]])
+            return ['RL']
+        elif c == 'freeall':
+            m.free_all()
+            return ['FA']
+        elif c == 'cnt':
+            return ['CN %d' % m.count]
+        elif c == 'fmv':
+            return ['FM %d' % m.fm]
+        elif c == 'recd':
+            r = m.recs[v[0]]
+            return ['RD %d %d %d %d %d %d %u %u' % (
+                s32(m.ld(r, 0)), r[4], r[5], s32(m.ld(r, 8)),
+                s32(m.ld(r, 0xc)), s32(m.ld(r, 0x10)),
+                m.ld(r, 0x24), m.ld(r, 0x28))]
+        elif c == 'hdz':
+            return ['HZ %d %u' % (i, h) for i, h in enumerate(m.handles)
+                    if h]
+        elif c == 'dlogclr':
+            m.dlog = []
+        elif c == 'dlog':
+            return list(m.dlog)
+        return []
+
+
+def run_case(name, script):
+    g = Golden()
+    expect = g.run(script)
+    inp = '\n'.join(script) + '\n'
+    r = subprocess.run(['/tmp/eigolden'], input=inp, capture_output=True,
+                       text=True, timeout=30)
+    got = r.stdout.split()
+    exp = []
+    for line in expect:
+        exp.extend(line.split())
+    if got != exp:
+        print('FALLO %s' % name)
+        print('  script:', script)
+        print('  esperado:', exp)
+        print('  obtenido:', got)
+        if r.stderr:
+            print('  stderr:', r.stderr.strip()[:300])
+        return False
+    print('OK %s' % name)
+    return True
+
+
+def main():
+    cc = subprocess.run(['cc', '-O2', '-std=c99', '-Wall', '-Wextra',
+                         '-Iport/src', 'tests/effectimg_golden.c',
+                         'port/src/effectimg.c', '-o', '/tmp/eigolden'],
+                        capture_output=True, text=True)
+    if cc.returncode != 0 or cc.stderr.strip():
+        print('BUILD FALLO:\n' + cc.stderr)
+        return 1
+    ok = True
+
+    # E1: init + make — alta, fields, list, count, loader con ids
+    ok &= run_case('init_make', [
+        'init', 'ids 3 10 11 -1 13 14 15 16 17',
+        'make 100 200 1 2 3 55',
+        'recd 0', 'cnt', 'fmv',
+        'dlog', 'hdz',
+        'make 150 250 0 1 3 66',
+        'recd 1', 'cnt', 'dlog',
+    ])
+
+    # E2: loader — id < 0 corta; handle existente no recrea
+    ok &= run_case('loader_break', [
+        'init', 'ids 1 5 -1 7 8 9 10 11 12',
+        'preload', 'dlogclr',
+        'make 0 0 0 0 1 0',
+        'dlog', 'hdz',
+        'ids 1 5 6 -1 8 9 10 11 12',
+        'make 1 1 0 0 1 0',
+        'dlog', 'hdz', 'cnt',
+    ])
+
+    # E3: precarga idempotente (398 handles, segunda pasada sin altas)
+    ok &= run_case('preload', [
+        'init', 'preload', 'cnt', 'fmv',
+        'dlogclr', 'preload', 'dlog', 'hdz',
+    ])
+
+    # E4: release — tipo en fila current: no libera
+    ok &= run_case('rel_current', [
+        'init', 'ids 3 10 11 12 13 14 15 16 17',
+        'currow 3 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1'
+        ' -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1'
+        ' -1 -1 -1 -1 -1',
+        'make 0 0 0 0 3 0',
+        'dlogclr', 'setcur 0', 'rel 0',
+        'dlog', 'hdz', 'fmv',
+    ])
+
+    # E5: release — otro rec del mismo tipo activo: no libera
+    ok &= run_case('rel_same_tipo', [
+        'init', 'ids 3 10 11 12 13 14 15 16 17',
+        'make 0 0 0 0 3 0',
+        'make 1 1 0 0 3 0',
+        'dlogclr', 'rel 0',
+        'dlog', 'hdz', 'fmv',
+    ])
+
+    # E6: release — libera con sharing (quirk de marcas por posicion k)
+    ok &= run_case('rel_sharing', [
+        'init',
+        'ids 3 10 11 12 13 14 15 16 17',
+        'ids 4 12 20 21 22 23 24 25 26',
+        'make 0 0 0 0 3 0',
+        'make 1 1 0 0 4 0',
+        'dlogclr', 'rel 0',
+        'dlog', 'hdz', 'fmv', 'cnt',
+    ])
+
+    # E7: release — id del arg < 0 corta el barrido j (quirk)
+    ok &= run_case('rel_negcut', [
+        'init',
+        'ids 3 10 11 -1 13 14 15 16 17',
+        'ids 4 11 20 21 22 23 24 25 26',
+        'ids 5 12 30 31 32 33 34 35 36',
+        'make 0 0 0 0 3 0',
+        'make 1 1 0 0 4 0',
+        'make 2 2 0 0 5 0',
+        'dlogclr', 'rel 0',
+        'dlog', 'hdz', 'fmv',
+    ])
+
+    # E8: cuota DESPUES del alta — 33 makes con pool lleno
+    ok &= run_case('quota', [
+        'init', 'ids 1 5 6 7 8 9 10 11 12',
+        'make 0 0 0 0 1 0', 'make 0 0 0 0 1 0', 'make 0 0 0 0 1 0',
+        'make 0 0 0 0 1 0', 'make 0 0 0 0 1 0', 'make 0 0 0 0 1 0',
+        'make 0 0 0 0 1 0', 'make 0 0 0 0 1 0', 'make 0 0 0 0 1 0',
+        'make 0 0 0 0 1 0', 'make 0 0 0 0 1 0', 'make 0 0 0 0 1 0',
+        'make 0 0 0 0 1 0', 'make 0 0 0 0 1 0', 'make 0 0 0 0 1 0',
+        'make 0 0 0 0 1 0', 'make 0 0 0 0 1 0', 'make 0 0 0 0 1 0',
+        'make 0 0 0 0 1 0', 'make 0 0 0 0 1 0', 'make 0 0 0 0 1 0',
+        'make 0 0 0 0 1 0', 'make 0 0 0 0 1 0', 'make 0 0 0 0 1 0',
+        'make 0 0 0 0 1 0', 'make 0 0 0 0 1 0', 'make 0 0 0 0 1 0',
+        'make 0 0 0 0 1 0', 'make 0 0 0 0 1 0', 'make 0 0 0 0 1 0',
+        'make 0 0 0 0 1 0', 'make 0 0 0 0 1 0',
+        'cnt', 'hdz', 'fmv',
+    ])
+
+    # E9: freeall — destruye todos y fm = 0
+    ok &= run_case('freeall', [
+        'init', 'preload', 'dlogclr', 'fm 777',
+        'freeall', 'dlog', 'hdz', 'fmv',
+    ])
+
+    # E10: set/get current + cur < 0 salta el check de fila
+    ok &= run_case('current', [
+        'init', 'setcur 5', 'getcur', 'setcur -3', 'getcur',
+        'ids 3 10 11 12 13 14 15 16 17',
+        'make 0 0 0 0 3 0',
+        'dlogclr', 'rel 0',
+        'dlog', 'hdz', 'fmv',
+    ])
+
+    print('SUITE B-M5.4: %s' % ('OK' if ok else 'FALLOS'))
+    return 0 if ok else 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())

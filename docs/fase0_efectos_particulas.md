@@ -3083,11 +3083,17 @@ EX añade la vía argA (0/1/4/5 heredan, 6/7 fuerzan aditivo transitorio,
 
 ### 36.8.2 argA=2 — pipeline COMBINE de 2 unidades (0x6d37c..0x6d458)
 
-1. Copia 4 words de **0x11A07C (.bss)** → sp+0x40 (ADRs: lit 0xa6f6
-   @0x6d6c8 + pc 0x6d386). NO es pool de literales (CORRECCIÓN §33.3:
-   "tabla de 7 words del pool" → son 4 floats de .bss, rellenados en
-   runtime; el escritor NO se localiza por ADR ni literal — HIPÓTESIS:
-   init genérico por tabla, a localizar en lane RENDER/INIT).
+1. Copia 4 words de **0x77A7C (literal pool fin de texto)** → sp+0x40
+   (lit 0xa6f6 @0x6d6c8 + pc 0x6d386; `ldm r2!,{r0,r1,r4}` + `ldr r2,[r2]`
+   @0x6d386-0x6d390). [CORREGIDO — B-F4.2 rev. 120: la dirección era un
+   error aritmético de esta sección — 0x6d386 + 0xa6f6 = **0x77A7C**, NO
+   0x11A07C; escaneo exhaustivo del texto (literales, movw/movt, add-pc
+   inverso) da 0 referencias a 0x11A07C, que no existe como dato
+   referenciado. Valores crudos verificados: 0x77a7c/7c80/7c84 =
+   0x3f800000 (**1.0, 1.0, 1.0**) y 0x77a88 = 0x3f000000 (**0.5**) →
+   GL_TEXTURE_ENV_COLOR = {1,1,1,0.5}, CONSTANTES ESTÁTICAS del pool.
+   La HIPÓTESIS del init runtime queda DISUELTA: no hay escritor
+   porque no hace falta.]
 2. Unidad activa (unit0): glTexEnvi(0x2300, GL_TEXTURE_ENV_MODE
    0x2200, **GL_COMBINE 0x8570**); COMBINE_RGB 0x8571 = **GL_INTERPOLATE
    0x8575**; SRC0_RGB 0x8580 = GL_TEXTURE 0x1702; SRC1_RGB 0x8581 =
@@ -3107,8 +3113,13 @@ EX añade la vía argA (0/1/4/5 heredan, 6/7 fuerzan aditivo transitorio,
 
 ### 36.8.3 argA=3 — pipeline COMBINE de 4 unidades (0x6d45a..0x6d69c)
 
-Tres arrays de env-color: A = 4 words de 0x11A07C → sp+0x20; B = 4
-words de **0x11A08C (.bss)** → sp+0x30 (ADR lit 0xa616 + pc 0x6d466);
+Tres arrays de env-color [CORREGIDO — B-F4.2 rev. 120: mismas erratas
+de dirección que §36.8.2 — las dos fuentes son del literal pool]:
+A = 4 words de **0x77A7C = {1.0, 1.0, 1.0, 0.5}** → sp+0x20; B = 4
+words de **0x77A8C = {1.2, 1.0, 0.8, 1.0}** → sp+0x30 (lit 0xa616 +
+pc 0x6d466 → 0x6d466 + 0xa616 = 0x77A7C; segundo bloque vía
+`adds r3, #0x10` @0x6d474 → 0x77A8C; crudos 0x3f99999a/0x3f800000/
+0x3f4ccccd/0x3f800000 verificados);
 C = [0.0, 0.0, 0.0, 1.0] montado inline en sp+0x40 (@0x6d486..0x6d498).
 
 1. Unit0: idéntico al paso 2 de argA=2 (INTERPOLATE TEXTURE×CONSTANT,
@@ -5932,3 +5943,764 @@ urand 3×lrand48 stitch 27 bits ✓, srand48(time(NULL)+word WELL) ✓
 (replicar el no-determinismo es lo correcto según ACK del COORD a
 U-F0.103), getfluctuantNumber = getRandom(n)+1 con signo por
 decideRunByRandomRate(50) ✓. SIN cambios de código.
+
+## 36.79 B-F3.1 [C05→Fase 0 carril] (2026-12-16, BRAVO, rev. 116) — trazado completo drawUnitEffect 0x5b464 (928 B) + clearAllUiEffects 0x4b4b4 (28 B)
+
+Alcance: cierra las 2 portadas de EFECTOS/PARTICULAS que quedaban "1:1
+sin golden" y el resto de drawUnitEffect que §27/§35.10 dejaban sin
+trazar (sólo el bloque stun). ASM fresco capstone skipdata
+(fase0_dis 0x4b464..0x4b820 y 0x5b464..0x5b810). SIN cambios de código
+(drawUnitEffect no está portado; su pass SFX parcial vive en rayapp.c,
+territorio COORD — divergencias flaggeadas abajo).
+
+**Nota metodológica**: en esta función el patrón GOT usa ADD rd,pc en
+forma REGISTRO (0x44xx), donde pc = addr+4 SIN alinear (a diferencia
+del ADR inmediato, que alinea a 4). Verificado contra slots conocidos:
+r6 = 0x1ea42 (word @0x5b70c) + 0x5b472 = **0x79eb4**; slot r6-0xb9c =
+0x79318; slot r6-0xc64 = 0x79250. Con la convención alineada quedaban
+impares (0x79316/0x7924e) — imposible para slots.
+
+### clearAllUiEffects 0x4b4b4 (28 B) — orden exacto
+
+push {r3,lr} @0x4b4b4 →
+1. bl **0x46b80 initDamagePrint** (dynsym #1369, 32 B) @0x4b4b6;
+2. bl **0x4b494** (helper local, en rama del patrón de tablas):
+   halfword **-100** (movs r0,#0x64; rsbs r0,r0,#0 @0x4b4a0) escrito en
+   [tabla + i*0x14] para i = 0..15 (strh @0x4b4a4, adds r2,#0x14,
+   cmp r2,r1 con r1 = 0x96<<1 = 0x12c @0x4b4a8) — la tabla de shake
+   (16 entradas, stride 0x14) se inicializa a -100;
+3. movs r0,#0; adds r1,r0 → **setShake(0, 0)** bl 0x48124 @0x4b4c2
+   (dynsym #676, 48 B);
+4. bl **0x66b80 releaseAllEffectObjects** (dynsym #1510, 76 B)
+   @0x4b4c6 — coincide con el caller que §35 ya citaba como 0x4b4c6;
+5. bl **0x6b928 releaseAllSkillObjects** (dynsym #1511, 76 B)
+   @0x4b4ca; pop @0x4b4ce.
+
+### drawUnitEffect 0x5b464 (928 B, 0x5b464..0x5b7ec) — estructura completa
+
+Firma observada: drawUnitEffect(r0=unidad, r1=y-base, r2=x-base,
+r3=param4). Iteración del caller: unidades stride 0xc8, terminador
+byte[0] == 0xff.
+
+**Gate de entrada** @0x5b46c-7c: r3 = param4 & 0xff; cmp #1; si
+<= 1 → sale (0x5b7ea). Con param4 = -1 (0xff) el gate PASA.
+
+**Bloque pre-loop (una unidad, r0)** @0x5b47e..0x5b586:
+- s16@0xa6 (a6) == 1 → drawMonsterBuffIcon(unidad) bl 0x57f20
+  (dynsym #1801, 248 B) @0x5b49a, salvo kind byte@0x12 ∈ {9, 0xa}
+  (cmp @0x5b490/0x5b494);
+- s16@0xa6 == 0 → 3 barras sobre la unidad, PERO sólo si byte@0x0
+  (s8) != (s8)elación del slot r6-0xb9c (0x79318) — skip si es la
+  unidad vista @0x5b4aa-6a:
+  1. SetColor(0xff0000) bl 0x69228 @0x5b4c2 (movs #0xff, lsls #0x10)
+     e inmediatamente SetColor(0) @0x5b4c8 (adds r0,r4 con r4=a6=0) —
+     el binario hace DOS SetColors seguidos; el segundo manda;
+  2. GRP_FillBox bl 0x69370 (r7-0x10, x-base, 0x20, 6, 0, 0)
+     @0x5b4de;
+  3. SetColor(0x00ff7149) (word cruda @0x5b714) @0x5b4e4;
+     GRP_FillBox(r7-0xf, x-base+1, 0x1e * s32@0x1c / s32@0x20,
+     4, 0, 0) — división blx __divsi3 0x6e9b8 @0x5b4fc;
+  4. SetColor(0x0000aed9) (word cruda @0x5b718) @0x5b512;
+     GRP_FillBox(r7-0x10, x-base+8, (s16@0x1da << 5) / s16@0x1d8,
+     2, 0, 0) @0x5b53a (blx __divsi3 @0x5b52a).
+  Lectura de carril: rayapp.c:3269 atribuye las barras al bloque de
+  enemigos; el binario las dibuja con a6 == 0 — divergencia de
+  interpretación a resolver al portear (el binario manda).
+- s16@0xa6 ni 0 ni 1 → nada en este bloque.
+
+**Rama de cierre del pre-loop** @0x5b53e..0x5b586 (para param4 byte >= 2):
+- s16@0xa6 == 0x47 → alpha parpadeo: *(int*)(slot r6-0xc64 = 0x79250)
+  (literal word @0x5b71c = 0xfffff39c) % 3 vía idivmod 0x6ea94
+  @0x5b54e, luego /3 blx __divsi3 @0x5b556 (resultado 3 → 1); alpha =
+  (r0 * -0x32) + 0xff → GRP_SetAlpha bl 0x69230 @0x5b568;
+  GRP_DrawImageEX bl 0x69736 (dynsym #478, 50 B) con (y-base,
+  x-base+5, 1 en [sp+4], 7) @0x5b582.
+
+**Rama SFX/overlays por unidad (SOLO param4 == -1)**: gate
+@0x5b586-8c: si param4+1 != 0 → sale. Loop: cabeza @0x5b58e;
+status byte@0x96:
+- **status == 4** → @0x5b632:
+  - a6 == 0: slot s16 == 1 (@0x5b646) y != 3 (@0x5b654) y s16@0xac > 5
+    (@0x5b662) → s32@0x1c = s32@0x20 @0x5b66c, bl **0x58df0
+    setUnitStatus** (dynsym #305, 220 B) @0x5b66e, *(byte*)slot = 0x12
+    @0x5b678;
+  - a6 != 0 → @0x5b67c: (s8)byte@0x12 == 0xa && s32@0x14 <= 0 →
+    **LATCH ÚNICO global @0x11c420**: si *(int*)0x11c420 == 0 &&
+    s16@0xac == 2 → latch = 1 + **play(0x1a)** bl 0x58a20 @0x5b6a6;
+    si s16@0xac == 3 (tras adds r5,#0xac @0x5b6aa) → latch = 0
+    @0x5b6bc;
+  - getEnemyType bl 0x5b44c @0x5b6c2 == 3 → s16@0xac - 2 ∈ 0..3 →
+    switch por tabla de BYTES (__gnu_thumb1_case_uqi bl 0x6e990
+    @0x5b6dc; tabla en 0x5b6e6..0x5b6f7 — contenido byte a byte NO
+    decodificado, límite de método; targets observados 0x5b6f8 /
+    0x5b702 / 0x5b748): cada caso hace **GRP_SetScale(0xa)** bl
+    0x69240 (dynsym #477, 44 B) y toma img de [slot+0x2c] /
+    [slot+0x30] / [slot+0x34] (slot = r6-0xc64 + índice*0x10);
+    común: **GRP_DrawImageEX** bl 0x69736 (img, y-base, x-base-0x12,
+    4; [sp]=0, [sp+4]=1) @0x5b760;
+  - DOS bloques latch+play(0x19) idénticos @0x5b764 y @0x5b784 (el
+    compilador duplica): si *(int*)0x11c420 == 0 && s16 par == 2 →
+    latch = 1 + play(0x19) @0x5b77e/0x5b79e; (el reset del latch para
+    este camino está en el bloque 0x5b7b0: s16@0xac == 3 → latch = 0
+    @0x5b7b6).
+  - **DIVERGENCIA rayapp.c:3269 flaggeada** (no edito rayapp.c, es del
+    COORD): (a) el binario usa UN latch global 0x11c420 para los 4
+    sites (verificado: literales 0xc0d90/0xc0d62/0xc0cb6/0xc0c96 +
+    add pc-registro → todos 0x11c420); el pass del port usa dos
+    (sfx_boss_latch/sfx_enemy_latch); (b) el gate del binario es
+    status@0x96 == 4 (y 0x2d = stun), el port filtra status_96 == 2;
+    (c) play(0x1a) del binario va con la condición latch==0 &&
+    s16@0xac == 2 bajo (s8)@0x12 == 0xa && s32@0x14 <= 0 — igual al
+    port; (d) el binario NO suena con a6==1 y status==2 como escribe
+    el comentario del port. Corregir en el pass SFX cuando el COORD
+    lo toque (o vía ACK de ALFA).
+- **status == 0x2d (stun)** → @0x5b5a2: gate byte@0xd4 == 0x22;
+  alpha = (2 - (s8@0xd5 % 3)) * -100 + 0xff → GRP_SetAlpha @0x5b5c8;
+  GRP_DrawImage bl 0x6964a (dynsym #369, 30 B)
+  (x-base-0x2d, y-base, img [slot+0x3c]; [sp]=1, r3=4) @0x5b5e8;
+  restauración de alpha con la tabla stunEffectAlpha (stride 0x10,
+  4 entradas, [slot+i*0x10]) @0x5b5f2-fe — consumidor que §27 ya
+  había cerrado; 4 chispas con offsets (s8) de dos tablas
+  ([slot+0x40 + i] y r6-slot + i) → GRP_DrawImage (…, 1; 4)
+  @0x5b628; coincide con §27/§35.10.
+- **otro status** → @0x5b7b8: r5 += 0xc8 (avance); byte[0] == 0xff →
+  fin; si no: **drawEmoticon** bl 0x599bc (dynsym #1860, 184 B)
+  @0x5b7e6 con y = r1base - 9, x = x-base - 0x41 + (valor de
+  *(slot r6-0xc64) & 0x80000003 con corrección de signo y asr #1
+  @0x5b7d4-e2 — patrón abs/two's-complement del compilador), id =
+  byte[0] de la unidad. Semántica exacta del flag de la tabla:
+  hipótesis no bloqueante (declara: no verificado a nivel de
+  productor del flag).
+
+Falsa ramificación @0x5b546-0x5b53e (r3 param vs 0x47) verificada:
+cae a la rama de cierre, no toca el loop SFX.
+
+Estado resultante del carril: EFECTOS/PARTICULAS 7/7 portadas con
+trazado completo (2 sin golden siguen sin golden — no hay código
+portado que espejar; el golden nacerá con el port M5 sobre este §36.79).
+
+## 36.80 B-M5.1 [M5] (2026-12-16, BRAVO, rev. 135) — PORT de la familia de vida de partículas: port/src/particle.{h,c} + golden espejo (6 funciones)
+
+Primera unidad de port del carril M5 (partículas). Las 6 funciones de
+la §17-§18 (U-F0.15/U-F0.16), re-verificadas insn-a-insn contra ASM
+fresco ANTES de portear (pipeline: documento → port; dumps
+/tmp/bf2/part_*.asm):
+
+- initParticleEffectObject 0x67a5c (0x74): zero de
+  m_cParticleEffectImage (0x94), memset(pool, 0, 0x9900) vía PLT
+  memset 0x1ad10, loop 24 (literal fin = pool+0x990c, step 0x660) con
+  obj[0xc] = -1 (u32) y obj[0x18] = 0, m_pstParticle[i] = 0 en el MISMO
+  loop (stm), count = 0, m_bCallSortParticleEffect = 0. Literales
+  verificados: 0x1244c (ancla→0x79eb4 @pc 0x67a68), 0xffffff00
+  (0x79db4), 0xffffff04 (0x79db8), 0xffffff08 (0x79dbc), 0x990c (fin
+  loop), 0xffffff0c (count 0x79dc0), 0xffffff10 (sort 0x79dc4).
+- createParticleObject 0x67b50 (0xc0): escaneo de slot con
+  (s32)obj[0xc] < 0; obj[0xc] = idx; old = count, old < 0 → -1 (slot
+  YA tomado); pst[old] = obj (stride 4 — con old >= 24 sigue la .bss
+  sobre el pool); count = old+1; **quirk cuota**: old+1 > 0x18 → -1
+  DESPUÉS del alta (@0x67ba4-6); fila = g_anParticleData + tipo*0x1c;
+  obj[0x00] = fila[4], obj[0x04] = tipo, obj[0x08] = (u8)c,
+  obj[0x10] = a, obj[0x14] = b, obj[0x19] = (u8)flag (5º arg de
+  STACK @sp+0x20), obj[0x1c] = fila[5]; clase = (fila[4] <= 0xc &&
+  ((1<<fila[4]) & 0x1e80)) ? 1 : 2 (bhi unsigned @0x67bca); **quirk
+  desfase**: los n=fila[5] bytes de clase se escriben en obj - 8 +
+  k*0x28 (@0x67be6-bea). Literales: ancla 0x12258 → carga DIRECTA del
+  puntero del pool (0x67b60 + 0x12258 = 0x79db8, ldr r4,[r4] — create
+  no usa ancla GOT base), count 0x12222 → 0x79dc0, lista 0x12246 →
+  0x79dbc, datos 0x12216 → 0x79dc8.
+- freeParticleObjectUsingIndex 0x67c10 (0x18): obj = pool +
+  idx*0x660; (u8)obj[0x18] = 1. SIN guardas (literal 0x1219c →
+  0x79db8). El port acota la escritura al pool (desviación doc.: el
+  OOB con idx salvaje es UB en C).
+- releaseAllParticleObjects 0x67c28 (0x54): loop 24: obj[0x18] = 0,
+  obj[0xc] = -1, pst[i] = 0; count = 0; sort = 0. Literales 0x12184
+  (pool y lista), 0x990c (fin), 0x12164 (count), 0x12160 (sort).
+- loadAllParticleImages 0x67c7c (0x64): loop i < 0x25: si
+  m_cParticleEffectImage[i] == 0 → sprintf(buf0x40,
+  "res/img/particle/particle_%d.png" @0x77407 [offset literal 0xf769
+  verificado], i) + createImage(&img[i], buf) @bl 0x60280 (dynsym
+  createImage 0x60281); canary 0x792f4 (literal 0x1166c) con
+  __stack_chk_fail @blx 0x1ad40 — el port omite el canary y usa
+  snprintf a 0x40 (desviación de seguridad documentada).
+- freeAllParticleImages 0x67ce0 (0x34): loop i < 0x94 step 4: si
+  img[i] != 0 → GL_DestroyTexture @bl 0x6cc84 (dynsym 0x6cc85) e
+  img[i] = 0; g_nFreeMemory (GOT 0x79458, literal 0x11750) = 0.
+
+**CORRECCIÓN a §17.3 (binario manda)**: las filas de ejemplo de
+g_anParticleData ("{4,5,6,7,1,30,0}, {9,10,11,12,8,5,1}, ...") NO
+corresponden a los bytes reales de 0x7eee0. Lectura cruda (struct, 20×7
+u32): fila 0 = todo 0; fila 1 = {0,0,9,10,11,0,0}; fila 4 =
+{0,0,1,2,3,0,0}; fila 7 = {4,5,6,7,0,0,0}; fila 9 = {0,0,0,0,0,0,8};
+fila 10 = {9,10,11,0,0,0,0}; fila 12 = {0,0,0,0,0,12,13}; fila 13 =
+{14,15,0,0,0,0,0}; resto todo 0. La tabla va EMBEBIDA en el port
+(particle_data_default) leída byte a byte del ELF; el golden T7 la
+valida contra el ELF real.
+
+Layout del port (port/src/particle.h): pst_list y pool CONTIGUOS en el
+orden de la .bss real (0x126a48 → 0x126aa8) para reproducir el quirk
+del desfase — el byte k=0 del objeto 0 cae 8 bytes antes del pool (en
+el original, 0x126aa0 = cola de m_pstParticle; el .c lo documenta).
+Hooks inyectables: create_image (@0x60280), destroy_texture
+(@0x6cc84), free_memory (GOT 0x79458). Puertas documentadas: data ==
+NULL o tipo >= 20 → create retorna -1 (el asm leería .data fuera de
+tabla, UB en C; la tabla es 20×7).
+
+Golden: tests/particle_test.py + tests/particle_golden.c (driver
+stdin-driven, espejo Python independiente) — 7 casos: init+create tipo
+9 real (8 subs, clase 2, desfase k=0..7), quirk de cuota (alta hecha
+con count 0x18 → -1; count negativo → -1 con slot tomado), sin slot
+libre (24 ocupados → -1 sin escribir), clases 1/2 con tabla pokeda
+(def10 0xa→1, 0xd→2, 5→2, 0xc→1, 0→2), free/release con kill-byte y
+sort flag, imágenes (37 cargas con fmt exacta, skip de no nulas,
+destrucción selectiva, g_nFreeMemory a 0), y datos reales del ELF para
+tipos 0/1/4/7/9 + puertas tipo 20/99. Suite: 150/150 verde (149 + este
+nuevo). make all 0 warnings (particle.c aún NO está en el Makefile —
+territorio COORD; el test lo compila directo como effectstate).
+
+Pendiente B-M5.2: updateAllParticleObject 0x67d14 (dispatcher 18
+casos, jt 0x67d5c ya caracterizada en U-F0.79-81/B08) y
+drawParticleObject 0x68d74 (§15.3).
+## 36.81 B-M5.2 [M5] (2026-12-16, BRAVO, rev. 136) — PORT de updateAllParticleObject 0x67d14: dispatcher 18 casos 1:1 + Z-sort + correcciones a §36.29/§36.31/§36.34
+
+PORT completo de `updateAllParticleObject` (ELF @0x67d14, 0x1060 B,
+Thumb) en `port/src/particle.c` (`particle_update_all`) + `particle.h`.
+Golden espejo independiente `tests/particle_update_test.py` (10 casos,
+todos OK contra el driver C `tests/particle_golden.c`).
+
+### jt verificada byte a byte (dump fresco /tmp/bf2/part_update.asm, 1937 ln)
+
+jt @0x67d5c, 18 entradas ×4 B leídas del ELF. **DOS CORRECCIONES al
+doc §36.31**:
+
+- caso 5 → target **0x680b4** (§36.31 decía 0x680b8; errata de
+  transcripción: el handler orbita arranca en 0x680b4).
+- caso 8 → target **0x6832c** (§36.31 decía 0x68330; misma errata).
+
+Tabla completa verificada: [0]=0x67dc4(wrap), 1=0x67e04, 2=0x67e34,
+3=0x67eb4, 4=0x68064, 5=0x680b4, 6=0x68110, 7=0x6831c, 8=0x6832c,
+9=0x684ac, 10=0x684a4, 11=0x6849c, 12=0x68494, 13=0x6848c,
+14=0x68484, 15=0x6847c, 16=0x684ac, 17=0x6847c (compartidos con
+falls-through internos; 0x6847c-0x684ac son thunks de 2-4 insn).
+
+### Tablas de spawn de los casos 1-4: m_anDiagonalDirection (resuelve §36.29.2)
+
+Los spawns de los casos 1-4 indexan la tabla de slots **0x79dcc
+m_anDiagonalDirection** (GOT), NO una tabla gemela de 3 entradas: la
+ambigüedad de §36.29.2 queda resuelta — solo existe la tabla de 8.
+Valores .data reales del ELF:
+
+- `m_anDiagonalDirection` @0x7EEC0: 8×0 (todo ceros en el binario).
+- `m_anFanShapeDirection` @0x7EEA8: [0, 0, 0, 6, 7, 8].
+
+Selección: casos 1/2/3/4/13/15/16 usan `j & 3` (índice 0-3, mitad de
+tabla); casos 14/17 usan `j % 3` sobre la tabla fan (idivmod
+__aeabi_idivmod 0x6ea94).
+
+### Mapa GOT completo de la función
+
+g_anParticleData ×19 (lecturas def/cfg), m_anDiagonalDirection ×7
+(0x67de2, 0x67e56, 0x67f76, 0x68066, 0x687f4, 0x68a10, 0x68ad0),
+m_anFanShapeDirection ×2 (0x68906 caso 14, 0x68bbe caso 17), cámara
+0x79468/0x7946c ×3+3, SCRHEIGHT/SCRWIDTH, g_nGameCounter 0x1ea100 ×5
+(drift-gates par/impar), sprintf muerto @0x68490 (resultado nunca
+usado: r0 sobrescrito), dirty flag 0x79dc4 ×2, contador 0x79dc0,
+lista 0x79dbc.
+
+### Cuerpos trazados insn-a-insn (18/18) — hallazgos
+
+- Cadena de oleadas (wave reset, colas 0x67f0e/caso 3 y compartida):
+  escribe estado=2 en **sub[k-1][0]** (desfase -8: el bucle escribe en
+  `cont - 8 + k*0x28`), es decir sub[0..n-2] y NO sub[n-1]; para k=0
+  el byte cae en `cont-8` (fuera del sub 0 — quirk del original,
+  reproducido tal cual).
+- Caso 7 variante B (NUEVA, no estaba en el doc): x = ox +
+  randSigned(20), y = oy + randSigned(10), dx = randSigned(1),
+  dy = oy - 0x32, vel = getRandom(3)+1 (bloque 0x6832c..).
+- Caso 7 variante A estado 1: dx = **randSigned(estado)** =
+  randSigned(1) (0x685fa: `ldr r0,[sp,#4]` = estado antes de
+  0x6bbd4) — el doc §36.34 decía randSigned(50): CORREGIDO. El drift-
+  gate del mismo bloque también es getRandom(estado) (0x6865c →
+  0x6876c `bl 0x6baf4` con r0 = estado).
+- Cola 0x68928 (caso 14/17 velocidad): `vel = getRandom(5)+5`
+  (0x6892c: movs r0,#5; bl getRandom; adds r0,#5) — el doc decía
+  getRandom(3)+5: CORREGIDO.
+- Casos 2/3: SIN paso de persecución inmediato extra tras el spawn
+  (van directos a estado 3; la persecución ocurre en el siguiente
+  tick).
+- Caso 6 estado 3: decideRunByRandomRate(0x4b) elige vida
+  **0xff/0x7d** por respawn; llegada → nuevo destino
+  getRandom(SCRWIDTH)/getRandom(SCRHEIGHT) + vel.
+- 0x68810 NO es función: fall-through del bloque anterior (sin push).
+- Helpers: mathSqrt 0x6bbf2 (Newton punto fijo sobre n<<14, semilla
+  0x8000, conv ±1, retorno >>7, n≤0 → -1), randSigned 0x6bbd4
+  (getRandom(n)+1, signo por decideRunByRandomRate(0x32)),
+  getRandom 0x6baf4, __divsi3 0x6e9b8, __aeabi_idivmod 0x6ea94,
+  __gnu_thumb1_case_uqi 0x6e990 (jt de bytes para estados 0-3).
+
+### Fase final Z-sort (0x68cd0-0x68d66) verificada
+
+Dirty flag (0x79dc4) → burbuja DESCENDENTE por clave rec[0xc] sobre
+la lista completa → recontado (clave ≥ 0) → burbuja ASCENDENTE sobre
+el prefijo activo. Expiración de clave: kill byte rec[0x18] →
+rec[0xc] = -1 + dirty flag (0x68c8a-0x68c9e).
+
+### Port y golden
+
+- `port/src/particle.c`: `particle_update_all` — dispatcher 18 casos
+  + helpers (lst_get/lst_set, rnd/rsign/math_sqrt, def_img, sel_diag,
+  chase_step, arrived, tick, drift_gate, wave_reset, arrival_tail,
+  rain_arrival_tail, wave_chain, orbit) + Z-sort de dos pasadas.
+  Campos nuevos inyectables en ParticlePool: cámara/disp/screen/
+  game_counter, tablas diag/fan, hooks rng/rate (NULL = default).
+  COMPILE_CLEAN `gcc -c -std=c99 -Wall -Wextra -pedantic`.
+- `tests/particle_golden.c`: comandos upd/subd/objd/order/slot/count
+  + inyección env/diagw/fanw/rngq/rateq/sp/spb/op/opb.
+- `tests/particle_update_test.py`: espejo Python independiente
+  (~600 ln, transliteración del ASM) + 10 casos: c2_spawn (mathSqrt),
+  c9_ciclo (0→2→3→llegada→1→0), c13_oleada (wave reset -8),
+  c5_orbita (rotación 1008/178 >>10), zsort (kill + doble burbuja),
+  c7_drift (gate par/impar + randSigned(estado)), c6_respawn,
+  c12_spawn, c17_fan (j%3), gates (tipo>0x11, estado desconocido).
+  10/10 OK contra el driver C.
+
+Nota: particle.c sigue FUERA del Makefile (wiring = territorio COORD;
+el golden lo compila directo). U-F0.116 sigue NO implementado
+(pendiente COORD [C06]).
+## 36.82 B-M5.3 [M5] (2026-12-16, BRAVO, rev. 137) — PORT de drawParticleObject 0x68d74 (214 B): gate bGraphicOption + draw por sub con idivmod de animación; callers (wrappers de frame) resueltos
+
+PORT de `drawParticleObject` (ELF @0x68d74, 214 B, Thumb) en
+`port/src/particle.c` (`particle_draw_object`). Golden extendido con 4
+casos de dibujo (total 14/14 OK contra el driver C).
+
+### Trazado insn-a-insn (dump /tmp/bf2/part_draw.asm, 562 ln, 0x68d74-0x69230)
+
+- **Gate 0x68d78-0x68d9e**: tipo = rec[4]; tipo 4 o 6 dibujan SIEMPRE;
+  el resto solo si `(s8)*(GOT 0x79350 bGraphicOption) != 2` (con == 2
+  → return 0x68e48). Confirma §15.3.
+- **Bucle j** (contador sp+0x1c, r4 avanza +0x28 @0x68e3a) sobre
+  rec[0x1c] subs: solo `(s8)sub[0] == 3` (0x68da0-ac).
+- Por sub: img = sub[0x1c] (0x68dae); imgptr =
+  m_cParticleEffectImage[img] vía GOT 0x79db4, skip si 0 (0x68db2-c2);
+  entry = &m_anParticleImageData[img] vía GOT 0x79dd4, stride 0x10 =
+  {w=+0, h=+4, mod=+8, flagα=+0xc byte} (0x68dc4-d8);
+  __aeabi_idivmod(timer=sub[0x20], mod) 0x68dda (usa SOLO el resto);
+  srcx = w * resto (0x68de2-6); p9 = flagα ? 7 : 0 (0x68dea-f0, r7
+  comparado como byte);
+  x = sub[4] - *(0x79468), y = sub[8] - *(0x7946c) (0x68df2-0x68e0a);
+  GRP_SetAlpha(vida = sub[0x24]) bl 0x69230 (0x68e0c);
+  GRP_DrawSubImageEX(x, y, w, h, imgptr, srcx, 0, 4, p9, entry)
+  bl 0x69668 (0x68e34: r0-r3 + sp+0..0x14; entry se pasa como p10).
+- Firma de 0x69668 ya verificada 1:1+golden (ASM-VERIFICACION.md,
+  usada por minimap/objdraw/shop): GRP wrapper que delega en
+  GL_DrawSubImageEX 0x6dd00 y resetea SetScale(0)/SetAlpha(0xff).
+- Desviación documentada: mod == 0 no divide en el port (el binario
+  dependería del fault del CPU); sin callers con mod = 0.
+
+### Callers (wrappers de frame) resueltos
+
+- **0x68e64 (frontal)**: loop 1 sobre la lista de EFECTOS
+  *(0x79d90), count *(0x79d94), llama 0x6776c (§19.1
+  contract_combate.md) a los rec con rec[4]!=0 && rec[0x24]>=0;
+  loop 2 sobre la lista de PARTÍCULAS *(0x79dbc), count *(0x79dc0),
+  llama drawParticleObject a los rec con byte rec[8] != 0
+  (0x68ea8-ae).
+- **0x68ed8 = drawBackAllEffect** (ya nombrada en
+  contract_combate.md): drawBackScreenEffect 0x679ac primero; loop 1
+  efectos *(0x79d90) con rec[4]==0 && rec[0x24]>=0 → 0x6776c; loop 2
+  partículas *(0x79dbc)/count *(0x79dc0) con byte rec[8] == 0
+  (0x68f20-6). Literales pc-relativos resueltos: 0x68ecc→0x79d90,
+  0x68ed0→0x79dbc, 0x68ed4→0x79dc0, 0x68f44→0x79d90, 0x68f48→0x79dbc,
+  0x68f4c→0x79dc0 (ancla ELF 0x79eb4). El byte rec[8] (clase) parte
+  la capa frontal (≠0) y trasera (==0).
+
+### Port y golden
+
+- `port/src/particle.c`: `particle_draw_object(m, rec)` 1:1 (gate,
+  bucle, skips, idivmod trunc, p9, cámara, SetAlpha + DrawSubImageEX
+  vía hooks draw_hook/alpha_hook con firma de 0x69668 documentada en
+  shop.h u101). `particle.h`: campos graphic_option / image_table /
+  image_data / draw_hook / alpha_hook / draw_ud.
+- `tests/particle_golden.c`: comandos gent/gimg/gopt/drw/dlog(+clr)
+  con registro de llamadas GRP (AL vida antes de DL por sub).
+- `tests/particle_update_test.py`: +4 casos: draw_gates (tipo 4/6 vs
+  opt 2), draw_skips (estado≠3, slot NULL), draw_math (resto
+  idivmod con timer negativo → trunc, p9 0/7, cámara), draw_subs
+  (orden AL→DL, saltos mezclados). 14/14 OK.
+
+U-F0.116 sigue NO implementado (pendiente COORD [C06]). M5 lleva 3
+unidades (M5.1 vida, M5.2 update, M5.3 draw); queda caracterizado el
+par de wrappers 0x68e64/0x68ed8 como siguiente candidato de carril.
+
+## 36.83 B-M5.4 [M5] (2026-12-16, BRAVO, rev. 138) — PORT del sistema de imágenes de efectos 0x66b80-0x66ea8: makeEffect (cuota posterior), loader, precarga, set/get current, release con quirks de marcas, freeAll
+
+PORT completo de la familia de imágenes de efectos (ELF @0x66b80-0x66ea8,
+Thumb) en `port/src/effectimg.{h,c}` NUEVOS. Golden espejo independiente
+`tests/effectimg_test.py` (10 casos, 10/10 OK contra el driver C
+`tests/effectimg_golden.c`).
+
+### Trazado insn-a-insn (dump fresco, ancla GOT ELF 0x79eb4)
+
+- **init 0x66b80**: pool `*(0x79d8c)` = 32 recs ×0x2c B; rec[8] (s32 idx
+  libre) = -1 ×32; list `*(0x79d90)` = 0; count `*(0x79d94)` = 0; byte
+  `*(0x79d98)` = 0 (flag current).
+- **makeEffect 0x66c64**: busca primer rec con rec[8] < 0 (32 intentos);
+  sin hueco → -1. ALTA ANTES de la cuota (quirk, igual que particle
+  0x67b50): escribe list[count] (con list de 33 slots en el port para
+  reproducir el write fuera de rango del binario en count==0x20), count++,
+  y DESPUÉS comprueba count > 0x20 → retorno -1 (el rec queda dado de
+  alta igualmente). Campos rec: +0 tipo (s32), +4 capa (u8), +5 dir (u8),
+  +0xc x, +0x10 y, +0x24 = -1, +0x28 a6. Luego loader.
+- **loader 0x66be0**: lee 8 s32 de la tabla de ids del tipo
+  `*(0x79d9c)` (stride 0x20); id < 0 CORTA el bucle; para cada id con
+  handle libre en `m_cImageHandle` `*(0x79a3c)` (398 slots ×4 B) llama
+  0x60280 (createImage) con fmt "res/img/effect/effect_%d.png"
+  (@0x773ea).
+- **precarga 0x66ce8**: recorre ids 0..397 creando los handles libres
+  (idempotente).
+- **set/get current 0x66d50/0x66d60**: slot s32 `*(0x79da0)`.
+- **release 0x66d70** (por tipo del rec): si cur ≥ 0 y el tipo está en
+  la fila cur de `*(0x79448)` (41 s16, stride 0x52) → NO libera (nada).
+  Si no: copia los 8 ids del tipo a marcas locales y recorre la lista
+  activa: rec con mismo idx → skip; rec con mismo tipo → RETURN (no
+  libera); si no, para cada id del OTRO tipo que coincide con una marca
+  marca[k] = -1 (quirk: marca por posición k del bucle exterior, no la
+  posición j de la coincidencia), y el barrido j corta al primer
+  marks[j] < 0. Al final destruye los handles de los slots no marcados
+  (vía 0x6cc84) y `g_nFreeMemory` (0x79458) = 0.
+- **freeAll 0x66e84**: destruye los 398 handles activos, fm = 0.
+
+Literales resueltos (ancla 0x79eb4): pool 0x79d8c, list 0x79d90, count
+0x79d94, byte 0x79d98, ids 0x79d9c, current 0x79da0, current_ids 0x79448,
+handles 0x79a3c, fm 0x79458. createImage 0x60280; destroy 0x6cc84.
+
+### Port y golden
+
+- `port/src/effectimg.h`: struct EffectImgPool con hooks (create/destroy
+  textura) y punteros a los slots globales; desviaciones documentadas en
+  el header (canary del stack omitido, snprintf buffer 0x40 como el
+  binario, guarda null en list[i], tablas NULL no deref).
+- `port/src/effectimg.c`: effectimg_init/make/preload_all/set_current/
+  get_current/release_tipo/free_all 1:1 con los quirks (alta antes de
+  cuota, write en list[32] cuando count==0x20, corte por id<0, marcas
+  por posición k, corte del barrido j por marks[j]<0).
+- `tests/effectimg_golden.c`: driver stdin (init/ids/currow/setcur/
+  getcur/fm/make/preload/rel/freeall/cnt/fmv/recd/hdz/dlog/dlogclr) con
+  registro CI/DT de llamadas a createImage/destroy.
+- `tests/effectimg_test.py`: espejo Python independiente (clase Pool
+  transliterada) + 10 casos: init_make, loader_break, preload,
+  rel_current, rel_same_tipo, rel_sharing, rel_negcut, quota (33 makes),
+  freeall, current. 10/10 OK.
+
+NOTA: effectimg.c NO está en el Makefile (wiring = territorio COORD, como
+particle.c). U-F0.116 sigue NO implementado (pendiente COORD [C06]).
+
+## 36.84 B-M5.5 [M5] (2026-12-16, BRAVO, rev. 139) — PORT del dispatcher de dibujo de effect objects fcn.0006776c (0x6776c-0x678e2); CORRECCIÓN a §19.1: re-llamado de dirección por byte IMPAR, no < 0
+
+PORT completo de `fcn.0006776c` (ELF @0x6776c..0x678e2, Thumb) en
+`port/src/effectobj.{h,c}` NUEVOS. Golden espejo independiente
+`tests/effectobj_test.py` (10 casos, 10/10 OK contra el driver C
+`tests/effectobj_golden.c`).
+
+### Trazado insn-a-insn (dump fresco /tmp/bf2/effobj_draw.asm, 267 ln; pool de literales verificado byte a byte con elfread)
+
+- **0x6776e-0x6779c**: dir = getMiniDirectionOld((s8)obj[5])
+  (@0x60d20); si el BYTE obj[5] es impar (lsls r1,r3,#0x1f; bpl
+  @0x67786-8a; bytes crudos 07 d9) se re-llama con la dir ajustada:
+  (s8)obj[5] == 7 → 0; si no (u8)(obj[5]+1) sign-extend (0xff → 0).
+  **CORRECCIÓN a §19.1 de contract_combate.md**: el doc decía "si
+  [obj+5] < 0" — la condición real es bit0 (impar), no el signo.
+- **0x677a0-0x677b4**: total = total_table[tipo] (slot 0x79d88, lit
+  0xfffffed4 @0x678ec); (q, f) = __aeabi_idivmod 0x6ea94(frame=obj[0x24],
+  total).
+- **0x677b8-0x677d2**: action = anim_table[tipo*0x50 + dir*0x14 + f]
+  (slot 0x79da4, lit 0xfffffef0 @0x678e8; el lsls #2 @0x677d0 convierte
+  a bytes — 20 u32 por tipo = 4 dirs × 5 frames).
+- **0x677d4-0x677f2**: as = &action_table[action*0x14 + tipo*0x1E0]
+  (slot 0x79da8, lit 0xfffffef4 @0x678f0), records 0x14: +0 id ImageSet
+  (→ base iset, slot 0x79dac, lit 0xfffffef8 @0x678f4), +4 flipType (→
+  sp+0x1c, SetFlipType), +8 alpha, +0xc scale, +0x10 selector →
+  (flag sp+8, flip sp+0x18): 0 → (1,0); 2 → (0,7); otro → (0,0). Son
+  DOS valores separados: flip_type (SetFlipType) ≠ flip (DrawImageEX).
+- **0x6780c-0x67840**: is = &iset[is_id*0xc + tipo*0x120] (bytes);
+  obj[0x14] = obj[0xc] + is[+4] − *camx (0x79468, lit 0xfffff5b4
+  @0x678f8); obj[0x18] = obj[0x10] + is[+8] − *camy (0x7946c, lit
+  0xfffff5b8 @0x678fc).
+- **0x6781c-0x6784e**: img id = is[+0] (sp+0x14); img =
+  image_table[img_id] (slot 0x79a3c, lit 0xfffffb88 @0x67900); si 0 →
+  return (0x678e0) SIN dibujar (posiciones ya escritas).
+- **0x67850-0x678a0**: switch por tipo → draws especiales: 0x62 →
+  drawRedRushBeam(img, dir) 0x67158; 0x8a → drawYellowFocusBeam(obj)
+  0x67190; 0xb9 → drawLaserEffect(img, frame) 0x673dc; 0xba →
+  drawBossSkillLaser(obj) 0x67568; 0xc5 → drawBossCanonBeam(obj)
+  0x67628; 0xca → drawBossMardukBeam(obj) 0x676bc.
+- **0x678a2-0x678dc (default)**: SetAlpha(((alpha*255)/10) ^ 0xff) —
+  mul 32 bit con wrap (lsls #8 + subs) y división firmada __divsi3
+  0x6e9b8; scale > 0xa → scale = 0xa − scale (QUIRK: negativa);
+  SetScale 0x69240; SetFlipType 0x692a0(as[+4]); DrawImageEX 0x69736
+  (img, obj[0x14], obj[0x18], 0, flip=sp+0x18, flag=sp+8).
+
+Base GOT r6 = 0x67788 + lit 0x1272c @0x678e4 = **0x79eb4** (ancla
+habitual). Los 6 draws especiales llegan al port como hooks (su PORT
+1:1 es unidad aparte; trazados en §1.5-§1.11 de contract_combate.md).
+
+### Port y golden
+
+- `port/src/effectobj.h`: struct EffectObjDraw con las 5 tablas, cámara
+  y hooks (mini_dir/set_alpha/set_scale/set_flip_type/draw_image_ex +
+  6 specials); desviaciones documentadas (total==0 no divide — el
+  binario moriría por div/0, misma postura que B-M5.3; frame<0 deja
+  índice de anim negativo sin guarda, como el binario).
+- `port/src/effectobj.c`: effectobj_draw 1:1 bloque a bloque con la
+  insn citada. Bug detectado y corregido durante el golden: el índice
+  de image_table es is[+0] (sp+0x14), no el id de ImageSet as[+0].
+- `tests/effectobj_golden.c`: driver stdin (total/animbase/anim/action/
+  iset/img/camx/camy/obj/draw/log/logclr/scr) con registro MD/SA/SS/SF/
+  DX/SP/POS.
+- `tests/effectobj_test.py`: espejo Python independiente (clase Mirror
+  transliterada) + 10 casos: default_draw, dir_odd (impar/7/0xff/par),
+  specials (los 6 tipos), img_zero (posiciones escritas sin draw),
+  selector (0/2/otro + flip_type separado), scale_quirk, alpha_math
+  (wrap 32 bit y negativos), frame_neg (idivmod trunc, entry negativo),
+  camera, two_draws. 10/10 OK.
+
+NOTA: effectobj.c NO está en el Makefile (wiring = territorio COORD).
+U-F0.116 sigue NO implementado (pendiente COORD [C06]).
+
+## 36.85 B-M5.6 [M5] (2026-12-16, BRAVO, rev. 140) — PORT 1:1 de 4 draws especiales de beams: drawRedRushBeam 0x67158, drawYellowFocusBeam 0x67190, drawBossCanonBeam 0x67628, drawBossMardukBeam 0x676bc; CORRECCIÓN a §1.11: Marduk NO lee tabla de tipos
+
+PORT completo de los 4 beams con estela en `port/src/effectobj.c`
+(funciones públicas `effectobj_draw_*` llamadas por el dispatcher del
+0x6776c; los hooks de esos 4 tipos se retiran). Golden extendido a 14
+casos, 14/14 OK.
+
+### Trazado insn-a-insn (dumps frescos /tmp/bf2/beam_red_focus.asm y beam_canon_marduk.asm; literales crudos verificados con elfread)
+
+- **drawRedRushBeam 0x67158-0x67186** (0x2e B): args (img=r0, dir=r1
+  desde el dispatcher 0x6786e-72). `tst r1,#1` @0x6716a → dir impar →
+  GRP_SetFlipType(3) 0x692a0. GRP_DrawImageEX 0x69736(img, *(0x79210),
+  *(0x79214), 4, sp[0]=7, sp[4]=1) — lits 0x120ac/0x120ae @0x67188/8c
+  + pc → 0x79210/0x79214 (dims de pantalla). NOTA: §1.5 decía
+  "(obj, flags)": desde el dispatcher los args son (img, dir).
+- **drawYellowFocusBeam 0x67190-0x67252**: (obj, img — img pasa en r1
+  desde el dispatcher, str a sp+0x24 @0x67196). Tabla de tipos
+  *(0x79490) (lit 0x122f0 @0x67254): t0/t1 = (s8)[idx*2], [(idx*2)+1]
+  con idx = (s8)obj[5] (ldrsb). x = obj[0xc] + 0x3c*t0 − **(0x79468)
+  (lit 0x122b4 @0x67258); y = obj[0x10] + 0x3c*t1 − **(0x7946c) (lit
+  0x122a0 @0x6725c). Switch obj[0x24] vía case_uqi 0x6e990 (@0x671d4):
+  0 → y+=0xf, a=0xff, c4=0x60, c7=0x52; 1 → y+=6, 0xff, 6, 0x12;
+  2 → y+=0x25, 0xff, 0x5a, 0xca; 3 → y+=0x25, 0x7d, 0x5a, 0xca;
+  default (bhi @0x671d2) → 0,0,0. Cola común (0x67206-0x67252):
+  SetAlpha(a) 0x69230; lim = y − c4; GRP_DrawImage 0x6964a(img, x, y,
+  7, sp[0]=1) @0x6721a; bucle (0x67226-0x6724e): SetAlpha(a) +
+  GRP_DrawSubImage 0x69618(x, y_desc, c7, 1, sp[0]=img, sp[4]=0,
+  sp[8]=0, sp[0xc]=1, sp[0x10]=1) — el `subs r5,#1` @0x6724a ocurre
+  ANTES del cuerpo, y va de lim−1 a 0.
+- **drawBossCanonBeam 0x67628-0x676b2**: (obj, img en r1 → sp+0x1c).
+  SIN tabla de tipos: x = obj[0xc] − **(0x79468) (lit 0x11e34
+  @0x676b4); y = obj[0x10] − **(0x7946c) (lit 0x11e28 @0x676b8).
+  Switch cadena cmp explícita (@0x6764a-0x67654): 0 → y+=0xf, c4=0x60,
+  c7=0x52; 1,2 → y+=6, 6, 0x12; resto → 0,0. SetAlpha SIEMPRE 0xff
+  (0x6766a y 0x67688). Misma cola común (DI 0x6964a @0x6767e, bucle DS
+  0x69618 @0x676a4).
+- **drawBossMardukBeam 0x676bc-0x67760**: (obj, img en r1 → sp+0x24).
+  Mismo switch/constantes de YellowFocus (case_uqi @0x676e2). **CORREC-
+  CIÓN a §1.11 de contract_combate.md**: NO lee tabla de tipos ninguna
+  — x/y relativos DIRECTOS (x = obj[0xc] − **(0x79468), lit 0x11da0
+  @0x67764; y = obj[0x10] − **(0x7946c), lit 0x11d92 @0x67768), igual
+  que Canon; el redactado anterior ("la tabla de tipos NO es 0x79490:
+  usa lits...") daba a entender que sí leía una tabla distinta. Doc
+  corregido.
+
+### Golden
+
+- `tests/effectobj_golden.c`: + comandos scrw/scrh/ftab y hooks DI
+  (GRP_DrawImage) / DS (GRP_DrawSubImage).
+- `tests/effectobj_test.py`: mirror con beam_tail/beam_focus_consts +
+  4 casos nuevos: red_rush (dir par/impar), yellow_focus (frames 0..3 +
+  default con estela), canon (frames 0..3, alpha 0xff), marduk (cambiar
+  ftab no altera la salida → prueba de que no lee tabla). 14/14 OK.
+  (Los y de los casos se acotan para no desbordar el registro de 512
+  entradas del driver.)
+
+Quedan como hooks para B-M5.7: drawLaserEffect 0x673dc y
+drawBossSkillLaser 0x67568 (ambos componen drawLaser 0x67260, el más
+complejo: Bresenham + rand). Suite 153/153, make 0 warnings. wiring =
+COORD. U-F0.116 NO implementado.
+
+## 36.86 B-M5.7 [M5] (2026-12-16, BRAVO, rev. 141) — PORT 1:1 de drawLaser 0x67260 (rayo Bresenham por división + decideRunByRandomRate); CORRECCIÓN a §1.7 de contract_combate.md (dx/dy, flag, firma y args de DrawLine)
+
+Dump: /tmp/bf2/drawlaser.asm (0x67260-0x673da, 176 insn). Sin pool de
+literales: todo por registro/pila (sp+0x48 = y2, sp+0x4c = color_line,
+sp+0x50 = color_seg).
+
+### Firma (CORRECCIÓN a §1.7)
+
+`drawLaser(img r0, x1 r1, y1 r2, x2 r3, y2 sp+0x48, color_line
+sp+0x4c, color_seg sp+0x50)`. El §1.7 anterior decía
+(x1,y1,x2,y2,arg5,arg6,arg7) con r0=x1 — errata: r0 se guarda en
+sp+0x28 y se usa como handle de imagen en TODOS los draws (r2 de
+0x69618/0x69668 y sp[0]); las parejas de coordenadas son (r1,r3) en el
+eje x y (r2,sp+0x48) en el eje y, y el cierre DrawLine 0x69368 recibe
+(r6, r7, sp+0x2c, sp+0x48) = (x1, y1, x2, y2), no "(y1,x2,y2,arg5)".
+
+### Cuerpo
+
+- adx = |x1−x2| (r5, abs por asr/eor @0x67262-0x6726c); ady = |y1−y2|
+  (r4, @0x67274-0x6727a). **flag** (@0x6727c-0x67284): idioma
+  `s = dys>>31; t = (s − dys)>>31; flag = 1|t` → flag = −1 si
+  y1 > y2, +1 si no (el §1.7 decía "(x2−arg5)|1": errata).
+- `GRP_SetColor(color_seg)` bl 0x69228 @0x6728c.
+- Si adx > ady (cmp/ble @0x67292-94; el §1.7 tenía dx/dy
+  intercambiados): itera adx veces, x = x1+i (paso 1),
+  y = y1 + flag*(acc/adx) con acc += ady por iteración (__divsi3
+  0x6e9b8 @0x672ae/0x672f8 — Bresenham por división, cociente del
+  acumulador). Si no: itera ady veces, y = y1 + flag*i,
+  x = x1 + acc/ady con acc += adx — el cociente del cuerpo i es el
+  acumulador REZAGADO una iteración (r0 se carga en la fase de
+  update, 0x6736e/0x673aa), i.e. i*adx/ady con wrap 32 bit; la entrada
+  al bucle es por la cola (b 0x673b6/0x6737a: cmp i,ady ANTES del
+  cuerpo), así que con ady==0 no itera ni divide.
+- **QUIRK +x**: el eje x SOLO avanza desde x1 (adds r0,r6,r0 con
+  cociente ≥ 0 y x = x1+i): con x2 < x1 el binario dibuja hacia la
+  derecha alejándose de x2. Los callers pasan x1 ≤ x2.
+- Grosor: `decideRunByRandomRate(100)` (r0=0x64 @0x67290, bl 0x6bb80
+  @0x67296 rama adx>ady / @0x67330 rama contrario; SI consume
+  rand_less(10000)). Con rate=100 devuelve SIEMPRE 1 (100%100==0 →
+  rand % (100/100) == 0, @0x6bba4-0x6bbb8), así que el trazo GRUESO
+  (GRP_DrawSubImageEX 0x69668) es el camino vivo y el FINO
+  (GRP_DrawSubImage 0x69618) es CÓDIGO MUERTO para este caller;
+  ambos portados 1:1 (otros rates los activarían). Constantes crudas:
+  - gruesa rama adx>ady: EX(x, y, 1, 0x10, img, 0, 1, 3, 7, 1)
+    (@0x672b2-0x672d4)
+  - fina rama adx>ady: DS(x, y, 1, 0xc, img, 1, 2, 4, 1)
+    (@0x672fc-0x6731a)
+  - gruesa rama contraria: EX(x, y, 0x10, 1, img, 0, 0, 4, 7, 1)
+    (@0x6734a-0x67366)
+  - fina rama contraria: DS(x, y, 0xc, 1, img, 1, 1, 4, 1)
+    (@0x6738c-0x673a2)
+  (w/h simétricos 1×0x10 / 0x10×1 según orientación; el §1.7 tenía
+  las variantes A/B intercambiadas en la rama 2.)
+- Cierre @0x673c0-0x673d6: `GRP_SetAlpha(100)` (r0=0x64, bl 0x69230),
+  `GRP_SetColor(color_line)` (bl 0x69228), `GRP_DrawLine(x1, y1, x2,
+  y2)` (bl 0x69368).
+
+### Port y golden
+
+- `port/src/effectobj.c`: `effectobj_draw_laser(d, img, x1, y1, x2,
+  y2, color_line, color_seg)` con acumuladores u32-wrap y división C
+  (trunc = __divsi3). Hooks nuevos en `EffectObjDraw`: decide_rate
+  (0x6bb80), set_color (0x69228), draw_line (0x69368),
+  draw_sub_image_ex (0x69668, 10 args: x,y,w,h,img,sp4,sp8,spC,sp10,
+  sp14).
+- `tests/effectobj_golden.c`: hooks DR/SC/DL/DX2 + comandos
+  `drval <n>` y `laser <img> <x1> <y1> <x2> <y2> <color_line>
+  <color_seg>`.
+- `tests/effectobj_test.py`: mirror de drawLaser + 6 casos nuevos
+  (diag gruesa, empinada, fina con drval 0, ejes horizontal/vertical,
+  degenerado 0x0 + flag por sentido, quirk +x con x2<x1). 20/20 OK.
+  Verificación manual contra el dump: SC=color_seg, DR 100,
+  Bresenham trunc (p.ej. (5,0)→(15,60): x_i = 5 + i*10/60, última
+  (14,59)), cierre SA 100/SC color_line/DL. Suite 153/153, make all
+  0 warnings (wiring = COORD).
+
+drawLaserEffect 0x673dc y drawBossSkillLaser 0x67568 siguen como
+hooks del dispatcher (componen drawLaser; siguiente unidad).
+
+## 36.87 B-M5.8 [M5] (2026-12-16, BRAVO, rev. 142) — PORT 1:1 de drawLaserEffect 0x673dc y drawBossSkillLaser 0x67568 (los dos últimos hooks del dispatcher de effect objects); CORRECCIONES a §1.8/§1.9 de contract_combate.md
+
+Dumps: /tmp/bf2/lasereffect.asm (0x673dc-0x67554, 182 ln) y
+/tmp/bf2/bossskilllaser.asm (0x67568-0x67616, 93 ln). Pool de
+drawLaserEffect: ancla 0x79eb4 (lit 0x12acc @0x67558 + pc 0x673e8);
+slots Y/X *(0x79200) (lit 0xfffff34c = −0xcb4 @0x6755c) y *(0x791f8)
+(lit 0xfffff344 = −0xcbc @0x67564), leídos con DOBLE deref
+(V = *( *(0x79200) ), W = *( *(0x791f8) )). Literales verificados byte
+a byte con elfread.
+
+### drawLaserEffect (CORRECCIÓN §1.8)
+
+- Firma real (img, frame): el dispatcher (0x67880-84) llama con
+  r0=img y r1=[sp+0x10] = frame crudo obj[0x24] (no el mod total).
+- Switch: cmp #3 + bhi SIN SIGNO 0x674e6 (default); 0..3 por
+  case_uqi 0x6e990 con tabla s8 @0x673fc = 02 15 40 40 → caso 0 →
+  0x67400, caso 1 → 0x67426, casos 2 Y 3 → 0x6747c (handler
+  COMPARTIDO; el doc anterior daba el caso 3 en 0x674e6, que es el
+  default). Frame negativo (u32 > 3) cae al default.
+- Rayos (drawLaser 0x67260; color_line = r5 = lit 0xffffff @0x67560
+  SIEMPRE; color_seg = r7 = 0xff<<16 = 0xff0000 en casos 0-3,
+  0xffffff en default):
+  - caso 0 (2): (0,0x3c,0x32,0) y (0,0x1e,0x69,V).
+  - caso 1 (4): + (0,0x10e,W,0xdc) y (0x5a,V,0xa0,0).
+  - casos 2/3 (5): + (0,0x6e,W,0x122) (vía 0x67548: r1=0/r2=0x6e).
+  - default >3 (5, BLANCO): mismos 5 con sp[8]=0xffffff.
+  El §1.8 anterior decía caso 1 = 3 rayos y caso 2 = 4: errata de
+  conteo (cada "b 0x6754e" final ES una llamada drawLaser más).
+
+### drawBossSkillLaser (CORRECCIÓN §1.9)
+
+- Firma (obj r0, img r1): el dispatcher @0x6788a-8c NO inicializa r1
+  en el bloque del caso — pasa el r1 VIVO del check img==0
+  (ldr r1,[r3,r6] @0x6784a), i.e. el handle del pool. Trazado
+  completo del dispatcher entre 0x67840 y 0x6788a para confirmarlo.
+- A = **(0x79468) (lit 0x11ef2 @0x67618 + pc 0x67576), B = **(0x7946c)
+  (lit 0x11ede @0x6761c + pc 0x6758e) — las cámaras; el struct ya
+  guarda el puntero del slot, *camera_x/y = A/B.
+- Colores: color_line = lit 0xffffff @0x67620, color_seg = lit
+  0xffff @0x67624 (ambas llamadas).
+- Si obj[+0x1c] > obj[+0xc]: (obj0c−A, obj10−B, obj1c−A−0xa,
+  obj20−B−0x7d) y (…, obj1c−A+0xa, …) — los ±0xa sobre el par x y el
+  −0x7d COMÚN en y (el §1.9 decía "±0xa/±0x7d": errata). Si no,
+  simétrico: (obj1c−A−0xa, obj20−B−0x7d, obj0c−A, obj10−B) y (…+0xa…).
+
+### Port y golden
+
+- `port/src/effectobj.{h,c}`: effectobj_draw_laser_effect(d, img,
+  frame) y effectobj_draw_boss_skill_laser(d, obj, img); el
+  dispatcher las llama directo (casos 0xb9/0xba ya sin hook —
+  los 6 draws especiales del dispatcher 0x6776c están TODOS
+  portados 1:1). Hooks nuevos: laser_y_slot (*(0x79200)) y
+  laser_x_slot (*(0x791f8)), doble deref. drawBossSkillLaser reusa
+  camera_x/camera_y (ya existentes).
+- `tests/effectobj_golden.c`: quitados los hooks SP L/S; comandos
+  le/bsl/lvals/objf.
+- `tests/effectobj_test.py`: mirror con draw_laser_effect/
+  draw_boss_skill_laser; casos le_frames01, le_frames23_def (2 y 3
+  comparten handler; default blanco; frame −1 cae al default), bsl
+  (vertical/horizontal) y bsl_dispatch (0xba completo por el
+  dispatcher con img del pool). 24/24 OK. Verificación manual: bsl
+  (cam 5,7; objf 110 200) → DL −5 −7 95 68 / −5 −7 115 68; le frame 0
+  → DL 0 60 50 0 + DL 0 30 105 40 con 165 segmentos DX2. Suite
+  153/153, make all 0 warnings (wiring = COORD). U-F0.116 NO
+  implementado.
+
+## 36.88 B-M5.9 [M5] (2026-12-16, BRAVO, rev. 143) — PORT 1:1 de los wrappers de capa drawFrontAllEffect 0x68e64 y drawBackAllEffect 0x68ed8
+
+Trazado insn-a-insn con dump fresco (tools/fase0_dis.py 0x68e64..0x68f50;
+vaddr==file offset). Cierra la partición de capas de §6.1 (ya trazada) con
+el port. Slots resueltos con literales pc-rel (ancla = insn `add rx, pc`):
+
+- drawFrontAllEffect 0x68e64 (0x74 B): count efectos *(0x79d94) (lit
+  @0x68ec8=0x10f26 + ancla 0x68e6e), list *(0x79d90) (@0x68ecc=0x10f18 +
+  0x68e78); partículas count *(0x79dc0) (@0x68ed4=0x10f02 + 0x68ebe),
+  list *(0x79dbc) (@0x68ed0=0x10f1a + 0x68ea2).
+- drawBackAllEffect 0x68ed8 (0x78 B): mismos 4 slots (lits @0x68f40/
+  0x68f44/0x68f4c/0x68f48 → 0x79d94/0x79d90/0x79dc0/0x79dbc) + bl
+  drawBackScreenEffect 0x679ac PRIMERO (@0x68edc).
+- Gates 1:1: efectos byte rec[4] (front !=0: bne-capable beq @0x68e82/
+  invertido bne @0x68efa) + s32 rec[0x24] >= 0 (blt @0x68e88/@0x68f00);
+  partículas byte rec[8] (front !=0 @0x68eaa; back ==0 @0x68f22). Draws:
+  bl 0x6776c @0x68e8a/@0x68f02; bl 0x68d74 @0x68eae/@0x68f26.
+- QUIRK de flujo (reproducido en el port): NULL en la lista de efectos
+  CORTA el loop 1 (beq 0x68eb6/0x68f2e → `adds r5,r0,#0` con r0=0 — el
+  compilador funde el preámbulo del loop 2 con el caso NULL — y cae al
+  header 0x68eb8/0x68f30); NULL en la lista de partículas TERMINA la
+  función entera (beq 0x68ec4/0x68f3c → pop directo).
+- Port en effectobj.c: effectobj_draw_front_all / effectobj_draw_back_all
+  (pools como arrays de punteros + ptr a contador, equivalente de los
+  slots GOT; draws de partícula/pantalla como hooks
+  EffectObjParticleDrawFn/EffectObjScreenDrawFn → particle_draw_object
+  B-M5.3 / screenfx_draw_back u83). Sin dependencias nuevas
+  (effectobj.c sigue compilando solo).
+- Golden extendido: driver +wdummies/fxset/ptset/fxcnt/ptcnt/frall/bkall
+  (stubs PT/SB), espejo +modelo de capas; 3 casos nuevos (front_all_gates,
+  back_all_gates, front_all_null_break) → 27/27 OK. Suite 153/153, make
+  all 0 warnings (wiring = COORD). U-F0.116 NO implementado.

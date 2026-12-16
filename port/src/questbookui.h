@@ -128,26 +128,26 @@ struct QuestBookUI {
     void (*play)(int id, int flag);                     /* @0x68a20 */
     void (*change_in_game_menu)(int state, int init);   /* @0x3cbb0 */
     void (*set_game_status_game_menu)(int v);           /* @0x39eac */
-    void (*check_show_quest)(int id);                   /* @0x33dbc */
+    void (*check_show_quest)(int id);                   /* @0x33db0 (dynsym checkShowQuest 0x33db1; errata Fase 2 B-F2.1: decía 0x33dbc) */
     void (*set_popup_info)(uintptr_t a, uint32_t b, const char *str,
                            uint32_t c, int d, int e);   /* @0x3b334 */
-    const char *(*get_localized_string)(const char *key); /* @0x2cc74 */
+    const char *(*get_localized_string)(const char *key); /* @0x1cc74 (dynsym getLocalizedString 0x1cc75; errata Fase 2 B-F2.1: decía 0x2cc74) */
 
     /* hooks de dibujo (solo draw) */
     void (*draw_game_ui_box)(int x, int y, int w, int h, int a4, int a5);
-                                                        /* @0x71964 familia */
+                                                        /* @0x61670 ELF = drawGameUIBox (dynsym 0x61671; errata Fase 2 B-F2.5: decía 0x71964 = drawGameUIWidthBox) */
     void (*draw_game_ui_width_box)(int x, int y, int w, int a4, int a5);
-                                                        /* @0x71208 familia */
-    void (*grp_set_color)(uint32_t c);                  /* @0x6928c */
-    void (*gl_set_font_type)(int t);                    /* @0x6932c */
+                                                        /* @0x61964 ELF = drawGameUIWidthBox (dynsym 0x61965; errata Fase 2 B-F2.5: decía 0x71208 = drawGameUIBaseWidthBox) */
+    void (*grp_set_color)(uint32_t c);                  /* @0x69228 ELF = GRP_SetColor (errata Fase 2 B-F2.5: decía 0x6928c = GRP_getScaleType) */
+    void (*gl_set_font_type)(int t);                    /* @0x6c278 ELF = GL_SetFontType (errata Fase 2 B-F2.5: decía 0x6932c, sin símbolo) */
     void (*draw_thick_string)(const char *key, int x, int y, int a3);
-                                                        /* @0x69172 */
-    void (*grp_fill_box)(int x, int y, int w, int h, uint32_t c, int a5);
-                                                        /* @0x69676 */
+                                                        /* @0x61e82 ELF = drawThickString (dynsym 0x61e83; errata Fase 2 B-F2.5: decía 0x69172, sin símbolo) */
+    void (*grp_fill_box)(int x, int y, int w, int h, uint32_t align, int a5);
+                                                        /* @0x69370 ELF = GRP_FillBox (errata Fase 2 B-F2.5: decía 0x69676, sin símbolo); 5º arg = align/inset de 0x6ccaa, NO color; el color va por grp_set_color previo — Fase 2 B-F2.1 */
     void (*gl_draw_string)(const char *str, int x, int y, int a3);
                                                         /* @0x6c414 familia */
     void (*draw_simple_text)(const char *text, int x, int y, int w, int a4,
-                             int a5, uint32_t color);   /* @0x69764 */
+                             int a5, uint32_t color);   /* @0x622ac ELF = drawSimpleText (dynsym 0x622ad; errata Fase 2 B-F2.5: decía 0x69764, sin símbolo) */
     void (*grp_draw_image)(uint32_t img, int x, int y, int a3, int a4);
                                                         /* @0x6964a */
     void (*grp_draw_sub_image)(int x, int y, int w, int h, uint32_t img,

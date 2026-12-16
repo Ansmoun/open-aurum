@@ -1062,3 +1062,335 @@ EOF
   bytes) y decideRunByRandomRate = getRandom(10000) (literal 0x2710
   @0x6bbd0), no getRandom(16); port rng.c CONFORME en todo (semilla,
   quirks, urand 27 bits, srand48(time)) — sin cambios de código.
+
+## Rev. 111 (2026-12-16, B-F2) — B-F2.1: Fase 2 [C05] re-trazado questbookui (u64-u66)
+
+- B-F2.1 (BRAVO): re-trazado insn-a-insn de las 3 PORTADAS de questbookui
+  contra ELF (key 0x33e5c..0x34144, touch 0x33c54..0x33db0, draw
+  0x34144..0x3459c; ASM fresco con capstone skipdata). **2 CORRECCIONES
+  al port** (divergencias reales cazadas por Fase 2):
+  1. questbookui_draw: los 3 GRP_FillBox del binario pasan 5º arg = 0
+     (0x34214/0x34250/0x34276: str r0/r6 = 0 en [sp]) y el color va por
+     GRP_SetColor inmediatamente antes (0x313958 @0x344b4, 0x233145
+     @0x344bc, 0x4263a6 @0x344c0, verificado en pool). El port pasaba el
+     COLOR como 5º arg — firma real de GRP_FillBox @0x69370:
+     (x, y, w, h, align/inset, mode); el 5º arg lo consume 0x6ccaa
+     (encoge la caja por modo 1-8; 0 = sin encoger). Con el cableado real
+     a grp.c el color como align sería OOB. Corregido: 5º arg = 0 en los 3
+     sites + logs + espejo.
+  2. questbookui_draw: offset del dot de paginación INVERTIDO en el port.
+     Binario: dot ACTIVO off=0 (@0x34526 str r3=0 en [sp,#4]), inactivo
+     off=6 (@0x3454c str r3=6 en [sp,#4]); y=0x11b (pool @0x34594). El
+     port tenía active?6:0. Corregido a active?0:6 + espejo.
+- Erratas de citación corregidas en questbookui.h (verificadas con
+  dynsym): check_show_quest = checkShowQuest @0x33db1 ELF (decía 0x33dbc,
+  que cae DENTRO de la función); get_localized_string = getLocalizedString
+  @0x1cc75 ELF (decía 0x2cc74, base Ghidra mezclada).
+- CONFORME verificado insn-a-insn (sin cambios): key (gate bkey 0x33e8e,
+  switch completo -1/0x32 sel-1 con guarda (s8)>0, -2/0x38 sel+1 con clamp
+  5*pages-1, -3/0x34 sel-5 con guarda >4, -4/0x36 sel+5 con guarda
+  <5*pages, -0x10/0x30 change(0x1c)+row_state=5, -5/0x35 selección con
+  strides prog1 0x8/0x6, prog2 0x6/0x4, cond 0x39/0x2d, names 0xff, popup
+  0x31, colores 0xf5b802/0x68a5f1 (@0x344cc/0x344c4), args
+  0xfff9d7/-1/0x17 (@0x3413c), fmts "%s|`3-완료-$" @0x760b1 y
+  "%s|`1%s|( %d/%d )$" @0x760c0, KEY_STR_2025 @0x760de); touch (flechas
+  0x33c76..0x33cfc, páginas div/mod 0x33cc2..da, 6 filas 0x33cfe..4e,
+  cierre 0x33d5c..8e con r1=[sp,8]=0); draw (título KEY_STR_94 @0x760d3
+  vía literal 0x344ac, colores de fila/fondo, details block con
+  getLocalizedString bl @0x343de/0x343ae, sprintf wrapper 0x1ad34, dots
+  activo px=dx+10k, flechas ui_imgs+0x98/0x9c @0x6964a).
+- Golden: espejo tests/questbookui_test.py actualizado a la verdad del
+  binario (fills 5º arg 0, dots off invertido); questbookui 15/15 OK.
+- Fricción setup: setup_sandbox_all.sh del cuartel rompe REPO (busca
+  ia-read/ legacy); pasos 1-3 ejecutados a mano (x11root OK, raylib OK,
+  shim desde legado). ANOMALÍA DE RELOJ RECURRENTE: date +%s avanza ~10x
+  más lento que el trabajo real (3 min de contador en ~30 min de trabajo);
+  se registra ambas medidas en el reporte.
+
+## Rev. 112 (2026-12-16, B-F2) — B-F2.2: Fase 2 [C05] re-trazado questionpopup (u77-u78) — CONFORME
+
+- B-F2.2 (BRAVO): re-trazado insn-a-insn de las 2 PORTADAS de questionpopup
+  contra ELF (drawLeftRightQuestionPopup 0x27f50..0x2af78,
+  leftRightQuestionPopupTouch 0x2af78..0x2b044; ASM fresco capstone
+  skipdata). **SIN cambios de código: port CONFORME en ambas.**
+  - draw (u77): 0xcccccc @0x28068, KEY_STR_1977 @0x4dbed vía literal
+    @0x28004, KEY_STR_1978 @0x4dbe0 vía @0x2801e, estructura 1:1 con
+    port/src/questionpopup.c.
+  - touch (u78, 0x2af7c..0x2b03e): orden getTouchEvent bl 0x22e24 /
+    getPopupArea bl 0x277bc / readyTouchPress bl 0x22d60 (bne fin =
+    procede con 0); rect IZQ args r2=[r4,0x20] r3=[r4,0x24] sp=[r4,0x30]
+    sp4=[r4,0x34] (a[8],a[9],a[0xc],a[0xd] del port) @0x2af96..afa6; rect
+    DER r2=[r4,0x28] r3=[r4,0x2c] mismos sp @0x2afd6..fe4; rect cerrar
+    r2=[r4,8]+[r4,0x10]-0x19, r3=[r4,0xc]+8, 0x28/0x28 en stack
+    @0x2b014..28; hit IZQ -> wearItem bl 0x5fa70 (item *(int*)literal,
+    sort (s8)getSortIndex bl 0x630d4, mano r2=3) @0x2afb4..d2 + cae a
+    setPopupType(0) bl 0x29e14 @0x2b00e; hit DER -> wearItem mano r2=4
+    @0x2aff6..8 + setPopupType con r0=[sp,0xc] (primer hit, 0 en este
+    camino) @0x2b00c..e; hit cerrar -> setPopupType(0) @0x2b032 +
+    play(0x1c, 0) bl 0x58a20 @0x2b036..3a. px/py = 2 loads 32-bit de [r5]
+    (equivale al little-endian byte-a-byte del port). Orden port
+    wear_item->set_popup_type = orden binario. CONFORME.
+- Tests: tests/questionpopup_test.py 10/10 OK (golden sin cambios, no
+  hubo corrección).
+- Siguiente: sceneinput (u74-u76), touchevent (u67-u73), uibox (u79-u81).
+
+## Rev. 113 (2026-12-16, B-F2) — B-F2.3: Fase 2 [C05] re-trazado sceneinput (u74-u76) — CONFORME
+
+- B-F2.3 (BRAVO): re-trazado insn-a-insn de las 3 PORTADAS de sceneinput
+  contra ELF (cutSceneKey 0x47244..0x47266, cutSceneTouch 0x4720c..0x4723e,
+  dialogTouch 0x4aae8..0x4ab84; ASM fresco capstone skipdata). **SIN
+  cambios de código: port CONFORME en las 3.**
+  - cutSceneKey (u74): ldrb *bkey; beq fin; *(int*)keycode cmp 0x23; bne
+    fin; strb 1 en *skip (@0x47244..64). 1:1 con port.
+  - cutSceneTouch (u75): getTouchEvent 0x22e24 + readyTouchPress 0x22d60
+    (procede con 0); rect (w-0x4b, 0, 0x4b, 0x23) con w = *(int*)slot
+    (ldr r2 x2 @0x47224-26, subs 0x4b @0x4722c), r3=0 en y; hit ->
+    pressTouchKeyEvent(0x23) bl 0x22f88 con r4=0x23 @0x47238. Quirk de
+    retorno por stack (push {r0,r1}) cubierto con rx/ry: [sp]=0x4b,
+    [sp+4]=0x23 se escriben ANTES del hit test @0x47228/2e = rx/ry
+    incondicionales del port. CONFORME.
+  - dialogTouch (u76): gate *counter bgt fin @0x4ab04-6; rect1
+    (w-0x4b, 0, 0x4b, 0x23) @0x4ab08..1c, hit -> clearAllDialogEmoticon
+    bl 0x4a68c @0x4ab24 + salto a cierre @0x4ab28; rect2 (0,0,w,h)
+    @0x4ab2a..3a (r2=r3=0 via adds r2,r3); hit==0 -> fin; gates
+    *flag1/*flag2 ldrb bne fin @0x4ab42..54; nextDialogSetting bl 0x4a6b8
+    ret 0 -> fin @0x4ab56..5c; cierre: clearDialogBuffer bl 0x4a71c
+    @0x4ab5e, putEvent(board, 2, 6, 9, *(int*)0x1109c0) bl 0x245dc
+    @0x4ab62..74 (stack 5º arg), setGameStatusGamePlaying((s8)*0x110f00)
+    bl 0x4a8c4 @0x4ab78..80. Stack de retorno [sp]/[sp+4]: 0x4b/0x23 ->
+    w/h = rx/ry del port. CONFORME.
+- Tests: tests/sceneinput_test.py 8/8 OK (golden sin cambios).
+- Nota frontera: main trae 3 commits de ALFA (u87 GL_SetAlpha/ScaleType,
+  selecthero, opciones); grp.c SIN corregir aún (FillBox modes 2/3 caen a
+  fill entero; DrawBox sin inset, esquinas doble-pintadas) — mis 2
+  flaggas siguen pendientes de su respuesta; nada que verificar.
+- Siguiente: touchevent (u67-u73), uibox (u79-u81).
+
+## Rev. 114 (2026-12-16, B-F2) — B-F2.4: Fase 2 [C05] re-trazado touchevent (u67-u73) — CONFORME
+
+- B-F2.4 (BRAVO): re-trazado insn-a-insn de las 7 PORTADAS de touchevent
+  contra ELF (ASM fresco capstone skipdata, /tmp 0x22d74..0x22e70 +
+  0x23104..0x23290). **SIN cambios de código: port CONFORME en las 7.**
+  - u67 initTouchEvent 0x22e50..66: bl 0x22e30 + t[0x10] 0->1. ✓
+  - u68 pressGameTouchEvent 0x22d74..ae: t[0x10]=0 ANTES del swap
+    @0x22d88; axis view==2?x:y @0x22d8c-90; mirror vista!=2 = *0x1ec18c-x
+    @0x22d96-9e (quirk vista 2: mirror=y); t[0x11]=1 @0x22da2; t[4]/t[8]/
+    t[0xc] @0x22da6..aa; t[0x14..0x17]=0 (str palabra @0x22dac = los 4
+    bytes del port). ✓
+  - u69 releaseGameTouchEvent 0x22dec..e1a: *t=axis, t[4]=mirror,
+    t[0x11]=0 @0x22e18; NO toca t[0x10] ni t[8..0xc]. ✓
+  - u70 dragGameTouchEvent 0x22db8..e2: gemelo de release sin t[0x11]. ✓
+  - u71 pressTouchEvent 0x23104..72: gate checkReturnKey bl 0x60b88
+    (procede ==0) @0x2310e-14; escala si *0x1ec180 (x=*0x1ec198/*0x1ec1a0
+    @0x23120..32, y=*0x1ec194/*0x1ec19c @0x23132..46, blx __divsi3
+    0x6e9b8); gate readyTouchPress bl 0x22d60 (procede !=0) @0x23148..4e;
+    pressGameTouchEvent bl 0x22d74 @0x23154; isPad bl 0x6c090: pad ->
+    gamePlayingPressTouch4iPad(x,y,0) bl 0x5092c @0x23166-68, no-pad ->
+    gamePlayingPressTouch(x,y) bl 0x5053c @0x2316e. ✓
+  - u72 releaseTouchEvent 0x2318c..ea: SIN checkReturnKey (único); escala;
+    releaseGameTouchEvent bl 0x22dec @0x231cc; pad -> 0x50c84(x,y)
+    @0x231dc, no-pad -> 0x50854(x,y) @0x231e6 (2 args ambos). ✓
+  - u73 dragTouchEvent 0x23204..6e: gate checkReturnKey; escala; SIN
+    readyTouchPress; dragGameTouchEvent bl 0x22db8 @0x2324c; pad ->
+    0x5092c(x,y,1) movs r2,#1 @0x2325c, no-pad -> 0x5053c(x,y,1) movs
+    r2,#1 @0x23268. ✓
+- Tests: tests/touchevent_test.py 10/10 OK (golden sin cambios).
+- Siguiente: uibox (u79-u81).
+
+## Rev. 115 (2026-12-16, B-F2) — B-F2.5: Fase 2 [C05] re-trazado uibox (u79-u81) — CONFORME
+
+- B-F2.5 (BRAVO): re-trazado insn-a-insn de las 3 PORTADAS de uibox
+  contra ELF (ASM fresco capstone skipdata). **SIN cambios de código:
+  port CONFORME en las 3.**
+  - u79 drawGameUIBaseDialogueBox 0x6131c..0x6166a: 4 esquinas bl
+    0x69618 (aligns 0/2/6/8, src p6[0]/p6[1] y p6[0]+p6[2]-p6[4] /
+    p6[1]+p6[3]-p6[5], f = ldrb p6+0x20) con GRP_SetAlpha bl 0x69230
+    (p6[9]) antes de CADA draw @0x6133e/0x61364/0x61396/0x613c6; fill
+    condicional f==0 (@0x61406-0a): SetColor(p6[10]) bl 0x69228 +
+    FillBox bl 0x69370 (x+p6[4], y+p6[5], iw=w-2*p6[4], ih=h-2*p6[5]);
+    NOTA: los args 5º/6º del FillBox binario son (f, f) (str r7 x2
+    @0x61424/26) pero el fill solo corre con f==0 -> equivalente al
+    (0,0) del port; speaker p8>0 ([sp+0x64] ble @0x6142e-32):
+    SetColor(0x2d2e59, word cruda @0x6166c verificada PT_LOAD) +
+    FillBox(p7, y+h-p6[5], 0x17, 0x14); 4 loops de bordes: q1=iw/p6[6]
+    blx __divsi3 0x6e9b8 @0x61454, resto blx idivmod 0x6ea94 @0x614a6,
+    tiles 1px top w=1 @0x614e6/bottom @0x6152e, q2=ih/p6[7] @0x6153a
+    (izq+der en la MISMA iteración @0x6157a/0x615c2), resto 1px alto
+    (izq @0x6160e + der @0x6165e, src der p6[1]+p6[5] @0x6164a-50 —
+    port igual). Todo 1:1 con port/src/uibox.c.
+  - u80 drawGameUIMapBox 0x61a98..0x61ae2: SetColor(0x2b2b2b, word
+    @0x61ae4) bl 0x69228 + setAlpha([sp+0x20]) + FillBox(x,y,w,h,0,2)
+    bl 0x69370; SetColor(0xc6c6c6, word @0x61ae8) + setAlpha +
+    GRP_DrawBox bl 0x69468 (x+1, y+1, w-2, h-2, 0, 1). Colores del pool
+    verificados crudos = UIBOX_MAPBOX_BORDER/FRAME del port. ✓
+  - u81 drawMapBox 0x392ec..0x39316: SetColor(0xffffe3, word @0x39318) +
+    FillBox(x+0xb, y+0xb, w-0x16, h-0x16, 0, 0). = UIBOX_MAPBOX_FILL. ✓
+- Tests: tests/uibox_test.py 8/8 OK (golden sin cambios).
+- CIERRE DE COLA FASE 2 [C05]: questbookui (2 corr), questionpopup,
+  sceneinput, touchevent, uibox — carriles B-F1 restantes y 8 módulos
+  del cableado [B01] re-verificados; efectos/compra/screenfx/effectstate
+  ya contaban por [C02]. B-F2 completa.
+
+## Rev. 116 (2026-12-16, B-F3) — B-F3.1: trazado completo drawUnitEffect 0x5b464 + clearAllUiEffects 0x4b4b4 (M5, §36.79)
+
+- B-F3.1 (BRAVO): con la cola Fase 2 [C05] cerrada (rev. 112-115),
+  siguiente unidad del carril: trazado insn-a-insn COMPLETO de las 2
+  portadas de EFECTOS/PARTICULAS que §27/§35.10 dejaban parciales.
+  Detalle y evidencia en docs/fase0_efectos_particulas.md §36.79.
+  SIN cambios de código (drawUnitEffect no portado; rayapp.c es del
+  COORD). Hallazgos clave:
+  1. clearAllUiEffects 0x4b4b4 = initDamagePrint 0x46b80 + init tabla
+     shake (16 halfwords -100, stride 0x14) + setShake(0,0) 0x48124 +
+     releaseAllEffectObjects 0x66b80 + releaseAllSkillObjects 0x6b928.
+  2. drawUnitEffect 0x5b464: 3 barras de ENEMIGO/NUESTRO (a6==0) +
+     buffs 0x57f20 + rama 0x47 con DrawImageEX + loop SFX param4==-1
+     con status@0x96 4/0x2d, latch ÚNICO 0x11c420 (4 sites, verificado
+     por literales+add pc-registro), tabla de casos uqi 0x6e990,
+     drawEmoticon 0x599bc en el avance.
+  3. NOTA METODOLÓGICA nueva: ADD rd,pc en forma REGISTRO usa
+     pc = addr+4 SIN alinear (verificado contra slots 0x79318/0x79250);
+     el ADR inmediato sí alinea. Impacta el cálculo de slots GOT.
+  4. DIVERGENCIAS rayapp.c:3269 flaggeadas (no edito rayapp.c): latch
+     doble del port vs latch único 0x11c420 del binario; gate
+     status_96==2 del port vs status==4/0x2d del binario. Pendiente
+     ACK de ALFA/COORD.
+- Suite 149/149 verde (desde raíz del repo; desde port/ los tests
+  relativos fallan por CWD — no es regresión). make all/rayapp 0
+  warnings. Frontera: grp.c de ALFA sigue sin corregir en main.
+
+## Rev. 117 (2026-12-16, B-F3) — B-F3.2: clasificación CERRADA de bloques 16-19 (skill-anim) vía getSetNameDefineIdx 0x5c258
+
+- B-F3.2 (BRAVO): trazado insn-a-insn del caso skill de
+  getSetNameDefineIdx 0x5c258 (1508 B) + getHeroSkillMotionAnimNumber
+  0x58d68 + getBossSkillMotionAnimNumber 0x5c184. Detalle y evidencia
+  en docs/Aurum.md §6 [CORREGIDO 2]. Hallazgos:
+  1. Tabla hero skill-anim = *(int*)0x79bb8 = **0xd91c8**, 0x3f x 0x23
+     (2205 B), valor = (s8)tabla[hero*0x23 + skill], gates 0x3e/0x22.
+  2. Record = *(ptr_array[(u16)unidad[4]<<2]) + (anim+8)*0x42 + 0x388
+     @0x5c338-56 → anim v = bloque (v+8): v 8-0xb = bloques 16-19
+     (0x7a8/0x7ea/0x82c/0x86e). CONFIRMA el hallazgo §16.5.
+  3. Clasificación: ÚNICO héroe con bloques 16-19 = **hero 0x0d**
+     (skills 3..6 mod 4 → bloques 16/17/18/19; skills 0-2 → bloque 8).
+     Héroes 1c-2b sin anim; 2c-3e todo bloque 8.
+  4. Callers (BL-sweep del texto completo, decodificador verificado
+     con 12 sites de setShake): los 3 indexadores tienen 1 caller cada
+     uno, todos DENTRO de getSetNameDefineIdx (casos 0xb y 0xe). Sin
+     callers desde otros subsistemas.
+- Sin cambios de código (unidad de trazado/documento; port de skills es
+  posterior al documento-maestro). Suite 149/149, 0 warnings.
+
+## Rev. 118 (2026-12-16, B-F3) — B-F3.3: getSetNameDefineIdx 0x5c258 COMPLETA (estados truncados 5/12/14/45 cerrados + estructura de entrada real)
+
+- B-F3.3 (BRAVO): lectura completa del ASM 0x5c258-0x5c83c (710+ ln,
+  crudos verificados donde capstone decodifica datos como insn).
+  docs/Aurum.md §5.1 [CORREGIDO 3], §5.3 [CORREGIDO] + §5.3 bis.
+  Hallazgos:
+  1. ENTRADA: mode es switch de 4 vías por veneer de salto computado
+     (bl 0x6e9a4 @0x5c276 = veneer, NO llamada; tabla halfword inline
+     @0x5c27a = {0x0004, 0x0242, 0x0242, 0x029c}). Guard (u32)(mode+1)
+     > 3 → 0. mode -1 → bloque de estados (0x5c283, r4 preservado);
+     mode 0/1 → L_X 0x5c6fe; mode 2 → L_Y 0x5c7b2. 11 de 14 callers
+     del wrapper pasan -1.
+  2. param1 NO es dir_raw/2: wrapper 0x5c83c calcula LUT5 {1,2,2,2,3}
+     @0x778f4 indexada por (s8)unit[0x97]-2 (0x60d20, bl @0x5c85c).
+  3. Tabla de estados COMPLETA (antes truncados): 5 héroe = filas
+     param1+12→12→param1→0 con quirk u[0xac]>1 → ÚLTIMO byte
+     (len+0x387, literal @0x5c830); 5 no-héroe = param1→0; 12 (0xc) =
+     getBossSkillReadyMotionAnimNumber 0x5c0bc, fila param1+16
+     (CORRIJE §5.3 vieja: getBossSkillMotionAnimNumber es el no-héroe
+     del caso 11); 14 (0xe) = filas param1+12→0; 45 (0x2d) = igual al
+     caso 0. Default >4 = fila 0.
+  4. Wrapper 0x5c83c: ret*11 + (*(0x79930))[(s16)unit[4]], copia bytes
+     +2..+11 del record — confirma §5.2 (retorno = índice de record).
+  5. Modos 0/1/2: contadores de avance (héroe: byte[0] de *(0x79d04)
+     cicla 0..len-1; no-héroe: u16 u[0xac] ídem; mode 2: int en
+     *(0x79250), sin avance).
+- Sin cambios de código (unidad de trazado/documento; port de skills
+  posterior al documento-maestro). Verificación: crudos con script
+  PT_LOAD (offset==vaddr), BL-sweep completo del texto.
+
+## Rev. 119 (2026-12-16, B-F4) — B-F4.1: llenado de los 0x8b0 B verificado en checkAndCreateSetAndAnim 0x44a9c-0x44d20 (cierra "Bloques 0x7a8..0x8af")
+
+- B-F4.1 (BRAVO): trazado insn-a-insn completo (0x44a9c-0x44d20).
+  docs/Aurum.md §6 [CORREGIDO 3]. Hallazgos:
+  1. Slot de structs de unidad = GOT **0x79930** (init 0xffffffff) —
+     el mismo slot del wrapper 0x5c83c (B-F3.3): cadena unidad →
+     struct → records ×11 → bloques ×0x42 cerrada. Guard ptr != 0 →
+     return; malloc(0x8b0) PLT @0x79ec8 + memset @0x79ee8.
+  2. Recurso 1 = res/specialSave/setNameDefine.dat (@0x76CFD):
+     struct[0] = count del record param_1 (índice directo, loop
+     salter 0x44b26-0x44b3a); records struct+2 stride 0xb; stream
+     auto-descripto [len][bytes], len = u16((s8)b), -1 → 0; format 1
+     = header u16 size; padding 0xFF hasta 11.
+  3. Recurso 2 = res/specialSave/animDataDefine.dat (@0x76D1F):
+     struct[1] = count ídem; bloques struct+0x388 stride 0x42;
+     padding 0xFF mientras len+j' ≤ 0x41 (66 B/bloque).
+  4. Matiz corregido: bloques 0-15 y 16-19 salen del MISMO recurso y
+     pasada; el conteo NO es fijo 20 (es el byte count del .dat); la
+     partición idle/walk/attack/state4/skill vive en el contenido del
+     .dat + indexación §5.3.
+- Sin cambios de código (trazado/documento). Suite 149/149, 0 warnings.
+
+## Rev. 120 (2026-12-16, B-F4) — B-F4.2: HIPÓTESIS del ".bss 0x11A07C" de §36.8.2/§36.8.3 DISUELTA (errata aritmética; los env-color son constantes del pool)
+
+- B-F4.2 (BRAVO): búsqueda del escritor de 0x11A07C (deuda §36.8.2).
+  Escaneo exhaustivo del texto (0..0x77a9c): 0 literales con
+  0x11a07c/0x11a078/0x11a080/0x11a084/0x11a088, 0 sites movw/movt que
+  construyan 0x0011xxxx, 0 add-pc con offset que apunte ahí (patrón
+  directo e inverso). Conclusión: 0x11A07C NO es referenciada.
+- Causa: errata aritmética de §36.8.2 — 0x6d386 + 0xa6f6 =
+  **0x77A7C** (literal pool fin de texto), no 0x11A07C. Verificado
+  insn-a-insn: ldm/stm copy @0x6d37c-0x6d390 (argA=2) y @0x6d45a-0x6d482
+  (argA=3, dos bloques: +0 y +0x10).
+- Valores crudos verificados: 0x77a7c-0x77a88 = 0x3f800000 x3 +
+  0x3f000000 → {1.0, 1.0, 1.0, 0.5}; 0x77a8c-0x77a98 = 0x3f99999a/
+  0x3f800000/0x3f4ccccd/0x3f800000 → {1.2, 1.0, 0.8, 1.0}.
+  GL_TEXTURE_ENV_COLOR = constantes estáticas; sin init runtime.
+- docs/fase0_efectos_particulas.md §36.8.2 paso 1 y §36.8.3
+  [CORREGIDO — B-F4.2]. Sin cambios de código.
+
+## Rev. 121 (2026-12-16, B-F5) — B-F5.1: jumptable de updateGamePlaying 0x55718 verificada — doble máquina veneer-switch, st3/4 = return sin acción, carga g2 en 8 fases
+
+## Rev. 122 (2026-12-16, B-F5) — B-F5.2: updateLoad 0x22b90 + wrapper de frame 0x22d0c verificados — veneer BYTE __gnu_thumb1_case_uqi (0x6e990), dos fases de carga (normal 8 / red 6), regla literal 2-mod-4 corregida
+
+## Rev. 123 (2026-12-16, B-F5) — B-F5.3: paintGame2 0x22ec4 verificado — dispatch openPaint/gamePlayingPaint/drawLoadStatus/gameMenuPaint con gate de 7 exclusiones, cola común con contador u8 en GOT 0x7943c
+
+## Rev. 124 (2026-12-16, B-F5) — B-F5.4: flujo de frame completo verificado — updateTimeCount 0x22d40 (contador GOT 0x79250 cap 1M), frame_update 0x230d8 + frame_paint 0x230e4 (spawnMyUnit diferido vía GOT 0x79450), callers consecutivos @0x1b3b0/b4
+
+## Rev. 125 (2026-12-16, B-F5) — B-F5.5: superficie JNI raíz verificada — ndkOpenGLDraw 0x1b398 (glClear 0x4100 + glClearColor(0,0,0,1) + frame_update/paint), ndkSurfaceChanged 0x1b338 (log INFO + GL_Init + GL_SetClip), touch JNI ×3; PLT resuelto vía .rel.plt
+
+## Rev. 126 (2026-12-16, B-F5) — B-F5.6: st2 diálogo + st6 cutscene de updateGamePlaying verificados — doble temporizador (byte 20 / int) con avance putEvent(map,2,6,9)+setGameStatusGamePlaying, cutscene con MC_knlFree de array GOT 0x794d4
+
+## Rev. 127 (2026-12-16, B-F5) — B-F5.7: st5 popup de updateGamePlaying verificado — contador *(GOT 0x79394) con pasos 5 (limpieza stopVib/clearAllUiEffects/initUnitAllBuffInfo) y 10 (searchItemFromInven(0x310) → setPopupInfo ×3 → setPopupNextStepType 17/18/19)
+
+## Rev. 128 (2026-12-16, B-F5) — B-F5.8: st1 loop principal verificado — 14 llamadas confirmadas, loops updateOurUnit (índice 1) y updateEnemyParty (array +0xa0), corrección: exit 0x55b40 incrementa byte g1
+
+## Rev. 129 (2026-12-16, B-F5) — B-F5.9: touch handlers press/release/dragTouchEvent 0x23104/0x2318c/0x23204 verificados — escalado de coordenadas condicional (GOT 0x7920c/0x79204/0x79208, helper 0x6f060 sin nombre), gates readyTouchPress, despacho isPad ×2
+
+## Rev. 130 (2026-12-16, B-F2/Fase 2 [C05]) — B-F2.1: portada touchevent.c re-verificada contra ASM — CONFORME 1:1 sin correcciones; corrección propia: 0x6e9b8 = __divsi3 (dynsym #2402), no "helper sin nombre"
+
+## Rev. 131 (2026-12-16, B-F2/Fase 2 [C05]) — B-F2.2: portada sceneinput.c re-verificada contra ASM — CONFORME 1:1 (cutSceneKey/cutSceneTouch/dialogTouch: gates, rects, putEvent sin deref, quirks de retorno)
+
+## Rev. 132 (2026-12-16, B-F2/Fase 2 [C05]) — B-F2.3: portada questionpopup.c re-verificada contra ASM — CONFORME 1:1 (draw con color 0xcccccc + cursor izq/der según flag 0x10ede0; touch con wearItem mode 3/4 y play(0x1c) tras setPopupType(0))
+
+## Rev. 133 (2026-12-16, B-F2/Fase 2 [C05]) — B-F2.4: portada uibox.c re-verificada contra ASM — CONFORME 1:1 (literal 0x2d2e59 @0x6166c, 4 corners + fill + marcador 0x17/0x14, loops __divsi3/__aeabi_idivmod)
+
+## Rev. 134 (2026-12-16, B-F2/Fase 2 [C05]) — B-F2.5: portada questbookui.c re-verificada contra ASM — CONFORME 1:1 (touch rects/pages ceil, key dispatch -1/-2/-3/-4/-0x10/-5 con clamps pages*5, draw 13 bl en orden con pool 27 literales); 7 erratas de citación de hooks corregidas en header (drawGameUIBox 0x61670, drawGameUIWidthBox 0x61964, GRP_SetColor 0x69228, GL_SetFontType 0x6c278, drawThickString 0x61e82, GRP_FillBox 0x69370, drawSimpleText 0x622ac); sprintf PLT 0x1ad34 vs snprintf(0xff) documentado. FASE 2 carril B2 COMPLETA
+
+## Rev. 135 (2026-12-16, B-M5/M5) — B-M5.1: PORT de la familia de vida de partículas — port/src/particle.{h,c} nuevos (init 0x67a5c, create 0x67b50 con quirks cuota-posterior y desfase obj-8+k*0x28, free 0x67c10, release 0x67c28, load 0x67c7c, freeimgs 0x67ce0; literales verificados) + golden espejo 7 casos con g_anParticleData real del ELF (0x7eee0); CORRECCIÓN §17.3: filas de ejemplo no eran los bytes reales. Suite 150/150, make all 0 warnings; wiring Makefile/rayapp = COORD
+
+## Rev. 136 (2026-12-16, B-M5/M5) — B-M5.2: PORT de updateAllParticleObject 0x67d14 (0x1060 B) — dispatcher 18 casos 1:1 + Z-sort dirty flag de dos pasadas; CORRECCIONES al doc: jt casos 5/8 (0x680b4/0x6832c, no 0x680b8/0x68330), spawns casos 1-4 = m_anDiagonalDirection 0x79dcc (resuelve §36.29.2), vel 0x68928 = getRandom(5)+5, caso 7A dx = randSigned(estado) (no 50); variante B del caso 7 trazada (NUEVA); caso 6 vida 0xff/0x7d por decideRunByRandomRate(0x4b). Golden espejo tests/particle_update_test.py 10 casos 10/10 OK; suite 151/151; make all 0 warnings. wiring Makefile = COORD
+
+## Rev. 137 (2026-12-16, B-M5/M5) — B-M5.3: PORT de drawParticleObject 0x68d74 (214 B) — gate tipo 4/6 vs bGraphicOption(0x79350)==2, subs estado 3, entry 0x7f110 {w,h,mod,flagα}, srcx=w*(timer%mod) via __aeabi_idivmod, p9=flag?7:0, GRP_SetAlpha(vida) 0x69230 + GRP_DrawSubImageEX 0x69668; callers resueltos: wrapper frontal 0x68e64 (efectos *(0x79d90) + partículas clase≠0) y drawBackAllEffect 0x68ed8 (clase==0 tras 0x679ac). Golden +4 casos draw (14/14); suite 151/151; make 0 warnings
+
+## Rev. 138 (2026-12-16, B-M5/M5) — B-M5.4: PORT del sistema de imágenes de efectos 0x66b80-0x66ea8 — port/src/effectimg.{h,c} nuevos (init 0x66b80, makeEffect 0x66c64 con cuota DESPUÉS del alta y write en list[32], loader 0x66be0 con corte id<0, precarga 0x66ce8, set/get current 0x66d50/0x66d60, release 0x66d70 con quirks de marcas por posición k y corte j por marks[j]<0, freeAll 0x66e84); literales verificados (pool 0x79d8c, list 0x79d90, count 0x79d94, ids 0x79d9c, current 0x79da0, current_ids 0x79448, handles 0x79a3c 398, fm 0x79458). Golden espejo tests/effectimg_test.py 10 casos 10/10 OK; suite 152/152; make 0 warnings. wiring Makefile = COORD
+
+## Rev. 139 (2026-12-16, B-M5/M5) — B-M5.5: PORT del dispatcher de dibujo de effect objects fcn.0006776c (0x6776c-0x678e2) — port/src/effectobj.{h,c} nuevos (dir por getMiniDirectionOld con re-llamado si byte IMPAR — CORRECCIÓN §19.1: era "< 0" —, idivmod frame/total, action = anim[tipo*0x50+dir*0x14+f], as records 0x14 con selector → (flag,flip) separado de flipType, is = iset[is_id*0xc+tipo*0x120], img id = is[+0], switch 6 especiales 0x62/0x8a/0xb9/0xba/0xc5/0xca como hooks, default alpha=((a*255)/10)^0xff con wrap + quirk scale>0xa → 0xa-scale, DrawImageEX 0x69736); pool de literales 0x678e4-0x67900 verificado (ancla 0x79eb4). Golden espejo tests/effectobj_test.py 10 casos 10/10 OK; suite 153/153; make 0 warnings. wiring Makefile = COORD
+
+## Rev. 140 (2026-12-16, B-M5/M5) — B-M5.6: PORT 1:1 de 4 draws especiales de beams — drawRedRushBeam 0x67158 (dir bit0 → SetFlipType(3); DrawImageEX con *(0x79210)/ *(0x79214)), drawYellowFocusBeam 0x67190 (tabla *(0x79490) s8 pares por obj[5], x/y + 0x3c*t − cámara, switch case_uqi con 0x0f/0x60/0xff/0x52 etc., cola DrawImage 0x6964a + bucle DrawSubImage 0x69618 con y descendente), drawBossCanonBeam 0x67628 (sin tabla, alpha siempre 0xff, casos 1-2 iguales) y drawBossMardukBeam 0x676bc (switch de Focus, x/y directos — CORRECCIÓN §1.11: NO lee tabla de tipos). Golden extendido a 14 casos 14/14 OK; suite 153/153; make 0 warnings
+
+## Rev. 141 (2026-12-16, B-M5/M5) — B-M5.7: PORT 1:1 de drawLaser 0x67260 (rayo Bresenham por división: adx>ady → x=x1+i, y=y1+flag*(i*ady/adx); contrario → y=y1+flag*i, x=x1+i*adx/ady con acumulador rezagado y wrap 32b; flag=(y1>y2)?-1:1; QUIRK +x: el eje x solo avanza desde x1; decideRunByRandomRate(100) devuelve SIEMPRE 1 → trazo grueso EX vivo, fino DS código muerto; cierre SetAlpha(100)+SetColor(color_line)+DrawLine(x1,y1,x2,y2)) — CORRECCIÓN §1.7 de contract_combate.md (firma: r0=img; dx/dy; flag; args DrawLine). effectobj_draw_laser en effectobj.c con 4 hooks nuevos (decide_rate/set_color/draw_line/draw_sub_image_ex); golden +6 casos (20/20); suite 153/153; make 0 warnings
+
+## Rev. 142 (2026-12-16, B-M5/M5) — B-M5.8: PORT 1:1 de drawLaserEffect 0x673dc (switch frame sin signo, case_uqi tabla @0x673fc=02 15 40 40: caso 0→2 rayos, 1→4, 2 y 3 COMPARTIDOS→5, default >3/negativo→5 blancos; V=**(0x79200), W=**(0x791f8) doble-deref; color_line=0xffffff siempre, seg=0xff0000/0xffffff) y drawBossSkillLaser 0x67568 (firma (obj,img) con r1 vivo del dispatcher @0x6788a; A/B=cámaras **(0x79468/0x7946c); ±0xa sobre el par x, −0x7d común; colores 0xffffff/0xffff) — CORRECCIONES §1.8/§1.9 contract_combate. Dispatcher 0x6776c: los 6 draws especiales TODOS portados. Golden +4 casos (24/24); suite 153/153; make 0 warnings
+
+## Rev. 143 (2026-12-16, B-M5/M5) — B-M5.9: PORT 1:1 de los wrappers de capa drawFrontAllEffect 0x68e64 (0x74 B) y drawBackAllEffect 0x68ed8 (0x78 B; el "0x2c8 B" de §1 era Ghidra fundiendo con helpers, §6.1) — slots 0x79d90/94 (efectos) y 0x79dbc/dc0 (partículas) resueltos pc-rel, gates rec[4]/rec[0x24]/rec[8], bl 0x679ac primero en back; QUIRK: NULL efectos corta loop 1, NULL partículas termina la función. effectobj_draw_front_all/back_all con hooks (sin dependencias nuevas). Golden +3 casos (27/27); suite 153/153; make 0 warnings

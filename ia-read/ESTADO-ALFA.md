@@ -5643,3 +5643,37 @@ TODO CONFORME
 - Save 0x495A0+ (cola): 3×emit_i32 + emit_byte + saveData @0x495C6.
   Espejo completo del save pendiente.
 - Oráculo tools/jni_u443_audit.py: 49 checks, TODO CONFORME.
+
+## u444 — espejo completo del save del record settings-UI (contract_jni §22)
+
+Save completo 0x494B4–0x495D2 (22 llamadores en censo: persistencia
+global): índice sbyte en *(0x7927C) @0x494CA → copia de 5 words desde
+*(0x794A0) a *(0x79868)+idx*0x14 @0x494DC → malloc 0x3E8 blx 0x1ACB0
+@0x494F0, buffer/cursor a *(*(0x7945C))/ *(*(0x79460)) → bucle 3×
+(emit_s16 0x49428 de *(0x79870)[i] con +0xD; emit_byte 0x49404 de
+*(0x792A8)[i]; emit_s16 de *(0x79278)[i]) → 15 × emit_i32 0x49470 (3
+filas × 5 desde *(0x79868)) → bucle 3×2 i32 (*(0x79264)/ *(0x79260))
+→ bucle 3×4 i32 con +0xC99/+0x1B0/+0x144/+0x52C sobre
+*(0x79268)/ *(0x7926C)/ *(0x79270)/ *(0x79274) → emit_byte final
+(ldrsb [sp,8] = *(0x7927C)) → bl 0x6C214 @0x495C6 (key *(0x799CC),
+buffer, cursor) → free. Total 148 B. Helpers: emit_byte 0x49404,
+emit_s16 0x49428 (LE 2 B), emit_i32 0x49470 (LE 4 B), todos sobre los
+slots 0x7945C/0x79460.
+
+Load 0x49ACC–0x49BF0 completado: exists==0 → carga; ausente → bl
+0x494B4 @0x49BEC (persiste defaults, mismo sentido que §18).
+Decodificación simétrica −0xC99/−0x1B0/−0x144/−0x52C con guardia
+(<0 → bl 0x22850(1) + bl 0x29EAC(0x18); HIPÓTESIS corrupción);
+fetch_sbyte final → *(0x7927C). Llamadores: 0x1D4CC, 0x22C2A.
+
+CORRECCIÓN HONESTA a §21: los "pasos 1-2" de §21.1 eran UN bucle de 3
+iteraciones × 3 fetches (s16 con −0xD + clamp → *(0x79870); sbyte →
+*(0x792A8); s16 → *(0x79278)); el back-edge bne 0x49B36 apunta al
+fetch_s16 @0x49B06: no hay "versión" separada ni "bucle de 6". §21.1
+omitía los bucles 3×2 y 3×4 de i32 y el sbyte final. El espejo real
+del save es 3×(s16+sbyte+s16) + 15 + 6 + 12 + 1 = 148 B, no
+"versión + 6 + 15".
+
+Oráculo tools/jni_u444_audit.py: 146 checks, TODO CONFORME (5 fallas
+iniciales eran erratas de mi hoja de halfwords, no del binario).
+Contador: 6896 s.

@@ -1112,3 +1112,77 @@ Decodificación:
 15) queda pendiente de unidad siguiente; solo la cola está verificada.
 
 Oráculo tools/jni_u443_audit.py: 49 checks, TODO CONFORME.
+
+## 22. Espejo completo del save del record settings-UI
+
+### 22.1 Save 0x494B4–0x495D2
+
+Función completa (push/pop {r4,r5,r6,r7,pc}, sub/add sp,#0x1C; GOT
+r4 = 0x79EB4 vía lit 0x309F0 + pc 0x494C4). 22 llamadores en censo
+(0x1DC7A … 0x55B20): punto de persistencia global, no solo cola.
+
+Flujo:
+1. Índice: r7 = *(slot 0x7927C) (lit 0xFFFFF3C8); idx = ldrsb [r7]
+   @0x494CA.
+2. Copia de record: 5 words (0x14 B) desde *(slot 0x794A0) (lit
+   0xFFFFF5EC) a *(slot 0x79868) + idx*0x14 (muls r2,r3,#0x14
+   @0x494D0); @0x494DC–0x494EE.
+3. Buffer: malloc 0x3E8 blx 0x1ACB0 @0x494F0 → *(*(0x7945C)) = buf
+   @0x494FC; cursor = 0: *(*(0x79460)) = r5(0) @0x49504.
+4. Bucle 3× (@0x4950E–0x49534, r5+=1, cmp #3): emit_s16 0x49428 de
+   array *(0x79870)[i] con adds #0xD + sxth (espejo del −0xD del
+   load); emit_byte 0x49404 de ldrsb *(0x792A8)[i]; emit_s16 de
+   ldrsh array *(0x79278)[i].
+5. Bucle 15 × emit_i32 0x49470 (@0x4953E–0x49552): 3 filas × 5 desde
+   *(0x79868), r6 += 4 cmp #0x14, fila r5 += 0x14 hasta base+0x3C.
+6. Bucle 3×2 i32 (@0x4955A–0x4956E): emit de arrays *(0x79264) /
+   *(0x79260), r5 += 4, cmp #0xC.
+7. Bucle 3×4 i32 (@0x49576–0x495AE): emit de arrays *(0x79268) +
+   0xC99 (lit 0x0C99), *(0x7926C) + 0x1B0 (adds #0xB1+#0xFF),
+   *(0x79270) + 0x144 (adds #0x45+#0xFF), *(0x79274) + 0x52C (lit
+   0x052C); sin guardias (el load sí valida, §22.3).
+8. emit_byte final: ldrsb [sp,#8] = *(0x7927C), el mismo puntero del
+   índice (1) @0x495B0–0x495B6.
+9. bl 0x6C214 @0x495C6: saveData(key = *(0x799CC), *(*(0x7945C)),
+   *(*(0x79460)) = cursor). 10. free 0x6BFC4 @0x495CC.
+
+Tamaño serializado: 3×(2+1+2) + 15×4 + 6×4 + 12×4 + 1 = 148 B.
+
+### 22.2 Helpers de emision (slots compartidos)
+
+emit_byte 0x49404: buf = *(*(lit 0x30052+pc → 0x7945C)), cur =
+*(*(lit 0x3004E+pc → 0x79460)); strb + cur+1. emit_s16 0x49428: strb
+lo + asrs #8 strb hi (LE), cur += 2 (lits 0x3002A/0x3002C → mismos
+slots). emit_i32 0x49470: 4 × strb (asrs #8/#0x10, lsrs #0x18), cur
++= 4 (lits 0x2FFE2/0x2FFE4). 0x49458 = emisor de struct (sbyte+2
+s16), no lo usa este record.
+
+### 22.3 Carga 0x49ACC–0x49BF0 (completada)
+
+Ramas: exists 0x6C00E @0x49ADA; ==0 (existe) → carga; si no
+(b 0x49BEC) → bl 0x494B4 @0x49BEC: persiste el estado actual cuando
+el registro está ausente (mismo sentido que §18). Tras los 15 i32
+(§21.1.3): bucle 3×2 fetch_i32 0x49A94 → arrays *(0x79264) /
+*(0x79260) (@0x49B5E–0x49B76); bucle 3×4 fetch_i32 con decodificación
+−0xC99 (lit 0xFFFFF367), −0x1B0 (subs #0xB1+#0xFF), −0x144 (subs
+#0x45+#0xFF), −0x52C (lit 0xFFFFFAD4) → arrays *(0x79268)/
+*(0x7926C)/ *(0x79270)/ *(0x79274) (@0x49B7A–0x49BD8), con guardia:
+cualquier valor decodificado < 0 → bl 0x22850(1) @0x49BC8 + bl
+0x29EAC(0x18) @0x49BCE (HIPÓTESIS: ruta de corrupción/reset). Final:
+fetch_sbyte → strb a *(0x7927C) @0x49BE2 (espejo del byte índice);
+free 0x6BFC4 @0x49BE6. Llamadores: 0x1D4CC, 0x22C2A.
+
+### 22.4 Correcciones honestas a §21
+
+1. §21.1 pasos 1-2 eran UN bucle de 3 iteraciones (paso r5 += 2, cmp
+   #6) con 3 fetches por iteración (s16 con −0xD y clamp → array
+   *(0x79870); sbyte → *(0x792A8); s16 → array *(0x79278)): el
+   back-edge bne 0x49B36 apunta al fetch_s16 @0x49B06. No hay
+   "fetch_s16 de versión" separado ni "bucle de 6"; el −0xD aplica al
+   primer s16 de cada iteración.
+2. §21.1 omitía los dos bucles finales de i32 (3×2 y 3×4 con
+   constantes y guardia) y el fetch_sbyte final → *(0x7927C).
+3. §21.2 "espejo pendiente (versión + 6 + 15)": el espejo real es
+   3×(s16+sbyte+s16) + 15 + 6 + 12 + 1 = 148 B.
+
+Oráculo tools/jni_u444_audit.py: 146 checks, TODO CONFORME.

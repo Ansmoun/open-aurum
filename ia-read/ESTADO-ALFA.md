@@ -5401,3 +5401,24 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
 - contract_jni cubre §1-§14. Pendiente: cuerpos Java de audio en dex,
   desglose de los 132 callers de play por estado, ciclo Java, A5, A6.
 - (contador echo ~99; real estimado ~158)
+
+## u436 — contract_jni §15 opciones de audio (gates A/B ciclo completo)
+
+- Slots de opciones sobre base GOT 0x79EB4: 0x79338 (mute), 0x7933C
+  (volumen efectivo, mismo del preset §11.4), 0x79340, 0x79344 (gate B
+  música), 0x79348 (gate A sfx), 0x7934C/0x79350/0x79354/0x79358,
+  0x799D8, 0x793C8 (lit init sin persistencia hallada).
+- Reset a defaults 0x225F0+: 9 strb (offsets del strb variables por rt:
+  +4 habitual, +8 en 0x225FE, strh aparte 0x8011 @0x225FC para el
+  volumen=10). Defaults: mute=0, vol=10, B=1, A=1, 0x7934C=0,
+  0x79350=0, 0x79354=1, 0x79358=3.
+- Init carga desde storage 0x4F142+: getters 0x49A2C (int) / 0x49C38
+  (byte) con ldr 0x58E3 y strb al slot; gates B (0x79344) y A (0x79348)
+  cargados con el getter byte 0x49C38. bl 0x1d32c @0x4f18c.
+- Persistencia 0x49950+: ldrsb 0x5618 / ldrb 0x7818 → setters
+  0x49404 (int) / 0x498EC (byte), 7 slots.
+- Oráculo tools/jni_u436_audit.py: 98 checks, TODO CONFORME.
+- Corrección honesta: parche a mitad de unidad dejó RESET con tuplas
+  mixtas 5/6 elementos (ValueError); reconstruido a 6 elementos y
+  verificado contra bytes crudos (strh ≠ strb: 0x8011 es strh r1,[r2],
+  no strb — checks de strb del volumen pasan a None).

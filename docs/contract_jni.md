@@ -743,3 +743,80 @@ Cola de una función del bloque del dispatcher de render (§8):
 bl 0x22e6c @0x22f5e → bl 0x22e50 @0x22f62 → **bl play2 @0x22f66** →
 `pop {r4,pc}` (0xBD10). Deducción marcada: play2 se ejecuta por frame
 (revisor de contexto/silencio).
+
+## 15. Opciones de audio: defaults, carga y persistencia (gates A/B)
+
+### 15.1 Slots de opciones (sobre base GOT 0x79EB4)
+
+| slot | papel |
+|---|---|
+| 0x79338 | opción audio 1 (mute general, default strb 0) |
+| 0x7933C | volumen efectivo (strh), mismo slot del preset §11.4 |
+| 0x79340 | opción audio 2 (default strb 1) |
+| 0x79344 | **gate B música** (default strb 1) |
+| 0x79348 | **gate A sfx** (default strb 1) |
+| 0x7934C | opción (default strb 0) |
+| 0x79350 | opción (default strb 0) |
+| 0x79354 | opción (default strb 1) |
+| 0x79358 | opción (default strb 3) |
+| 0x799D8 | opción extra (init 0x4F174; persistencia 0x49998) |
+| 0x793C8 | lit 0xFFFFF514 en init (sin default/persistencia hallada) |
+
+Gates A/B alimentan play() de §12; el silencio por nivel==0 de §12.3 es
+independiente.
+
+### 15.2 Reset a defaults 0x225f0+
+
+Pares (la, lita, lit, slot, strb, off): strb Thumb al slot vía `ldr rX,[pc,lit]`;
+off es el offset del strb respecto a la (la variable, el strh de 0x7933C va
+aparte en 0x225FC):
+
+| la | lita | lit | slot | strb | off |
+|---|---|---|---|---|---|
+| 0x225F0 | 0x227A0 | 0xFFFFF484 | 0x79338 | 0x7011 | 4 |
+| 0x225F6 | 0x227A4 | 0xFFFFF488 | 0x7933C | strh 0xa (movs r1,#0xa @0x225F8) + strh 0x8011 @0x225FC | — |
+| 0x225FE | 0x227A8 | 0xFFFFF48C | 0x79340 | 0x7013 | 8 |
+| 0x22608 | 0x227AC | 0xFFFFF490 | 0x79344 | 0x7013 | 4 |
+| 0x2260E | 0x227B0 | 0xFFFFF494 | 0x79348 | 0x7013 | 4 |
+| 0x22614 | 0x227B4 | 0xFFFFF498 | 0x7934C | 0x7010 | 4 |
+| 0x2261A | 0x227B8 | 0xFFFFF49C | 0x79350 | 0x7010 | 4 |
+| 0x22620 | 0x227BC | 0xFFFFF4A0 | 0x79354 | 0x7013 | 4 |
+| 0x22626 | 0x227C0 | 0xFFFFF4A4 | 0x79358 | 0x7018 | 4 |
+
+Defaults: mute=0, volumen=10 (máximo, cuadra con §11.3), 0x79340=1,
+B=1, A=1, 0x7934C=0, 0x79350=0, 0x79354=1, 0x79358=3.
+
+### 15.3 Init carga opciones desde storage 0x4F142+
+
+Intercalado `bl 0x49a2c` (getter int) / `bl 0x49c38` (getter byte), cada
+uno con `ldr r3,[r4,r3]` (0x58E3) y strb al slot:
+
+| la | getter | lita | lit | slot |
+|---|---|---|---|---|
+| 0x4F142 | 0x49A2C | 0x4F146 | 0xFFFFF48C | 0x79340 |
+| 0x4F14C | 0x49C38 | 0x4F150 | 0xFFFFF490 | 0x79344 (B) |
+| 0x4F156 | 0x49C38 | 0x4F15A | 0xFFFFF494 | 0x79348 (A) |
+| 0x4F160 | 0x49C38 | 0x4F164 | 0xFFFFF498 | 0x7934C |
+| 0x4F16A | 0x49A2C | 0x4F16E | 0xFFFFF49C | 0x79350 |
+| 0x4F174 | 0x49C38 | 0x4F178 | 0xFFFFFB24 | 0x799D8 |
+| 0x4F17E | 0x49C38 | 0x4F182 | 0xFFFFF4A0 | 0x79354 |
+
++ bl 0x1d32c @0x4f18c. Mute 0x79338 y volumen 0x7933C no se recargan
+aquí (solo reset §15.2 y volumen por soundSetting §11).
+
+### 15.4 Persistencia 0x49950+
+
+`ldrsb` (0x5618) para int / `ldr r3` 0x58E3 + `ldrb` (0x7818) para byte →
+`bl 0x49404` (set int) / `bl 0x498EC` (set byte):
+
+| la | setter | ldrb | lita | lit | slot |
+|---|---|---|---|---|---|
+| 0x49958 | 0x49404 | 0x49950 | 0x499FC | 0xFFFFF484 | 0x79338 |
+| 0x49964 | 0x49404 | 0x4995C | 0x49A00 | 0xFFFFF48C | 0x79340 |
+| 0x4996E | 0x498EC | 0x49968 | 0x49A04 | 0xFFFFF490 | 0x79344 (B) |
+| 0x49978 | 0x498EC | 0x49972 | 0x49A08 | 0xFFFFF494 | 0x79348 (A) |
+| 0x49982 | 0x498EC | 0x4997C | 0x49A0C | 0xFFFFF498 | 0x7934C |
+| 0x4998E | 0x49404 | 0x49986 | 0x49A10 | 0xFFFFF49C | 0x79350 |
+| 0x49998 | 0x498EC | 0x49992 | 0x49A14 | 0xFFFFFB24 | 0x799D8 |
+
+Oráculo tools/jni_u436_audit.py: 98 checks, TODO CONFORME.

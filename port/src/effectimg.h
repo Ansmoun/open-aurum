@@ -1,0 +1,86 @@
+#ifndef EFFECTIMG_H
+#define EFFECTIMG_H
+
+/* Sistema de imágenes de EFECTOS (carril M5 "img/effects", B-M5.4).
+ * Port 1:1 de la familia 0x66b80-0x66ea8 del ELF (makeEffect 0x66c64,
+ * su loader 0x66be0, precarga 0x66ce8, set/get current 0x66d50/0x66d60,
+ * release por tipo 0x66d70, freeAll 0x66e84, init 0x66b80). Trazado
+ * insn-a-insn en docs/fase0_efectos_particulas.md §36.83 con dumps
+ * /tmp/bf2/part_imgs2.asm, mkeff_init.asm y eff_init.asm.
+ *
+ * Globals del original (slots GOT, ancla ELF 0x79eb4 salvo 0x79448):
+ *   pool   *(0x79d8c) -> .bss, 32 records de 0x2c B
+ *   list   *(0x79d90) -> .bss, 32 punteros (el make con cuota llena
+ *          desborda escribiendo list[32]: el port usa 33 entradas)
+ *   count  *(0x79d94) -> &contador (el slot guarda un PUNTERO al
+ *          contador; el port lo aplana a un campo)
+ *   byte   *(0x79d98) -> flag byte a 0 en el init
+ *   cur    *(0x79da0) -> contador "current" (set 0x66d50/get 0x66d60)
+ *   ids    *(0x79d9c) -> tabla ids/tipo (8 s32 por tipo, stride 0x20)
+ *   curids *(0x79448) -> tabla del set actual (41 s16 por fila, fila
+ *          indexada por cur, stride 0x52)
+ *   handles *(0x79a3c) -> 0x1303c4, 398 handles de textura
+ *   free_mem *(0x79458) -> &g_nFreeMemory (release/freeAll la ponen a 0)
+ * Formato de ruta (0x773ea): "res/img/effect/effect_%d.png"; alta via
+ * createImage 0x60280, baja via destroy 0x6cc84 (hooks inyectables).
+ *
+ * Desviaciones documentadas: (1) stack canary de 0x66be0/0x66ce8
+ * omitido (host); (2) sprintf sin acoto -> snprintf(0x40) con el
+ * buffer memset-0x40 del binario (misma desviación ya documentada en
+ * questbookui); (3) el binario deref list[i] sin guarda null y escribe
+ * list[32] fuera de rango con la cuota llena — el port guarda null y
+ * acota la escritura; (4) ids_per_tipo/current_ids NULL no ocurre en
+ * el binario (slots .data), el port no las deref si son NULL. */
+
+#include <stdint.h>
+
+#define EFFECTIMG_POOL_OBJS   0x20   /* 32 records */
+#define EFFECTIMG_REC_SIZE    0x2c
+#define EFFECTIMG_LIST_SIZE   0x21   /* 32 + 1: el quirk de cuota escribe [32] */
+#define EFFECTIMG_HANDLES     0x18e  /* 398 */
+#define EFFECTIMG_IDS_PER_TIPO 8     /* stride 0x20 */
+#define EFFECTIMG_CUR_ROW     41     /* 0x52 B de s16 por fila */
+
+typedef struct EffectImgPool EffectImgPool;
+
+struct EffectImgPool {
+    uint8_t   recs[EFFECTIMG_POOL_OBJS][EFFECTIMG_REC_SIZE];
+    uintptr_t list[EFFECTIMG_LIST_SIZE];
+    int32_t   count;
+    int32_t   current_count;                       /* 0x79da0 */
+    uint8_t   flag_79d98;
+    uint32_t  handles[EFFECTIMG_HANDLES];          /* 0x1303c4 */
+    const int32_t *ids_per_tipo;                   /* *(0x79d9c) */
+    const int16_t *current_ids;                    /* *(0x79448) */
+    int32_t  *free_memory;                         /* *(0x79458) */
+    int  (*create_image)(uint32_t *slot, const char *path); /* 0x60280 */
+    void (*destroy_texture)(uint32_t tex);                  /* 0x6cc84 */
+
+    /* registro para el golden */
+    int create_count;
+    int destroy_count;
+    int last_create_id;
+    uint32_t last_destroy_tex;
+};
+
+/* record del pool (layout del binario, cf. contract_combate §18.3):
+ * +0 tipo (s32), +4 capa (u8), +5 mini-dirección (u8), +8 índice de
+ * slot (-1 = libre), +0xc x, +0x10 y, +0x24 frame (-1 al crear),
+ * +0x28 sexto argumento. */
+#define EFFECTIMG_REC_TIPO   0x00
+#define EFFECTIMG_REC_IDX    0x08
+#define EFFECTIMG_REC_X      0x0c
+#define EFFECTIMG_REC_Y      0x10
+#define EFFECTIMG_REC_FRAME  0x24
+#define EFFECTIMG_REC_A6     0x28
+
+void effectimg_init(EffectImgPool *m);
+int  effectimg_make(EffectImgPool *m, int32_t x, int32_t y, uint8_t capa,
+                    uint8_t dir, int32_t tipo, int32_t a6);
+void effectimg_preload_all(EffectImgPool *m);
+void effectimg_set_current(EffectImgPool *m, int32_t v);
+int32_t effectimg_get_current(EffectImgPool *m);
+void effectimg_release_tipo(EffectImgPool *m, const uint8_t *rec);
+void effectimg_free_all(EffectImgPool *m);
+
+#endif

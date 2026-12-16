@@ -6330,3 +6330,66 @@ casos de dibujo (total 14/14 OK contra el driver C).
 U-F0.116 sigue NO implementado (pendiente COORD [C06]). M5 lleva 3
 unidades (M5.1 vida, M5.2 update, M5.3 draw); queda caracterizado el
 par de wrappers 0x68e64/0x68ed8 como siguiente candidato de carril.
+
+## 36.83 B-M5.4 [M5] (2026-12-16, BRAVO, rev. 138) — PORT del sistema de imágenes de efectos 0x66b80-0x66ea8: makeEffect (cuota posterior), loader, precarga, set/get current, release con quirks de marcas, freeAll
+
+PORT completo de la familia de imágenes de efectos (ELF @0x66b80-0x66ea8,
+Thumb) en `port/src/effectimg.{h,c}` NUEVOS. Golden espejo independiente
+`tests/effectimg_test.py` (10 casos, 10/10 OK contra el driver C
+`tests/effectimg_golden.c`).
+
+### Trazado insn-a-insn (dump fresco, ancla GOT ELF 0x79eb4)
+
+- **init 0x66b80**: pool `*(0x79d8c)` = 32 recs ×0x2c B; rec[8] (s32 idx
+  libre) = -1 ×32; list `*(0x79d90)` = 0; count `*(0x79d94)` = 0; byte
+  `*(0x79d98)` = 0 (flag current).
+- **makeEffect 0x66c64**: busca primer rec con rec[8] < 0 (32 intentos);
+  sin hueco → -1. ALTA ANTES de la cuota (quirk, igual que particle
+  0x67b50): escribe list[count] (con list de 33 slots en el port para
+  reproducir el write fuera de rango del binario en count==0x20), count++,
+  y DESPUÉS comprueba count > 0x20 → retorno -1 (el rec queda dado de
+  alta igualmente). Campos rec: +0 tipo (s32), +4 capa (u8), +5 dir (u8),
+  +0xc x, +0x10 y, +0x24 = -1, +0x28 a6. Luego loader.
+- **loader 0x66be0**: lee 8 s32 de la tabla de ids del tipo
+  `*(0x79d9c)` (stride 0x20); id < 0 CORTA el bucle; para cada id con
+  handle libre en `m_cImageHandle` `*(0x79a3c)` (398 slots ×4 B) llama
+  0x60280 (createImage) con fmt "res/img/effect/effect_%d.png"
+  (@0x773ea).
+- **precarga 0x66ce8**: recorre ids 0..397 creando los handles libres
+  (idempotente).
+- **set/get current 0x66d50/0x66d60**: slot s32 `*(0x79da0)`.
+- **release 0x66d70** (por tipo del rec): si cur ≥ 0 y el tipo está en
+  la fila cur de `*(0x79448)` (41 s16, stride 0x52) → NO libera (nada).
+  Si no: copia los 8 ids del tipo a marcas locales y recorre la lista
+  activa: rec con mismo idx → skip; rec con mismo tipo → RETURN (no
+  libera); si no, para cada id del OTRO tipo que coincide con una marca
+  marca[k] = -1 (quirk: marca por posición k del bucle exterior, no la
+  posición j de la coincidencia), y el barrido j corta al primer
+  marks[j] < 0. Al final destruye los handles de los slots no marcados
+  (vía 0x6cc84) y `g_nFreeMemory` (0x79458) = 0.
+- **freeAll 0x66e84**: destruye los 398 handles activos, fm = 0.
+
+Literales resueltos (ancla 0x79eb4): pool 0x79d8c, list 0x79d90, count
+0x79d94, byte 0x79d98, ids 0x79d9c, current 0x79da0, current_ids 0x79448,
+handles 0x79a3c, fm 0x79458. createImage 0x60280; destroy 0x6cc84.
+
+### Port y golden
+
+- `port/src/effectimg.h`: struct EffectImgPool con hooks (create/destroy
+  textura) y punteros a los slots globales; desviaciones documentadas en
+  el header (canary del stack omitido, snprintf buffer 0x40 como el
+  binario, guarda null en list[i], tablas NULL no deref).
+- `port/src/effectimg.c`: effectimg_init/make/preload_all/set_current/
+  get_current/release_tipo/free_all 1:1 con los quirks (alta antes de
+  cuota, write en list[32] cuando count==0x20, corte por id<0, marcas
+  por posición k, corte del barrido j por marks[j]<0).
+- `tests/effectimg_golden.c`: driver stdin (init/ids/currow/setcur/
+  getcur/fm/make/preload/rel/freeall/cnt/fmv/recd/hdz/dlog/dlogclr) con
+  registro CI/DT de llamadas a createImage/destroy.
+- `tests/effectimg_test.py`: espejo Python independiente (clase Pool
+  transliterada) + 10 casos: init_make, loader_break, preload,
+  rel_current, rel_same_tipo, rel_sharing, rel_negcut, quota (33 makes),
+  freeall, current. 10/10 OK.
+
+NOTA: effectimg.c NO está en el Makefile (wiring = territorio COORD, como
+particle.c). U-F0.116 sigue NO implementado (pendiente COORD [C06]).

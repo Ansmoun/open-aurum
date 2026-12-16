@@ -800,3 +800,29 @@ draw_math con timer negativo trunc, draw_subs) — 14/14 OK. Suite
 151/151, make all 0 warnings. Siguiente candidato: wrappers
 0x68e64/0x68ed8 o unidad Fase 2 restante del carril. docs:
 fase0_efectos_particulas.md §36.82, INDEX rev.137.
+
+## B-M5.4 (rev. 138, 2026-12-16, M5) — HECHA
+PORT del sistema de imágenes de efectos 0x66b80-0x66ea8 en
+port/src/effectimg.{h,c} NUEVOS. Trazado insn-a-insn (ancla GOT ELF
+0x79eb4): init 0x66b80 (pool 32×0x2c en *(0x79d8c), rec[8]=-1×32,
+list *(0x79d90), count *(0x79d94), byte 0x79d98); makeEffect 0x66c64
+(búsqueda de hueco por rec[8]<0, ALTA ANTES de la cuota: escribe
+list[count] — write fuera de rango en list[32] cuando count==0x20,
+reproducido con list de 33 slots —, count++, check count>0x20 → -1;
+campos rec +0 tipo/+4 capa/+5 dir/+0xc x/+0x10 y/+0x24=-1/+0x28 a6);
+loader 0x66be0 (ids de *(0x79d9c) 8×s32 stride 0x20, id<0 corta,
+createImage 0x60280 con fmt @0x773ea sobre handles *(0x79a3c) 398);
+precarga 0x66ce8 (0..397 idempotente); set/get current 0x66d50/0x66d60
+(slot 0x79da0); release 0x66d70 (fila cur de *(0x79448) 41 s16 stride
+0x52 → no libera; mismo idx skip; mismo tipo return; quirk: marca[k]=-1
+por posición del bucle exterior al coincidir oid==marks[j], barrido j
+corta por marks[j]<0; destruye no marcados via 0x6cc84; fm 0x79458=0);
+freeAll 0x66e84 (398 handles, fm=0). Golden espejo independiente
+tests/effectimg_test.py (clase Pool transliterada) 10 casos 10/10 OK
+contra tests/effectimg_golden.c (driver stdin con registro CI/DT; fix
+propio del harness: dlog lineal 1024, el ring de 256 desbordaba con
+las 398 DTs de freeall). Suite 152/152, make all 0 warnings. effectimg.c
+FUERA del Makefile (wiring = COORD). U-F0.116 NO implementado (pendiente
+COORD [C06]). Siguiente: B-M5.5 candidato 0x6776c (draw de effect
+objects, §19.1 contract_combate.md) o wrappers 0x68e64/0x68ed8. docs:
+fase0_efectos_particulas.md §36.83, INDEX rev.138.

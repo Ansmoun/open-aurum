@@ -4657,9 +4657,9 @@ positivos por formato del separador en el comparador; normalizado).
   0x603c0+0x19098 lit @0x603c8) — 2.º escritor del slot compartido
   0x10670C (además de freeObject §94.3 y returnUnitToPool §92).
 - **clearAllUiEffects 0x4b4b5** (28 B, dynsym 449): secuencia fija de 5:
-  `bl initDamagePrint 0x46b81` (32 B, dynsym 676) →
-  `bl clearMissile 0x4b495` (32 B, dynsym 1369) →
-  `bl setShake(0,0) 0x48125` (48 B, dynsym 676-slot) →
+  `bl initDamagePrint 0x46b81` (32 B, dynsym 1369) →
+  `bl clearMissile 0x4b495` (32 B, dynsym 1508) →
+  `bl setShake(0,0) 0x48125` (48 B, dynsym 676) →
   `bl releaseAll 0x66b81` (el de BRAVO B-F1) →
   `bl releaseAllSkillObjects 0x6b929` (76 B, dynsym 1511).
 - **clearFieldAllUnit 0x47a55** (100 B, dynsym 448): `flag = (arg >= 1)`

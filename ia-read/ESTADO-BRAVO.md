@@ -2079,3 +2079,20 @@ lecturas PT_LOAD):
   de estados (modo 5 en drawUnit) — probablemente el id del efecto de
   boss que updateBossUnit propaga; confirmable con el trazado de la
   tabla (no bloquea el port).
+
+## u-BM5.49b (reloj ~252min) — CORRECCIÓN a u-BM5.49: los 14 callers se reparten 7+7 entre DOS funciones; rangos documentados eran correctos
+- Error mío en u-BM5.49: asumí una sola función por el scan de prólogos
+  (busqué solo hasta 0x44000 hacia atrás y 0x47000 adelante, sin barrer
+  el hueco 0x450ec-0x45d1c). push {r4-r7,lr} en 0x454b8 = drawScalingUnit
+  (ELF 0x454b8 ↔ G 0x554b8, delta 0x10000). Reparto real: 7 callers en
+  drawNormalSizeUnit 0x44d50-0x454b6 (0x450ec, 0x451d2, 0x4523a, 0x452ae,
+  0x4536a, 0x45430, 0x4549e — camino normal, el que porta el tinte) y 7
+  en drawScalingUnit 0x454b8-0x45d4a (0x4582e, 0x45948, 0x459ce, 0x45a68,
+  0x45b6c, 0x45c86, 0x45d1c — modos 1/2/9). Los rangos de Aurum.md §10.1
+  eran correctos; NO se extienden.
+- El wiring u-BM5.50 sigue correcto: el tinte vive en el camino normal
+  (drawNormalSizeUnit → paperdoll_draw_frame_tinted); drawScalingUnit
+  cubre 1/2/9 (paperdoll_draw_frame_scaling ya 1:1).
+- Aurum.md §4.9 ACTUALIZADO (u-BM5.56): firma real con 5º arg por stack,
+  corrección del flip (u[0xc9] es modo, el flip es GL_SetFlipType),
+  tabla de modos 0-10 verificada, cadena de tinte completa.

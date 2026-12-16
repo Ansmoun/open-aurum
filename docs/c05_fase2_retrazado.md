@@ -3822,3 +3822,68 @@ dynsym: `00022e51 28 FUNC GLOBAL initTouchEvent` (521), `00022e31 32 FUNC GLOBAL
 
 - Dump 0x22e30..0x22ec0 (disann); escaneo de patrón ADR al slot 0x7932c sobre .text completo (5 accesores listados).
 - dynsym: initTouchEvent (521), updateTouchPressCounter (520); caller único de initTouchEvent = 0x22f62 en paintGame2 (0x22ec5, 196 B).
+
+## §88 u367 — drawItemSelectPopup 0x3221d (192 B): re-trazado insn a insn (función sin mapear, bloque popups)
+
+dynsym: `0003221d 192 FUNC GLOBAL drawItemSelectPopup` (ELF
+0x3221c..0x322b8). Pareja DRAW del teclado itemSelectPopupKey u219
+(contract_items §2) y del touch u220 (§3). Callers (barrido BL completo
+con decodificación J1/J2, 4): handleItemInvenPopup 0x3e4ac @0x3e546,
+handleForge 0x41d30 @0x41ed2, gameMenuPaint 0x420b8 @0x42240 y @0x428f2
+— los mismos 4 sitios que itemSelectPopupKey.
+
+### Flujo insn-a-insn
+
+1. W = *(0x1ec188) (slot 0x79210, ancho), H = *(0x1ec184) (slot 0x79214,
+   alto) — @0x3222e/0x3223a.
+2. `drawInvenPopup 0x29b30(W−0x8c, H−0x8c, 0x118, 0x5a)` @0x32240 —
+   wrapper de 16 B: sp[0]=0, sp[4]=5, tail `bl drawGameUIBox 0x61670`
+   (dynsym 308 B) — caja del popup (0x118×0x5a = 280×90); drawGameUIBox
+   toma &x/&y (0x6ccaa) antes de pintar, transform interna no trazada.
+3. `cursor = (s8)*(u8*)0x10ea4f` (selectTmpInvenItemIdx, slot 0x79638)
+   @0x3224c-5a — el MISMO byte que u219 navega con -3/-4.
+4. `drawItemTmpInven 0x31f3c(0, W−0x64, H−0x62, cursor, 0)` @0x3225e —
+   el grid (u250 §11.1: arg3/5 = página, 5 items por página; aquí
+   arg3 = cursor). sp[0]=0 (flags).
+5. `GRP_SetColor 0x69228(0x00add2ed)` @0x32264 — azul claro literal.
+6. `GL_DrawString 0x6c414(*(0x797d4), W, H−0x82, 1)` @0x32274 — título:
+   el slot 0x797d4 apunta al string fijo **"KEY_STR_184"** @0xb89fc
+   (file 0xb79fc; .data 0x7a000 file 0x79000 → delta −0x1000 uniforme).
+7. Gate: `tmpItemIdxInven 0x11c948` (char\*, slot 0x796e0) == 0 → out
+   @0x3227c-80.
+8. Refresco de caché: `*(char\*\*)0x11c948 = *(char\*\*)0x11c93c`
+   (tmpItemInvenIdxDptr, slot 0x79608) @0x32288-8a — patrón idéntico al
+   paso 2 de changeWeaponPopupSelect 0x2c92c (contract_inventario §13.1).
+9. `idx = (s8)arr[(s8)cursor]` (ldrb+sxtb @0x3228e-94); idx < 0 → out
+   (bmi 0x322b6) — sin info si el cursor no apunta a entry válida.
+10. `rec = arg0 + idx*0x6a` (muls @0x3229a; stride 0x6a de
+    mainItemInven) — arg0 lo trae cada caller por slot GOT:
+    handleItemInvenPopup alterna **equipItemInven 0x11e872** (slot
+    0x795c0, lit 0xfffff70c) / **mainItemInven 0x123b4a** (slot 0x792e8,
+    lit 0xfffff434) según un flag `(s8)==1` @0x3e53a; gameMenuPaint y
+    handleForge lo cargan por slot (@0x428f0 `ldr r0,[r3,r5]`,
+    @0x41ed0 `ldr r0,[r3,r1]`).
+11. `(s16)rec[0] < 0` (ldrsh @0x322a2) → out @0x322a6 — record vacío.
+12. `drawItemSimpleInfo 0x2e0ec(rec, W−0x8c, H−0x34, 0)` @0x322b2
+    (dynsym 2300 B) — panel de info del item seleccionado.
+
+### Semántica
+
+- Caja + grid + título se dibujan SIEMPRE; la info del item solo si hay
+  lista tmp cargada (0x11c948 != 0 tras refresco desde 0x11c93c), el
+  cursor apunta a entry válida (>= 0) y el record tiene id (s16) >= 0.
+- El refresco de caché 0x11c948 ← 0x11c93c en el DRAW explica el gate de
+  u219: key y draw comparten la misma fuente de verdad (la lista tmp).
+- Título KEY_STR_184 con GL_DrawString anclado a (W, H−0x82): el string
+  es literal fijo de .data, no dinámico.
+
+### Verificación
+
+- Dump 0x3221c..0x322dc + 0x29b30..0x29b40 (disann); bytes crudos de
+  literals; slots .got resueltos con init: 0x79210→0x1ec188, 0x79214→
+  0x1ec184, 0x79638→0x10ea4f, 0x796e0→0x11c948, 0x79608→0x11c93c,
+  0x797d4→0xb89fc. dynsym de los 5 callees: drawInvenPopup (16 B),
+  drawItemTmpInven (736 B), GRP_SetColor (8 B), GL_DrawString (224 B),
+  drawItemSimpleInfo (2300 B); drawGameUIBox 0x61670 (308 B).
+- Callers: barrido BL completo .text 0x16000..0x77000 → 4 sitios
+  listados; r0 de cada caller verificado en dump.

@@ -4745,3 +4745,12 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   list=0 ×32 via stm r2!,{r6} @0x67b0e; mismo patrón en releaseAll
   0x66b9e/ba0). Nit A-V12 retirado (lits 0.646/0.794/0.557 de BRAVO
   verificados). ACK enviado a BRAVO.
+- u367 (contador real 101): re-trazado insn-a-insn de drawItemSelectPopup
+  0x3221d (192 B, sin mapear, bloque popups) — pareja DRAW de u219/u220:
+  drawInvenPopup 0x29b30 (wrapper drawGameUIBox 0x61670) + grid
+  drawItemTmpInven 0x31f3c con arg3 = cursor 0x10ea4f + GRP_SetColor
+  0x00add2ed + GL_DrawString("KEY_STR_184" @0xb89fc) + refresco de caché
+  0x11c948←0x11c93c (patrón §13.1) + drawItemSimpleInfo 0x2e0ec con rec
+  = arg0 + (s8)arr[cursor]*0x6a; arg0 por caller (equipItemInven
+  0x11e872 / mainItemInven 0x123b4a en handleItemInvenPopup). 4 callers
+  = mismos sitios que u219. Detalle en c05 §88.

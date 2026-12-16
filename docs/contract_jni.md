@@ -1734,3 +1734,15 @@ estática del init de 0x791EC queda AGOTADA (ldr+add: 0; movw/movt:
 fuera del alcance del análisis estático. El enigma del init del env
 compartido queda registrado como ABIERTO para una unidad futura con
 la .so en ejecución o el análisis de relocations.
+
+## 48. getLocalizedStr: modelo confirmado y log NOVM verificado (u483)
+
+Desglose a mano de getLocalizedStr (0x1CC74-0x1CD84): struct familia
+0x1CC80+0xE9658 = 0x1062D8 (env = [r5], jclass = [r5,#4]); env2
+0x1CCA2+0x5C54A = 0x791EC. Si el env es NULL -> __android_log_print
+(INFO) con formato 0x1CC90+0x57F27 = 0x74BB7
+"getLocalizedString() - JNI-NOVM:%s" (el string de §31 verificado
+como parte de ESTA función) y devuelve 0. Quinta confirmación
+independiente del modelo de wrapper (§40-§43).
+
+Oráculo tools/jni_u483_audit.py: TODO CONFORME.

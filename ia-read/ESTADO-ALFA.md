@@ -6052,3 +6052,11 @@ Contador: 7612 s.
 - Todos los oráculos de la jornada ejecutados de nuevo (27 archivos,
   u444-u481): **27/27 TODO CONFORME**. Conteo hecho por el propio
   bucle, no a mano.
+
+## u483 — contract_jni §48: getLocalizedStr + log NOVM verificado
+
+- 0x1CC74: struct 0x1062D8, env2 0x791EC, jclass en +4. Sin VM ->
+  log INFO con fmt 0x74BB7 "getLocalizedString() - JNI-NOVM:%s"
+  (string de §31 verificado en contexto) y devuelve 0. Quinta
+  confirmación del modelo.
+- Oráculo tools/jni_u483_audit.py: 5 checks, TODO CONFORME.

@@ -1209,3 +1209,14 @@ lecturas PT_LOAD):
   nulas; corregido con tdiv. Golden B-M5.2 10/10 OK.
 - Suite 175/175, make all + rayapp 0 warnings. Commits c63d6f1 (A-V11 doc)
   + este.
+
+## u-BM5.13 (reloj ~88min) — B-M5.13 familia por-arma de efectos
+- Port 1:1: effectimg_load_for_weapon (0x66ebc), effectimg_release_weapon_tipo
+  (0x66f60), effectimg_free_for_weapon (0x67038) en effectimg.{c,h}; hook
+  get_weapon_index para getWeaponEffectDataIndex 0x66d60.
+- Doc §38: refinamientos a §4 — tipo<0 CORTA en 0x66ebc/0x67038; sharing
+  ÍNDICE A ÍNDICE (no producto cruzado); retorno temprano 0x6701c salta
+  también *0x79458=0. Golden 21/21 (5 casos nuevos). Suite 175/175,
+  0 warnings. Wiring rayapp.c = COORD.
+- Commit tras c63d6f1/f1ff35f (A-V7/9/11). Próxima: frontera de buzón;
+  si vacío: fila de matriz de drawEffectObject o respuesta a ALFA.

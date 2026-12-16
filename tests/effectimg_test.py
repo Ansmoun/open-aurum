@@ -40,6 +40,7 @@ class Pool:
         self.ids = [-1] * (64 * IDS_N)
         self.currow = [-1] * 41
         self.fm = 0x1234abcd
+        self.gwidx = None
         self.dlog = []
 
     def ld(self, buf, off):
@@ -148,6 +149,65 @@ class Pool:
                 self.handles[i] = 0
         self.fm = 0
 
+    def _row_tipo(self, wi, k):
+        if wi * 41 + k >= len(self.currow):
+            return None
+        return s16(self.currow[wi * 41 + k])
+
+    def load_for_weapon(self):                      # 0x66ebc
+        if self.gwidx is None:
+            return
+        wi = self.gwidx
+        if wi < 0:
+            return
+        for k in range(41):                         # 0x66ef0-f38
+            tipo = self._row_tipo(wi, k)
+            if tipo is None:
+                return
+            if tipo < 0:
+                return                              # 0x66ef6: CORTA
+            for j in range(8):                      # 0x66f06-f32
+                v = self.ids[tipo * IDS_N + j]
+                if v < 0:
+                    break                           # 0x66f0c
+                if self.handles[v] == 0:
+                    self.create_image(v)
+
+    def release_weapon_tipo(self, tipo):            # 0x66f60
+        if self.ids is None:
+            return
+        marks = [self.ids[tipo * IDS_N + j] for j in range(IDS_N)]
+        for i in range(self.count):                 # 0x66fe8-fec
+            if i >= len(self.lst) or self.lst[i] is None:
+                continue
+            r = self.recs[self.lst[i][1]]
+            rtipo = s32(self.ld(r, 0))
+            if rtipo == tipo:
+                return      # 0x66fa8: SIN destroy NI fm = 0
+            for j in range(IDS_N):              # 0x66fb2-fd6
+                v = self.ids[tipo * IDS_N + j]
+                if v < 0:
+                    continue
+                if self.ids[rtipo * IDS_N + j] == v:
+                    marks[j] = -1
+        for j in range(IDS_N):                      # 0x66ff4-12
+            v = marks[j]
+            if v < 0:
+                continue
+            if self.handles[v] != 0:
+                self.destroy(self.handles[v])
+                self.handles[v] = 0
+        self.fm = 0
+
+    def free_for_weapon(self, wi):                  # 0x67038
+        for k in range(41):
+            tipo = self._row_tipo(wi, k)
+            if tipo is None:
+                return
+            if tipo < 0:
+                return                              # 0x6704c: CORTA
+            self.release_weapon_tipo(tipo)
+
     def init_master(self):                          # 0x67ad0
         for r in self.recs:
             r[:] = bytes(REC)                       # memset 0: rec[8] = 0
@@ -253,6 +313,18 @@ class Golden:
                     for i in range(POOL)]
         elif c == 'flag':
             return ['FG %d' % m.flag]
+        elif c == 'gwidx':
+            m.gwidx = v[0]
+            return []
+        elif c == 'loadw':
+            m.load_for_weapon()
+            return ['LW']
+        elif c == 'relwt':
+            m.release_weapon_tipo(v[0])
+            return ['RW']
+        elif c == 'freew':
+            m.free_for_weapon(v[0])
+            return ['FW']
         elif c == 'cnt':
             return ['CN %d' % m.count]
         elif c == 'fmv':
@@ -463,6 +535,58 @@ def main():
         'dlogclr', 'lsthack 1 0',
         'tick', 'cnt', 'flag', 'recd 0', 'recd 1', 'dlog',
         'tick', 'cnt', 'flag', 'recd 0', 'recd 1', 'dlog',
+    ])
+
+    # W1 (B-M5.13): loadw 0x66ebc — crea solo las capas no cargadas del
+    # arma activa; tipo < 0 corta el barrido de la fila
+    ok &= run_case('loadw', [
+        'init',
+        'currow 3 4 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1'
+        ' -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1'
+        ' -1 -1 -1 -1 -1',
+        'gwidx 0', 'ids 3 10 11 -1 13 14 15 16 17',
+        'ids 4 20 21 22 23 24 25 26 27',
+        'dlogclr', 'fm 555',
+        'loadw', 'dlog', 'hdz', 'fmv',
+        'dlogclr', 'loadw', 'dlog',
+    ])
+
+    # W2 (B-M5.13): loadw con wi < 0 — no hace nada
+    ok &= run_case('loadw_neg', [
+        'init', 'gwidx -3', 'dlogclr', 'loadw', 'dlog', 'hdz', 'fmv',
+    ])
+
+    # W3 (B-M5.13): relwt 0x66f60 — rec activo del MISMO tipo: return sin
+    # destruir y SIN fm = 0
+    ok &= run_case('relwt_active', [
+        'init', 'ids 3 10 11 12 13 14 15 16 17',
+        'make 0 0 0 0 3 0',
+        'dlogclr', 'fm 555', 'relwt 3',
+        'dlog', 'hdz', 'fmv',
+    ])
+
+    # W4 (B-M5.13): relwt — sharing índice a índice con tipo activo
+    # distinto; destruye el resto y fm = 0
+    ok &= run_case('relwt_sharing', [
+        'init',
+        'ids 3 10 11 12 13 14 15 16 17',
+        'ids 4 99 11 99 13 99 99 99 99',
+        'make 0 0 0 0 4 0',
+        'dlogclr', 'fm 555', 'relwt 3',
+        'dlog', 'hdz', 'fmv',
+    ])
+
+    # W5 (B-M5.13): freew 0x67038 — recorre la fila del arma llamando a
+    # relwt por tipo; tipo < 0 corta
+    ok &= run_case('freew', [
+        'init',
+        'currow 4 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1'
+        ' -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1 -1'
+        ' -1 -1 -1 -1 -1',
+        'ids 4 20 21 22 23 24 25 26 27',
+        'ids 5 30 31 32 33 34 35 36 37',
+        'preload', 'dlogclr', 'fm 555',
+        'freew 0', 'dlog', 'hdz', 'fmv',
     ])
 
     print('SUITE B-M5.4: %s' % ('OK' if ok else 'FALLOS'))

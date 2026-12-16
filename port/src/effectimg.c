@@ -299,3 +299,111 @@ void effectimg_free_all(EffectImgPool *m)
     if (m->free_memory != 0)
         *m->free_memory = 0;                        /* 0x66ea8-b0 */
 }
+
+/* =====================================================================
+ * B-M5.13 — familia por-arma (lazy load/free del arma activa).
+ * Trazado insn-a-insn tools/fase0_dis2.py 0x66ebc..0x67060 (dynsym:
+ * loadAttackEffectImages 0x66ebd, freeEffectImagesByEffectType 0x66f61,
+ * freeAttackEffectImages 0x67039, getWeaponEffectDataIndex 0x66d61);
+ * doc: fase0_efectos_particulas.md §4 + §38.
+ * ===================================================================== */
+
+/* loadAttackEffectImages 0x66ebc (port 1:1; getWeaponEffectDataIndex
+ * 0x66d60 va por hook). Ver effectimg.h. */
+void effectimg_load_for_weapon(EffectImgPool *m)
+{
+    int32_t wi;
+    int k;
+
+    if (m->get_weapon_index == 0)
+        return;        /* hook sin cablear: desviación documentada */
+    wi = m->get_weapon_index();                     /* 0x66eca */
+    if (wi < 0)
+        return;                                     /* 0x66ed4 */
+    for (k = 0; k < EFFECTIMG_CUR_ROW; k++) {       /* 0x66ef0-f38 */
+        int32_t tipo;
+        int j;
+
+        if (m->current_ids == 0)
+            return;
+        tipo = (int16_t)m->current_ids[wi * EFFECTIMG_CUR_ROW + k];
+        if (tipo < 0)
+            return;                                 /* 0x66ef6: CORTA */
+        for (j = 0; j < EFFECTIMG_IDS_PER_TIPO; j++) {  /* 0x66f06-f32 */
+            int32_t v;
+
+            if (m->ids_per_tipo == 0)
+                return;
+            v = m->ids_per_tipo[tipo * EFFECTIMG_IDS_PER_TIPO + j];
+            if (v < 0)
+                break;                              /* 0x66f0c: otro tipo */
+            if (m->handles[v] == 0) {
+                char buf[0x40];
+
+                memset(buf, 0, sizeof buf);         /* 0x66edc */
+                snprintf(buf, sizeof buf, EFFECTIMG_FMT, v);
+                m->create_image(&m->handles[v], buf);   /* 0x60280 */
+            }
+        }
+    }
+}
+
+/* freeEffectImagesByEffectType 0x66f60 (port 1:1). Ver effectimg.h. */
+void effectimg_release_weapon_tipo(EffectImgPool *m, int32_t tipo)
+{
+    int32_t marks[EFFECTIMG_IDS_PER_TIPO];
+    int32_t count, i, j;
+
+    memset(marks, 0, sizeof marks);                 /* 0x66f66-f6e */
+    if (m->ids_per_tipo == 0)
+        return;
+    for (j = 0; j < EFFECTIMG_IDS_PER_TIPO; j++)    /* 0x66f7e-f8e */
+        marks[j] = m->ids_per_tipo[tipo * EFFECTIMG_IDS_PER_TIPO + j];
+    count = m->count;                               /* 0x66f90-f9a */
+    for (i = 0; i < count; i++) {                   /* 0x66fe8-fec */
+        const uint8_t *rec = (const uint8_t *)m->list[i];
+        int32_t rtipo;
+
+        if (rec == 0)
+            continue;   /* guarda del port: el binario no la tiene */
+        rtipo = (int32_t)ld32(rec);
+        if (rtipo == tipo)
+            return;      /* 0x66fa8: activo del tipo; SIN destroy NI fm=0 */
+        for (j = 0; j < EFFECTIMG_IDS_PER_TIPO; j++) {  /* 0x66fb2-fd6 */
+            int32_t v = m->ids_per_tipo[tipo * EFFECTIMG_IDS_PER_TIPO + j];
+
+            if (v < 0)
+                continue;                           /* 0x66fb6 */
+            if (m->ids_per_tipo[rtipo * EFFECTIMG_IDS_PER_TIPO + j] == v)
+                marks[j] = -1;                      /* 0x66fc6-d0 */
+        }
+    }
+    for (j = 0; j < EFFECTIMG_IDS_PER_TIPO; j++) {  /* 0x66ff4-12 */
+        int32_t v = marks[j];
+
+        if (v < 0)
+            continue;
+        if (m->handles[v] != 0) {
+            m->destroy_texture(m->handles[v]);      /* 0x6cc84 */
+            m->handles[v] = 0;
+        }
+    }
+    if (m->free_memory != 0)
+        *m->free_memory = 0;                        /* 0x67014-1a */
+}
+
+/* freeAttackEffectImages 0x67038 (port 1:1). Ver effectimg.h. */
+void effectimg_free_for_weapon(EffectImgPool *m, int32_t wi)
+{
+    int k;
+
+    if (m->current_ids == 0)
+        return;
+    for (k = 0; k < EFFECTIMG_CUR_ROW; k++) {
+        int32_t tipo = (int16_t)m->current_ids[wi * EFFECTIMG_CUR_ROW + k];
+
+        if (tipo < 0)
+            return;                                 /* 0x6704c: CORTA */
+        effectimg_release_weapon_tipo(m, tipo);     /* 0x67050 */
+    }
+}

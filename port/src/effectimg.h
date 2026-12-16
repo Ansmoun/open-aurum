@@ -55,6 +55,8 @@ struct EffectImgPool {
     int32_t  *free_memory;                         /* *(0x79458) */
     int  (*create_image)(uint32_t *slot, const char *path); /* 0x60280 */
     void (*destroy_texture)(uint32_t tex);                  /* 0x6cc84 */
+    int32_t (*get_weapon_index)(void);     /* 0x66d60 getWeaponEffectDataIndex */
+    int32_t loadw_gwidx_ret;               /* retorno del hook en el golden */
     int32_t *screen_S;         /* *(0x79db0): memset 0x18 por initEffectObject
                                 * 0x67ad0 (la misma S de screenfx, 6 ints) */
     void (*init_particle)(void); /* 0x67a5c initParticleEffectObject,
@@ -107,5 +109,29 @@ void effectimg_init_master(EffectImgPool *m);
  * prefijo activo [0..count). Misma doble pasada que las particulas
  * (fase0_efectos_particulas.md §10.4). */
 void effectimg_tick_all(EffectImgPool *m);
+
+/* Familia por-arma (lazy load/free de las capas del arma activa):
+ *
+ * loadAttackEffectImages @0x66ebc (0xa4 B, caller 1: 0x5b41a): wi =
+ * getWeaponEffectDataIndex 0x66d60; si wi < 0 return; para cada tipo
+ * s16 de la fila wi de current_ids (stride 2, 41 entradas): tipo < 0
+ * CORTA el barrido; para capa j = 0..7 del tipo: id < 0 pasa al
+ * siguiente tipo; si handles[id] == 0 crea effect_%d.png (sprintf buf
+ * memset 0x40 + createImage 0x60280). */
+void effectimg_load_for_weapon(EffectImgPool *m);
+
+/* freeEffectImagesByEffectType @0x66f60 (0xd8 B, caller 1:
+ * freeAttackEffectImages 0x67050): copia las 8 capas del tipo a
+ * marcas; si un rec ACTIVO tiene rec[0] == tipo -> RETURN SIN destruir
+ * y SIN *0x79458 = 0 (0x6701c); si no: marca -1 las capas del tipo que
+ * coincidan ÍNDICE A ÍNDICE (mismo j, no producto cruzado) con las de
+ * los tipos activos; destruye las no marcadas (GL_DestroyTexture
+ * 0x6cc84) y *0x79458 = 0. */
+void effectimg_release_weapon_tipo(EffectImgPool *m, int32_t tipo);
+
+/* freeAttackEffectImages @0x67038 (0x28 B, callers 2: 0x5b3ec/0x5b404):
+ * para cada tipo s16 de la fila wi de current_ids: tipo < 0 -> return;
+ * si no freeEffectImagesByEffectType(tipo). */
+void effectimg_free_for_weapon(EffectImgPool *m, int32_t wi);
 
 #endif

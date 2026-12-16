@@ -6768,3 +6768,47 @@ memset S = *(0x79db0) 0x18 B (@0x67b24-b28); `bl initParticleEffectObject
   de la doble pasada; 6 casos nuevos (initm, tick_expiry, tick_null,
   tick_noop, initm_make_fail, tick_null_after_expire) → **16/16 OK**.
 - Suite completa 175/175, make all + make rayapp 0 warnings.
+
+## §38 B-M5.13 (2026-12-16, BRAVO, reloj ~88min) — port familia por-arma: loadAttackEffectImages 0x66ebc + freeEffectImagesByEffectType 0x66f60 + freeAttackEffectImages 0x67038
+
+Trazado insn-a-insn verificado esta unidad (tools/fase0_dis2.py
+0x66ebc..0x67060; dynsym confirma los 3 nombres + getWeaponEffectDataIndex
+0x66d61, createImage 0x60281, GL_DestroyTexture 0x6cc85). Refina §4:
+
+### §38.1 loadAttackEffectImages 0x66ebc (0xa4 B, caller 1: 0x5b41a)
+- wi = `getWeaponEffectDataIndex 0x66d60` (@0x66eca; §4 decía "hook
+  externo": es el getter de current de ESTE módulo); wi < 0 → return.
+- Fila wi de current_ids (GOT 0x79448, s16 stride 2, 0x52 B): **tipo < 0
+  CORTA el barrido** (blt 0x66f3a @0x66ef6 — no es "skip").
+- Capas: ids = *(GOT 0x79d9c), base = tipo*0x20; para j = 0..7 (word):
+  id < 0 → **siguiente tipo** (blt 0x66f34 @0x66f0c, no return); si
+  handles[id] == 0 → sprintf(buf memset 0x40, fmt 0x773ea) +
+  `createImage(&handles[id], buf) 0x60280` (@0x66f2a).
+- Canary + epílogo.
+
+### §38.2 freeEffectImagesByEffectType 0x66f60 (0xd8 B, caller 1: 0x67050)
+- marcas[8] = memset 0 (@0x66f66-f6e) y copia de las 8 capas del tipo
+  (ids + tipo*0x20, @0x66f7e-f8e).
+- Scan de activos (list 0x79d90, count 0x79d94): rec[0] == tipo →
+  **RETURN @0x6701c SIN destruir Y SIN \*0x79458 = 0** (§4 ya lo tenía;
+  confirmado: el fm=0 @0x67014-1a queda saltado).
+- Sharing ÍNDICE A ÍNDICE (corrige matiz de §4): para j igual en ambas
+  filas — v = ids[tipo*8+j]; si v < 0 → skip; si ids[rtipo*8+j] == v →
+  marcas[j] = -1 (@0x66fc6-d0). NO hay producto cruzado j×k.
+- Destruye las no marcadas (GL_DestroyTexture 0x6cc84, handles[v] = 0)
+  y \*(GOT 0x79458) = 0.
+
+### §38.3 freeAttackEffectImages 0x67038 (0x28 B, callers 2: 0x5b3ec/0x5b404)
+- Fila wi de current_ids (GOT 0x79448): tipo < 0 → RETURN (@0x6704c);
+  si no `bl freeEffectImagesByEffectType 0x66f60` (@0x67050). Bucle
+  stride 2 hasta 0x52.
+
+### §38.4 Port y golden (B-M5.13)
+- `port/src/effectimg.{c,h}`: `effectimg_load_for_weapon` (0x66ebc 1:1;
+  getWeaponEffectDataIndex 0x66d60 por hook nuevo get_weapon_index),
+  `effectimg_release_weapon_tipo` (0x66f60 1:1) y
+  `effectimg_free_for_weapon` (0x67038 1:1). Wiring rayapp.c = COORD.
+- Golden extendido: driver +gwidx/loadw/relwt/freew; espejo + modelos;
+  5 casos nuevos (loadw crea-solo-faltantes y corta, loadw_neg, relwt
+  activo-mismo-tipo sin fm=0, relwt sharing índice-a-índice, freew) →
+  **21/21 OK**. Suite completa 175/175, make all + rayapp 0 warnings.

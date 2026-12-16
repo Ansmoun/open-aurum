@@ -491,3 +491,47 @@ ldr [r5,rX]). Nombres verificados vía dynsym: searchItemFromInven
 (0x6295c), setPopupInfo (0x2b334), setPopupNextStepType (0x277d8),
 stopVib (0x60ca0), clearAllUiEffects (0x4b4b4), initUnitAllBuffInfo
 (0x569a0).
+
+## 12. B-F5.8 (2026-12-16, BRAVO, rev. 128) — st1 (loop principal) de updateGamePlaying verificado insn-a-insn (0x55b4a-0x55bea) + precisión del prólogo/exit
+
+### Prólogo y exit común (precisa §5)
+
+- Prólogo @0x55718: push {r4-r7,lr}; r5 = GOT base 0x79eb4; r3 =
+  \*(GOT g1) (slot leído vía lits @0x5597c+); sub sp,#0x1c;
+  **str r3,[sp,#0xc]** — el PUNTERO g1 se guarda como local; r0 =
+  (s8)\*r3 = g1; guard > 6 → 0x55df4.
+- **CORRECCIÓN a §5**: el "exit 0x55b40" NO es pasivo: @0x55b40-0x55b46
+  ldr r4,[sp,#0xc] (= ptr g1); (u8)\*r4 += 1; b 0x55df4 — el byte g1
+  AVANZA en cada salida por esa vía (g2 default y fin de g2=7/8),
+  igual que el contador de fase de updateLoad (§6).
+
+### st1 — LOOP PRINCIPAL (0x55b4a-0x55bea)
+
+Registro base: pParty = *(GOT 0x794c4) — [0] = (s8) count de unidades
+propias, [1] = (s8) count de party enemigas; pUnits = *(GOT 0x79318)
+— array de punteros (stride 4): unidades propias en [i], party enemiga
+en +0xa0, objetos de cutscene en +0x140 (st6 §10). pMap = *(GOT 0x79420).
+
+1. isAlert() != 0 (@0x4b30c/0x55b4a) → b 0x55d86 (salta movs r0,#0 de
+   st6 → r0 queda 3) → setGameStatusGamePlaying(3) @0x4a8c4/0x55d8a.
+2. checkHaveEvent(pMap) @0x24640/0x55b5c; != 0 → runEvent(pMap)
+   @0x276e0/0x55b68 → exit.
+3. updateOurLeader() @0x54f78/0x55b6e.
+4. Loop @0x55b7a-0x55b90: i = 1 .. (s8)pParty[0]-1:
+   updateOurUnit(pUnits[i]) @0x5bacc/0x55b84 (índice arranca en 1).
+5. updateKill() @0x5b078; updateDrawWar() @0x4eec4; updateCamera(pMap)
+   @0x24098; runEvent(pMap) @0x276e0 (segunda pasada).
+6. Gate @0x55ba6-0x55bb0: re-lee [sp,#0xc] (ptr g1): (s8)\*g1 == 1 →
+   sigue; si no → exit 0x55df4.
+7. updateMissile() @0x53bb8/0x55bb2.
+8. Loop @0x55bbe-0x55bd8: i = 0 .. (s8)pParty[1]-1:
+   updateEnemyParty(*(pUnits + i*4 + 0xa0)) @0x54710/0x55bcc.
+9. checkMoreFieldSpawn() @0x55204; updateDamagePrint() @0x46734;
+   updateCriticalPrint() @0x46bd4; updateAllSkillObject() @0x6b990;
+   b 0x55df0 → updateAllEffectObject (0x67060) → exit 0x55df4.
+
+Los 14 nombres verificados vía dynsym (isAlert, checkHaveEvent,
+runEvent, updateOurLeader, updateOurUnit, updateKill, updateDrawWar,
+updateCamera, updateMissile, updateEnemyParty, checkMoreFieldSpawn,
+updateDamagePrint, updateCriticalPrint, updateAllSkillObject,
+updateAllEffectObject) — confirman el listado de §5.

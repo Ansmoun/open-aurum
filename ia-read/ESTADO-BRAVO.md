@@ -650,3 +650,17 @@ resetCutSceneAlphaEffect, clearAllUiEffects, initUnitAllBuffInfo(**GOT
 setPopupInfo + tipo 18 : tipo 19. Literals 0xfff9d7/0xf03300 pasan
 directos como arg 4 de setPopupInfo. Sin cambios de código. docs:
 fase0_boot_dungeons_otros.md §11, fase0_INDEX.md rev. 127.
+
+## B-F5.8 (rev. 128, 2026-12-16) — HECHA
+st1 (loop principal 0x55b4a) verificado insn-a-insn: isAlert→
+setGameStatusGamePlaying(3); checkHaveEvent(pMap)→runEvent;
+updateOurLeader; loop updateOurUnit(pUnits[i]) i=1..(s8)pParty[0]-1;
+updateKill/updateDrawWar/updateCamera/runEvent ×2; gate (s8)*g1==1;
+updateMissile; loop updateEnemyParty(pUnits+i*4+0xa0) i=0..pParty[1];
+checkMoreFieldSpawn/updateDamagePrint/updateCriticalPrint/
+updateAllSkillObject/updateAllEffectObject. Estructura: *(GOT 0x794c4)
+= party record ([0] count unidades, [1] count parties), *(GOT 0x79318)
+= array punteros (+0xa0 enemigas, +0x140 cutscene). CORRECCIÓN §5:
+exit 0x55b40 incrementa byte g1 (ptr guardado en [sp,#0xc] en prólogo).
+Sin cambios de código. docs: fase0_boot_dungeons_otros.md §12,
+fase0_INDEX.md rev. 128.

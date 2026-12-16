@@ -6090,3 +6090,4 @@ Contador: 7612 s.
 - u498: bateria total final 52/52 TODO CONFORME tras corrección u497. Estado de cierre definitivo de la jornada.
 - u499: GOT de 9 imports de red resuelta (fcntl 0x79FC4 … recv 0x79FE8), lista para xrefs de llamadores (contract_jni §56).
 - u500: imports de red se llaman vía PLT ARM (cero refs pc-rel a GOT 0x79FC4-0x79FE8); stubs ARM pendientes de decodificar. 4 checks TODO CONFORME (contract_jni §57).
+- u501: bateria total 53/53 oraculos TODO CONFORME (u500 incluido).

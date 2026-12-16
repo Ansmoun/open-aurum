@@ -1768,3 +1768,21 @@ Desglose a mano de getFileSize (0x1C304-0x1C37E+): struct familia
 Modelo §40/§41 validado con 6 wrappers independientes.
 
 Oráculo tools/jni_u485_audit.py: TODO CONFORME.
+
+## 50. Estado final del modelo JNI (u487, cierre de jornada)
+
+Modelo del wrapper JNI validado en 6 wrappers independientes (quinta: getLocalizedStr u483; sexta: getFileSize u485):
+
+1. `ldr rX,[pc,#imm]` carga offset literal; `add rX,pc` con **pc = insn_add + 4** resuelve el dato.
+2. `r5 = env` compartido en 0x791EC (42 sitios, todos ldr, 0 str — init por relocations, ABIERTO).
+3. `r4 = jclass` de "com/oddyarts/AurumBladeEXNative/Natives" (guardado en 0x1062DC por JNI_OnLoad 0x1C81C, §40).
+4. `ldr rX,[r4,#0]` vtable de jclass; GetStaticMethodID/GetStatic*Method/CallStatic*Method/DeleteLocalRef con offsets vtable verificados (§29, §31, §32, §41).
+5. Slot methodID genérico compartido en 0x791F0 (§41).
+
+Oráculos: 47 scripts tools/jni_uXXX_audit.py, corredor consolidado tools/jni_bateria_total.py = **47/47 TODO CONFORME** (u486).
+
+Enigmas abiertos (para la próxima sesión):
+- Inicialización de env 0x791EC: no aparece movw/movt/ldr+add escritor en el binario → relocations en carga.
+- stopVibrator 0x1C9D8 sin bl directo: posible llamada indirecta o vía tabla.
+- KEY_STR_68 sin refs criptográficas (u462-u463: refs de dibujo de texto).
+- Desglose de clases Java restantes más allá de Natives y la clase compartida del ranking.

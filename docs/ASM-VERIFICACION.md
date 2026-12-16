@@ -640,7 +640,7 @@ Leyenda de verificación:
 | 0x53bb4 | 0x63bb4 | `checkDefenseMode` | combat.c | 1:1 | - |
 | 0x39d50 | 0x49d50 | `drawGage` | hud.h | 1:1+golden | hudgage_golden.c, hudgage_test.py |
 | 0x47de0 | 0x57de0 | `drawHPMPGage` | hud.h, main.c, rayapp.c | 1:1+golden | hud_test.py |
-| 0x61c98 | 0x71c98 | `drawProcessingAni` | popupdraw.c, popupdraw.h | 1:1 | - |
+| 0x61c98 | 0x71c98 | `drawProcessingAni` | popupdraw.c, popupdraw.h | 1:1 (re-trazado u329, c05 §53) | popupdraw_test.py |
 | 0x2a7f0 | 0x3a7f0 | `drawViolence` | boot.c | 1:1+golden | bootlogo_test.py |
 | 0x4778c | 0x5778c | `flyMeToTheMoon` | combat.h, rayapp.c | 1:1+golden | combo_test.py, skill_test.py |
 | 0x606b8 | 0x706b8 | `freeGamePlayingImgs` | zone.c, zone.h | 1:1+golden | bootload_test.py, gpi_golden.c, gpi_test.py |

@@ -1731,3 +1731,40 @@ GOT 0x791F8/0x79214 -> 0x1ec190/0x1ec184, literales 0x5f59454b/
 0x691b4/0x6c278/0x61964/0x69228/0x6c414/0x60bdc/0x6964a, gameOpenImg+
 0x18, SCRHEIGHT-0x28, m_bTouchPhone). 68 checks VERDE (34 -> 68).
 make all 0 warnings. Fila 0x29338: 1:1 (re-trazado u328) + golden.
+
+## §53 u329 — drawProcessingAni 0x61c98: re-trazado completo (spinner)
+
+Re-trazado 0x61c98..0x61d9a (260 B, dynsym 0x61c99 "drawProcessingAni").
+Firma (x, y): r0 -> sp+0x1c, r1 -> sp+0x20. Copia 3 tablas de rodata
+(base 0x778F4 = lit 0x15c4c + pc 0x61ca8):
+  - A[12] @0x77900 = {0,6,10,12,10,6,0,-6,-10,-12,-10,-6} (offsets x)
+  - B[12] @0x77930 = {-12,-10,-6,0,6,10,12,10,6,0,-6,-10} (offsets y)
+  - C[7] @0x77960 = {25,51,102,127,153,204,255} (alphas)
+  (anillo de radio 12 px en pasos de 4x4).
+
+half = (*(g_nGameCounter 0x1ea100, GOT 0x79250) % 0x18) / 2
+(__aeabi_idivmod 0x6ea94 @0x61cf8 + asr #1 @0x61d02 -> sp+0x24).
+P = *(GOT 0x792BC) = baseImg 0x11c7b4 (dynsym 200 B); arg img =
+*(baseImg+0x54) (@0x61d10/@0x61d66).
+
+Loop 1 (12 iter, r5 paso 4, cmp #0x30 @0x61d34): GRP_DrawSubImage
+0x69618 (x - A[i], y - B[i], 4, 4, *(baseImg+0x54), [sp+4]=0, [sp+8]=0,
+[sp+0xc]=4, [sp+0x10]=1) @0x61d30 — dibuja el anillo completo.
+GRP_SetColor 0x69228(0x889188, lit @0x61d98) @0x61d3a.
+Loop 2 (7 iter, cmp #7 @0x61d82): k = (i + half) % 0xc (idivmod
+@0x61d46, resto en r1); GRP_SetAlpha 0x69230(C[i]) @0x61d54;
+GRP_DrawSubImage 0x69618 (x - A[k], y - B[k], 4, 4, *(baseImg+0x54),
+[sp+4]=4, [sp+8]=0, [sp+0xc]=4, [sp+0x10]=1) @0x61d7e — re-dibuja 7
+tiles consecutivos con alpha creciente, rotando con el contador:
+efecto de carga giratorio.
+
+Port: popupdraw.c llama por hook env->draw_processing_ani(x, y)
+(@popupdraw.c:119 desde drawProcessingPopup @0x27c34); el cuerpo real
+se cablea fuera del env (igual que los demas hooks GRP). SIN cambios
+de codigo: el hook ya cubre la llamada; el cableado de la
+implementacion pertenece a la fase de render (rayapp).
+Golden: popupdraw_test.py extendido con seccion capstone 0x61c98
+(slots GOT -> g_nGameCounter/baseImg, tablas A/B/C re-derivadas del
+ELF byte a byte, modulos 0x18/0xc, loops 12/7, bl targets 0x6ea94/
+0x69618/0x69228/0x69230, baseImg+0x54, color 0x889188) — 54 checks
+VERDE. make all 0 warnings. Fila 0x61c98: 1:1 (re-trazado u329).

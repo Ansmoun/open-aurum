@@ -4370,3 +4370,22 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   mmenu_test.py extendido con seccion capstone 0x29338 (GOT slots,
   literales, loop, bl targets) — 68 checks VERDE (34 -> 68). make all
   0 warnings. c05 §52. Tiempo real: ~12 min (medido por contador).
+- u329 (contador real 177): drawProcessingAni @0x61c98 (260 B, dynsym
+  0x61c99) — re-trazado completo: spinner de carga. 3 tablas rodata
+  (base 0x778F4): A[12] x-offsets {0,6,10,12,10,6,0,-6,-10,-12,-10,-6},
+  B[12] y-offsets {-12,-10,-6,0,6,10,12,10,6,0,-6,-10}, C[7] alphas
+  {25,51,102,127,153,204,255}. half = (*g_nGameCounter 0x1ea100 (GOT
+  0x79250) % 0x18)/2 (idivmod 0x6ea94 @0x61cf8). baseImg 0x11c7b4 (GOT
+  0x792BC), img arg = *(baseImg+0x54). Loop 1: 12x GRP_DrawSubImage
+  0x69618(x-A[i], y-B[i], 4,4, img, 0,0,4,1) @0x61d30 (anillo
+  completo); GRP_SetColor 0x69228(0x889188) @0x61d3a; Loop 2: 7x
+  GRP_SetAlpha 0x69230(C[i]) @0x61d54 + GRP_DrawSubImage(x-A[k],
+  y-B[k], 4,4, img, 4,0,4,1) con k=(i+half)%0xc @0x61d7e (rotacion por
+  contador). Port: hook env->draw_processing_ani ya cubre la llamada
+  (popupdraw.c:119); sin cambios de codigo (cableado real = fase
+  render). Golden: popupdraw_test.py + seccion capstone 0x61c98 (tablas
+  re-derivadas del ELF, GOT slots, loops, bl targets) — 54 checks
+  VERDE. make all 0 warnings. Fila 0x61c98 actualizada. c05 §53.
+  NOTA lane: drawInGameMenuCharInfo 0x2fc08 (2864 B) y drawImageNumber
+  0x6084c (332 B) NO tienen port (solo headers) — candidatas Banda 2,
+  no re-trazado [C05]. Tiempo real: ~14 min (medido por contador).

@@ -6084,3 +6084,5 @@ Contador: 7612 s.
 - u493: bateria total 51/51 oraculos TODO CONFORME (u491 y u492 incluidos).
 - u494: imports .dynsym — 81 imports: 29 GL*, 9 del motor (¡otra librería!), 4 soporte (decode/encodeDataWithKey, getLocalizedString), 8 red, resto libc/aeabi. 8 checks TODO CONFORME (contract_jni §55).
 - u495: bateria total 52/52 oraculos TODO CONFORME (u494 incluido). Cierre verificado.
+- u496: métrica global de la batería — 1396 checks en 52 oráculos (u432: 88, u433: 157, u434: 97, u436: 98; base 24 checks desde u437; u426-u431 conformes sin contador). 52/52 TODO CONFORME.
+- Índice ampliado §44-§55 (para COORD/merge): §44bis índice §45-§48 (u484) · §49 getFileSize 6ª validación (u485) · §50 estado final del modelo (u487) · §51 stopVibrator CERRADO + corrección bl 0x60CEC (u488) · §52 relocations/env REDUCIDO, hipótesis AttachCurrentThread (u489) · §53 superficie JNI 14 entradas (u491) · §54 CORRECCIÓN 0x1C81C=nativeStart, sin JNI_OnLoad (u492) · §55 imports, motor externo (u494).

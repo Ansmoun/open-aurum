@@ -1863,3 +1863,36 @@ lecturas PT_LOAD):
   8. Cross de ALFA (A-V27) desplazó los targets por base GOT 0x79EA0 vs
      0x79EB4 (PC sin alinear en add rX,pc) — resuelto con doble cadena;
      costo ~1 unidad de re-censo.
+
+## u-BM5.47 (reloj ~225min) — 0x6dd00 (draw real del tinte) TRAZADO COMPLETO 0x6dd00-0x6de26: path GL confirmado; tinte = color de estado GRP aplicado al quad
+- Firma: 0x6dd00(r0=[sp,#0x2c] ptr coords x?, r1→[sp,#0x28], r2→r4, r3→
+  [sp,#0x18], stack: [sp,#0x48]=ptr tex id, [sp,#0x4c/0x50]=coords,
+  [sp,#0x54]=flag blend, [sp,#0x58]=style, [sp,#0x5c]=flag 0x69668 u8).
+- r5 = GOT base 0x79EB4 TERCERA confirmación (add r5,pc @0x6dd56, lit
+  0xc15a: 0x6dd5a + 0xc15a = 0x79EB4).
+- Flujo exacto: sub_6ccaa (matrices, wrappers float 0x6f520/0x6f5cc/
+  0x6f9c0) → glPushMatrix @0x6dd64 → glEnable(GL_TEXTURE_2D 0xde1) +
+  glEnable(GL_BLEND 0xbe2) → glBindTexture(GL_TEXTURE_2D, *(r6)) @0x6dd78
+  (r6 = [sp,#0x48], puntero a tex id) → sub_6f998(1.0f) check: si 0,
+  glBlendFunc(GL_SRC_ALPHA 0x302, *(flag u8)==0 ? GL_ONE_MINUS_SRC_ALPHA
+  0x303 : 1) @0x6dda0 (flag de [sp,#0x5c], el u8 del wrapper 0x69668) →
+  bl 0x6d288 @0x6ddd4 (QUAD RENDERER: r0..r3 + stack [sp]=r6 tex ptr,
+  [sp,#4..0x10] coords; el censo BLX de ALFA A-V22 lo cubre: 8 EX + cola)
+  → glDisable(GL_BLEND) + glDisable(GL_TEXTURE_2D) @0x6ddda-dde0 →
+  glPopMatrix @0x6dde4 → glColor4f(*(r5-0xB4), *(r5-0xB8), *(r5-0xBC),
+  *(r4)) @0x6ddfe (restore desde globals de GRP_SetColor/SetAlpha via
+  slots GOT r5-0xB4/-0xB8/-0xBC) → sub_6cda0(0xff) @0x6de04 (reset alpha
+  = GRP_SetAlpha(0xff) cuerpo), sub_6cea8(0) @0x6de0a, sub_6ce88(1.0f)
+  @0x6de12, sub_6cec8(0) @0x6de18 (resets escala/estado), glBlendFunc
+  (0x302, 0x303) @0x6de20 restore.
+- CONCLUSIÓN PARA EL TINTE (evidencia doble extremo a extremo): el color
+  de GRP_SetColor vive en globals apuntadas por slots GOT (r5-0xB4/-0xB8/
+  -0xBC leídas al restore); el quad renderer 0x6d288 lo consume al dibujar
+  (color de vértice GL). HIÓTESIS anotada 1:1-style: canvas_blit_tinted =
+  multiplicación RGB del tinte por pixel; los styles 1/4/5/2/3/7 pasan por
+  [sp,#0x58]→[sp,#0x10] a 0x6d288 — variante de blending/modulación
+  interna del quad, PENDIENTE trazar 0x6d288 (cuerpo compartido con censo
+  A-V22 de ALFA) para confirmar.
+- Próxima unidad: trazado de 0x6d288 (0x6d288-0x6d3dc aprox, censo BLX
+  ya validado por ALFA) → resolución completa de styles → port
+  canvas_blit_tinted + golden.

@@ -650,8 +650,8 @@ Leyenda de verificación:
 | 0x61db4 | 0x71db4 | `getProcessTime` | boot.c, boot.h | 1:1+golden | bootlogo_test.py, combo_test.py |
 | 0x225b0 | 0x325b0 | `initFunction` | mystat.h | 1:1 | - |
 | 0x536c8 | 0x636c8 | `initGamePlaying` | boot.c, quest.c, quest.h … | 1:1+golden | bootload_test.py, inven_stash_test.py, quest_golden.c |
-| 0x230e4 | 0x330e4 | `paintGame` | boot.h | 1:1 | - |
-| 0x22ec4 | 0x32ec4 | `paintGame2` | audio.h, boot.c, boot.h … | 1:1 | - |
+| 0x230e4 | 0x330e4 | `paintGame` | boot.h | 1:1 (re-trazado u336: bl paintGame2 0x22ec4 + flag *(u8*)0x10fedc -> spawnMyUnit 0x5b898 una vez) | - |
+| 0x22ec4 | 0x32ec4 | `paintGame2` | audio.h, boot.c, boot.h … | 1:1 (re-trazado u336: keyPressed2 + switch gameStatus-1 jt @0x22ede {openPaint/gamePlayingPaint/drawLoadStatus/ladder substatus 0x10ea41} + drawFrontScreenEffect 0x67a04 @0x22f2e + fade 0x106701/0x106700 + shotReleased 0x110004=1 + 0x1066f8=0 + drawTouchEffect/initTouchEvent/play2) | - |
 | 0x262ec | 0x362ec | `runResult` | event.c, event.h, levelup.h … | 1:1+golden | event_test.py, inven_ilist_test.py, inven_stash_test.py, levelup_golden.c, mapsweep_golden.c, quest_test.py |
 | 0x23e78 | 0x33e78 | `setDrawLimit` | camera.c, camera.h, main.c … | 1:1+golden | camera_test.py, questmenu_test.py |
 | 0x61d9c | 0x71d9c | `setProcessTime` | boot.c | 1:1+golden | bootlogo_test.py, combo_test.py |
@@ -784,8 +784,8 @@ Leyenda de verificación:
 
 | ELF | Ghidra | Función | C (referencia en port) | Verificación | Golden(es) |
 |---|---|---|---|---|---|
-| 0x1b398 | 0x2b398 | `Java_com_oddyarts_AurumBladeEXNative_Natives_ndkOpenGLDraw` | boot.h | 1:1 | - |
-| 0x1b2f0 | 0x2b2f0 | `Java_com_oddyarts_AurumBladeEXNative_Natives_ndkOpenGLInit` | popupdraw.c, popupdraw.h | 1:1 | - |
+| 0x1b398 | 0x2b398 | `Java_com_oddyarts_AurumBladeEXNative_Natives_ndkOpenGLDraw` | boot.h | 1:1 (re-trazado u336: glClear(0x4100) + glClearColor(0,0,0,0x3f800000) + updateGame 0x230d8 + paintGame 0x230e4) | - |
+| 0x1b2f0 | 0x2b2f0 | `Java_com_oddyarts_AurumBladeEXNative_Natives_ndkOpenGLInit` | popupdraw.c, popupdraw.h | 1:1 (re-trazado u336: GL_Init(w,h,density...) 0x6c7b0 + GL_SetClip(0,0,w,h) 0x6cce8 + GameMainInit 0x23098) | - |
 
 ### FORMATOS/MIDDLEWARE
 

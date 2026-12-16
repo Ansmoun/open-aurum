@@ -4732,3 +4732,23 @@ positivos por formato del separador en el comparador; normalizado).
 - Cadena completa: putEvent (6 campos) ↔ registro de manejadores
   (6 campos, stride 0x100, base 0x106A36) ↔ checkEvent 0x24891 (1200 B —
   PENDIENTE fino: su insn-a-insn).
+
+### §94.8 — Añádase (u405, 2026-12-16): censos de cierre del bloque de flujo — runEvent (4), setGamePlayStatus (110), setLoadType (6)
+
+- **runEvent 0x276e1: 4 callers** — checkAndDo+0x100 (§94.5) y
+  updateGamePlaying ×3 (+0x17e/+0x450/+0x48a): el anillo de eventos se
+  bombea desde el frame de juego y desde la acción del héroe.
+- **setGamePlayStatus 0x22851: 110 callers** — runResult ×14,
+  gameMenuPaint ×19, touch/key de todos los menús in-game (skillTree,
+  itemInven, equip, shop, forge ×6, miniMap, warpGate, stash, lostMemory,
+  select, cashShop, gemShop, powerDungeon, dungeonMenu, loadGame),
+  handleReadData ×2, loadData ×2, virtualPad ×8, fieldKeyPressed ×3,
+  gamePlayingPaint ×4, updateGamePlaying, goBackTownHero, useItem ×3,
+  loadList, loadTempGemFile, shareLoadData, startGameInit, updateLoad ×2,
+  freePig/CashDungeonInfo, handleGameOverUseItem, changeInGameMenu,
+  drawProcessItem ×2, setLoadType ×3 (§94.1). Es la puerta ÚNICA del
+  estado global 0x106758 (§94).
+- **setLoadType 0x22885: 6 callers** — drawOddyArtsLogo+0x7c (arranque),
+  loadGameTouch+0x82, loadGameKey+0xa4, selectHeroTouch+0x11c,
+  selectWeaponKey+0xda, gameMenuPaint+0x2bc. La partida SOLO arranca por
+  estos 6 sites (logo, carga de partida, selección de héroe/arma, menú).

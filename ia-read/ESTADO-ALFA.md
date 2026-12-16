@@ -4948,3 +4948,6 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   registro manejadores stride 0x100 base 0x106A36 count @mapa+0x5368,
   match 6 campos exacto, checkEvent 0x24891 (1200 B), limpia u16
   @mapa+(cnt+0x29BC)*2. c05 §94.7.
+- u405 (contador real 160): censos de flujo — runEvent 4 callers,
+  setGamePlayStatus 110 (puerta única del estado global), setLoadType 6
+  (arranque de partida). c05 §94.8.

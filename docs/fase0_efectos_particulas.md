@@ -3117,7 +3117,14 @@ EX añade la vía argA (0/1/4/5 heredan, 6/7 fuerzan aditivo transitorio,
    (Constantes verificadas contra cabecera GL del entorno x11root.)
 3. glActiveTexture(**GL_TEXTURE1 0x84c1**); glEnable(GL_TEXTURE_2D);
    glBindTexture(GL_TEXTURE_2D, img[0]) — img en unit1; unit0 SIN bind
-   propio (usa el que dejara el caller — HIPÓTESIS).
+   propio (usa el que dejara el caller — **RESUELTA u-BM5.22, ya no es
+   hipótesis**: censo BLX propio del PLT de glActiveTexture 0x1aefc =
+   exactamente 8 llamadas — 4 dentro de EX @0x6d3f2/0x6d4f4/0x6d560/
+   0x6d5f4 y 4 en la cola @0x6d8f6/0x6d902/0x6d90e/0x6d91a, que
+   desactiva GL_TEXTURE_2D en unidades 1-3 y RESTAURA GL_TEXTURE0
+   0x84c0 @0x6d91a; en 0x6d288..0x6d3dc NO hay ningún glBindTexture —
+   luego unit0 muestrea la textura bound por el caller y el invariante
+   "unidad activa = GL_TEXTURE0" se mantiene entre llamadas).
 4. Unit1: COMBINE; COMBINE_RGB = **GL_DOT3_RGB 0x86ae**; SRC0_RGB =
    **GL_PREVIOUS 0x8578**; SRC1_RGB = **GL_PRIMARY_COLOR 0x8577**;
    COMBINE_ALPHA = GL_REPLACE; SRC0_ALPHA = GL_PREVIOUS.
@@ -3210,9 +3217,12 @@ TL/TR/BL/BR (§33.2 listaba el orden invertido en v).
 
 ### 36.8.7 Estado U-F0.50
 
-§33 REVISADA y quedan DOS hipótesis nuevas anotadas COMO tal: (a)
-escritor runtime de 0x11A07C/0x11A08C (.bss, env colors de los modos
-2/3); (b) textura de unit0 en modos 2/3 heredada del caller. Cadena
+§33 REVISADA: la hipótesis (a) (escritor runtime de 0x11A07C/0x11A08C)
+fue DISUELTA en B-F4.2 rev.120 (constantes estáticas del pool); la (b)
+(textura de unit0 heredada del caller) queda **RESUELTA con censo
+BLX propio u-BM5.22** (ver §36.8.2 paso 3: 8 llamadas glActiveTexture,
+ningún glBindTexture en unit0 dentro de EX, cola restaura GL_TEXTURE0).
+Cadena
 caller única confirmada por barrido bl: GRP_DrawImageEX 0x69736 →
 GL_DrawImageEX 0x6de50 → GL_DrawSubImageEX 0x6dd00 → **0x6d288**
 (único caller @0x6ddd4). Helper de conversión t[4]/t[8]:

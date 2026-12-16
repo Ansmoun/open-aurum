@@ -1312,3 +1312,15 @@ lecturas PT_LOAD):
 - Corregida mi prosa en test W6 y doc §38.4 (decía "destruye 17,
   conserva 10..16" — INVERTIDO; el resultado computado del golden era
   correcto en ambos lados, solo la descripción estaba mal).
+
+## u-BM5.22 (reloj ~130min) — hipótesis unit0 de texex RESUELTA con censo BLX
+- Censo BLX propio del PLT glActiveTexture (stub 0x1aefc, ARM):
+  exactamente 8 llamadas — 4 en GL_DrawTextureEX (@0x6d3f2/0x6d4f4/
+  0x6d560/0x6d5f4; 0x84c1=GL_TEXTURE1 tras env setup de unit0, con
+  glBindTexture([r5]) @0x6d400 en unit1) y 4 en la cola (@0x6d8f6/902/
+  90e/91a: glDisable TEXTURE_2D en 1-3 y RESTAURA GL_TEXTURE0 @0x6d91a).
+- En 0x6d288..0x6d3dc NO hay glBindTexture → unit0 muestrea la textura
+  del caller; invariante "unidad activa = GL_TEXTURE0" entre llamadas.
+  texex.c (comment) y doc §36.8.2 paso 3 + §36.8.7 actualizados: la
+  hipótesis (b) de U-F0.50 queda RESUELTA (la (a) ya estaba disuelta en
+  B-F4.2). Carril sin hipótesis abiertas.

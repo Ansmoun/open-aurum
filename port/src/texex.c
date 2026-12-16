@@ -69,8 +69,15 @@ static uint8_t clamp255(int v)
 }
 
 /* Pipeline COMBINE de los modos 2/3 (§36.8.2/§36.8.3), software con la
- * misma imagen en todas las unidades (HIPÓTESIS del doc: unit0 hereda
- * la textura del caller). in = texel RGBA 0..255; out RGBA 0..255.
+ * misma imagen en todas las unidades (RESUELTO con evidencia estatica
+ * u-BM5.22: GL_DrawTextureEX 0x6d288 NUNCA llama glBindTexture en la
+ * unidad 0 — el unico glBindTexture @0x6d400 viene DESPUES de
+ * glActiveTexture(GL_TEXTURE1) 0x84c1 @0x6d3f2 (PLT 0x1aefc; censo:
+ * exactamente 8 blx, 4 en EX + 4 en la cola 0x6d8f6-91a que desactiva
+ * unidades 1-3 y RESTAURA GL_TEXTURE0 0x84c0 @0x6d91a) — por lo que
+ * unit0 muestrea la textura bound por el caller y las unidades 1..3
+ * reciben glEnable + glBindTexture([r5]) explicitos dentro de EX.
+ * in = texel RGBA 0..255; out RGBA 0..255.
  *   mode 2 (0x6d37c): unit0 INTERPOLATE(tex, {1,1,1,0.5}) [env A pool
  *     0x77a7c], alpha REPLACE/TEXTURE; unit1 DOT3_RGB(prev, primario).
  *   mode 3 (0x6d45a): idem + unit2 MODULATE con env B {1.2,1.0,0.8,1.0}

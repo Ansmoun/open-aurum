@@ -6060,3 +6060,16 @@ Contador: 7612 s.
   (string de §31 verificado en contexto) y devuelve 0. Quinta
   confirmación del modelo.
 - Oráculo tools/jni_u483_audit.py: 5 checks, TODO CONFORME.
+
+## u484-bis — corrección honesta: incidente repetido de push con oráculo roto
+
+- INCIDENTE (mismo tipo que u458): c7530d6 se pusheó con el oráculo
+  FALLANDO (3 FALLA). Causa raíz confirmada: en este sandbox las
+  cadenas con heredoc no cortan al fallar un comando intermedio — el
+  commit/push salieron a pesar del exit 1 del oráculo.
+- El contenido de §44bis es correcto (las secciones existen); el
+  defecto era el regex del oráculo (###+ no matchea "## 45.").
+  Corregido a ##+ -> TODO CONFORME (8 checks).
+- LECCIÓN DEFINITIVA registrada: el oráculo se ejecuta en una llamada
+  bash SEPARADA y se verifica su salida antes de cualquier commit;
+  prohibidas las cadenas largas && con heredoc.

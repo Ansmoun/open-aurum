@@ -6,7 +6,7 @@ def check(c, m):
     global n; n += 1
     if not c: fails.append(m)
 s = open("docs/contract_jni.md").read()
-secs = set(re.findall(r"^###+ §?(\d+bis|\d+)", s, re.M))
+secs = set(re.findall(r"^##+ §?(\d+bis|\d+)", s, re.M))
 for want in ["45", "45bis", "46", "47", "47bis", "48", "44bis"]:
     check(want in secs, f"falta sección {want}")
 check("QUINTA confirmación" in s, "falta nota de quinta confirmación")

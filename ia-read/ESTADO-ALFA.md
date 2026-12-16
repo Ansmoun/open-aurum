@@ -5873,3 +5873,11 @@ Contador: 7612 s.
   transferir — corregido en el propio §35 antes del commit.
 - Oráculo tools/jni_u459_audit.py: 2 checks, TODO CONFORME (verificado
   antes de commit).
+
+## u460 — batería de regresión de los oráculos de la jornada
+
+- Ejecutados los 14 oráculos de u444-u459 (jni_u444/445/446/447/448/
+  449/450/452/453/454/455/457/458/459): **14/14 TODO CONFORME**.
+  Sin regresiones tras las correcciones de u452/u458-bis.
+- Nota: jni_u451 no existe como archivo (u451 fue la corrección de
+  errata del oráculo u450, sin oráculo propio).

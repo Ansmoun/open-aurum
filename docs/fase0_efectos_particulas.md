@@ -6704,3 +6704,56 @@ el port. Slots resueltos con literales pc-rel (ancla = insn `add rx, pc`):
   (stubs PT/SB), espejo +modelo de capas; 3 casos nuevos (front_all_gates,
   back_all_gates, front_all_null_break) → 27/27 OK. Suite 153/153, make
   all 0 warnings (wiring = COORD). U-F0.116 NO implementado.
+
+## §37 B-M5.12 (2026-12-16, BRAVO, reloj ~70min) — port updateAllEffectObject 0x67060 + initEffectObject 0x67ad0, criterio de orden resuelto
+
+Retrazado insn-a-insn de las 2 funciones NO portadas del clúster (§4:
+"verificación exacta del criterio pendiente al portear" — RESUELTO aquí)
+con tools/fase0_dis2.py 0x67060..0x67158 y 0x67ad0..0x67b50 (ancla GOT
+r5/r4 = 0x79eb4 en ambas; slots: 0x79d94 contador, 0x79d90 lista,
+0x79d98 flag, 0x79a3c handles, 0x79d8c pool, 0x79db0 S).
+
+### §37.1 updateAllEffectObject 0x67060 (0xf8 B, caller 1: 0x55df0)
+1. Bucle i=0.. con **count RELEÍDO cada vuelta** (0x6709e `ldr r1,[r7]`,
+   r7 = *(0x79d94)).
+2. **QUIRK NUEVO (corrige §4.3)**: `list[i] == 0` → `beq 0x67144`
+   (@0x6707a) = **RETURN inmediato de la función entera**, no `continue`.
+   Un NULL en la lista aborta el tick de TODOS los siguientes.
+3. Expiración: frame = ++rec[0x24] (@0x6707c-82; init -1 → primer frame
+   cuenta 0, quirk 11 de §4.4 confirmado); `frame >= rec[0x28]` →
+   `bl freeEffectImage 0x66d70` (@0x6708a), rec[8] = -1 (rsbs @0x67092),
+   *(0x79d98) = 1 (@0x67096-9a).
+4. Fase final solo si flag (0x670ac-b4):
+   - **Pasada 1**: selección DESCENDENTE por rec[8] sobre [0..count):
+     para i fijo (r0 = &list[i]), j = i+1..count-1 (r2 = &list[j]):
+     swap si list[i]->[8] < list[j]->[8] (@0x670d4-e2, cmp r6,r5 + bge).
+     Los -1 inactivos se hunden al final.
+   - **Reconto** (@0x670f6-14): count = nº de LÍDERES con rec[8] >= 0,
+     corte en el primer negativo (blt @0x67104); str count @0x67114.
+   - **Pasada 2**: selección ASCENDENTE por rec[8] sobre el prefijo
+     activo [0..count): swap si list[i]->[8] > list[j]->[8]
+     (@0x67126-34, cmp r7,r6 + ble). MISMA estructura de doble pasada
+     que las partículas (§10.4), con clave rec[8] (índice de slot) en
+     lugar de rec[0xc].
+   - No es estable (selección, no burbuja): el orden relativo entre
+     iguales NO se conserva — el port replica el algoritmo exacto.
+
+### §37.2 initEffectObject 0x67ad0 (0x80 B, caller 1: 0x2273a)
+Orden exacto: zeroea handles[398] (0xc7*8 = 0x638 B @0x67ad6-ae6,
+slot 0x79a3c); memset pool 32×0x2c = 0x580 (@0x67ae8-f6, slot 0x79d8c;
+**rec[8] = 0, NO -1** — distinto de initEffectSystem 0x66b80: tras el
+init maestro make NO encuentra slot y devuelve -1); lista de activos =
+OFFSETS i*0x2c x32 (@0x67afa-b14, quirk 10 de §4.4 confirmado; NO
+toca list[32]); count = 0 (@0x67b16-1c); flag = 0 (@0x67b1e-22);
+memset S = *(0x79db0) 0x18 B (@0x67b24-b28); `bl initParticleEffectObject
+0x67a5c` (@0x67b2c).
+
+### §37.3 Port y golden (B-M5.12)
+- `port/src/effectimg.{c,h}`: `effectimg_tick_all` (0x67060 1:1, incluido
+  el abort por NULL) y `effectimg_init_master` (0x67ad0 1:1; los accesos
+  cruzados S 0x79db0 e initParticleEffectObject van por hooks nuevos del
+  struct: screen_S / init_particle — wiring rayapp.c = COORD).
+- Golden extendido: driver +initm/tick/lsthack/lstd/flag, espejo + modelo
+  de la doble pasada; 6 casos nuevos (initm, tick_expiry, tick_null,
+  tick_noop, initm_make_fail, tick_null_after_expire) → **16/16 OK**.
+- Suite completa 175/175, make all + make rayapp 0 warnings.

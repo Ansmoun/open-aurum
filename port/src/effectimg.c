@@ -21,6 +21,93 @@ static void st32(uint8_t *p, uint32_t v)
 
 #define EFFECTIMG_FMT "res/img/effect/effect_%d.png"
 
+/* initEffectObject 0x67ad0 (port 1:1; hooks para S 0x79db0 y
+ * initParticleEffectObject 0x67a5c). Ver effectimg.h. */
+void effectimg_init_master(EffectImgPool *m)
+{
+    int i;
+
+    memset(m->handles, 0, sizeof m->handles);       /* 0x67ad6-ae6 */
+    memset(m->recs, 0, sizeof m->recs);             /* 0x67ae8-f6 */
+    for (i = 0; i < EFFECTIMG_POOL_OBJS; i++)       /* 0x67afa-b14 */
+        m->list[i] = (uintptr_t)(i * EFFECTIMG_REC_SIZE);
+    m->count = 0;                                   /* 0x67b16-1c */
+    m->flag_79d98 = 0;                              /* 0x67b1e-22 */
+    if (m->screen_S != 0)
+        memset(m->screen_S, 0, 0x18);               /* 0x67b24-b28 */
+    if (m->init_particle != 0)
+        m->init_particle();                         /* 0x67b2c */
+}
+
+/* updateAllEffectObject 0x67060 (port 1:1). Ver effectimg.h. */
+void effectimg_tick_all(EffectImgPool *m)
+{
+    int i;
+
+    for (i = 0; i < m->count; i++) {                /* 0x6709e-a6 */
+        uint8_t *rec;
+        int32_t frame, dur;
+
+        if (m->list[i] == 0)
+            return;                                 /* 0x6707a: beq epilogo */
+        rec = (uint8_t *)m->list[i];
+        frame = (int32_t)ld32(rec + EFFECTIMG_REC_FRAME) + 1; /* 0x6707c-82 */
+        dur = (int32_t)ld32(rec + EFFECTIMG_REC_A6);/* 0x6707e */
+        st32(rec + EFFECTIMG_REC_FRAME, (uint32_t)frame);
+        if (frame < dur)
+            continue;                               /* 0x67086 */
+        effectimg_release_tipo(m, rec);             /* 0x6708a */
+        st32(rec + EFFECTIMG_REC_IDX, 0xffffffffu); /* 0x67092-4 */
+        m->flag_79d98 = 1;                          /* 0x67096-9a */
+    }
+    if (!m->flag_79d98)
+        return;                                     /* 0x670ac-b0 */
+    m->flag_79d98 = 0;                              /* 0x670b2-b4 */
+    for (i = 0; i < m->count; i++) {                /* pasada 1: desc 0x670f0 */
+        int j;
+
+        for (j = i + 1; j < m->count; j++) {        /* 0x670ca-ea */
+            int32_t a = (int32_t)ld32((uint8_t *)m->list[i]
+                                      + EFFECTIMG_REC_IDX);
+            int32_t b = (int32_t)ld32((uint8_t *)m->list[j]
+                                      + EFFECTIMG_REC_IDX);
+
+            if (a < b) {                            /* 0x670dc-e2 */
+                uintptr_t t = m->list[i];
+
+                m->list[i] = m->list[j];
+                m->list[j] = t;
+            }
+        }
+    }
+    {                                               /* reconto 0x670f6-14 */
+        int n = 0;
+
+        while (n < m->count
+               && (int32_t)ld32((uint8_t *)m->list[n]
+                                + EFFECTIMG_REC_IDX) >= 0)
+            n++;                                    /* 0x670fe-6 */
+        m->count = n;                               /* 0x67114 */
+    }
+    for (i = 0; i < m->count; i++) {                /* pasada 2: asc 0x67140 */
+        int j;
+
+        for (j = i + 1; j < m->count; j++) {        /* 0x67126-3c */
+            int32_t a = (int32_t)ld32((uint8_t *)m->list[i]
+                                      + EFFECTIMG_REC_IDX);
+            int32_t b = (int32_t)ld32((uint8_t *)m->list[j]
+                                      + EFFECTIMG_REC_IDX);
+
+            if (a > b) {                            /* 0x6712e-34 */
+                uintptr_t t = m->list[i];
+
+                m->list[i] = m->list[j];
+                m->list[j] = t;
+            }
+        }
+    }
+}
+
 /* initEffectSystem 0x66b80: pool[i][8] = -1 x32, list[i] = 0 x32,
  * count = 0 (0x66ba8-ae), flag byte 0x79d98 = 0 (0x66bb0-b6). */
 void effectimg_init(EffectImgPool *m)

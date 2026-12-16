@@ -55,6 +55,10 @@ struct EffectImgPool {
     int32_t  *free_memory;                         /* *(0x79458) */
     int  (*create_image)(uint32_t *slot, const char *path); /* 0x60280 */
     void (*destroy_texture)(uint32_t tex);                  /* 0x6cc84 */
+    int32_t *screen_S;         /* *(0x79db0): memset 0x18 por initEffectObject
+                                * 0x67ad0 (la misma S de screenfx, 6 ints) */
+    void (*init_particle)(void); /* 0x67a5c initParticleEffectObject,
+                                  * llamado al final de initEffectObject */
 
     /* registro para el golden */
     int create_count;
@@ -82,5 +86,26 @@ void effectimg_set_current(EffectImgPool *m, int32_t v);
 int32_t effectimg_get_current(EffectImgPool *m);
 void effectimg_release_tipo(EffectImgPool *m, const uint8_t *rec);
 void effectimg_free_all(EffectImgPool *m);
+
+/* initEffectObject @0x67ad0 (0x80 B): init maestro de la escena de juego
+ * (caller 1: 0x2273a). Zeroea handles[398], memset pool 32x0x2c a 0
+ * (rec[8] = 0, NO -1: distinto de effectimg_init 0x66b80), lista de
+ * activos = OFFSETS i*0x2c (quirk: apuntan a la base del pool hasta que
+ * make los convierte en punteros), count = 0, flag = 0, memset S 0x18 y
+ * bl initParticleEffectObject (hooks screen_S / init_particle). */
+void effectimg_init_master(EffectImgPool *m);
+
+/* updateAllEffectObject @0x67060 (0xf8 B, caller 1: 0x55df0, epilogo de
+ * updateGamePlaying): por activo i < count (count RELEIDO cada vuelta):
+ * list[i] == 0 -> RETURN inmediato del bucle entero (quirk 0x6707a: NULL
+ * aborta, no continua); frame = ++rec[0x24] (init -1: primer frame
+ * cuenta 0); frame >= rec[0x28] -> freeEffectImage 0x66d70
+ * (effectimg_release_tipo), rec[8] = -1, flag = 1. Despues, si flag:
+ * flag = 0; seleccion DESCENDENTE por rec[8] sobre [0..count) (los
+ * -1 inactivos se hunden); count = nº de lideres con rec[8] >= 0 (corte
+ * en el primer negativo); seleccion ASCENDENTE por rec[8] sobre el
+ * prefijo activo [0..count). Misma doble pasada que las particulas
+ * (fase0_efectos_particulas.md §10.4). */
+void effectimg_tick_all(EffectImgPool *m);
 
 #endif

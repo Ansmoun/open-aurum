@@ -30,9 +30,12 @@ class Pool:
         self.recs = [bytearray(REC) for _ in range(POOL)]
         for r in self.recs:
             struct.pack_into('<i', r, 8, -1)
-        self.lst = [0] * (POOL + 1)
-        self.count = 0
+        self.lst = [None] * (POOL + 1)   # None = NULL; ('p', i) = &recs[i];
+        self.count = 0                   # ('o', v) = offset (init maestro)
         self.cur = 0
+        self.flag = 0
+        self.S = [0] * 6
+        self.pcalls = 0
         self.handles = [0] * HANDLES
         self.ids = [-1] * (64 * IDS_N)
         self.currow = [-1] * 41
@@ -80,7 +83,7 @@ class Pool:
         if cnt < 0:
             return -1
         if 0 <= cnt < len(self.lst):
-            self.lst[cnt] = idx
+            self.lst[cnt] = ('p', idx)
         cnt += 1
         self.count = cnt
         if cnt > POOL:
@@ -115,9 +118,9 @@ class Pool:
                         return
         marks = [self.ids[tipo * IDS_N + k] for k in range(IDS_N)]
         for i in range(self.count):
-            if i >= len(self.lst) or self.lst[i] == 0:
+            if i >= len(self.lst) or self.lst[i] is None:
                 continue
-            r = self.recs[self.lst[i]]
+            r = self.recs[self.lst[i][1]]
             rtipo = s32(self.ld(r, 0))
             ridx = s32(self.ld(r, 8))
             if ridx == s32(self.ld(rec, 8)):
@@ -144,6 +147,52 @@ class Pool:
                 self.destroy(self.handles[i])
                 self.handles[i] = 0
         self.fm = 0
+
+    def init_master(self):                          # 0x67ad0
+        for r in self.recs:
+            r[:] = bytes(REC)                       # memset 0: rec[8] = 0
+        self.lst = [('o', i * REC) for i in range(POOL)] + [self.lst[POOL]]
+        self.count = 0
+        self.flag = 0
+        self.handles = [0] * HANDLES
+        self.S = [0] * 6
+        self.pcalls += 1
+
+    def tick(self):                                 # 0x67060
+        i = 0
+        while i < self.count:
+            e = self.lst[i]
+            if e is None or e[0] != 'p':
+                return                              # quirk 0x6707a: aborta
+            r = self.recs[e[1]]
+            fr = s32(self.ld(r, 0x24)) + 1
+            dur = s32(self.ld(r, 0x28))
+            self.st(r, 0x24, fr)
+            if fr >= dur:
+                self.release(r)                     # 0x66d70
+                self.st(r, 8, 0xffffffff)
+                self.flag = 1
+            i += 1
+        if not self.flag:                           # 0x670ac
+            return
+        self.flag = 0                               # 0x670b2-b4
+        for a in range(self.count):                 # pasada 1: desc por [8]
+            for b in range(a + 1, self.count):
+                ra = self.recs[self.lst[a][1]]
+                rb = self.recs[self.lst[b][1]]
+                if s32(self.ld(ra, 8)) < s32(self.ld(rb, 8)):
+                    self.lst[a], self.lst[b] = self.lst[b], self.lst[a]
+        n = 0                                       # reconto lideres >= 0
+        while n < self.count and \
+                s32(self.ld(self.recs[self.lst[n][1]], 8)) >= 0:
+            n += 1
+        self.count = n
+        for a in range(self.count):                 # pasada 2: asc prefijo
+            for b in range(a + 1, self.count):
+                ra = self.recs[self.lst[a][1]]
+                rb = self.recs[self.lst[b][1]]
+                if s32(self.ld(ra, 8)) > s32(self.ld(rb, 8)):
+                    self.lst[a], self.lst[b] = self.lst[b], self.lst[a]
 
 
 class Golden:
@@ -188,6 +237,22 @@ class Golden:
         elif c == 'freeall':
             m.free_all()
             return ['FA']
+        elif c == 'initm':
+            m.S = [0x2a2a2a2a] * 6                  # pre-llenado del driver
+            m.init_master()
+            return ['IM %d %u %u' % (m.pcalls, m.S[0] & 0xffffffff,
+                                     m.S[5] & 0xffffffff)]
+        elif c == 'tick':
+            m.tick()
+            return ['TK']
+        elif c == 'lsthack':
+            m.lst[v[0]] = None if v[1] == 0 else ('p', v[1])
+            return []
+        elif c == 'lstd':
+            return ['LS %d %d' % (i, 0 if m.lst[i] is None else m.lst[i][1])
+                    for i in range(POOL)]
+        elif c == 'flag':
+            return ['FG %d' % m.flag]
         elif c == 'cnt':
             return ['CN %d' % m.count]
         elif c == 'fmv':
@@ -341,6 +406,63 @@ def main():
         'make 0 0 0 0 3 0',
         'dlogclr', 'rel 0',
         'dlog', 'hdz', 'fmv',
+    ])
+
+    # E11 (B-M5.12): initm 0x67ad0 — handles a 0, pool memset (rec[8]=0),
+    # lista = offsets, count/flag 0, S zeroeada, hook particulas 1 llamada
+    ok &= run_case('initm', [
+        'init', 'preload', 'initm',
+        'lstd', 'cnt', 'flag', 'hdz', 'tick', 'cnt', 'flag',
+    ])
+
+    # E12 (B-M5.12): tick 0x67060 — expiracion, flag, sort desc, reconto,
+    # sort asc del prefijo activo
+    ok &= run_case('tick_expiry', [
+        'init',
+        'ids 3 10 11 12 13 14 15 16 17',
+        'ids 4 20 21 22 23 24 25 26 27',
+        'ids 5 30 31 32 33 34 35 36 37',
+        'make 0 0 0 0 3 1', 'make 1 1 0 0 4 2', 'make 2 2 0 0 5 3',
+        'dlogclr',
+        'tick', 'cnt', 'flag', 'recd 0', 'recd 1', 'recd 2',
+        'tick', 'cnt', 'flag', 'recd 0', 'recd 1', 'recd 2',
+        'dlog', 'hdz', 'fmv',
+        'tick', 'cnt', 'flag', 'recd 1', 'recd 2',
+        'dlog', 'hdz', 'fmv',
+    ])
+
+    # E13 (B-M5.12): quirk NULL — list[i] == 0 aborta el bucle entero
+    ok &= run_case('tick_null', [
+        'init', 'ids 1 5 6 7 8 9 10 11 12',
+        'make 0 0 0 0 1 5', 'make 1 1 0 0 1 5', 'make 2 2 0 0 1 5',
+        'lsthack 1 0',
+        'tick', 'cnt', 'flag', 'recd 0', 'recd 2',
+        'lsthack 0 0',
+        'tick', 'cnt', 'flag', 'recd 0', 'recd 1', 'recd 2',
+    ])
+
+    # E14 (B-M5.12): tick sin expiraciones — flag 0, sin sort, count intacto
+    ok &= run_case('tick_noop', [
+        'init', 'ids 1 5 6 7 8 9 10 11 12',
+        'make 0 0 0 0 1 5', 'make 1 1 0 0 1 5',
+        'tick', 'cnt', 'flag', 'recd 0', 'recd 1',
+    ])
+
+    # E15 (B-M5.12): tras initm el pool queda a 0 (rec[8]=0, no -1):
+    # make no encuentra slot y devuelve -1 (1:1 con el binario)
+    ok &= run_case('initm_make_fail', [
+        'initm', 'ids 1 5 6 7 8 9 10 11 12',
+        'make 0 0 0 0 1 5', 'cnt', 'lstd', 'tick', 'cnt',
+    ])
+
+    # E16 (B-M5.12): expiracion seguida de NULL — flag queda a 1 SIN
+    # sort ni reconto (el return del quirk salta la fase final)
+    ok &= run_case('tick_null_after_expire', [
+        'init', 'ids 1 5 6 7 8 9 10 11 12',
+        'make 0 0 0 0 1 0', 'make 1 1 0 0 1 9',
+        'dlogclr', 'lsthack 1 0',
+        'tick', 'cnt', 'flag', 'recd 0', 'recd 1', 'dlog',
+        'tick', 'cnt', 'flag', 'recd 0', 'recd 1', 'dlog',
     ])
 
     print('SUITE B-M5.4: %s' % ('OK' if ok else 'FALLOS'))

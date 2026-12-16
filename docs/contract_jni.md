@@ -1596,3 +1596,24 @@ el literal base o vía "save%d" (sprintf en el load 0x4D9EC); "option"
 puede usarse por otra vía. Marcado sin forzar.
 
 Oráculo tools/jni_u464_audit.py: TODO CONFORME.
+
+## 40. Init JNI (JNI_OnLoad) y ciclo de vida completo (u467)
+
+Función 0x1C81C-0x1C8A0, SIN llamadores bl directos (invocada por el
+loader como JNI_OnLoad): 
+- GetEnv vía [vm+0x36C] (idx 219) @0x1C830-0x1C834.
+- FindClass (+0x18, idx 6) @0x1C83C-0x1C840 con la clase
+  "com/oddyarts/AurumBladeEXNative/Natives" (§31).
+- ExceptionCheck (+0x54, idx 21) @0x1C848; si la clase es null ->
+  __android_log_print(ERROR) y sale.
+- Guarda la jclass en [r5,#4] con r5 = 0x1062D8: el bloque de la
+  familia es el STRUCT en 0x1062D8 (env en +0, jclass en +4;
+  §29/§30 decían "clase cacheada *(0x1062D8)" — precisión: el struct
+  está en 0x1062D8 y la clase en su campo +4).
+- Después llama bl 0x1C778 (wrapper setSecurityKey, §29) con la clave
+  recibida como argumento (r2/r3 de JNI_OnLoad pasan a r0/r1).
+- Cierra con __android_log_print(INFO, ...).
+
+Ciclo de vida JNI completo: JNI_OnLoad (0x1C81C) -> struct
+0x1062D8 (env+jclass) -> wrappers §29-§31 -> lluvia de llamadores
+(§25/§32). Oráculo tools/jni_u467_audit.py: TODO CONFORME.

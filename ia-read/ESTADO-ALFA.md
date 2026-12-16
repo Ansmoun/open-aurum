@@ -5925,3 +5925,18 @@ Contador: 7612 s.
 - gen_matriz_asm.py re-ejecutado: 624 portadas, 574 con golden,
   0 citas a revisar, 167 omitidas — IDÉNTICO al último commit
   (git status limpio tras regenerar). Estable, sin regresiones.
+
+## u467 — contract_jni §40: init JNI (JNI_OnLoad) y ciclo de vida
+
+- 0x1C81C-0x1C8A0 = JNI_OnLoad (sin bl llamadores, la invoca el
+  loader): GetEnv [vm+0x36C] (idx 219), FindClass (+0x18) de
+  "com/oddyarts/AurumBladeEXNative/Natives", ExceptionCheck (+0x54),
+  guarda jclass en el struct familia 0x1062D8 campo +4 (0x1062DC),
+  y llama bl 0x1C778 (setSecurityKey) con la clave recibida como
+  argumento. Precisión: §29/§30 "clase cacheada *(0x1062D8)" ->
+  el STRUCT está en 0x1062D8 (env +0, jclass +4).
+- Ciclo de vida JNI completo documentado: OnLoad -> struct -> wrappers
+  §29-§31 -> llamadores §25/§32.
+- Correcciones honestas del oráculo: lsls 0x009B, ldr r3,[r3,#0x18] =
+  0x699B, [r3,#0x54] = 0x6D5B, pc del add = insn+4 (0x1C842).
+- Oráculo tools/jni_u467_audit.py: 9 checks, TODO CONFORME.

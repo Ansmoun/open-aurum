@@ -7147,7 +7147,7 @@ en B8). Requiere corrección de BRAVO en fase0_updategameplaying_jt.md
 
 ### §36.100 — Cross-check ALFA A-V12: B-M5.10/B-M5.11 GL_DrawTextureEX 0x6d288 (port texex.c + golden 63/63) — CONFORME
 
-Verificación por ALFA (reloj 75) de las claims de u-BM5.10/B-M5.11 de
+Verificación por ALFA (reloj 71) de las claims de u-BM5.10/B-M5.11 de
 BRAVO contra el ELF. Nótese: BRAVO usó mapeo vaddr→offset por PT_LOAD
 correcto en esta unidad (lección de A-V7 aplicada). Todo byte-level
 EXACTO:

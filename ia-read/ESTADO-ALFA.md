@@ -4938,3 +4938,6 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   freeImageGameObject (handle=textura GL), freeOpenImgs (8 texturas
   @0x11C798), clearAllUiEffects (5 bls identificados), clearFieldAllUnit
   (grupos 1/2 siempre, grupo 0 solo si arg>=1). c05 §94.4.
+- u402 (contador real 155): checkAndDo 0x4ea19 trazado — héroe+dir
+  rec[+0x97], tabla deltas 2B, handleLootDropItem 0x4e9b1, putEvent
+  1/1 u 2/2 + runEvent 0x276e1 (consumidor del anillo). c05 §94.5.

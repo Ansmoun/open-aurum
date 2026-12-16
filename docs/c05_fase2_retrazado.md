@@ -4673,3 +4673,26 @@ positivos por formato del separador en el comparador; normalizado).
   freeOpenImgs (texturas abiertas), initGamePlaying (§92),
   clearFieldAllUnit (registro de campo), clearAllUiEffects (5 limpiadoras
   UI/efectos), freeObject (objetos/texturas del mapa).
+
+### §94.5 — Añádase (u402, 2026-12-16): checkAndDo 0x4ea19 (304 B, dynsym 1602) trazado insn a insn — intento de acción del héroe
+
+- `rec = ptrs[0]` (héroe; GOT 0x79318, resolve 0x4ea24+0x2a8f4);
+  tabla de direcciones = *(GOT 0x79490) (lit 0x2aa68 @0x4eb2c, resolve
+  0x4ea28); r7 = 0 (retorno por defecto).
+- Flujo: x=cPtO((s16)rec[+0x92]), y=cPtO((s16)rec[+0x94]) (bls
+  @0x4ea34/0x4ea42); `dir = (s8)rec[+0x97]`; deltas de tabla 2 bytes/
+  entrada — dx = (s8)tabla[dir*2] (@0x4ea5c; capstone confirma lsls #1
+  en AMBOS reads, 0x4ea5a y 0x4ea82), dy = (s8)tabla[dir*2+1]
+  (@0x4ea86); destino tx = tile_x + dx, ty = tile_y + dy con bounds
+  (>= 0 y < (s8)mapa[0x5155]/[0x5156], fails → return 0);
+- `bl handleLootDropItem 0x4e9b1 @0x4eaa6` (104 B, dynsym 1601; args =
+  pixels rec+0x92/0x94) — si retorna != 0 → return 0 (loot gestionado);
+- celda destino (mapa + tx*0x33 + ty + 0x4728, byte +4): si occupant en
+  estado 2 → `putEvent(mapa, 1, 1, tx, ty)` @0x4eae8 y return 1; si
+  celda Libre (0x7F/0xFF) → lee rejilla u16 de gates (offset 0x196C,
+  §92.11): si == 0xFFFF → return 0; si no → `putEvent(mapa, 2, 2, tx,
+  ty)` @0x4eb12 y `bl runEvent 0x276e1(mapa) @0x4eb18` (**runEvent
+  0x276e1, 60 B, dynsym 767 — el CONSUMIDOR del anillo de eventos de
+  §92.10**); return (result >= 1).
+- Cierra el ciclo de eventos: productores (39 sites §92.10) → anillo
+  @mapa+0x5470 → runEvent 0x276e1 (PENDIENTE fino: su insn-a-insn).

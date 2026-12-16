@@ -1614,8 +1614,12 @@ lecturas PT_LOAD):
     0x79420→0x116508 @0x5b9b0-c0 (lit 0xfffff56c+GOT base 0x79eb4);
     setUnitStatus(u,0) bl 0x58df0 @0x5b9c8; createParticleObject(x, y,
     1, 0, 0) bl 0x67b50 @0x5b9de (retorno no almacenado — efecto puro).
-  * Salida: strh 0x12c a *(GOT 0x798d0→0x110a1a) y a *(0x7958c→0x7d808)
-    @0x5ba62-6e.
+  * Salida: strh 0x12c a *(GOT 0x79898→0x7d806) y a *(0x7989c→0x11bbf4)
+    @0x5ba62-6e. (CORRECCIÓN u-BM5.44: esta línea decía antes
+    "0x798d0→0x110a1a y *(0x7958c→0x7d808)" — slots mal resueltos en el
+    trazado u-BM5.41; los literales reales son 0xfffff9e4 @0x5ba62 →
+    0x79898 y [sp,#0x28] = *(0x7989c) leído @0x5b8b6-8c. Verificado con
+    lectura de valores de fichero: 0x79898→0x7d806, 0x7989c→0x11bbf4.)
 - Dependencias porteadas: getBladeDataValue ✓, setDamagePrint ✓,
   addNewUnit/deleteUnit/dropUnit/setUnitStatus/createParticleObject ✓.
   FALTAN: spawnMyUnit (508 B) y resetOurUnitStat 0x5ad1a (402 B,
@@ -1714,3 +1718,33 @@ lecturas PT_LOAD):
 - u[0x82] y arg1 son del trazado u-BM5.42/42b (sin cambios). Hueco restante
   del carril: spawnMyUnit 0x5b898 (u-BM5.41) — su dependencia crítica ya
   está cerrada.
+
+## u-BM5.44 (reloj ~205min) — spawnMyUnit @0x5b898 PORTEADO 1:1 + golden espejo — hueco u-BM5.41 CERRADO
+- Port completo: unitpool_spawn_my_unit en port/src/unitpool.c + SpawnMyUnitEnv
+  en unitpool.h + CLI `spawnmyunit <seed> <sb> <cool> <n_pre> [lv= sl= bn=
+  rt= c4= c6= bt=]` en main.c. Golden espejo tests/spawnmyunit_test.py:
+  SPAWNMYUNIT PASS=12 FAIL=0 (reutiliza Sim de unitpool_test, BladeEnv de
+  blade_test y ref_rourstat de rourstat_test). Suite SUITE PASS=177 FAIL=0;
+  make all 0 warnings.
+- Re-trazado insn a insn (0x5b898-0x5ba72) con 2 CORRECCIONES al trazado
+  u-BM5.41: (1) la Salida escribe *(0x79898→0x7d806) y *(0x7989c→0x11bbf4),
+  NO 0x798d0→0x110a1a (lit 0xfffff9e4 @0x5ba62 + [sp,#0x28]; valores de
+  fichero verificados); (2) el u16 @BLADE_SUMMON_DATA[sb*0xa+2] es el TIPO
+  de addNewUnit (r0 @0x5b982), no el nº de unidades — contract_unidades §4
+  corregido. Nº de unidades = (s8)(u8)bdv(sb,1); coste = bdv(sb,8).
+- Semántica fina confirmada: (1) el barrido fase 1 usa counts[0] leído UNA
+  vez (r4 @0x5b908; registro, no relectura tras cada deleteUnit) — slots
+  accedidos n0-1..1 backwards, exacto; (2) gate de presupuesto ANTES del
+  barrido (0x5b8f6-900) pero el descuento DESPUÉS (0x5b960-6a); (3)
+  addNewUnit NULL → solo i++ (0x5b986-8); (4) resetOurUnitStat recibe
+  (s16)bdv(sb,9) @0x5b98c-92; (5) createParticleObject con coords de la
+  unidad NUEVA (u[0x92]/u[0x94], r3=u+0x92 @0x5b9cc), retorno ignorado.
+- Hooks en el golden: setMyStat noop (unitpool2-pattern; mystat_test
+  cubre la función), setUnitStatus = unit_set_status REAL (status 0 ==
+  modelo Sim), createParticleObject logueado (particle tests cubren la
+  función), setDamagePrint logueado. blade_get_blade_data_value llega por
+  puntero en SpawnMyUnitEnv (unitpool.c sigue sin enlazar blade.c —
+  bossevt/bosstgt tests re-verificados verdes).
+- Carril M5 (unidades pendientes rev.7): spawnMyUnit + resetOurUnitStat
+  CERRADOS. Quedan en mi cola: partículas restantes (createParticleObject
+  ya 1:1 en particle.c), tintes modos 4/5/6, texenv EX 2/3.

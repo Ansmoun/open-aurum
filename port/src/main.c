@@ -237,6 +237,23 @@ static void attack_set_status(void *ud, unsigned char *u, int st)
         printf("DEAD %d\n", u[0]);
 }
 
+/* Hooks de log del CLI spawnmyunit (spawnMyUnit @0x5b898). */
+static void smu_dp_log(void *ud, int type, int px, int py, int value)
+{
+    (void)ud;
+    printf("DP %d %d %d %d\n", type, px, py, value);
+}
+static void smu_st_log(unsigned char *u, int st)
+{
+    unit_set_status((UnitStat *)u, st, &unitstat_hooks,
+                    &unitpool_pause_byte);
+    printf("ST %d %d\n", u[0], st);
+}
+static void smu_pt_log(int px, int py, int a, int type, int flag)
+{
+    printf("PT %d %d %d %d %d\n", px, py, a, type, flag);
+}
+
 /* Hooks del modo skhit (skillHitUnit @0x62818). Los hooks de busqueda
  * usan un pool minimo sobre skh_units (3 records); las listas del
  * unit_index del original: ours @+0, enemigos @+0xa0. */
@@ -2419,6 +2436,137 @@ int main(int argc, char **argv)
         for (int i = 0; i < 0x1e0; i++)
             printf("%02x", rou_unit[i]);
         printf("\n");
+        return 0;
+    }
+    if (!strcmp(argv[2], "spawnmyunit")) {
+        /* spawnmyunit <seed> <sb> <cool> <n_pre> [lv= sl= bn= rt= c4=
+         * c6= bt=] - spawnMyUnit @0x5b898 sobre un pool 10x10 con
+         * lider = units[0] (ptrs[0]) y n_pre unidades del grupo 0
+         * pre-existentes. BladeEnv montado con tablas hex (como el CLI
+         * blade); bt= por defecto = BLADE_SUMMON_DATA real del ELF.
+         * Hooks: setDamagePrint/setUnitStatus(@0x58df0 real via
+         * unit_set_status, status 0)/createParticleObject logueados.
+         * Dump: COOL/BUDGET/COUNTS/INDEX/UNITS(hex completo)/OCC. */
+        if (argc < 7) {
+            fprintf(stderr, "spawnmyunit necesita <seed> <sb> <cool>"
+                            " <n_pre> [tablas]\n");
+            return 2;
+        }
+        static unsigned char smu_board[0x6000];
+        static unsigned char smu_units[0x28 * 0x1e0];
+        static unsigned char smu_counts[4];
+        static unsigned int smu_index[0x50];
+        static unsigned short smu_cool, smu_cool_total;
+        static unsigned char smu_sb;
+        static unsigned char smu_lvl[16], smu_slot[48], smu_bonus[48];
+        static unsigned char smu_rec[0x14 * 16 * 0x10];
+        static unsigned char smu_c4[16], smu_c6[16 * 0x1a];
+        static unsigned char smu_btbl[60];
+        unsigned lcg = (unsigned)strtoul(argv[3], 0, 0);
+        int sb = atoi(argv[4]);
+        int cool = atoi(argv[5]);
+        int n_pre = atoi(argv[6]);
+        memcpy(smu_btbl, BLADE_SUMMON_DATA, sizeof smu_btbl);
+        memset(smu_board, 0xff, sizeof smu_board);
+        memset(smu_units, 0, sizeof smu_units);
+        memset(smu_counts, 0, sizeof smu_counts);
+        memset(smu_index, 0, sizeof smu_index);
+        memset(smu_lvl, 0, sizeof smu_lvl);
+        memset(smu_slot, 0, sizeof smu_slot);
+        memset(smu_bonus, 0, sizeof smu_bonus);
+        memset(smu_rec, 0, sizeof smu_rec);
+        memset(smu_c4, 0, sizeof smu_c4);
+        memset(smu_c6, 0, sizeof smu_c6);
+        int W = 10, H = 10;
+        smu_board[0x5155] = (unsigned char)W;
+        smu_board[0x5156] = (unsigned char)H;
+        for (int x = 0; x < W; x++)
+            for (int y = 0; y < H; y++)
+                smu_board[x * 0x33 + y + 0xd] = 0;
+        for (int i = 0; i < 0x28; i++)
+            smu_units[i * 0x1e0] = (unsigned char)i;
+        for (int k = 0; k <= n_pre && k < 0x28; k++) {
+            unsigned char *u = smu_units + k * 0x1e0;
+            u[0xd8] = 1;
+            *(short *)(u + 0xa6) = 0;
+            lcg = lcg * 1103515245u + 12345u;
+            int tx = (int)((lcg >> 16) % (unsigned)W);
+            lcg = lcg * 1103515245u + 12345u;
+            int ty = (int)((lcg >> 16) % (unsigned)H);
+            *(short *)(u + 0x92) = (short)(tx * 0x12 + 9);
+            *(short *)(u + 0x94) = (short)(ty * 0x12 + 9);
+            lcg = lcg * 1103515245u + 12345u;
+            *(int *)(u + 0x24) = (int)(100u + (lcg >> 16) % 2000u);
+            smu_counts[0] = (unsigned char)(k + 1);
+            smu_index[k] = (unsigned int)k;
+        }
+        smu_sb = (unsigned char)sb;
+        smu_cool = (unsigned short)cool;
+        smu_cool_total = 0;
+        for (int ai = 7; ai < argc; ai++) {
+            const char *a = argv[ai];
+            if (!strncmp(a, "lv=", 3))
+                combo_parse_hex(a + 3, smu_lvl, (int)sizeof smu_lvl);
+            else if (!strncmp(a, "sl=", 3))
+                combo_parse_hex(a + 3, smu_slot, (int)sizeof smu_slot);
+            else if (!strncmp(a, "bn=", 3))
+                combo_parse_hex(a + 3, smu_bonus, (int)sizeof smu_bonus);
+            else if (!strncmp(a, "rt=", 3))
+                combo_parse_hex(a + 3, smu_rec, (int)sizeof smu_rec);
+            else if (!strncmp(a, "c4=", 3))
+                combo_parse_hex(a + 3, smu_c4, (int)sizeof smu_c4);
+            else if (!strncmp(a, "c6=", 3))
+                combo_parse_hex(a + 3, smu_c6, (int)sizeof smu_c6);
+            else if (!strncmp(a, "bt=", 3))
+                combo_parse_hex(a + 3, smu_btbl, (int)sizeof smu_btbl);
+        }
+        BladeEnv benv;
+        memset(&benv, 0, sizeof benv);
+        benv.blade_tbl = smu_btbl;
+        benv.lvl_tbl = smu_lvl;
+        benv.slot_tbl = smu_slot;
+        benv.bonus_tbl = smu_bonus;
+        benv.rec_tbl = smu_rec;
+        benv.c4_tbl = smu_c4;
+        benv.c6_tbl = smu_c6;
+        UnitPoolEnv penv;
+        memset(&penv, 0, sizeof penv);
+        penv.unit_counts = smu_counts;
+        penv.unit_index = (unsigned char *)smu_index;
+        penv.units = smu_units;
+        penv.field_map = smu_board;
+        penv.set_my_stat = hook_noop_u_i;
+        static UnitStatHooks smu_hooks;
+        memset(&smu_hooks, 0, sizeof smu_hooks);
+        SpawnMyUnitEnv senv;
+        memset(&senv, 0, sizeof senv);
+        senv.pool = &penv;
+        senv.select_blade = &smu_sb;
+        senv.cool_time = &smu_cool;
+        senv.cool_time_total = &smu_cool_total;
+        senv.summon_tbl = smu_btbl;
+        senv.blade_data_value = blade_get_blade_data_value;
+        senv.blade = &benv;
+        senv.set_damage_print = smu_dp_log;
+        senv.dp_ud = NULL;
+        senv.set_unit_status = smu_st_log;
+        senv.particle_create = smu_pt_log;
+        unitpool_spawn_my_unit(&senv);
+        printf("COOL %d %d\n", smu_cool_total, smu_cool);
+        printf("BUDGET %d\n", *(int *)(smu_units + 0x24));
+        printf("COUNTS %d %d %d\n", smu_counts[0], smu_counts[1],
+               smu_counts[2]);
+        printf("INDEX");
+        for (int i = 0; i < 0x50; i++)
+            printf(" %u", smu_index[i]);
+        printf("\nUNITS ");
+        for (int i = 0; i < 0x28 * 0x1e0; i++)
+            printf("%02x", smu_units[i]);
+        printf("\n");
+        for (int x = 0; x < W; x++)
+            for (int y = 0; y < H; y++)
+                printf("OCC %d %d %d\n", x, y,
+                       smu_board[x * 0x33 + y + 0x4728 + 4]);
         return 0;
     }
     if (!strcmp(argv[2], "objanchor")) {

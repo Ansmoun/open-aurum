@@ -1514,3 +1514,19 @@ el pendiente (strb #0 a 0x79D2C). La petición la escribe otro
 subsistema; 0x60CBC la consume una vez por llamada.
 
 Oráculo tools/jni_u457_audit.py: TODO CONFORME.
+
+## 34. Referencias a las claves y etiquetas de red (u458)
+
+Patrón §29 sobre KEY_STR_4/KEY_STR_68/UPLOAD/DOWN:
+
+- KEY_STR_4 @0x74D79: 2 referencias — 0x1D7A6/0x1D7AC (zona wrappers
+  JNI secundarios 0x1Dxxx) y 0x296EE/0x296F6 (zona lógica de juego
+  0x29xxx). Uso en cifrado/firmado del save, consistente con §26.
+- KEY_STR_68 @0x74E33: SIN referencias con el patrón §29 en
+  0x10000-0x74000 (HIPÓTESIS: acceso por aritmética de base+offset o
+  string muerta; queda marcado, no forzado).
+- UPLOAD @0x74E59 -> 0x1E784/0x1E78A; DOWN @0x74F66 -> 0x1EA88/0x1EA90
+  (funciones de subida/descarga de ranking en zona 0x1Exxx, coherente
+  con checkNetworkStatus §27).
+
+Oráculo tools/jni_u458_audit.py: TODO CONFORME.

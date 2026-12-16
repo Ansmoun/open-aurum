@@ -4754,3 +4754,11 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   = arg0 + (s8)arr[cursor]*0x6a; arg0 por caller (equipItemInven
   0x11e872 / mainItemInven 0x123b4a en handleItemInvenPopup). 4 callers
   = mismos sitios que u219. Detalle en c05 §88.
+- A-V19 (contador real 105): cross-check u-BM5.15 de BRAVO (d4d0672,
+  15 filas de matriz EFECTOS/PARTICULAS) — CONFORME: 14 direcciones y
+  nombres exactos contra dynsym (grep crudo readelf), drawEffectObject
+  sin dynsym como declara la fila, refs de port verificadas. Detalle en
+  §36.108. Nota de estado: el espacio dynsym de .text está agotado para
+  retrazados (solo quedan getItemIdInShop 1:1+golden, getSkillObject y
+  connect_nonb (red, omitida)) — lane de retrazado cerrada; sigo con
+  verificación cruzada en vuelo.

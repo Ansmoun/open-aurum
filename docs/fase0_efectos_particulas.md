@@ -7428,3 +7428,22 @@ el binario. Nit A-V17 9.1 (str @0x557aa) aplicado por BRAVO ✓. Nit
 A-V12 (0.545) RETIRADO: los lits @0x6d710/14/18 = 0.646/0.794/0.557
 (0x3f0e978d = 0.557) — evidencia de BRAVO aceptada, comentario texex.c
 correcto.
+
+### §36.108 — Cross-check ALFA A-V19: u-BM5.15 matriz EFECTOS/PARTICULAS (d4d0672) — CONFORME
+
+Verificación de las 15 filas nuevas contra dynsym del .so (grep crudo
+readelf): freeEffectObjectUsingIndex 0x66b69 (24 B), getEffectObjectUsingIndex
+0x66bcd (20 B), createEffectObject 0x66c65 (132 B), loadAttackEffectImages
+0x66ebd (164 B), freeAttackEffectImages 0x67039 (40 B),
+updateAllEffectObject 0x67061 (248 B), initEffectObject 0x67ad1 (128 B),
+drawRedRushBeam 0x67159 (56 B), drawYellowFocusBeam 0x67191 (208 B),
+drawLaser 0x67261 (380 B), drawLaserEffect 0x673dd (396 B),
+drawBossSkillLaser 0x67569 (192 B), drawBossCanonBeam 0x67629 (148 B),
+drawBossMardukBeam 0x676bd (176 B) — nombres y direcciones EXACTOS.
+drawEffectObject 0x6776c sin dynsym, como declara la fila (nombre por
+evidencia). Referencias de port verificadas: effectimg_make/effectimg.c y
+effectobj_draw/effectobj.c existen. Corrección de Ghidra addr
+0x77038 (no 0x76038) correcta (delta +0x1000). Estado de la fila de
+loadAttackEffectImages ("PORTADA") queda marcado en mi A-V18: el port
+actual de freeEffectImagesByEffectType 0x66f60 diverge del binario
+(§36.106) — la fila se corrige cuando BRAVO aplique el fix.

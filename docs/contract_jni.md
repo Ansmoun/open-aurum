@@ -1724,3 +1724,13 @@ escritura directa Thumb-2 (movw/movt) o relocations en carga como
 vías restantes (HIPÓTESIS, pendiente de otra unidad).
 
 Oráculo tools/jni_u480_audit.py: TODO CONFORME.
+
+### 47bis. Vía movw/movt también descartada (u481)
+
+Barrido de la secuencia movw rX,#0x91EC (0xF649, imm3=1, imm8=0xEC)
++ movt rX,#0x0079 en todo el binario: CERO resultados. La búsqueda
+estática del init de 0x791EC queda AGOTADA (ldr+add: 0; movw/movt:
+0; cola del binario: 0). Única vía restante: relocations en carga,
+fuera del alcance del análisis estático. El enigma del init del env
+compartido queda registrado como ABIERTO para una unidad futura con
+la .so en ejecución o el análisis de relocations.

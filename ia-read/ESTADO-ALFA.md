@@ -6039,3 +6039,10 @@ Contador: 7612 s.
   0x1062D8. Init del env compartido NO está en el código con el
   patrón estudiado; queda movw/movt o relocations (HIPÓTESIS).
 - Oráculo tools/jni_u480_audit.py: 1 check, TODO CONFORME.
+
+## u481 — contract_jni §47bis: vía movw/movt descartada
+
+- Cero secuencias movw rX,#0x91EC + movt #0x0079 en el binario.
+- Búsqueda estática del init de 0x791EC AGOTADA (ldr+add: 0,
+  movw/movt: 0, cola: 0). Queda relocations en carga (abierto).
+- Oráculo tools/jni_u481_audit.py: 1 check, TODO CONFORME.

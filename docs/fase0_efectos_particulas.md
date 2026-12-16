@@ -490,9 +490,13 @@ String: `res/img/particle/particle_%d.png` @0x77407 (37 imágenes,
 ### 5.3 Nuevas funciones sin fila detectadas en esta rev.
 
 - 0x6776c (hueco beams 0x676bc..0x67904): draw de objeto de efecto
-  llamado por drawFrontAllEffect — sin pdc, sin fila. PENDIENTE fila.
+  llamado por drawFrontAllEffect — sin pdc. **FILA CERRADA u-BM5.15**
+  (PORTADA en SUBSISTEMAS.md: effectobj.c effectobj_draw + golden;
+  trazado completo en §8 y contract_combate §19.1).
 - Helpers de updateAllParticleObject: 0x68cc0, 0x68c94, 0x68d68,
-  0x68c90 (sin pdc).
+  0x68c90 (sin pdc). RESUELTO en REV [C04] tarde: son etiquetas
+  INTERNAS de updateAllParticleObject 0x67d14 (long-branches GCC),
+  SIN fila de matriz (ver REV. BRAVO 2026-12-15 en SUBSISTEMAS.md).
 
 ## 6. Profundizado [C04] (2026-12-15, BRAVO, rev. 2) — corrección drawBackAllEffect y capas
 

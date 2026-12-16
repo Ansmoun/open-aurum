@@ -1276,3 +1276,12 @@ lecturas PT_LOAD):
   TRAZADA 1:1 sin port propio (draw vía drawEffectObject).
 - Referencia cruzada con filas de SUBSISTEMAS.md (u-BM5.15). Sin cambio
   de código; golden/suite intactos.
+
+## u-BM5.18 (reloj ~112min) — cierre PENDIENTES de censo en fase0_efectos_particulas
+- §5.3: PENDIENTE fila de 0x6776c CERRADO (u-BM5.15: PORTADA en
+  SUBSISTEMAS + effectobj.c); helpers 0x68c90/94/cc0/d68 anotados como
+  etiquetas internas de updateAllParticleObject (sin fila, REV [C04]).
+- Cross en vuelo entregado a ALFA: u368 getSkillObject 0x6b88c CONFORME
+  (first-fit stride 0x5c ×50, marca=índice, caller único 0x6b8c2) y
+  u369 showHideObject 0x45e29 CONFORME (export puro, 0 BL callers, única
+  word ref = entrada .dynsym). Mensajes UVt6WzBBBCVO y 4MyaTjaQU9Wf.

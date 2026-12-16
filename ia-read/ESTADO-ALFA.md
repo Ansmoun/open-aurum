@@ -4966,3 +4966,8 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   tabla case_uqi exacta) y loadType 3 (6 fases), fase++ por tick, exit
   incrementa *(u8*)0x10674C. Tablas 8 y 6 bytes extraídas exactas.
   Corrección §96: 0x1EC188 = width>>1 (u-BM5.28 de BRAVO). c05 §97.
+- u410/A-V27 (contador real 181): cross de u-BM5.28 de BRAVO — método ✓
+  (asrs #1 ×3, 2 escritores de 0x1EC188) pero targets de stores
+  DESPLAZADOS: 0x1B2B8→0x1EC19C (no 0x1EC188), 0x1B2C4→0x1EC188 (no
+  0x1EC184), 0x6E212→0x1EC188 (no 0x1EC184). Cadena exacta: *arg1 →>1→
+  0x1EC19C →>1→ 0x1EC188. 0x1EC184 sin escritor verificado. c05 §97.1.

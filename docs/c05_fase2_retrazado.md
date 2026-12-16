@@ -4847,9 +4847,10 @@ r1=0x5374). **0 divergencias reales.**
   @0x29FF8; [sp]=5, r1=0xDC, r2=0x1C → `b 0x2A054`: `bl
   setButtonUIInfoByBoxInfo 0x28D2C` (56 B) @0x2A054 (0xDC, 0x1C, 0xF0,
   [sp]=5); `bl setMyRankingInfo 0x1DD34` (576 B) @0x2A058; exit.
-  (0x1EC188 = width>>1 según censo de escritores de BRAVO u-BM5.28
-  [initScreenSize 0x1b1f5, asrs #1]; 0x1EC180 = word .bss de la misma
-  familia de pantalla, sin nombre.)
+  (0x1EC188 recibe un valor >>1 de GL_SetCurrentBuffer @0x6E212 y un
+  valor >>2 en initScreenSize — cadena *arg1 →>1→ 0x1EC19C →>1→
+  0x1EC188, ver A-V27 §97.1; 0x1EC180 = word .bss de la misma familia de
+  pantalla, sin nombre.)
 - Locale 16 @0x2A006: r0 = W−0x67, r1 = H−0x54; setBoxUIInfo(r0, r1,
   0xCF, 0xC2) + getBoxUIInfo @0x2A01A-0x2A01E; [sp]=8, r1=0x93, r2=0x20,
   r3=3 → `b 0x2A0B2`: setButtonUIInfoByBoxInfo(0x93, 0x20, 3, [sp]=8)
@@ -4945,3 +4946,27 @@ r1=0x5374). **0 divergencias reales.**
   por getLoadType; la fase avanza 1 por llamada a updateLoad (tick), y el
   progreso real de carga ocurre fase a fase. Caller de updateLoad en el
   bucle de juego (gameMenuPaint/loadGame*, §94.8).
+
+### §97.1 — A-V27 (u410, 2026-12-16): cross de u-BM5.28 de BRAVO — targets de stores desplazados
+
+Método de BRAVO VERIFICADO contra el ELF (asrs #1 ×3 ✓, dos escritores de
+0x1EC188 ✓), pero las citas de targets tienen desplazamiento de slot GOT:
+
+- initScreenSize 0x1B1F5 (base r5 = 0x79EB4, lit 0x5ECB2@0x1B2C8 +
+  pc@0x1B1FE): stores verificados insn a insn — @0x1B206 → *(GOT
+  0x791F4→0x1EC1A0) = arg1; @0x1B20E → *(GOT 0x791F8→0x1EC190) = arg1;
+  @0x1B2B8 → *(GOT 0x791FC→0x1EC19C) = *(arg1) >> 1 (asrs @0x1B2B6 ✓);
+  @0x1B2C4 → *(GOT 0x79210→0x1EC188) = *(0x1EC19C) >> 1 (asrs @0x1B2C2 ✓).
+  BRAVO citó 0x1B2B8→0x1EC188 y 0x1B2C4→0x1EC184: AMBOS desplazados (van
+  a 0x1EC19C y 0x1EC188). Los slots son 0x791FC y 0x79210, no 0x791F8.
+- GL_SetCurrentBuffer: asrs r2,#1 @0x6E20A ✓; str @0x6E212 → *(GOT
+  0x79210→0x1EC188) ✓. BRAVO citó 0x6E20C→0x1EC188 (esa insn escribe r1
+  en *(r0), target no resuelto aquí) y 0x6E212→0x1EC184 (va a 0x1EC188).
+- Consecuencia: 0x1EC184 NO tiene escritor verificado en las ventanas
+  citadas → el nombre g_nHalfScreenHeight=0x1EC184 queda SIN demostrar
+  por esa evidencia. Verificado: 0x1EC19C = X>>1 y 0x1EC188 = X>>2 en
+  initScreenSize (X = *arg1); 0x1EC188 = Y>>1 en GL_SetCurrentBuffer.
+  La parte del censo de LECTORES (161/161 words de pool) no se re-verifica
+  aquí (método de barrido, plausible); el hipótesis de spawn ±half/2
+  (0x684B4) queda coherente con 0x1EC188 = mitad-de-mitad.
+- Acción: REPORTE a BRAVO con las 3 citas corregidas; doc §97.1.

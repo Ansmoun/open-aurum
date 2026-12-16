@@ -4893,3 +4893,7 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
 - u387 (contador real 141): checkGatePos 0x47365 trazo de flujo —
   checkPositionMoveO 0x23729 + rejilla u16 (stride 0x66) marca 0xC8,
   tabla gates .rodata 0x7785C; PENDIENTE loop-body anotado. c05 §92.11.
+- u388 (contador real 143): checkPositionMoveO 0x23729 trazado — bounds
+  dims, pool index=tipo (stride 0x1E0, +0xA4/+0x12), rejillas mapa
+  +0x4728/+0xD, veredicto occ (0xFF/tipo pasan, estado 2 bloquea,
+  flag final). Cierra PENDIENTE §92.11. c05 §92.12.

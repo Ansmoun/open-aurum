@@ -4370,3 +4370,35 @@ además de loadData (restore) e initGamePlaying (reset).
   laterales (el retorno no se usa). **PENDIENTE anotado**: trazo
   insn-a-insn del cuerpo del bucle de gates (0x473ec..0x4747f) y de
   checkPositionMoveO 0x23729 (232 B) — no bloqueante para §92.
+
+### §92.12 — Añádase (u388, 2026-12-16): checkPositionMoveO 0x23729 (232 B, dynsym 588) trazado insn a insn — CIERRA el PENDIENTE de §92.11
+
+- Firma `(mapa, x, y, tipo, flag)` (flag byte en [sp+0x28], leído
+  @0x23730). Flujo:
+  1. `if (y < 0 || x < 0) return 0` (@0x23734/0x23738);
+  2. bounds contra dims de §92.5: `x >= (s8)mapa[0x5155] → return flag`
+     (lit 0x5155 @0x23800), `y >= (s8)mapa[0x5156] → return flag`
+     (lit 0x5156 @0x23804);
+  3. `occ = (s8)cell[4]` con cell = mapa + x*0x33 + y + 0x4728 (lit
+     0x4728 @0x23808) @0x2375e;
+  4. r5 = *(GOT) con resolve 0x2376c + 0x55bf0 = **0x7935C = base del
+     pool de unidades (§92: 0x1119fc)** (lit 0x55bf0 @0x2380c);
+  5. si occ NO es 0x7F ni negativo: usa `tipo` como ÍNDICE de pool —
+     rec = pool + tipo*0x1E0 (stride 0x1E0 de §92; r3*15<<5
+     @0x23778-0x2377c) + 0xA4; si `(s16)rec[+2] == 1` (unidad viva) exige
+     INTERIOR estricto: x>0, y>0, x<w-1, y<h-1 (si falla → return 0 /
+     flag);
+  6. si `(s8)(pool + tipo*0x1E0)[0x12] == 6` (@0x237b0, byte +0x12 del
+     record) → salta la comprobación de celda; si no: byte
+     `mapa + x*0x33 + y + 0xD` (@0x237c4, SIN offset 0x4728 — 2.ª rejilla
+     de bytes, debe ser 0);
+  7. veredicto por celda de ocupación @0x237d0-0x237f8: occ == 0xFF
+     (vacía) → return 1; occ == tipo (la celda es SUYA) → return 1;
+     occ == 0x7F → return 0; otro ocupante: rec2 = pool + occ*0x1E0 +
+     0xA4; si `(s16)rec2[+2] == 2` → return 0; si no →
+     `return flag ? 1 : 0` (sbcs @0x237f6).
+- En setAllUnitPosition (flag=1) y checkGatePos (flag=1): las celdas
+  ocupadas por unidad en estado != 2 se permiten. Las tres rejillas del
+  mapa quedan censadas: ocupación u8 @+0x4728 (byte +4), auxiliar u8
+  @+0xD (byte directo, debe ser 0), u16 @+0x32D8 (marca 0xC8, §92.11) —
+  dims comunes (s8)@0x5155/0x5156, stride fila 0x33.

@@ -3824,3 +3824,23 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   front-end raylib (otra capa) — no tocado; soundq.c es paralelo.
   Golden soundq_test 40 escenarios. Suite 154/154; make all + rayapp
   0 warnings.
+
+- u298: saveOption @0x49914 PORTADA (save.c `save_save_option` +
+  save.h refs u298 + hook get_opt_byte). Trazado insn a insn: 0xd0
+  codigo + pool 0x499e4-0x49a28; malloc(100) @0x1acb0 (PLT malloc);
+  celdas compartidas 0x1109c4 (buffer)/0x1109c8 (contador) = los GOT
+  0x7945c/0x79460 de TODAS las writeData*; writeDataInt(*0x11c408
+  volumen bruto) + 8 writeDataBoolean + 5 writeDataByte (el 4o via
+  getter @0x1d33c = *(u8*)*(slot 0x7923a); lsls/asrs #0x18 no-op) =
+  17 bytes; FILE_SaveNSData("option" @0x7cd69, buf, contador=17)
+  @0x6c214 con retorno descartado + free @0x6bfc4. Slots GOT
+  resueltos via R_ARM_RELATIVE (23, sym #0): 0x799d4->0x11c418,
+  0x79330->0x106749, 0x79340->0x106746, 0x79344->0x10e99a,
+  0x79348->0x10673e, 0x7934c->0x10673d, 0x79350->0x10673c,
+  0x79354->0x106730, 0x799d8->0x10673b, 0x793c8->0x11bbac,
+  0x79358->0x106739, 0x799e0->0x106731, 0x799d0->0x11c408.
+  contract_save.md §u298 nuevo; ASM-VERIFICACION fila 0x49914 ->
+  1:1+golden. Golden S25-S29 en save_test.py (espejo Python
+  independiente; +30 checks). FRICCIÓN: depuración larga del golden
+  (stale binary + 2 bugs propios: getter omitido, gem_ref borrado por
+  error de edición — detectado y corregido con binario base).

@@ -36,7 +36,7 @@
 
 #define SAVE_CIS_ENTRIES 0x81 /* canISave: 0x102/2 iteraciones @0x3462c */
 
-typedef struct {
+typedef struct SaveCtx_ {
     uint8_t *buf;  /* GOT 0x7945c: base del buffer de serializacion
                     * (writeData* Y readData* comparten buf/pos: pools
                     * 0x49a4c/0x49a78/0x49ac4/0x49c5c -> 0x7945c) */
@@ -63,6 +63,30 @@ typedef struct {
     int32_t *dt_11bbb0;   /* GOT 0x799e4 */
     int32_t *cur_10fff0;  /* GOT 0x794a0: {anio, mes, dia, hora, min}
                            * que llena getCurrentTime @0x47d28 */
+
+    /* ===== refs u298 (saveOption @0x49914, tabla GOT r4 = 0x79eb4
+     * ELF, verificada contra el binario: slots 0x7945c/0x79460 y
+     * negatives 0xfffff5a8..0xfffffb2c resolviendo cada R_ARM_RELATIVE
+     * a su global) =====
+     * buf/pos de writeData* son los compartidos (GOT 0x7945c/0x79460,
+     * campos buf/pos de arriba). */
+    uint8_t *opt_11c418;      /* GOT 0x799d4 (0xfffff47c) */
+    const int8_t *opt_106749; /* GOT 0x79330 (0xfffff484) */
+    const int8_t *opt_106746; /* GOT 0x79340 (0xfffff48c) */
+    const int8_t *opt_10e99a; /* GOT 0x79344 (0xfffff490) */
+    const uint8_t *opt_10673e;/* GOT 0x79348 (0xfffff494) */
+    const uint8_t *opt_10673d;/* GOT 0x7934c (0xfffff498) */
+    const uint8_t *opt_10673c;/* GOT 0x79350 (0xfffff49c) */
+    const uint8_t *opt_106730;/* GOT 0x79354 (0xfffff4a0) */
+    const uint8_t *opt_10673b;/* GOT 0x793c8 (0xfffff514) */
+    const uint8_t *opt_11bbac;/* GOT 0x79358 (0xfffff4a4) */
+    const uint8_t *opt_106739;/* GOT 0x799dc (0xfffffb28) */
+    const int8_t *opt_106731; /* GOT 0x799e0 (0xfffffb2c) */
+    uint8_t (*get_opt_byte)(const struct SaveCtx_ *s); /* getter
+                               * @0x1d33c (bl @0x499a6, 4o byte):
+                               * retorna *(u8*)*(slot 0x7923a) */
+    int *vol_11c408;          /* GOT 0x799d0 (0xfffffb1c): volumen
+                               * bruto actual (docs/contract_audio.md) */
 
     /* getCurrentTime @0x47d28 (catalogado no aplica): hook, NULL ->
      * no-op. El original llena cur_10fff0 via localtime (PLT 0x1ad64
@@ -263,6 +287,7 @@ typedef struct {
     int *n_79320;         /* 0x79320 */
     uint16_t **p_79328;   /* 0x79328 */
 } SaveCtx;
+typedef struct SaveCtx_ SaveCtx_;
 
 /* ids de hook load_my (orden de llamada del asm @0x5ab1e..0x5abb0) */
 #define SAVE_LMY_ANIM 0      /* +4  (s16, bl 0x59120) */
@@ -317,6 +342,21 @@ int save_load_list(SaveCtx *s, int arg);
 /* writeDataBoolean @0x498ec: byte = (v == 1); pos++.
  * QUIRK: solo el valor 1 escribe 1 (cmp #1 @0x498fc); 2+ escribe 0. */
 void save_write_data_boolean(SaveCtx *s, int v);
+
+/* saveOption @0x49914 (u298): buffer = malloc(100) blx 0x1acb0
+ * @0x49916-8, *buf_1109c4 = buffer @0x49928, *cnt_1109c8 = 0
+ * @0x4992e (buf/cnt son los compartidos de writeData*: GOT
+ * 0x7945c/0x79460, hechos apuntar a las celdas 0x1109c4/0x1109c8).
+ * writeDataInt(*vol_11c408) @0x49936; 8 writeDataBoolean @0x4993e-4a0
+ * (opt_11c418, 10673e, 10673d, 10673c, 106730, 10673b, 11bbac, 106739);
+ * 5 writeDataByte @0x4994c-8/0x499ca (opt_106749, 106746, 10e99a,
+ * 106731 + el de getter @0x1d33c = *(u8*)*(slot 0x7923a); el original
+ * aplica lsls/asrs #0x18 a la salida del getter = no-op como byte).
+ * Total 4+8+5 = 17 bytes; el campo 0x11c418 se pisa con el resto en
+ * el binario (bytes 4..16). FILE_SaveNSData("option") bl 0x6c214 con
+ * r0 = ptr @0x7cd69, r1 = *buf_1109c4, r2 = *cnt_1109c8 (retorno
+ * DESCARTADO @0x499da) y free @0x499dc. */
+void save_save_option(SaveCtx *s);
 
 /* writeDataQuickSlot @0x49458: ldrsb [r0] -> byte; ldrsh [r0,#2] ->
  * short (9->3 bytes totales). */

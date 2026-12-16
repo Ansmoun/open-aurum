@@ -737,3 +737,34 @@ combo_test.py; LCG cronologico comparado linea a linea): 46
 escenarios, 0 fallos. Suite 152/152; make all + rayapp 0 warnings.
 Quedan del cluster: initEventBoss @0x5bd5c + createEventBoss @0x5bf4c
 (trazados, jt @0x5bf62 verificado) — unidad siguiente.
+
+## §22 Bloque 18 — initEventBoss + createEventBoss portados + golden (u296)
+
+PORTADAS falsas/hook del cluster boss-evento: initEventBoss @0x5bd5c y
+createEventBoss @0x5bf4c -> boss.c/boss.h (boss_init_event +
+boss_create_event + BossEventEnv). Jumptable uqi @0x5bd80 resuelto con
+el helper __gnu_thumb1_case_uqi @0x6e990 (target = (lr&~1) + 2*tabla,
+tabla = bytes en 0x5bd80 = [03,07,25,36,70,51,4b]). **CORRECCIÓN §15.1
+de contract_combate (u165)**: las 6 tablas de bossArea NO son
+{315,0x78,0x46,0x46}x4 — cada boss 0x6f..0x74 tiene la suya
+(decodificadas insn a insn; §15.1 reescrita). createEventBoss: jt
+@0x5bf62 -> {0x71,0x70,0x72,0x6f,0x74,0x73,0x74}; escaneo de objetos
+con QUIRK y=1..h (y=0 no se escanea, y=h se lee una vez), límites
+cruzados 0x5155 (x, stride 0x66) / 0x5156 (y, stride 2); la ÚLTIMA
+fila con tile 0xb6 gana; setAllUnitPosition @0x474a0 solo usa r0 (hook);
+sbn>6 -> el binario crashea (contrato de caller). §15.3 nueva.
+Golden tests/bossevt_test.py + bossevt_golden.c (29 escenarios; espejo
+addNewUnit via Sim de unitpool_test.py). Suite 153/153; make all +
+rayapp 0 warnings.
+
+## §23 Bloque 19 — cola de sonido ELF portada + golden (u297)
+
+PORTADAS del clúster audio lógico: soundq.c/soundq.h (paralelo al
+front-end raylib audio.c, que NO se toca): isValidChannel 0x6c0da,
+bgm set/get 0x6c114/0x6c168, play 0x58a94, request 0x58a20, runSound
+0x58ad0, stopTick 0x58b48, play2 0x58b64. Backend JNI como hooks
+(JNI_* @0x1c399..0x1c69d verificados en dynsym). Hallazgo insn: en
+play2 los checks rec[+0x12]==-1 y bgm>=0 saltan al TAIL (0x58c1c), no
+a la salida; counter = sbcs (vol!=0)?-1:1 @0x58b0a. contract_audio.md
+§3.6-3.8 nuevos. Golden tests/soundq_test.py (40 escenarios). Suite
+154/154; make all + rayapp 0 warnings.

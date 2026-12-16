@@ -725,3 +725,43 @@ idéntico a newGameTouch/loadGameTouch: 3 slots 0x140x0x50 paso 0x54).
 Globals nuevas usadas: saveDate 0x1109d0 (stride 0x14, 5 u32),
 saveLevel 0x110a2c (s16), saveHeroId 0x110a28 (s8), MAP_NAME 0xbad9f
 (stride 0x31), HERO_STR 0xb7e4c (stride 0x10).
+
+## u298 (2026-12-16): saveOption @0x49914 (Ghidra 0x59914)
+
+Trazado insn a insn con capstone (ELF crudo). 0xd0 de codigo
+(0x49914-0x499e0) + literal pool 0x499e4-0x49a28 (17 palabras; los
+"bl" basura que capstone muestra desde 0x499e2 SON el pool).
+
+- Prologo push {r3-r7,lr} @0x49914; `movs r0,#0x64; blx 0x1acb0`
+  @0x49916-8 (malloc 100, PLT malloc — contract_save.md L159);
+  `r4 = *(0x499e4) + 0x49926` @0x4991c-22 (ancla GOT 0x79eb4; ADD
+  rd,pc SIN alinear: pc = insn+4 = 0x49926); `r5 = *(0x7945c)`
+  @0x4991e-24 (slot en anchor+0xfffff5a8, R_ARM_RELATIVE -> global
+  0x1109c4); `*0x1109c4 = r0` @0x49928; `r6 = *(0x79460)` @0x49926-2a
+  (anchor+0xfffff5ac -> 0x1109c8); `*0x1109c8 = 0` @0x4992c-e. Las
+  celdas 0x1109c4/0x1109c8 SON el buffer y el cursor compartidos de
+  TODAS las writeData* (GOT 0x7945c/0x79460).
+- `r0 = *0x11c408 (slot 0x799d0, anchor+0xfffffb1c); bl 0x49470`
+  @0x49930-6: writeDataInt del volumen bruto (docs/contract_audio.md).
+- 8 writeDataBoolean @0x4993e-4a0 (bl 0x498ec), fuentes ldrb via
+  slots: 0x799d4->0x11c418, 0x79348->0x10673e, 0x7934c->0x10673d,
+  0x79350->0x10673c, 0x79354->0x106730, 0x799d8->0x10673b,
+  0x793c8->0x11bbac, 0x79358->0x106739.
+- 5 writeDataByte @0x4994c-a/0x499c2-8 (bl 0x49404), fuentes ldrsb
+  via slots: 0x79330->0x106749, 0x79340->0x106746, 0x79344->0x10e99a,
+  y el 4o @0x499a6-8e llama al getter @0x1d33c
+  (`r0 = *(u8*)*(slot 0x7923a)`; `lsls #0x18; asrs #0x18` @0x49940-4
+  = no-op como byte) y el 5o es 0x799e0->0x106731 (ldrsb [r3,#0]
+  @0x499c4-6).
+- `r1 = *r5; r2 = *r6; r0 = 0x7cd69 ("option", rodata); bl 0x6c214`
+  @0x499ce-d6: FILE_SaveNSData("option", buf, 17). El 3er arg es el
+  CONTADOR de la celda (17 tras 4+8+5 writes), no un valor duro del
+  codigo. RETORNO DESCARTADO @0x499da. `free(r7) bl 0x6bfc4`
+  @0x499da-c; pop {r3-r7,pc} @0x499e0. SIN valor de retorno.
+- Port: `save_save_option(SaveCtx*)` en save.c (u298); el caller fija
+  s->buf/s->pos (= celdas compartidas); el getter es hook
+  `get_opt_byte` (retorna *(u8*)*(slot 0x7923a)); size paso a
+  file_save_ns = 17 fijo (el binario escribe el contador, que aqui es
+  constante). Golden: S25-S29 en tests/save_test.py (espejo Python
+  independiente: int LE + quirk boolean ==1 + orden 8 bool / 5 byte
+  con el 4o via getter).

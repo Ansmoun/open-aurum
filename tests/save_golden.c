@@ -95,6 +95,20 @@ static uint16_t meta_79278[4];
 static void *gem_slot;
 static unsigned char gem_dummy[4];
 
+/* statics u298 (saveOption @0x49914): celdas de opciones y volumen */
+static unsigned char a_opt418[1], a_opt73e[1], a_opt73d[1], a_opt73c[1];
+static unsigned char a_opt730[1], a_opt73b[1], a_optbbac[1], a_opt739[1];
+static unsigned char a_opt749[1], a_opt746[1], a_opte99a[1], a_opt731[1];
+static unsigned char a_optget[1];
+static const unsigned char *optget_ptr;
+static uint8_t optget_getter(const SaveCtx *s)
+{
+    (void)s;
+    return *optget_ptr;
+}
+static int32_t vol_11c408;
+static int opt_initialized;
+
 /* statics de loadData (misma memoria que los refs de save: roundtrip) */
 static unsigned char file_blob[0x4e20];
 static int file_size;
@@ -419,6 +433,21 @@ int main(void)
     C.mem_free = scripted_free;
     C.file_save_ns = scripted_file_save;
     C.save_gem_data = scripted_gem;
+    C.opt_11c418 = a_opt418;
+    C.opt_106749 = (const int8_t *)a_opt749;
+    C.opt_106746 = (const int8_t *)a_opt746;
+    C.opt_10e99a = (const int8_t *)a_opte99a;
+    C.opt_10673e = a_opt73e;
+    C.opt_10673d = a_opt73d;
+    C.opt_10673c = a_opt73c;
+    C.opt_106730 = a_opt730;
+    C.opt_10673b = a_opt73b;
+    C.opt_11bbac = a_optbbac;
+    C.opt_106739 = a_opt739;
+    C.opt_106731 = (const int8_t *)a_opt731;
+    optget_ptr = a_optget;
+    C.get_opt_byte = optget_getter;
+    C.vol_11c408 = &vol_11c408;
     C.share_save_data = scripted_share;
     C.file_load_ns = scripted_file_load;
     C.file_ns_size = scripted_file_size;
@@ -433,10 +462,62 @@ int main(void)
     memset(buf, 0, sizeof buf);
     memset(rec, 0, sizeof rec);
     C.pos = 0;
+    memset(a_optget, 0, sizeof a_optget);
+    vol_11c408 = 0;
     while (scanf("%31s", cmd) == 1) {
         if (!strcmp(cmd, "init")) {
             memset(buf, 0, sizeof buf);
             C.pos = 0;
+        } else if (!strcmp(cmd, "optinit")) {
+            memset(a_opt418, 0, sizeof a_opt418);
+            memset(a_opt749, 0, sizeof a_opt749);
+            memset(a_opt746, 0, sizeof a_opt746);
+            memset(a_opte99a, 0, sizeof a_opte99a);
+            memset(a_opt73e, 0, sizeof a_opt73e);
+            memset(a_opt73d, 0, sizeof a_opt73d);
+            memset(a_opt73c, 0, sizeof a_opt73c);
+            memset(a_opt730, 0, sizeof a_opt730);
+            memset(a_opt73b, 0, sizeof a_opt73b);
+            memset(a_optbbac, 0, sizeof a_optbbac);
+            memset(a_opt739, 0, sizeof a_opt739);
+            memset(a_opt731, 0, sizeof a_opt731);
+            memset(a_optget, 0, sizeof a_optget);
+            vol_11c408 = 0;
+            opt_initialized = 1;
+        } else if (!strcmp(cmd, "optset")) {
+            int cell, v;
+            if (scanf("%d %d", &cell, &v) != 2)
+                return 1;
+            switch (cell) {
+            case 0: a_opt418[0] = (unsigned char)v; break;
+            case 1: a_opt749[0] = (unsigned char)v; break;
+            case 2: a_opt746[0] = (unsigned char)v; break;
+            case 3: a_opte99a[0] = (unsigned char)v; break;
+            case 4: a_opt73e[0] = (unsigned char)v; break;
+            case 5: a_opt73d[0] = (unsigned char)v; break;
+            case 6: a_opt73c[0] = (unsigned char)v; break;
+            case 7: a_opt730[0] = (unsigned char)v; break;
+            case 8: a_opt73b[0] = (unsigned char)v; break;
+            case 9: a_optbbac[0] = (unsigned char)v; break;
+            case 10: a_opt739[0] = (unsigned char)v; break;
+            case 11: a_opt731[0] = (unsigned char)v; break;
+            case 12: a_optget[0] = (unsigned char)v; break;
+            case 13: vol_11c408 = v; break;
+            default: return 1;
+            }
+        } else if (!strcmp(cmd, "opt")) {
+            if (!opt_initialized)
+                return 1;
+            save_save_option(&C);
+            printf("P %d\n", C.pos);
+        } else if (!strcmp(cmd, "optdump")) {
+            int i, n;
+            if (scanf("%d", &n) != 1)
+                return 1;
+            printf("D ");
+            for (i = 0; i < n; i++)
+                printf("%02x", buf[i]);
+            printf("\n");
         } else if (!strcmp(cmd, "pos")) {
             if (scanf("%d", &C.pos) != 1)
                 return 1;

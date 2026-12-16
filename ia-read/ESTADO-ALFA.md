@@ -4507,13 +4507,13 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   0x7922c-0x793cc) + pool 40 slots stride 0x1e0 (returnUnitToPool) +
   12 inits encadenados. Sin cambios de codigo. Fila ASM actualizada.
   Cola: 5 -> 4.
-- u346 (contador real ~225): updateOurLeader @0x54f79 (652 B) re-trazado
+- u346 (contador real ~49): updateOurLeader @0x54f79 (652 B) re-trazado
   insn-a-insn (c05 §69): timers, regen HP/MP con periodo por u[0x96],
   veneno cada 5 ticks (setDamagePrint + setUnitStatus(u,4) al morir),
   decay de buffs (getBladeSkill 3 modula el step), switch u[0x96] 5/0xb
   y loop de party. Sin cambios de codigo. Fila ASM actualizada.
   Cola: 4 -> 3.
-- u347 (contador real ~240): setDropItemForEquip @0x4e284 (1088 B)
+- u347 (contador real ~52): setDropItemForEquip @0x4e284 (1088 B)
   re-trazado insn-a-insn (c05 §70): cierra el hook pendiente de drop.h.
   Camino A (id>=0) fill directo espejo de setDropItem; camino B (id<0)
   drop aleatorio ponderado con 5 tablas de pesos, caso especial
@@ -4521,7 +4521,7 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   compuesto ("KEY_STR_120"/"KEY_STR_121" + sprintf "%s %s" a buffer
   0x79b3c). 2 detalles menores PENDIENTE anotados (no afectan al hook).
   Sin cambios de codigo. Fila ASM actualizada. Cola: 3 -> 2.
-- u348 (contador real ~260): drawInGameMenuCharInfo @0x2fc08 (2818 B)
+- u348 (contador real ~54): drawInGameMenuCharInfo @0x2fc08 (2818 B)
   re-trazado por bloques (c05 §71): pintor completo de la pestana
   personaje (imagen, panel 0x61964, cabecera clase+nombre+nivel, barras
   HP/MP/EXP *0x58/max con colores 0xf75a00/0xa5dd/0xffc000, numericos
@@ -4532,15 +4532,15 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   "%d/%d"). Sin cambios de codigo. Ids de stats -> etiquetas
   KEY_STR_* PENDIENTE (no afecta). Fila ASM actualizada.
   COLA plain "1:1": 2 -> 0. FASE 2 [C05] AGOTADA (46/46).
-- A-V1 (contador real ~262): cross-check de B-M5.9 (§36.88 de BRAVO)
+- A-V1 (contador real ~55): cross-check de B-M5.9 (§36.88 de BRAVO)
   insn-a-insn contra el ELF: CONFORME, sin divergencias (solo nota
   cosmética de convención de anclas pc+4). Registrado en §36.89
   (append-only, no toca el trazado de BRAVO).
-- u349 (contador real ~265): PENDIENTE (1) de §70 CERRADO — mini-selector
+- u349 (contador real ~56): PENDIENTE (1) de §70 CERRADO — mini-selector
   0x4e40e-16 es codigo muerto (ninguna rama entra; barrido capstone de
   todos los branches de la funcion); ruta viva = 0x64cec(0, w, entry,
   item<<20). Anotado en c05. PENDIENTE (2) sigue abierto (hook).
-- A-V2/A-V3 (contador real ~272): cross-checks de B-M5.5 (dispatcher
+- A-V2/A-V3 (contador real ~57): cross-checks de B-M5.5 (dispatcher
   0x6776c, §36.90) y B-M5.7 (drawLaser 0x67260, §36.91) insn-a-insn:
   CONFORME, sin divergencias. Suite de jornada completada en paralelo:
   173/173 PASS (ver /tmp/suite_result.txt al cierre). Cola [C05]

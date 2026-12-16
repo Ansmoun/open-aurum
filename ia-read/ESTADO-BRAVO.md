@@ -1421,3 +1421,9 @@ lecturas PT_LOAD):
   → rec[0x1c] @0x67dba ✓; word[6] sin lector (confirmado por mi scan) ✓.
 - Conclusiones idénticas a §30/§30.2-30.3 (verificación doble). Sin
   cambios de doc; corroboración anotada.
+
+## u-BM5.33 (reloj ~150min) — cross u386/u387 de ALFA CONFORMES (muestra)
+- u387 checkGatePos 0x47365: bl checkPositionMoveO 0x23728 @0x473b8
+  (r2=1), cPtO ×2 @0x47388/0x47396, cmp u16 0xC8 @0x473e6 ✓.
+- u386 putEvent 0x245dd: contador +0x5370 @0x245de-ee, anillo
+  +0x5470..0x547A (6 lits u16) ✓.

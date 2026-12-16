@@ -1274,3 +1274,31 @@ nativo → Natives (JNI) → p/r (audio) y Java (w/y/Activity) → Natives
 → nativo.
 
 Oráculo tools/jni_u446_audit.py: 45 checks, TODO CONFORME.
+
+## 25. Desglose fino de los 132 callers de play: funciones nombradas
+
+Los 132 sitios de §20 mapean 1:1 a la función nombrada más cercana de
+`ia-read/SUBSISTEMAS.md` (1492 funciones, columna ELF, ventana ≤
+0x1800): cobertura 132/132, 0 sin nombre, 108 funciones distintas.
+Resolución sitio→función: bisect sobre la tabla ordenada; la función
+contenedora es la de dirección ≤ sitio más próxima.
+
+Concentraciones (≥2): gameMenuPaint ×5 (0x4235A/0x423CA/0x42402/
+0x4243A/0x4293C), runResult ×4 (0x2673C/0x2697C/0x26AA2/0x27144),
+virtualPadTouch ×4 (0x4F93E/0x4F98E/0x4F9CC/0x4FA20),
+virtualPad4iPadTouch ×4 (0x4FE5A/0x4FEAA/0x4FEE8/0x4FF3C),
+fieldKeyPressed ×3 (0x4F60A/0x4F6AA/0x4F6BC), drawUnitEffect ×3
+(0x5B6A6/0x5B780/0x5B7A0), ×2: networkSendGiftKey, warpGateTouch,
+inGameMenuCharInfoKey, inGameMenuSetSystemKey,
+inGameMenuLostMemoryTouch, handleGameOverUseItem (0x4AAB8/0x4AAC0),
+checkMoreFieldSpawn. play2 (0x58C10, variante de audio §19) también
+llama a play (0x58C10).
+
+Totales por subsistema: INPUT 18, RED/CASH 13, COMBATE 11, FORJA 11,
+MENU IN-GAME 10, MAPA 10, TIENDA 9, LOOP 8, ITEMS 8, UNIDADES 6,
+INVENTARIO 6, EVENTOS 5, BOOT 5, SAVE/LOAD 3, EFECTOS 3, QUICKSLOTS
+2, DUNGEONS 2, HUD 1, AUDIO 1. Lectura: los sonidos de juego viven
+sobre todo en handlers de input/touch (UI) y en combate; el resto son
+uno-por-pantalla (Key/Touch por menú).
+
+Oráculo tools/jni_u447_audit.py: 14 checks, TODO CONFORME.

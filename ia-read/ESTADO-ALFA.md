@@ -5705,3 +5705,13 @@ delega en Activity.h(Z) y w.a/b/c(VIII) vía x. Cierre del ciclo:
 el resto es nativo→JNI. Oráculo tools/jni_u446_audit.py: 45 checks,
 TODO CONFORME (scans blindados contra ids salvajes de switch
 payloads). Contador: 7197 s.
+
+## u447 — desglose fino de los 132 callers de play: funciones nombradas (contract_jni §25)
+
+Los 132 sitios de §20 mapean 1:1 a funciones de SUBSISTEMAS.md:
+132/132 cubiertos, 0 sin nombre, 108 funciones distintas.
+Concentraciones: gameMenuPaint ×5, runResult/virtualPadTouch/
+virtualPad4iPadTouch ×4, fieldKeyPressed/drawUnitEffect ×3; play2
+también llama a play. Por subsistema: INPUT 18, RED/CASH 13,
+COMBATE 11, FORJA 11, resto ≤10. Oráculo tools/jni_u447_audit.py:
+14 checks, TODO CONFORME. Contador: 7273 s.

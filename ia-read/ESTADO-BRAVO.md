@@ -2559,3 +2559,20 @@ lecturas PT_LOAD):
   particle 0x67b50 y recursión via la propia veneer; NO portada en
   esta jornada (no cabe antes del MODO CIERRE). La "deuda
   presentacion" de combat.c:536 queda como esta.
+
+## MODO CIERRE (reloj 240min) — jornada 16-dic
+- Estado: suite 186/186 (verde 2 corridas: vol.1 y vol.2 del protocolo
+  determinismo), make -C port all 0 warnings, arbol limpio, todo
+  pusheado a origin/agent/bravo (HEAD 58e9cf7).
+- Unidades de la tarde: B5 cross loadOption (18/18, 0 divergencias),
+  u-BM5.67 checkNewFreePowerDungeon, u-BM5.68 drawGameUIDialogueBox
+  (B3 1/3 via raydlg), u-BM5.69 loadCutSceneImage (B3 2/3), B7 prep
+  drawDialog (B3 3/3 listo para portar), u-BM5.70 GL_SetScale/
+  GL_GetScale + justificaciones de veneers (BGM x3, GRP_SetFlipType).
+- Pendiente para la proxima jornada: (1) drawDialog 0x4ac54 —
+  preparado en ia-read/B3-drawDialog-prep.md, 1 unidad; (2)
+  checkDefenseMode real 0x53bb8 (~0x330 B); (3) GRP_Init 0x697b4
+  (177 insns, genera la tabla CRC 0x6be78, 6+ globals) — candidata
+  pequena descartada hoy por falta de tiempo; (4) respuesta de COORD
+  a la PREGUNTA rayapp.c para trasladar raydlg.c a rayapp.c y cerrar
+  B3 en destino.

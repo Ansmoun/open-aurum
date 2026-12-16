@@ -668,7 +668,7 @@ Leyenda de verificación:
 | ELF | Ghidra | Función | C (referencia en port) | Verificación | Golden(es) |
 |---|---|---|---|---|---|
 | 0x28ee0 | 0x38ee0 | `drawGameTitle` | boot.c, openimgs.h, optionsmenu.c … | 1:1+golden | shop_fekey_test.py |
-| 0x29338 | 0x39338 | `drawMainMenu` | mainmenu.c, mainmenu.h, openimgs.h … | 1:1 | - |
+| 0x29338 | 0x39338 | `drawMainMenu` | mainmenu.c, mainmenu.h, openimgs.h … | 1:1 (re-trazado u328, c05 §52) | mmenu_test.py |
 | 0x292b4 | 0x392b4 | `drawMainMenuBG` | boot.c, mainmenu.c, mainmenu.h … | 1:1+golden | shop_mtouch_test.py |
 | 0x2d8bc | 0x3d8bc | `drawMainMenuOption` | grp.c, optionsmenu.c, optionsmenu.h … | 1:1 | - |
 | 0x40adc | 0x50adc | `drawSelectHero` | selecthero.c, selecthero.h, rayapp.c | 1:1 (re-trazado u321, 12 pasos @0x40afa-0x40c82; fuentes via uitext, adaptación documentada, c05 §45) | selecthero_test.py |

@@ -1689,3 +1689,45 @@ entry=-1/count=2 — el -1 es el estado tras clearDialogVariable y el
 binario lo itera igual) + dlgkey_test.py: aserciones capstone del ASM
 (único bl a 0x4a100, literales GOT 0x2ed16/0x2ed0e, ldrsb+blt del
 bucle) + modelo S8. 61 checks VERDE. make all 0 warnings.
+
+## §52 u328 — drawMainMenu 0x29338: re-trazado completo (confirmado)
+
+Re-trazado 0x29338..0x2942c (276 B, dynsym 0x29339 "drawMainMenu").
+Prologo: 5 structs de 0x20 en stack (sp+0x10, stride 0x20, memset
+0xa0): "KEY_" (lit 0x5f59454b @0x29430) + "STR_" (0x5f525453 @0x29434)
++ id byte 0x30..0x34 (@0x2934a..0x29392) = "KEY_STR_0".."KEY_STR_4".
+La 5a clave se prepara y NUNCA se dibuja: el loop es `cmp r5,#4`
+(@0x293f8) — muerta; el port usa 4 claves, conforme.
+
+Geometria (resuelto contra binario): x = *(GOT 0x791F8) - 0xe2
+(@0x293ba); y0 = *(GOT 0x79214) - 0x5b (@0x293ca). Words: 0x791F8 ->
+0x1ec190 SCRWIDTH; 0x79214 -> 0x1ec184 CY. Es decir x = SCRWIDTH-0xe2,
+y0 = CY-0x5b = h/2-0x5b — IDENTICO al port. CORRECCION de mis
+anotaciones pre-u328 (y0=SCRHEIGHT-0x5b era errata de lectura; y el
+x del texto es r6=SCRWIDTH-0x7e @0x293ea, no r4): el port YA estaba
+conforme, SIN cambios de codigo.
+
+Loop x4 (r5=0..3, r4 += 0x32 @0x293f6): drawGameUIWidthBox 0x61964
+(r0=x, r1=y, r2=0xc8, r3=0, [sp]=0xf) @0x293d6; GRP_SetColor 0x69228
+(0xded7de, lit @0x29440) @0x293dc; GL_DrawString 0x6c414 (clave
+[r5*0x20], x=SCRWIDTH-0x7e, y=y+0x10, align 4) @0x293f2. Fuente:
+GL_SetFontType 0x6c278(3) @0x293c6 antes del loop y (1) @0x293fe
+despues — en el port queda subsumido por la fuente fija de
+fe_draw_uitext (sustitucion documentada, fase0_texto_fuente.md).
+
+Cancel: r0 = sub_691b4 @0x293a4 (20 B sin nombre: `*(u8*)(*(GOT
+0x79DD8))`, GOT -> m_bTouchPhone 0x1d640c, dynsym 1 B — hoy
+identificado); si !=0 -> drawCancelButton 0x60bdc @0x29408. El port lo
+omite: desviacion autorizada (documento en mainmenu.c).
+
+Facebook: GRP_DrawImage 0x6964a (*(gameOpenImg 0x11c798 + 0x18), 0x28,
+*(GOT 0x79200 -> SCRHEIGHT 0x1ec18c) - 0x28, 4, [sp]=0) @0x29426 —
+omitido (autorizado; gotoFaceBook via JNI). NOTA: mi primera lectura
+del slot 0x79200 fue 0x79600 (errata) que apunta a heroVit 0x11c58c.
+
+Golden: mmenu_test.py extendido con seccion capstone 0x29338 (slots
+GOT 0x791F8/0x79214 -> 0x1ec190/0x1ec184, literales 0x5f59454b/
+0x5f525453/0xded7de, ids 0x30..0x34, loop cmp r5,#4 + bne, bl targets
+0x691b4/0x6c278/0x61964/0x69228/0x6c414/0x60bdc/0x6964a, gameOpenImg+
+0x18, SCRHEIGHT-0x28, m_bTouchPhone). 68 checks VERDE (34 -> 68).
+make all 0 warnings. Fila 0x29338: 1:1 (re-trazado u328) + golden.

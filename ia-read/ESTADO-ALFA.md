@@ -4346,3 +4346,27 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   nuevo: dlgkey_golden.c S8 + dlgkey_test.py (asserts capstone del ASM
   + modelo S8), 61 checks VERDE; make all 0 warnings. Fila 0x4a68c
   actualizada. c05 §51. Tiempo real: ~8 min (medido por contador).
+- u328 (contador real 174): drawMainMenu
+  @0x29338 (276 B, dynsym 0x29339) — re-trazado completo insn a insn.
+  Geometria: x = *(GOT 0x791F8 -> SCRWIDTH 0x1ec190) - 0xe2 (@0x293ba);
+  y0 = *(GOT 0x79214 -> CY 0x1ec184) - 0x5b (@0x293ca). 5 structs de 0x20
+  en stack ("KEY_" 0x5f59454b + "STR_" 0x5f525453 + id 0x30..0x34): la
+  5a clave (KEY_STR_4) se prepara y NUNCA se dibuja (loop cmp r5,#4
+  @0x293f8) — el port usa 4, conforme. Loop x4: drawGameUIWidthBox
+  0x61964(x,y,0xc8,0,[sp]=0xf) @0x293d6; GRP_SetColor 0x69228(0xded7de)
+  @0x293dc; GL_DrawString 0x6c414(clave, SCRWIDTH-0x7e, y+0x10, 4)
+  @0x293f2; r4 += 0x32. GL_SetFontType 0x6c278(3) @0x293c6 y (1)
+  @0x293fe (subsumido por la fuente fija de fe_draw_uitext, ver
+  fase0_texto_fuente.md). Flag sub_691b4 = *(u8*)m_bTouchPhone
+  0x1d640c (GOT 0x79DD8) -> drawCancelButton 0x60bdc @0x29408 (port lo
+  omite: desviacion autorizada, hoy identificado el simbolo).
+  Facebook: GRP_DrawImage 0x6964a(*(gameOpenImg 0x11c798 + 0x18), 0x28,
+  *(GOT 0x79200 -> SCRHEIGHT 0x1ec18c) - 0x28, 4) @0x29426 (omitido,
+  autorizado). CORRECCION de mis anotaciones pre-u328 (no del port):
+  y0 usa CY (no SCRHEIGHT-0x5b) y el x del texto es r6=SCRWIDTH-0x7e
+  (no r4) — erratas de lectura; el port YA estaba conforme, sin cambios
+  de codigo. Desviaciones autorizadas se mantienen (cursor 0xe7ad60,
+  sin cancel, sin Facebook). Fila 0x29338 actualizada. Golden:
+  mmenu_test.py extendido con seccion capstone 0x29338 (GOT slots,
+  literales, loop, bl targets) — 68 checks VERDE (34 -> 68). make all
+  0 warnings. c05 §52. Tiempo real: ~12 min (medido por contador).

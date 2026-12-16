@@ -4496,3 +4496,9 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   0x7d878/7d8b4/7d8a8) + getEnemyType==3 con jt @0x5b6dc + cola
   drawEmoticon. PENDIENTE anotado: r1 de setUnitStatus @0x5b66e. Sin
   cambios de codigo. Fila ASM actualizada. Cola: 8 -> 7.
+- u344 (contador real ~215): optionDataKey @0x2d661 (switch sel con
+  toggles de opciones 0x79338-0x79358, vib(500), BGM_StopMusic,
+  saveOption, setGameStatusGameMenu(7)/changeInGameMenu(7,0)) y
+  checkAndDo @0x4ea19 (cPtO + dirTable 0x7d8c0 + bounds board +
+  handleLootDropItem + putEvent(2)/runEvent). Sin cambios de codigo.
+  2 filas ASM actualizadas. Cola: 7 -> 5.

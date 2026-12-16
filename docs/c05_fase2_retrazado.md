@@ -2354,3 +2354,50 @@ condiciones y llamadas exactas para la fase render).
   + (m >> 1), y - 9, ...) bl 0x599bc @0x5b7e6.
 
 Tiempo real: ~14 min. Cola plain "1:1": 8 -> 7.
+
+## §67 u344 — optionDataKey 0x2d660 + checkAndDo 0x4ea18
+
+Re-trazado insn a insn. Sin cambios de codigo.
+
+- **optionDataKey @0x2d661** (0x2d660..0x2d7b2, 338 B): firma (opt r0 =
+  puntero al byte de la opcion). Si *(GOT 0x79254 = 0x1066f8) (fade
+  activo) != 0 → return @0x2d670. sel = *(GOT 0x79258 = 0x1066f4)
+  (int). Switch sobre sel @0x2d67e-0xd0: sel 0/0x32 → 0x2d6bc (ciclo
+  atras: *opt = (*opt == 0) ? 3 : *opt - 1); sel 0x38/-2 → 0x2d6c8
+  (ciclo adelante: *opt = (*opt == 3) ? 0 : *opt + 1); sel 0x34/-4/-3
+  → 0x2d6da (por (s8)*opt, bound > 3, jt uqi @0x2d6e8, tabla 2 bytes
+  10 1a): case 0 → toggle *(GOT 0x79344) ^= (1 - idx) @0x2d76e-74;
+  case 1 → toggle *(GOT 0x79340) @0x2d71c-76e. sel 0x36/-5 → 0x2d6f4
+  (por (s8)*opt, bound > 4, jt uqi @0x2d702): case 0 → toggle
+  *(GOT 0x79338) @0x2d70e-14 + vib(500) bl 0x60c40 @0x2d716 (r0 =
+  0x1f4); case 1 → toggle *(GOT 0x79348) @0x2d75c-66; si el toggle
+  quedó 0 → BGM_StopMusic bl 0x6c124 @0x2d756; sino play(0x1b, 0) bl
+  0x58a20 @0x2d7ac... (via 0x2d76a→0x2d7aa). sel 0x30/-0x10 → 0x2d778:
+  g = *(GOT 0x793d0 = 0x106758): g == 1 → setGameStatusGameMenu(7) bl
+  0x29eac @0x2d78a + *opt = 2 @0x2d790; g == 4 → changeInGameMenu(7, 0)
+  bl 0x2cbb0 @0x2d798 + *(GOT 0x796f0) = 1 @0x2d7a2; luego bl
+  saveOption 0x49914 @0x2d7a4 y play(0x1c, 0) bl 0x58a20 @0x2d7ac.
+  Toggle-targets (bytes de opciones, valores iniciales .data): GOT
+  0x79338/0x79340/0x79344/0x79348/0x79358.
+
+- **checkAndDo @0x4ea19** (304 B, 0x4ea18..0x4eb28): actor = *(*(GOT
+  0x79318 = 0x11181c)); dirTable = *(GOT 0x79490 = 0x7d8c0) (byte-pairs
+  {dx, dy} por dir). px = cPtO((s16)actor[0x92]) bl 0x60d10 @0x4ea34;
+  dir = (s8)actor[0x97] @0x4ea56; nx = px + (s8)dirTable[dir*2]
+  @0x4ea5e; si nx < 0 → return 0 @0x4ea60. board = *(GOT 0x79420 =
+  0x116508); si nx >= (s8)board[0x5155] (w) → return 0 @0x4ea70. ny =
+  cPtO((s16)actor[0x94]) + (s8)dirTable[dir*2+1] @0x4ea8c; si ny < 0
+  o >= (s8)board[0x5156] (h) → return 0. handleLootDropItem((s16)
+  actor[0x92], (s16)actor[0x94]) bl 0x4e9b0 @0x4eaa6; si != 0 →
+  return 0. occ = (s8)*(board + 0x472c + nx*0x33 + ny) @0x4eaba-c0: si
+  occ == 0x7f (vacio) u occ == 0xff → 0x4eaee; sino: entry = *(GOT
+  0x7935c = 0x1119fc) + occ*480 (lsls #4; subs; lsls #5 = *15*32
+  @0x4eaca-d4); si (s16)entry[0xa6] == 2 @0x4eadc → putEvent(board, 2,
+  nx, ny, [sp]=ny) bl 0x245dc @0x4eae8 y return 1. Caso libre
+  @0x4eaee: v = (s16)*(board + (nx*0x33 + ny + 0x196c)*2 + 2)
+  @0x4eaf2-b02 (array de shorts +0x32d8); si v == -1 → return 0; sino
+  putEvent(board, 2, nx, ny, [sp]=ny) bl 0x245dc @0x4eb12 + runEvent
+  (board) bl 0x276e0 @0x4eb18; return (ret != 0) (subs/sbcs
+  @0x4eb1e-20).
+
+Tiempo real: ~13 min. Cola plain "1:1": 7 -> 5.

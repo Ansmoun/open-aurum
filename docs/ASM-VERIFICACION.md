@@ -171,7 +171,7 @@ Leyenda de verificación:
 | 0x23358 | 0x33358 | `loadTile` | map.c, map.h, zone.c … | 1:1+golden | move_test.py |
 | 0x20914 | 0x30914 | `makeDataPacket` | save.c, save.h | 1:1+golden | save_packet_test.py, save_readdata_test.py, u123_packet_golden.c, u124_readdata_golden.c |
 | 0x1d42c | 0x2d42c | `makeRecoverySaveData` | save.c, save.h | 1:1+golden | save_readdata_test.py, save_recovery_test.py, u119_recovery_golden.c |
-| 0x2d660 | 0x3d660 | `optionDataKey` | contract_save.md §9 (trazado cerrado u299; port = optionsmenu.c, sustituciones documentadas) | 1:1 | - |
+| 0x2d660 | 0x3d660 | `optionDataKey` | contract_save.md §9 (trazado cerrado u299; port = optionsmenu.c, sustituciones documentadas) | 1:1 (re-trazado u344, c05 §67: switch sel=*(0x1066f4): 0/0x32 ciclo atras, 0x38/-2 adelante, 0x34/-4/-3 jt @0x2d6e8 toggles 0x79344/0x79340, 0x36/-5 jt @0x2d702 toggle + vib(500) 0x60c40 + BGM_StopMusic, 0x30/-0x10 setGameStatusGameMenu(7)/changeInGameMenu(7,0) + saveOption + play(0x1c,0)) | - |
 | 0x49c38 | 0x59c38 | `readDataBoolean` | save.c `save_read_data_boolean` (entrada STALE: ya estaba portada, verificado u116) | 1:1+golden | save_test.py |
 | 0x49a2c | 0x59a2c | `readDataByte` | dialog.c, dialog.h, map.h | 1:1+golden | save_test.py |
 | 0x49a94 | 0x59a94 | `readDataInt` | save.c `save_read_data_int` (entrada STALE: ya estaba portada, verificado u116) | 1:1+golden | save_joypad_test.py, save_list_test.py, save_test.py |
@@ -636,7 +636,7 @@ Leyenda de verificación:
 |---|---|---|---|---|---|
 | 0x23098 | 0x33098 | `GameMainInit` | boot.h | 1:1 (re-trazado u314, c05 §38) | - |
 | 0x54f6a | 0x64f6a | `caseD_4` | move.c | 1:1 (re-trazado u341, c05 §64: caso 4 del jumptable de unitWarMove 0x54809 (case_uhi tabla @0x54820) → salta DIRECTO al epilogo 0x54f6a, no-op; colas moveMap/putEvent/setUnitStatus documentadas) | - |
-| 0x4ea18 | 0x5ea18 | `checkAndDo` | rayapp.c | 1:1 | - |
+| 0x4ea18 | 0x5ea18 | `checkAndDo` | rayapp.c | 1:1 (re-trazado u344, c05 §67: cPtO(actor 0x92/0x94) + dirTable 0x7d8c0 + bounds board 0x5155/0x5156 + handleLootDropItem 0x4e9b0 + occupant 0x472c (0x7f/0xff libre) → putEvent(2) / door shorts +0x196c*2 → putEvent(2)+runEvent) | - |
 | 0x53bb4 | 0x63bb4 | `checkDefenseMode` | combat.c | 1:1 (re-trazado u333: bx lr, NO-OP puro) | - |
 | 0x39d50 | 0x49d50 | `drawGage` | hud.h | 1:1+golden | hudgage_golden.c, hudgage_test.py |
 | 0x47de0 | 0x57de0 | `drawHPMPGage` | hud.h, main.c, rayapp.c | 1:1+golden | hud_test.py |

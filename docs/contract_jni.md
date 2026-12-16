@@ -1713,3 +1713,14 @@ TODOS son ldr (lectura del env), NINGUNO str. El init de *(0x791EC)
 está fuera del rango 0x10000-0x74000 o usa otra vía (escritura
 directa / relocations). La HIPÓTESIS de §45 queda reforzada, sin
 forzar.
+
+### 47. Barrido completo del binario: init de 0x791EC no presente (u480)
+
+Barrido adicional 0x74000-0x77A9C (fin de los segmentos; el escáner
+anterior solo cubría 0x10000-0x74000): CERO pares ldr+add hacia
+0x791EC/0x791F0/0x1062D8. Conclusión: el código del binario NO
+inicializa el env compartido con el patrón estudiado; queda
+escritura directa Thumb-2 (movw/movt) o relocations en carga como
+vías restantes (HIPÓTESIS, pendiente de otra unidad).
+
+Oráculo tools/jni_u480_audit.py: TODO CONFORME.

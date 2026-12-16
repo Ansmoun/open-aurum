@@ -6032,3 +6032,10 @@ Contador: 7612 s.
 - Ventana ±8 insns en los 42 sitios: 42 ldr, 0 str. Init de 0x791EC
   fuera del rango escaneado. HIPÓTESIS §45 reforzada.
 - Oráculo tools/jni_u479_audit.py: 2 checks, TODO CONFORME.
+
+## u480 — contract_jni §47: barrido cola del binario
+
+- 0x74000-0x77A9C (fin de segmentos): 0 pares hacia 0x791EC/0x791F0/
+  0x1062D8. Init del env compartido NO está en el código con el
+  patrón estudiado; queda movw/movt o relocations (HIPÓTESIS).
+- Oráculo tools/jni_u480_audit.py: 1 check, TODO CONFORME.

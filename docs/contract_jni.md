@@ -1302,3 +1302,30 @@ sobre todo en handlers de input/touch (UI) y en combate; el resto son
 uno-por-pantalla (Key/Touch por menú).
 
 Oráculo tools/jni_u447_audit.py: 14 checks, TODO CONFORME.
+
+## 26. Familia saveData/loadData: censo completo y keys restantes
+
+Censo bl (0x10000–0x74000): saveData 0x6C214 = 9 llamadores
+(0x1D498, 0x495C6 settings-UI, 0x499D6 opciones, 0x49D1E shareGData,
+0x49E0E joypadData, 0x4CE5A bladex.png, 0x4CEE4 tempdata, 0x4CF84
+shareData, 0x4D406 dinámica); loadData 0x6C220 = 8 (0x1D3F0,
+0x49AFE settings-UI, 0x49E88 joypadData, 0x4D552, 0x4D614, 0x4D6AA
+shareData, 0x4D9EC "save%d", 0x4F10A opciones).
+
+Keys estáticas resueltas (ldr-lit + add pc): bladex.png = 0x7592F
+(lit 0x28AD3@0x4CE78); tempdata = 0x77147 (lit 0x2A261@0x4CF08,
+fn save 0x4CE7C: malloc 0x400, cursor 8, bucle 62 × emit_i32 con
+codificación +0x603/+0x5C7); shareData = 0x74E0D en save 0x4CF18
+(malloc 0x1770, cursor 8) y load 0x4D6AA (lit 0x27799@0x4D744).
+
+Keys dinámicas: 0x4D9EC usa sprintf con formato "save%d" (fmt
+0x77150) → slots "save0..n" (load de partidas); 0x4D406 usa sprintf
+a sp+0x14; el par de red 0x1D3F0/0x1D498 usa base + 0xC19 (lits
+0xC19@0x1D428/0x1D4C4): claves por slot del bloque de red.
+
+Wrapper nuevo 0x6C240 (loadData+0x2C): 6 llamadores; 4 justo tras
+loadData de la familia (0x4D55A/0x4D61C/0x4D6B2/0x4D9F4) y 2
+internos (0x6BE36/0x6BFE0). HIPÓTESIS: removeData (patrón
+leer-y-borrar de un solo uso; dex tiene removeData ZL estático, §13).
+
+Oráculo tools/jni_u448_audit.py: 21 checks, TODO CONFORME.

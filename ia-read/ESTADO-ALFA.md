@@ -5715,3 +5715,14 @@ virtualPad4iPadTouch ×4, fieldKeyPressed/drawUnitEffect ×3; play2
 también llama a play. Por subsistema: INPUT 18, RED/CASH 13,
 COMBATE 11, FORJA 11, resto ≤10. Oráculo tools/jni_u447_audit.py:
 14 checks, TODO CONFORME. Contador: 7273 s.
+
+## u448 — familia saveData/loadData: censo completo y keys restantes (contract_jni §26)
+
+saveData 9 / loadData 8 llamadores. Keys estáticas nuevas: bladex.png
+(0x4CE5A→0x7592F), tempdata (0x4CEE4→0x77147, save 0x4CE7C con bucle
+62 × i32 +0x603/+0x5C7), shareData (save 0x4CF18 malloc 0x1770 / load
+0x4D6AA→0x74E0D). Dinámicas: "save%d" (0x4D9EC, slots de partidas),
+sprintf (0x4D406), base+0xC19 (par de red 0x1D3F0/0x1D498). Wrapper
+nuevo 0x6C240 (HIPÓTESIS removeData) tras loadData en 4 sitios.
+Oráculo tools/jni_u448_audit.py: 21 checks, TODO CONFORME.
+Contador: 7409 s.

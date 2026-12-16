@@ -1278,3 +1278,33 @@ EOF
      callers desde otros subsistemas.
 - Sin cambios de código (unidad de trazado/documento; port de skills es
   posterior al documento-maestro). Suite 149/149, 0 warnings.
+
+## Rev. 118 (2026-12-16, B-F3) — B-F3.3: getSetNameDefineIdx 0x5c258 COMPLETA (estados truncados 5/12/14/45 cerrados + estructura de entrada real)
+
+- B-F3.3 (BRAVO): lectura completa del ASM 0x5c258-0x5c83c (710+ ln,
+  crudos verificados donde capstone decodifica datos como insn).
+  docs/Aurum.md §5.1 [CORREGIDO 3], §5.3 [CORREGIDO] + §5.3 bis.
+  Hallazgos:
+  1. ENTRADA: mode es switch de 4 vías por veneer de salto computado
+     (bl 0x6e9a4 @0x5c276 = veneer, NO llamada; tabla halfword inline
+     @0x5c27a = {0x0004, 0x0242, 0x0242, 0x029c}). Guard (u32)(mode+1)
+     > 3 → 0. mode -1 → bloque de estados (0x5c283, r4 preservado);
+     mode 0/1 → L_X 0x5c6fe; mode 2 → L_Y 0x5c7b2. 11 de 14 callers
+     del wrapper pasan -1.
+  2. param1 NO es dir_raw/2: wrapper 0x5c83c calcula LUT5 {1,2,2,2,3}
+     @0x778f4 indexada por (s8)unit[0x97]-2 (0x60d20, bl @0x5c85c).
+  3. Tabla de estados COMPLETA (antes truncados): 5 héroe = filas
+     param1+12→12→param1→0 con quirk u[0xac]>1 → ÚLTIMO byte
+     (len+0x387, literal @0x5c830); 5 no-héroe = param1→0; 12 (0xc) =
+     getBossSkillReadyMotionAnimNumber 0x5c0bc, fila param1+16
+     (CORRIJE §5.3 vieja: getBossSkillMotionAnimNumber es el no-héroe
+     del caso 11); 14 (0xe) = filas param1+12→0; 45 (0x2d) = igual al
+     caso 0. Default >4 = fila 0.
+  4. Wrapper 0x5c83c: ret*11 + (*(0x79930))[(s16)unit[4]], copia bytes
+     +2..+11 del record — confirma §5.2 (retorno = índice de record).
+  5. Modos 0/1/2: contadores de avance (héroe: byte[0] de *(0x79d04)
+     cicla 0..len-1; no-héroe: u16 u[0xac] ídem; mode 2: int en
+     *(0x79250), sin avance).
+- Sin cambios de código (unidad de trazado/documento; port de skills
+  posterior al documento-maestro). Verificación: crudos con script
+  PT_LOAD (offset==vaddr), BL-sweep completo del texto.

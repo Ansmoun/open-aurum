@@ -541,3 +541,14 @@ Verificación del rebase (números):
   Sin cambios de código.
 - Cola del día: Fase 2 en mis carriles; verificación cruzada grp.c cuando
   ALFA la suba; U-F0.116 NO implementar ([C06]).
+- **B-F3.3** HECHA: getSetNameDefineIdx 0x5c258 COMPLETA (1508 B,
+  0x5c258-0x5c83c). Correcciones mayores: (1) mode = switch 4 vías por
+  veneer de salto computado (tabla inline @0x5c27a; bl 0x6e9a4 NO es
+  llamada), bloque de estados = caso mode -1 (11/14 callers);
+  (2) param1 = LUT5 {1,2,2,2,3} @0x778f4 de unit[0x97] (no dir_raw/2);
+  (3) estados truncados cerrados: 5 (héroe: quirk último byte len+0x387
+  @0x5c830; no-héroe param1→0), 12 = getBossSkillReadyMotionAnimNumber
+  0x5c0bc fila param1+16 (corrige §5.3 vieja), 14 = param1+12→0,
+  45 = igual a 0. Wrapper 0x5c83c: ret*11 + record via *(0x79930),
+  confirma §5.2. docs/Aurum.md §5.1 [CORREGIDO 3], §5.3 [CORREGIDO],
+  §5.3 bis + rev. 118. Sin cambios de código.

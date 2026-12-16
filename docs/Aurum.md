@@ -398,6 +398,30 @@ return record_idx
 
 [OK] `unit[0xac]` = contador global de animación (no se resetea en heroes).
 
+[CORREGIDO 3 — B-F3.3 (2026-12-16, BRAVO, rev. 118), trazado insn-a-insn
+del bloque completo 0x5c258-0x5c83c — la estructura de ENTRADA de §5.1
+era una aproximación del camino `mode=-1`]:
+- Firma real: `getSetNameDefineIdx(unit, param1, mode)` — NO hay
+  `dir_raw/2` dentro de la función. `param1` lo calcula el wrapper
+  0x5c83c (ver §5.3 bis): `param1 = LUT5[(s8)unit[0x97] - 2]` vía
+  0x60d20 (bl @0x5c85c), LUT = {1, 2, 2, 2, 3} @0x778f4, fuera de
+  2..6 → 0. La vieja `dir = dir_raw/2` daba {1,1,2,2,3} para 2..6:
+  difiere en 3→2 (LUT) vs 3→1 (división).
+- `mode` es un SWITCH de 4 vías por veneer de salto computado, NO una
+  llamada: `bl 0x6e9a4` @0x5c276 — 0x6e9a4 es un veneer (push {r0,r1};
+  ajusta lr con `lr += 2*hw_tabla[lr_base + (mode+1)*2]`; bx lr) que
+  lee la tabla halfword INLINE @0x5c27a = {0x0004, 0x0242, 0x0242,
+  0x029c} (crudos verificados; capstone los decodifica como
+  movs/lsls — son datos). Guard @0x5c266-74: (u32)(mode+1) > 3 →
+  return 0. Targets: mode -1 (0xffffffff) → caso 0 → 0x5c283
+  (BLOQUE DE ESTADOS, r4 = unidad preservada por el veneer); mode
+  0/1 → 0x5c6fe (L_X); mode 2 → 0x5c7b2 (L_Y).
+- El bloque de estados (§5.3) es el caso mode = -1: 11 de 14 callers
+  del wrapper pasan -1 (rsbs r3,r3,#0: sites 0x23cc8, 0x48254,
+  0x482f8, 0x483c6, 0x484ae, 0x4852e, 0x485ae, 0x48672, 0x48722,
+  0x487da, 0x5ca8a), mode 0 en 2 (0x2fdde, 0x30f68), variable en 1
+  (0x40b96, r3 = r7).
+
 ### 5.2 Extracción de poses
 [OK] `drawUnit`:
 ```
@@ -431,6 +455,65 @@ armor: 5, righthand: 6, lefthand: 7, boots: 8, etclayer: 9
 | default | 0x388 | ninguno |
 
 `dir` se suma como `dir * 0x42` dentro del bloque del estado. Constante fija: `0x42 = 66` bytes por (state, dir).
+
+[CORREGIDO — B-F3.3 (rev. 118), tabla COMPLETA contra ASM (los estados
+5, 12, 14 y 45 estaban truncados; el 12 estaba MAL en esta tabla):
+`base` aquí = `fila*0x42 + 0x388` sobre `P[idx]` donde
+`P = *(0x78930)` (estático 0x10f8cc) y `idx = (s16)unit[4]`;
+índice devuelto = byte de la fila = record idx (×11 en el wrapper).
+`len` = getArrayDataLength bl 0x45d30 (primer 0xFF, stride 0x42);
+div = idivmod 0x6ea94 con divisor `len`.]
+
+| status (u[0x96] s8) | filas probadas (fila*0x42+0x388) | índice en la fila | evidencia |
+|---|---|---|---|
+| 0 y 45 (0x2d) | param1 → 0 | `(s16)u[0xac] % len` | 0x5c2e2-0x5c536, despacho 45 @0x5c2dc-2e0 |
+| 1, 3 | param1+4 → 4 → param1 → 0 | `(s16)u[0xac] % len` | 0x5c35a-0x5c480 (3 comparte 0x5c2ba) |
+| 2 | param1+8 → 8 → param1+4 → 4 | `(s16)u[0xac] % len` | 0x5c38e-0x5c480 |
+| 4 | 12 → 0 | `(s16)u[0xac] % len` | 0x5c482-0x5c4e2 (0x6a0 = 12*0x42+0x388) |
+| 5 HÉROE | param1+12 → 12 → param1 → 0 | u[0xac] ≤ 1 → byte 0 (SIN div); > 1 → ÚLTIMO byte: `base + fila*0x42 + len + 0x387` (literal @0x5c830 = 0x387, no 0x388) | 0x5c5e6-0x5c698 |
+| 5 NO-HÉROE | param1 → 0 | `(s16)u[0xac] % len` | 0x5c57c-0x5c5e4 |
+| 11 (0xb) | param1+8 | `getHeroSkillMotionAnimNumber` 0x58d68 (héroe) / `getBossSkillMotionAnimNumber` 0x5c184; < 0 → return 0 | 0x5c31a-0x5c358 [B-F3.2] |
+| 12 (0xc) | param1+16 (0x10) | `getBossSkillReadyMotionAnimNumber` 0x5c0bc; < 0 → return 0 — **CORRIJE la fila vieja que atribuía 12 a getBossSkillMotionAnimNumber** (ése es el no-héroe del 11) | 0x5c69c-0x5c6bc |
+| 14 (0xe) | param1+12 → 0 | `(s16)u[0xac] % len` | 0x5c4e4-0x5c55a |
+| otro > 4 | 0 | `(s16)u[0xac] % len` | 0x5c6be-0x5c6fc |
+
+- Despacho completo del bloque de estados @0x5c28c-0x5c2e0: 4 → 0x5c482;
+  ≤4: 1/3 → 0x5c35a, 2 → 0x5c38e, 0 → 0x5c2e2, negativo → default
+  0x5c6be; >4: 0xc → 0x5c69c, 5 → 0x5c568, 0xb → 0x5c31a, 0xe →
+  0x5c4e4, 0x2d → 0x5c2e2, resto → 0x5c6be.
+- Efecto lateral (estados 0/45, 14 y default): `g_len = len` se guarda
+  vía el puntero `*(0x78804)` (estático 0x106740 → el int vive en
+  0x106740): str @0x5c30e (caso 0), @0x5c514 (caso 0xe), @0x5c6dc
+  (default). El caso 5 (L_X/L_Y también) guarda al mismo slot.
+- Global del contador héroe (vía §5.3 bis): `*(0x79d04)` (R_ARM_RELATIVE
+  @0x79d04), byte [0] cicla 0..len-1 con reset a 0 @0x5c776-94;
+  contador int global `*(0x79250)` (R_ARM_RELATIVE @0x79250, crudo
+  0xffffffff = init runtime) usado por mode 2.
+
+#### 5.3 bis — Wrapper 0x5c83c y modos 0/1/2 (B-F3.3, rev. 118)
+
+- **Wrapper 0x5c83c** (único caller de 0x5c258, bl @0x5c866):
+  `(unit, r1, r2, mode)` — mode es el 4º arg (r3 → [sp,0x58]
+  @0x5c846). Guards: unit != 0 @0x5c848; (s16)unit[2] >= 0
+  @0x5c84e-56; si no → 0x5ca3e. param1 = LUT(u[0x97]) (§5.1
+  CORREGIDO 3). Resultado r0: `record = (*(0x79930))[(s16)unit[4]] +
+  r0*11` (@0x5c86a-0x5c880, GOT slot 0x79930) y copia los bytes
+  +2..+11 del record a stack (@0x5c882-0x5c8c0+). Confirma §5.2:
+  el retorno de getSetNameDefineIdx es índice de record de 11 B.
+- **L_X (mode 0/1) @0x5c6fe**: fila 0. `x`: héroe →
+  `(s8)(*(0x79d04))[0]`; no-héroe mode 0 → `(s16)u[0xac]`; no-héroe
+  mode 1 → 0 (r1 = [sp,4] = isHero = 0, bl 0x6ea94 saltado
+  @0x5c74a-5c). byte = `(P[idx] + 0x388 + (x % len))[0]`
+  (@0x5c75c-0x5c76e). Luego AVANZA el contador: héroe →
+  `(*(0x79d04))[0]++` salvo `(s8)==len-1` → reset 0 (@0x5c776-0x5c794);
+  no-héroe → `u16 u[0xac]++` salvo `==len-1` → reset 0
+  (@0x5c796-0x5c7b0).
+- **L_Y (mode 2) @0x5c7b2**: fila 4 (0x490), fallback 0
+  (@0x5c7de-0x5c7f6, [sp] = 4 o 0). `x = *(int*)*(0x79250)`
+  (@0x5c7f8-0x5c80a); byte = `(P[idx] + fila*0x42 + 0x388 +
+  (x % len))[0]` (@0x5c80e-0x5c820). SIN avance de contador.
+  Nota pila: L_Y reusa [sp] (=4/0) y [sp,4] (=P) tras consumir
+  mode/isHero (@0x5c7d2-0x5c7d4).
 
 ---
 

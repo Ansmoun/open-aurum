@@ -5000,3 +5000,8 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   updateGame2→updateLoad→getLoadType; censos previos de la jornada
   re-medidos y CONFIRMADOS (110/6/4/78/182/13/2). Nuevos: 10/43/13/13.
   c05 §98.6.
+- u419 (contador real 220): re-censo final con decodificador corregido —
+  putEvent 39 OK, setAllUnitPosition 3 OK, isHeroUnit 22 OK; nuevos:
+  searchUnitByPos 3, checkAndDo 1, levelUp 1, runEventOneLine 1,
+  setUnitObjPosition 7, checkGatePos 1, setGameStatusGamePlaying 70.
+  Ningún censo §92-§94 diverge. c05 §98.7.

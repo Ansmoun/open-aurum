@@ -5134,3 +5134,13 @@ PENDIENTES de §98.1 cerrados en su totalidad.**
   (182/0), removeUnitPosition 13 ✓, deleteGroupUnit 2 ✓. NUEVOS censos
   exactos: setUnitMapObjPosition 10, checkPositionMoveO 43, dropUnit 13,
   deleteUnit 13.
+
+### §98.7 — u419: re-censo de verificación con decodificador corregido — todos los censos previos de §92-§94 CONFIRMADOS
+
+putEvent 39 ✓, setAllUnitPosition 3 ✓, isHeroUnit 22 ✓ (los tres con
+conteo previo documentado). Nuevos censos exactos: searchUnitByPos 3,
+checkAndDo 1, levelUp 1, runEventOneLine 1, setUnitObjPosition 7,
+checkGatePos 1, setGameStatusGamePlaying 70. **Ningún censo de §92-§94
+diverge: el bug del decodificador quedó confinado al censo de u412
+(hoy).** Total jornada: 11 unidades (u408-u419) + 5 auditorías
+(A-V27..A-V30 + §97.2), todo en docs/c05_fase2_retrazado.md §96-§98.7.

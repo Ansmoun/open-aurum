@@ -9,6 +9,8 @@
 #ifndef BOSS_H
 #define BOSS_H
 
+#include "enemyai.h"
+
 typedef struct BossUnit BossUnit;
 
 struct BossUnit {
@@ -56,6 +58,31 @@ void boss_use_skill(BossUnit *b, const BossHooks *h);
 /* getBossStatusGuardOff @0x6c068 (ELF 0x5c068): devuelve el byte de
  * guardia rota (global 0x11c43f via GOT 0x89c9c). */
 int boss_get_status_guard_off(const unsigned char *flag);
+
+/* ---- Cuerpos reales de las portadas falsas flaggeadas por [C05] (u295a) ----
+ * El motor trabaja sobre la unidad cruda (stride 0x1e0) y los globals
+ * bossArea/bossAreaIndex (0x11c450/0x11c44c); aqui van inyectados. */
+
+/* checkPositionMoveBoss @ELF 0x23810: valida el tile (x,y) del board para
+ * la unidad unit_idx (variante boss de checkPositionMoveO @0x23728: sin
+ * consulta de walkable +0xd y margen interior solo para tipo 1).
+ * strict es el 5o arg del binario; el resultado final no depende de el
+ * (sbcs @0x238b0 solo usa el carry de cmp tipo,#2). */
+int boss_check_position_move_boss(const unsigned char *units,
+                                  unsigned char *board, int x, int y,
+                                  int unit_idx, unsigned char strict);
+
+/* setBossTargetArea @ELF 0x5cb34: target de persecucion del boss.
+ * e = bossArea + area_index*4 (entrada de 4 s16 {x0,y0,rx,ry});
+ * setNewTarget(u, 2, (s16)(x0+getRandom(rx)), (s16)(y0+getRandom(ry)), -1). */
+void boss_set_target_area(unsigned char *u, const short *boss_area,
+                          int area_index, int (*rng)(int));
+
+/* moveBoss2Target @ELF 0x5cc30: 1 = llego al target (o no hay), 0 = en
+ * ruta. moveFieldUnitToTarget(u,1) + check final del tile target con
+ * checkPositionMoveBoss cuando 0x1d < u[0xac] <= 0x45. */
+int boss_move_2_target(unsigned char *u, EnemyAIEnv *env,
+                       int (*rng)(int));
 #endif
 
 /* setBossGuardOff @0x6bf3c (ELF 0x5bf3c): escribe el byte de guardia

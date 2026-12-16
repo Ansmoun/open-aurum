@@ -4,6 +4,48 @@ JORNADA 2026-12-16 (arranque 02:04 UTC) — divergencias grp.c (B-F1 de
 BRAVO) + Fase 2 [C05]. Rama `agent/alfa` rebasada sobre main `5d72b62`
 (trivial). Unidades cerradas:
 
+## u295 (2026-12-16) — [C05] bloque 17: cluster BOSS-AI portado real + golden
+
+Las 3 portadas del cluster eran FALSAS (hooks sin cuerpo en boss.h/
+comentario camera.h). Trazado insn-a-insn (capstone) y port real en
+boss.c/boss.h:
+- setBossTargetArea @0x5cb34 (0x4a B): idx = bossAreaIndex (global i32
+  @0x11c44c via GOT 0x79c78); e = bossArea (global 16 s16 @0x11c450 via
+  GOT 0x79c74, init por initEventBoss) + idx*8 (@0x5cb42 lsls r2,#3);
+  x = e[0] + getRandom(e[2]) @0x5cb58, y = e[1] + getRandom(e[3])
+  @0x5cb60; setNewTarget(u, 2, (s16)x, (s16)y, -1) @0x5cb78.
+  getRandom @0x6baf4 verificado: UN arg (r5=n; n<=0 -> 0; urand()%n),
+  el r1=6 del caller es dead. Port: boss_set_target_area (deps
+  inyectadas: tabla + idx + rng).
+- moveBoss2Target @0x5cc30 (0x7c B): moveFieldUnitToTarget(u,1)
+  @0x5cc36 (bl 0x5a2b4; port existente enemyai.c); llegada modo 2
+  (u[0x92]==u[0xa2] && u[0x94]==u[0xa4] @0x5cc48..6c) -> 1; frame
+  (s16)u[0xac] @0x5cc74: >0x45 -> 1, <=0x1d -> 0; sino probe final
+  checkPositionMoveBoss(fieldMap, cPtO(u[0xa2]), cPtO(u[0xa4]),
+  (s8)u[0], 0) @0x5cc82..a4 (cPtO @0x60d10 = /18) y rsbs/adcs
+  @0x5cca8 -> 1 si check <= 0. Port: boss_move_2_target.
+- checkPositionMoveBoss @0x23810 (0xa6 B, nueva): variante boss de
+  checkPositionMoveO @0x23728 — sin consulta walkable +0xd; margen
+  interior solo si occ s8 en [0,0x7e] (@0x23848 beq + @0x2384a mvns/
+  bpl) y tipo de unit_idx == 1 (@0x23864); occ==-1 -> 1, occ==idx -> 1,
+  occ==0x7f -> 0, tipo de occ == 2 -> 0, resto (u32)tipo > 2 (sbcs
+  @0x238b0 = carry de cmp tipo,#2; el 5o arg se cancela).
+  **CORRECCION al QUIRK de contract_combate §15.2 (u165)**: occ==0x7f
+  devuelve 0 (no 1); las dos lecturas de tipo son unit_idx @0x23864 y
+  occ @0x238a6 (no "y*480"). occ < -1 lee memoria previa al pool
+  (guardia a cero en el port, convencion unitpool.c).
+- Golden nuevo tests/bosstgt_test.py + bosstgt_golden.c (espejo ASM
+  independiente; mft reusa el espejo u70 de combo_test.py): 46
+  escenarios (bounds/margen/occ tipos/rng cronologico LCG/mft wall).
+- initEventBoss @0x5bd5c y createEventBoss @0x5bf4c trazados (jt uqi
+  tabla @0x5bf62 = [04,0b,12,19,27,20,27] -> bosses
+  {0x71,0x70,0x72,0x6f,0x74,0x73,0x74}; scan tile 0xb6 con stride 0x66
+  @0x5bff8; setCamera modo 2 @0x5c02e; lastHitTargetNumber = u[0]
+  @0x5c042) — quedan para la unidad siguiente con initEventBoss
+  (llenador de tablas por id, ~0x171 B).
+
+Verificacion: suite 152/152 verde; make all + make rayapp 0 warnings.
+
 ## u294 (2026-12-16) — [C05] bloque 16: drawGage @0x39d50 portado 1:1 + golden
 
 La matriz lo tenia como PORTADA "citada en hud.h" pero el port tenia una

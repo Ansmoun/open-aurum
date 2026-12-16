@@ -711,3 +711,29 @@ drawProcessItem @0x39f2a (w=0x73, len=0x6f*val/0x14). Port:
 hud_draw_gage (hud.c/hud.h; aproximacion eliminada). Golden
 tests/hudgage_test.py (espejo ASM, 1385 px, 12 cmds). ASAN limpio.
 Suite 151/151; make all + rayapp 0 warnings.
+
+## §21 Bloque 17 — cluster BOSS-AI portado real + golden (u295)
+
+Portadas falsas de la matriz (hooks sin cuerpo): setBossTargetArea
+@0x5cb34, moveBoss2Target @0x5cc30 (+ checkPositionMoveBoss @0x23810
+como dependencia nueva). Portadas 1:1 en boss.c/boss.h (u295a):
+
+- setBossTargetArea: bossAreaIndex @0x11c44c (GOT 0x79c78) indexa
+  bossArea @0x11c450 (GOT 0x79c74, 16 s16) con stride 8 (lsls r2,#3
+  @0x5cb42); target = (e[0]+getRandom(e[2]), e[1]+getRandom(e[3])) y
+  setNewTarget(u,2,...,-1). getRandom @0x6baf4: 1 arg confirmado
+  (n<=0 -> 0; el r1=6 del caller es dead).
+- moveBoss2Target: moveFieldUnitToTarget(u,1) + llegada modo 2 +
+  gate de frame 0x1d < u[0xac] <= 0x45 + probe final con
+  checkPositionMoveBoss sobre cPtO del target; resultado rsbs/adcs
+  (1 si check <= 0).
+- checkPositionMoveBoss: CORREGIDO el QUIRK de §15.2 — occ==0x7f -> 0
+  (el pdc decia 1); margen interior con el tipo de unit_idx @0x23864,
+  tipo final con occ @0x238a6; sin consulta de walkable +0xd; retorno
+  final = carry de cmp tipo,#2 (sbcs @0x238b0), el 5o arg se cancela.
+
+Golden tests/bosstgt_test.py (espejo ASM; mft reusa espejo u70 de
+combo_test.py; LCG cronologico comparado linea a linea): 46
+escenarios, 0 fallos. Suite 152/152; make all + rayapp 0 warnings.
+Quedan del cluster: initEventBoss @0x5bd5c + createEventBoss @0x5bf4c
+(trazados, jt @0x5bf62 verificado) — unidad siguiente.

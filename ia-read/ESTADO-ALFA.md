@@ -4659,3 +4659,9 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   marca release en S=0x1066d0 (S[0x11]=0, simétrico de u354) y despacha
   a gamePlayingReleaseTouch 0x50855 o ...4iPad 0x50c85 según isPad.
   Detalle en c05 §76.
+- u356 (contador real 90): re-trazado insn-a-insn de dragTouchEvent
+  0x23205 (132 B) + dragGameTouchEvent 0x22db9 (52 B). Entry nativo del
+  drag (caller ndkTouchDrag @0x1b3d8); guard checkReturnKey 0x60b89;
+  escalado coords idéntico a u355; actualiza solo S[0x00]/S[0x04] del
+  estado 0x1066d0; dispatch a gamePlayingPressTouch(4iPad) con r2=1.
+  Trío press/release/drag sobre S completo. Detalle en c05 §77.

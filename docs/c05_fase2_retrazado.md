@@ -3064,3 +3064,68 @@ dynsym: `0002318d 120 FUNC GLOBAL releaseTouchEvent` (38), `00022ded 56 FUNC GLO
 - Dump 0x2318c..0x23210 + 0x22dec..0x22e24 (disann).
 - Slots .got leídos de .data (file = vaddr-0x1000): 0x7920c→0x1ec180, 0x79204→0x1ec198, 0x791f4→0x1ec1a0, 0x79208→0x1ec194, 0x791fc→0x1ec19c (todos → .bss).
 - dynsym de los 6 símbolos citados; caller único 0x1b3cc (ndkTouchRelease) por barrido BL.
+
+## §77 u356 — dragTouchEvent 0x23205 (132 B, 0x23204..0x23288) + dragGameTouchEvent 0x22db9 (52 B): re-trazado insn a insn
+
+dynsym: `00023205 132 FUNC GLOBAL dragTouchEvent` (40), `00022db9 52 FUNC GLOBAL dragGameTouchEvent` (518), `00060b89 84 FUNC GLOBAL checkReturnKey` (567), `0005092d 856 FUNC GLOBAL gamePlayingPressTouch4iPad` (569), `0005053d 792 FUNC GLOBAL gamePlayingPressTouch` (570).
+
+### Trazado dragTouchEvent (r0 = arg0, r1 = arg1; base .got r4 = 0x79eb4)
+
+```
+0x23204  push {r4,r5,r6,lr}
+0x23206  ldr r4,[pc,#0x68] ; lit@0x23270=0x56ca4
+0x2320c  add r4,pc                     ; r4 = 0x79eb4 (base .got)
+0x23208  adds r5,r0,#0 ; 0x2320a adds r6,r1,#0
+0x2320e  bl 0x60b88                    ; checkReturnKey()
+0x23212  cmp r0,#0
+0x23214  bne 0x2326e                   ; != 0: EARLY RETURN (pop, sin procesar drag)
+; --- escalado de coords, IDÉNTICO a releaseTouchEvent (u355) ---
+0x23216..0x23246: flag *(u8*)(*(0x7920c→0x1ec180)); si != 0:
+  r5 = arg0 * *(int*)(*(0x79204→0x1ec198)) / *(int*)(*(0x791f4→0x1ec1a0))
+  r6 = arg1 * *(int*)(*(0x79208→0x1ec194)) / *(int*)(*(0x791fc→0x1ec19c))
+  (ambas __divsi3 0x6e9b8, trunc hacia 0)
+0x23248  adds r0,r5,#0 ; 0x2324a adds r1,r6,#0
+0x2324c  bl 0x22db8                    ; dragGameTouchEvent(r5, r6)
+0x23250  bl 0x6c090                    ; isPad()
+0x23254  cmp r0,#0
+0x23256  beq 0x23264
+0x2325c  movs r2,#1
+0x2325e  bl 0x5092c                    ; gamePlayingPressTouch4iPad(r5, r6, 1)
+0x23262  b 0x2326e
+0x23268  movs r2,#1
+0x2326a  bl 0x5053c                    ; gamePlayingPressTouch(r5, r6, 1)
+0x2326e  pop {r4,r5,r6,pc}
+; pool 0x23270..0x23288: 0x56ca4(base), 0xfffff358, 0xfffff350, 0xfffff340, 0xfffff354, 0xfffff348
+```
+
+### dragGameTouchEvent 0x22db9 (52 B) — cierra el trío press/release/drag
+
+```
+0x22db8  push {r3,r4,r5,lr}
+0x22dba  adds r4,r1,#0 ; 0x22dbc adds r5,r0,#0
+0x22dbe  bl 0x691d8                    ; getViewType()
+0x22dc2  adds r2,r4,#0                 ; r2 = arg1
+0x22dc4  cmp r0,#2
+0x22dc6  bne 0x22dca
+0x22dc8  adds r2,r5,#0                 ; tipo==2: r2 = arg0
+0x22dca  lit@0x22de4=0x5655c → eff=0x7932c → S = *(0x7932c) = *(0x1066d0 ptr)
+0x22dd0  str r2,[r3]                   ; S[0x00] = (tipo==2 ? arg0 : arg1)
+0x22dd2  cmp r0,#2
+0x22dd4  beq 0x22de0
+0x22dd6  lit@0x22de8=0x56424 → eff=0x79200 → 0x1ec18c (.bss)
+0x22ddc  ldr r4,[r2]                   ; r4 = *T
+0x22dde  subs r4,r4,r5                 ; r4 = *T - arg0
+0x22de0  str r4,[r3,#4]                ; S[0x04] = (tipo==2 ? arg1 : *T-arg0)
+0x22de2  pop {r3,r4,r5,pc}
+```
+
+### Semántica / contexto
+
+- dragTouchEvent = entry nativo del DRAG (caller único 0x1b3d8 en `ndkTouchDrag` 0x1b3d3, 12 B, JNI). Guard checkReturnKey (early return). Escalado de coordenadas idéntico al de releaseTouchEvent (mismos 5 slots .got/.bss). dragGameTouchEvent actualiza solo S[0x00] y S[0x04] del estado de vista 0x1066d0 (sin tocar flags S[0x10]/S[0x11]/S[0x14] — a diferencia de press u354 y release u355). Dispatch final: gamePlayingPressTouch 0x5053d (792 B) o gamePlayingPressTouch4iPad 0x5092d (856 B), AMBOS con r2=1 — el drag reutiliza los handlers de press con flag 1.
+- Trío completo en el estado S = *(0x7932c→0x1066d0): press escribe {0x00,0x04,0x08,0x0c, u8 0x10=0, u8 0x11=1, 0x14=0}; release escribe {0x00, 0x04, u8 0x11=0}; drag escribe {0x00, 0x04}.
+- checkReturnKey 0x60b89 (84 B): no trazada aquí (fuera de alcance de la unidad); PENDIENTE su trazo si se necesita.
+
+### Verificación
+
+- Dump 0x23204..0x23290 + 0x22db8..0x22dec (disann); slots .got iguales a u355 (verificados allí en .data).
+- dynsym de los 5 símbolos citados; caller único 0x1b3d8 (ndkTouchDrag) por barrido BL.

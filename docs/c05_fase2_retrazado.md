@@ -1292,3 +1292,78 @@ Re-trazado insn a insn con correcciones REALES al port (el binario manda):
   4 dirs x 2 hero x 3 configs) — 264 checks VERDE.
 - Fila 0x5c258 -> 1:1 (re-trazado u316, default corregido, c05 §40) |
   gsdi_test.py.
+
+## §41 u317 — drawDialog @0x4ac54 (0x338 B, ELF; Ghidra 0x5ac54,
+## dynsym size 824): re-trazado insn a insn; fila ASM corregida (el
+## port NO es 1:1 aquí: adaptación funcional en rayapp.c)
+- Trazado completo (tools/fase0_dis2.py 0x4ac54 0x4af8c, 371 líneas
+  + pool). GOT base r5 = 0x4ac60 + 0x2f254 = 0x79eb4 (add r5,pc).
+- Gate de entrada @0x4ac5e-66: *dialogueCounter (0x110938, GOT
+  0x799e8) > 0 → return inmediato (emoticon activo tapa el diálogo;
+  consistente con §9/ESTADO-ALFA 1090).
+- Base: r6 = &SCRWIDTH (0x1ec190, GOT 0x791f8); r4 = &currentDialogNum
+  (0x110870, GOT 0x793ac); [sp+0x1c] = dialogHeadNumber (0x110954,
+  GOT 0x79a00, s16[49]); r7 = baseImg (0x11c7b4, GOT 0x792bc).
+- **Rama A** (*dialogBlackFlag 0x110953 != 0, @0x4ac90):
+  GRP_SetColor(0) 0x69228 + GRP_FillBox(0, 0, SCRWIDTH, SCRHEIGHT,
+  align 0, mode 0) 0x69370 — fundido a negro completo → tail.
+- **Rama B** (*dialogSpotFlag 0x110952 != 0, @0x4acaa): GRP_SetColor
+  (0xffffff); *tempDialogLine (0x1109b8, GOT 0x79a08) =
+  dialogBlockDPTR[idx] (0x110874 + 4*idx, GOT 0x79a04); head =
+  (s16)dialogHeadNumber[idx]:
+  - head == 0x6a @0x4acca: *dialogMonologueEnd (0x110950, GOT 0x799f0)
+    = (u8)drawCharString 0x624c4(0xffffff, CX - dialogWidth/2,
+    CY-0x32, dialogWidth, [sp]=0x14) (dialogWidth 0x11093c, GOT
+    0x79438; CX/CY 0x1ec188/0x1ec184 GOT 0x79210/0x79214).
+  - head == 0x6b/0x6e @0x4acfa: GL_SetFontType(3) 0x6c278;
+    drawTextImage 0x622cc(*tempDialogLine, CX-0x6e, CY-0x19, 0xdc,
+    [sp]=0x1e); GL_SetFontType(1); a = (s8)dialogueBlackCounter
+    (0x110951, GOT 0x799ec): a > 0x23 → a -= 0x23; a <= 4 →
+    a = 5-a; (5..0x23 → sin efecto); GRP_SetBufOPLevel(a) 0x692b0;
+    GRP_BufferEffect 0x69968(0, CY-0xa, SCRWIDTH, 0x28, [sp]=5,
+    [sp+4]=*g_cBackBuffer (0x1d64a8, GOT 0x7947c)).
+  - tail común @0x4ad5a: GRP_DrawImage 0x6964a(*(baseImg+0x78),
+    SCRWIDTH-0x3c, 2, 0, [sp]=0).
+- **Rama C** (ambas flags 0, @0x4ad6c): head = (u16)dialogHeadNumber
+  [idx]; head > 0x121 → solo tail. (s16)head <= 0xe @0x4ad7c-84:
+  REMAP por heroID (0x11c5a1, GOT 0x794a4): 1 → 5; 2 → 0xa; 0 → 0;
+  otro → sin escritura; strh a dialogHeadNumber[idx] @0x4ada4.
+  head = (s16) re-leído @0x4adac.
+  - x = [sp+0x14] = 0; si head > 0xb y *dialogHeadImg (0x11085c, GOT
+    0x798bc) != 0 @0x4adb4: x = SCRWIDTH - MC_grpGetImageProperty
+    0x6bff2(img, 0) (ancho) — retrato alineado a la derecha.
+  - Cabeza @0x4adce: si (u8)dialogImgNumber (0x7d110, GOT 0x796b0)
+    <= 0x7f y *dialogHeadImg != 0: h = prop(img, 1); y = SCRHEIGHT -
+    h - (x != 0 ? 0x64 : 0); (s8)cutSceneEffectGray (0x106994, GOT
+    0x794f0) == 3 → GRP_DrawImageEX 0x69736(img, x, y, 0, [sp]=3,
+    [sp+4]=0); si no GRP_DrawImage(img, x, y, 0, [sp]=0).
+  - Caja @0x4ae2e: drawGameUIDialogueBox 0x618ac(CX, SCRHEIGHT,
+    SCRWIDTH, 0x64, [sp]=7, [sp+4]=0xe, [sp+8]=1).
+  - Texto @0x4ae4c: textimg = *(baseImg+0x68); tw = prop(textimg,0);
+    th = prop(textimg,1); si x != 0 → x = SCRWIDTH - tw; y =
+    SCRHEIGHT - 0x64 - th; GRP_DrawImage(textimg, x, y, 0, [sp]=1).
+  - Nombre @0x4ae8a: GRP_SetColor(0xf9c408); cx = x + tw/2; cy =
+    y + th/2; GL_SetFontType(2); GL_DrawString 0x6c414(CHAR_NAME
+    (0x102210, GOT 0x797e0) + 0x39*head, cx, cy, 4) — clave de
+    strtable en +8 del record (contract_events §0x102210).
+  - Línea @0x4aec6: GRP_SetColor(0xefdcb0); *tempDialogLine =
+    dialogBlockDPTR[idx]; drawTextImage(*tempDialogLine,
+    dialogStartX (0x110944, GOT 0x79430), dialogStartY (0x110940,
+    GOT 0x79434) - 6, dialogWidth, [sp]=0x2d); GL_SetFontType(1).
+- Nombres de globals: TODOS verificados en .dynsym (dialogueCounter,
+  dialogBlackFlag, dialogSpotFlag, dialogHeadNumber, dialogBlockDPTR,
+  tempDialogLine, dialogHeadImg, dialogImgNumber, dialogStartX/Y,
+  dialogWidth, dialogMonologueEnd, dialogueBlackCounter, g_cBackBuffer,
+  cutSceneEffectGray, CHAR_NAME, baseImg, heroID, CX/CY/SCRWIDTH/
+  SCRHEIGHT). Funciones: GRP_SetColor/FillBox/DrawImage/DrawImageEX/
+  SetBufOPLevel/BufferEffect, GL_SetFontType/GL_DrawString,
+  MC_grpGetImageProperty, drawCharString, drawTextImage,
+  drawGameUIDialogueBox — todas dynsym.
+- **Estado del port**: la fila ASM decía "1:1 | -" (pre-Fase 2, sobre-
+  afirmación). El port renderiza el diálogo SOLO como adaptación
+  funcional en rayapp.c:3700-3742 (panel fe_* propio, retrato
+  g_dlg_head, placa de nombre, sin dialogBlackFlag/dialogSpotFlag, sin
+  BufferEffect, sin monólogo drawCharString, sin remap por heroID, sin
+  drawGameUIDialogueBox real). Corrección de fila aplicada; port 1:1
+  QUEDADO (rayapp.c intocable por regla de la jornada; la lógica
+  vive íntegra en el render de rayapp).

@@ -471,7 +471,7 @@ Leyenda de verificación:
 | 0x4a008 | 0x5a008 | `clearDialogVariable` | dialog.c, dialog.h, rayapp.c | 1:1+golden | dlgkey_golden.c, dlgkey_test.py |
 | 0x4abac | 0x5abac | `dialogKeyPressed` | dialog.c, dialog.h, rayapp.c | 1:1+golden | dlgkey_golden.c, dlgkey_test.py |
 | 0x48154 | 0x58154 | `drawCutScene` | cutscene.h, main.c, rayapp.c | 1:1+golden | cutscene_run_test.py |
-| 0x4ac54 | 0x5ac54 | `drawDialog` | rayapp.c | 1:1 | - |
+| 0x4ac54 | 0x5ac54 | `drawDialog` | rayapp.c | adaptación funcional (re-trazado u317, c05 §41; 1:1 quedado, rayapp.c reglado) | - |
 | 0x4b388 | 0x5b388 | `drawEventPopup` | popupdraw.h, question.c, question.h | 1:1+golden | question_golden.c, question_test.py |
 | 0x618ac | 0x718ac | `drawGameUIDialogueBox` | rayapp.c | 1:1 | - |
 | 0x27ab0 | 0x37ab0 | `drawQuestionPopup` | popupdraw.c, popupdraw.h, shop.c … | 1:1+golden | popupdraw_test.py |

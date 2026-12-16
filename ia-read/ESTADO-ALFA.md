@@ -4210,3 +4210,26 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   configs de longitudes x 11 estados x 4 dirs x 2 hero) 264 checks
   VERDE. make all 0 warnings. Fila 0x5c258 -> 1:1 (re-trazado u316,
   default corregido, c05 §40) | gsdi_test.py. Tiempo real: ~22 min.
+- u317 (min ~152-158 de jornada): re-trazado drawDialog @0x4ac54
+  (0x338 B, capstone insn a insn, 371 lineas): gate *dialogueCounter
+  (0x110938) > 0 -> return; rama A dialogBlackFlag (0x110953) ->
+  FillBox negro full-screen; rama B dialogSpotFlag (0x110952) ->
+  monologo: head 0x6a drawCharString -> *dialogMonologueEnd,
+  head 0x6b/0x6e drawTextImage + GRP_SetBufOPLevel/
+  GRP_BufferEffect con alpha de dialogueBlackCounter (0x110951);
+  rama C: head <= 0xe -> remap por heroID (0->0, 1->5, 2->0xa),
+  retrato dialogHeadImg alineado a la derecha si head > 0xb
+  (x = SCRWIDTH - width), y = SCRHEIGHT - h - (x?0x64:0),
+  DrawImageEX si cutSceneEffectGray==3, drawGameUIDialogueBox
+  0x618ac(CX, SCRHEIGHT, SCRWIDTH, 0x64, 7, 0xe, 1), textimg
+  *(baseImg+0x68), nombre GL_DrawString(CHAR_NAME + 0x39*head,
+  centrado, 0xf9c408), linea drawTextImage(dialogBlockDPTR[idx],
+  dialogStartX, dialogStartY-6, dialogWidth, 0x2d, color
+  0xefdcb0), tail GRP_DrawImage(*(baseImg+0x78), SCRWIDTH-0x3c, 2).
+  Todos los globals/funciones verificados en .dynsym. FILA ASM
+  CORREGIDA: decia "1:1 | -" (sobre-afirmacion pre-Fase 2); el port
+  es adaptacion funcional en rayapp.c:3700-3742 (sin flags, sin
+  BufferEffect, sin remap heroID, sin drawGameUIDialogueBox real).
+  Port 1:1 QUEDADO (rayapp.c intocable por regla). Sin golden (sin
+  cambio de codigo). Fila 0x4ac54 -> adaptacion funcional
+  (re-trazado u317, c05 §41) | -. Tiempo real: ~14 min.

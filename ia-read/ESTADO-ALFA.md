@@ -5952,3 +5952,8 @@ Contador: 7612 s.
   removeData y saveData verificados instrucción a instrucción.
 - Corrección honesta del oráculo: lsls 0x009B (reincidente).
 - Oráculo tools/jni_u468_audit.py: 5 checks, TODO CONFORME.
+
+## u469 — batería de regresión final (20 oráculos)
+
+- Ejecutados los 20 oráculos de la jornada (u444-u468 incl.):
+  **20/20 TODO CONFORME**. Estado final verificado del bloque JNI.

@@ -5912,3 +5912,10 @@ Contador: 7612 s.
 - HIPÓTESIS: KEY_STR_4/KEY_STR_68 son etiquetas mostradas (diagnóstico
   o entrada de código); KEY_STR_68 sin refs ni dibujo.
 - Oráculo tools/jni_u463_audit.py: 6 checks, TODO CONFORME.
+
+## u464 — contract_jni §39: refs de save0/save1/save2/option
+
+- save0 @0x74DFB: 1 ref (0x1DC30/0x1DC32, zona 0x1Dxxx UI).
+- save1/save2/option: sin refs con el patrón §29. HIPÓTESIS
+  consistente con §26: construcción por aritmética o "save%d" sprintf.
+- Oráculo tools/jni_u464_audit.py: 5 checks, TODO CONFORME.

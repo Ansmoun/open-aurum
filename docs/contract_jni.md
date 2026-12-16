@@ -1585,3 +1585,14 @@ una pantalla de diagnóstico o entrada de código; sin refs la
 KEY_STR_68 ni siquiera llega a dibujarse con este patrón).
 
 Oráculo tools/jni_u463_audit.py: TODO CONFORME.
+
+## 39. Referencias de save0/save1/save2/option (u464)
+
+Patrón §29: solo save0 @0x74DFB tiene una referencia — ldr@0x1DC30/
+add@0x1DC32 (zona 0x1Dxxx, UI). save1 @0x74E01, save2 @0x74E07 y
+option @0x74E17: SIN referencias con el patrón. HIPÓTESIS consistente
+con §26: los nombres save1/save2 se construyen por aritmética sobre
+el literal base o vía "save%d" (sprintf en el load 0x4D9EC); "option"
+puede usarse por otra vía. Marcado sin forzar.
+
+Oráculo tools/jni_u464_audit.py: TODO CONFORME.

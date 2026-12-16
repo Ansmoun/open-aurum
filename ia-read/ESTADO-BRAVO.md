@@ -2048,3 +2048,21 @@ lecturas PT_LOAD):
   "confirmar al portear" de la doc. Mi trazado coincide con lo ya
   documentado en el resto (0xc9=3, 0xcc=0x64, scrollX/scrollY 0x519e/
   0x51a0, caller drawMap @0x23d80, restore 0) — cross-validación.
+
+## u-BM5.54 (reloj ~240min) — censo u[0xCC] (color de tinte): 26 sitios; leído en 11 call sites de drawNormalSizeUnit, contrato de tinte cerrado por ambos lados
+- Patrón `adds rX,#0xcc` (CC 3Rd, mismo método validado): 26 sitios.
+- LECTURAS (ldr [rX]) en drawNormalSizeUnit: 11 sites (0x451a6 vía
+  str? no — lecturas 0x457d4/0x45882/0x458e4/0x45a0c/0x45a9e/0x45b12/
+  0x45bac/0x45c2c/0x45cc2: ldr r6/rX,[r3] = pasan u[0xcc] como 5º arg a
+  drawUnitImg; más 0x45174? área). Coincide con los 14 call sites
+  (algunos leen por otro camino/passthrough).
+- LECTURAS en setUnitStatus @0x58e7e/0x58eb0 (ldr r5,[r4]/r2,[r3]) y en
+  paths de mapa/UI (0x33578/0x38bcc/0x3cee8/0x409a2).
+- ESCRITURAS (str [rX]): drawUnit ramas de efecto (modo 10 → 0x000000ff,
+  modo 5 → 0x87d2ee — u-BM5.51), drawAlphaUnit @0x5ca62 (0x64), 
+  updateOurLeader @0x55eee (str r2), 0x5cf6c (str r3, por identificar).
+- CONTRATO DEL TINTE CERRADO: u[0xc9] (modo) + u[0xcc] (color RGB GRP)
+  son el par efecto-de-estado → drawUnitImg; port 1:1 completo hoy
+  (canvas_blit_tinted + paperdoll_draw_frame_tinted + frametint CLI).
+- PENDIENTE menor: identificar la función de 0x5cf6c (escritor de color)
+  y el nombre semántico de la tabla de estado 0xe (modo 5).

@@ -4880,3 +4880,7 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
 - u383 (contador real 136): cPtO 0x60d11 = (s16)(v/0x12) via
   __aeabi_idiv 0x6e9b8; 182 callers censados (pixel→tile /18). DOO
   frontera: make all + rayapp 0 warnings, suite 173/173. c05 §92.7.
+- u384 (contador real 140): setAllUnitPosition 0x474a1 trazado — alta
+  espacial masiva (grupos 2/1 via setUnitMapObjPosition 0x235d1, héroe via
+  dropUnit 0x238cd + putEvent 0x245dd, reserva centro w/2,h/2); 3 callers
+  (runCutScene, updateGamePlaying, createEventBoss). c05 §92.8.

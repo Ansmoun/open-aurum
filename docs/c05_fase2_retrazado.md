@@ -4265,3 +4265,38 @@ además de loadData (restore) e initGamePlaying (reset).
   BL/BLX validado (5 BL + 2 BLX) sobre .text con target 0x60d10.
 - Con §92.5+§92.6 queda cerrada la cadena espacial de la baja:
   rec(+0x92/+0x94) → cPtO (/18) → removeUnitPosition (celda 51×51).
+
+### §92.8 — Añádase (u384, 2026-12-16): setAllUnitPosition 0x474a1 (320 B, dynsym 678) trazado — la ALTA espacial masiva, contra parte de §92.5/§92.6
+
+- **setAllUnitPosition 0x474a1**, firma `(mapa)` — r0 = puntero al mapa
+  (el mismo slot de §92.4/§92.5). Re-coloca TODOS los registros del campo
+  en la rejilla de ocupación, leyendo counts/ptrs de los MISMOS slots de
+  §92 (r4 = *(GOT ptrs 0x79318), r6 = *(GOT counts 0x794c4); resolves
+  pc-relative verificados: lit 0x3200e @0x475d4 + pc @0x474b2 → 0x794c4).
+- Flujo:
+  1. **Grupo 2** (fila r4+0x140, j = 0..counts[2]-1): para cada rec →
+     `setUnitMapObjPosition(mapa, cPtO((s16)rec[+0x92]), cPtO((s16)rec[+0x94]), (s8)rec[0], 1)`
+     (bl 0x235d0 @0x474ee; **setUnitMapObjPosition 0x235d1**, 84 B,
+     dynsym 584 — la ESCRITORA de celda, contra parte exacta de
+     removeUnitPosition: bounds + celda = x*0x33+y+0x4728, byte +4 = tipo).
+  2. **Grupo 1** (fila r4+0xA0, j = 0..counts[1]-1): idéntico
+     (bl 0x235d0 @0x4753e).
+  3. **Héroe (grupo 0 = ptrs[0])**: `bl checkGatePos 0x47364 @0x4754e`
+     (checkGatePos 0x47365, 316 B, dynsym 1404 — resultado DESCARTADO,
+     llamada por efectos laterales); luego si `(s16)rec[+0x92] >= 0` →
+     `dropUnit(mapa, cPtO(x), cPtO(y), (s8)rec[0], 1)` (bl 0x238cc
+     @0x4759e; **dropUnit 0x238cd**, 592 B, dynsym 590); si x < 0 →
+     coordenadas de RESERVA = centro del mapa:
+     `dropUnit(mapa, (s8)mapa[0x5155]>>1, (s8)mapa[0x5156]>>1, rec[0], 1)`
+     (lits 0x5155/0x5156 @0x475d8/dc — mismas dims de §92.5). Tras el
+     drop: `putEvent(mapa, 2, 0, cPtO(x), cPtO(y))` (bl 0x245dc @0x475c6;
+     **putEvent 0x245dd**, 100 B, dynsym 629).
+- **Censo de callers: 3** — runCutScene+0x53a (bl @0x25802),
+  updateGamePlaying+0xfc (bl @0x55814), createEventBoss+0xc8
+  (bl @0x5c014). La reconstrucción completa de la rejilla de ocupación se
+  dispara al (re)entrar en campo (cutscene, frame de juego, spawn de boss).
+- Cadena espacial COMPLETA del campo: ALTA=setAllUnitPosition →
+  setUnitMapObjPosition/dropUnit/putEvent; BAJA=deleteGroupUnit/
+  deleteUnit → removeUnitPosition; conversión cPtO (/18) común. Layout de
+  la rejilla (0x4728 + x*0x33 + y, dims @0x5155/56, tipo @celda+4) es el
+  mismo en las 4 funciones.

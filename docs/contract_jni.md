@@ -1817,3 +1817,12 @@ Enigmas abiertos (para la próxima sesión):
 - `Java_..._Natives_nativeStart` vale **0x1C81D** (Thumb → función en **0x1C81C**): exactamente la función que u467/u470/§40 etiquetaron como "JNI_OnLoad".
 - La cadena verificada en u467 (llamada vía [r0]+0x36C, FindClass de la clase Natives, ExceptionCheck, jclass → 0x1062DC, llamada a 0x1C778 con la clave recibida) pertenece a **nativeStart**: inicialización EXPLÍCITA invocada desde Java con la clave como argumento, no callback de carga. Las codificaciones de u467 siguen en pie; el nombre de función era semántica inferida y queda corregida.
 - Los 14 exports Java_* (§53) no cambian.
+
+## 55. Imports de .dynsym — dependencia de motor externo (u494)
+
+- .dynsym: 2505 entradas = **2423 definidas + 81 indefinidas (imports)**.
+- **29 imports GL***: OpenGL ES 1.x + extensiones OES (framebuffers/renderbuffers).
+- **9 imports del motor**: GL_CreateDataMultiTextTexture, GL_DrawTexture, GL_DrawTextureEX, GL_GetRotate, GL_GetTextureHeight, GL_MakeTexture, GRP_DrawSubImage, JNI_CreateANSITextImage, JNI_GetResourceData — **viven en OTRA librería del juego**: la lógica de render, recursos y datos está fuera de este .so.
+- **4 imports de soporte**: decodeDataWithKey, encodeDataWithKey, getLocalizedString, setLocaleType — el cifrado de datos y la localización residen en el motor externo (explica por qué getLocalizedStr del wrapper es puente, §48).
+- **8 imports de red**: NET_TCPConnect1, connect, socket, close, select, getsockopt, fcntl, connect_nonblocking (mangled).
+- 3 entradas Java_* aparecen también como indefinidas (ndkOpenGLDraw, ndkResultPurchaseStr, ndkSurfaceChanged): duplicados de .dynsym; las 14 definidas de §53 no cambian.

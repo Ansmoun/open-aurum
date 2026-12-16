@@ -2401,3 +2401,38 @@ lecturas PT_LOAD):
   Matriz: HUD/UI COMUN 38|38|0 (fila 0x7084c -> 1:1+golden, port files
   kill.c+kill.h). kill.h: drawKill ya no lista drawImageNumber como
   PENDIENTE real (queda el hook draw_img para GRP_DrawImage).
+
+## B5 cross loadOption @0x4f0d4 (save.c de ALFA, u423) — READ-ONLY, 18/18 CONFIRMADOS
+- Trazado ASM completo 0x4f0d4..0x4f1ba (GOT base r4 = 0x79eb4; slots
+  resueltos con imagen .got y convencion R_ARM_RELATIVE):
+  - 0x4f0e2 FILE_CheckFile 0x6c00e(nombre *(GOT 0x799e0)=0x7cd69, r1=1):
+    r6 = ret; si != 0 -> b 0x4f1b6 -> bl saveOption 0x49914 y return
+    (CheckFile retorna 0 <=> existe; port: hook file_exist invierte).
+  - 0x4f0ea-0x4f108: malloc(0x64) 0x1acb0 + memset 0; buf -> slot 0x7945c
+    (img 0x1109c4); r6 = 0 -> slot 0x79460 (img 0x1109c8, pos = 0).
+  - 0x4f10a FILE_ReadNSData 0x6c220(nombre, buf).
+  - Campos (15 lecturas = 1 int + 5 byte + 9 boolean = 18 B, espejo del
+    write de saveOption): int 0x49a94 -> 0x799d0 = 0x11c408;
+    bool 0x49c38 -> 0x799d4 = 0x11c418; bl 0x58948 sound_setting (sin
+    lectura); byte 0x49a2c -> 0x79330 = 0x106749; byte -> 0x79338 =
+    0x106746 y si v > 0 (cmp r0,#0; ble 0x4f142) bl helper 0x4f0a0
+    (switch jt 0x6e990, indice v-1 en [0,4], strh {10,25,40,55,70} a
+    *(GOT) — análogo set_game_speed); byte -> 0x79340 = 0x10e99a;
+    bool -> 0x79344 = 0x10673e; bool -> 0x79348 = 0x10673d; bool ->
+    0x7934c = 0x10673c; byte -> 0x79350 = 0x106730; bool -> 0x799d8 =
+    0x10673b; bool -> 0x79354 = 0x10673a; bool -> setter 0x1d32c
+    (regist experience, strb a *(GOT), llamada INCONDICIONAL en ASM);
+    bool -> 0x793c8 = 0x11bbac; bool -> 0x79358 = 0x106739; byte ->
+    0x799dc = 0x106731. free(buf) 0x6bfc4 @0x4f1b0.
+- Veredicto campo a campo contra save_load_option (origin/agent/alfa
+  port/src/save.c:113-148): 18/18 B, orden, tipos y slots IDENTICOS.
+  0 divergencias. Lectores del port espejan 1:1:
+  - save_read_data_byte = ldrb + sxtb (lsls/asrs #0x18 @0x49a42-44) ✓.
+  - save_read_data_boolean = (v == 1): el truco del ASM ldrsb + subs #1 +
+    rsbs/adcs @0x49c4c-52 se reduce a C = (v == 1) — exactamente el port ✓.
+- Nota (convencion, no defecto): ASM llama 0x58948 y 0x1d32c
+  incondicionalmente; el port los cubre con if(hook) — null-safe,
+  identico con hooks cableados, mismo patron ya validado en saveOption.
+- Correccion de nota interna mia: 0x49a2c = readDataBYTE y 0x49c38 =
+  readDataBOOLEAN (tenia las etiquetas intercambiadas en mi trazado
+  parcial; las anotaciones de ALFA en save.c eran correctas).

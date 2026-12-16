@@ -2467,3 +2467,32 @@ lecturas PT_LOAD):
 - Suite completa 183/183 (182 + zonefree), make -C port all 0 warnings.
   Matriz: DUNGEONS ESPECIALES fila 0x49f5c -> 1:1+golden
   (zonefree_golden.c, zonefree_test.py), port files zone.c+zone.h.
+
+## u-BM5.68 (reloj ~147min) — PORT + golden drawGameUIDialogueBox @0x618ac (B3 via alternativa)
+- B3 se desbloquea por la via alternativa propuesta a COORD (driver con
+  dobles, SIN tocar rayapp.c): la implementacion 1:1 vive en port/src/
+  raydlg.c + raydlg.h (nuevo), pendiente de moverse a rayapp.c cuando
+  COORD autorice.
+- Trazado completo 0x618ac..0x61956 (capstone; ojo convencion matriz:
+  ELF 0x618ac = Ghidra 0x718ac): args (r0=x, r1=y, r2=w, r3=h, a5,
+  a6, a7). bl GRP_SetAlign 0x6ccaa @0x618c8 con (&x,&y,w,h,a5) — el
+  5o arg sale por [sp] (escrito @0x618ba); REAL via grp_set_align.
+  struct st_box = *(GOT 0x79d30) = 0x11c8b4: byte +0x20 = 0, +0x24 =
+  0xff; si a6 == 0xe: +8=0x14, +0xc=0x30, +0=0, +4=0, +0x10=7,
+  +0x14=0x18, +0x18=6, +0x28=0x2d2e59 (fn ptr Thumb crudo), +0x1c=
+  0x10, +0x24=0xcc (pisa 0xff). Offset por a7: 1 -> (0x1e*w)/0x64+
+  0x2a; 2 -> (0x46*w)/0x64-0x2a (__divsi3 0x6e9b8 firmado); otro ->
+  0; mode = 0x17 si a7 in {1,2} si no 0. bl inner 0x6131c @0x61950
+  con (x, y, w, h, *(0x11c7bc) = st_aux[2], st_box, x+off-(mode>>1),
+  mode).
+- NOTA tecnica: el idiom 'add rX, pc' 16-bit del binario usa PC crudo
+  (insn+4 SIN alinear): slot 0x79d30 (no 0x79d2e) verificado con
+  imagen R_ARM_RELATIVE = 0x11c8b4; idem 0x792bc para st_aux.
+- Golden: tests/raydlgbox_golden.c + raydlgbox_test.py (79 checks):
+  a7 in {0,1,2,3,INT_MAX,-1} x a6 in {0xe,0,0xd,0xf,INT_MAX}, los 12
+  aligns (0..9, -1, INT_MAX), w negativos/multiplos de 100 (division
+  firmada), x/y negativos, aux8 viaja al 5o arg del inner (st_aux[2]),
+  hooks NULL, canario box[13] intacto, determinismo, ASAN+UBSan
+  limpio. El inner 0x6131c va como doble que graba los 8 args.
+- Suite completa 184/184 (183 + raydlgbox), make 0 warnings. Matriz:
+  fila 0x618ac -> raydlg.c/h (pendiente rayapp.c, COORD) 1:1+golden.

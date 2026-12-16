@@ -478,7 +478,7 @@ Leyenda de verificación:
 | 0x48154 | 0x58154 | `drawCutScene` | cutscene.h, main.c, rayapp.c | 1:1+golden | cutscene_run_test.py |
 | 0x4ac54 | 0x5ac54 | `drawDialog` | rayapp.c | 1:1 | - |
 | 0x4b388 | 0x5b388 | `drawEventPopup` | popupdraw.h, question.c, question.h | 1:1+golden | question_golden.c, question_test.py |
-| 0x618ac | 0x718ac | `drawGameUIDialogueBox` | rayapp.c | 1:1 | - |
+| 0x618ac | 0x718ac | `drawGameUIDialogueBox` | raydlg.c, raydlg.h (pendiente rayapp.c, COORD) | 1:1+golden | raydlgbox_golden.c, raydlgbox_test.py |
 | 0x27ab0 | 0x37ab0 | `drawQuestionPopup` | popupdraw.c, popupdraw.h, shop.c … | 1:1+golden | popupdraw_test.py |
 | 0x24658 | 0x34658 | `eventGateCheck` | event.c, event.h, main.c … | 1:1+golden | gate_golden.c, gate_test.py |
 | 0x4b440 | 0x5b440 | `eventPopupKey` | popup.c, popup.h | 1:1+golden | popup_golden.c, popup_test.py |

@@ -5487,3 +5487,12 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   stack (0x1D498, 0x4D406). dex getFileSize IL estático ✓.
 - Capítulo persistencia nativa cerrado (§16-§18).
 - Oráculo tools/jni_u439_audit.py: 42 checks, TODO CONFORME.
+
+## u440 — A6: matriz ASM-VERIFICACION regenerada
+
+- python3 tools/gen_matriz_asm.py → docs/ASM-VERIFICACION.md:
+  624 portadas / 574 con golden / 0 citas a revisar / 167 omitidas
+  (lista cerrada RED/CASH, decisión Ansmoun).
+- Regenerada tras §11-§18 de contract_jni: ninguna cita nueva a
+  revisar; las direcciones del capítulo audio/persistencia quedan
+  cubiertas por los oráculos u432-u439.

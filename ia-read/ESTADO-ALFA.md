@@ -4977,3 +4977,6 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   (6 Key de red/ranking/save, handleReadData x2, startGameInit,
   updateLoad x2); updateLoad/getLoadType sin bl directos (puntero).
   c05 §98.
+- u413 (contador real 193): locale exacto en los 8 sites de red de §98
+  (7, 21/22, 19, 16 x4, 20) — mapa §96 cerrado por ambos extremos.
+  c05 §98.1.

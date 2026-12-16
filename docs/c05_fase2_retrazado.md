@@ -5005,3 +5005,24 @@ Lectura: las 6 funciones Key de red/ranking/save-data y handleReadData
 updateLoad cubren los locales 1/4 y 6. PENDIENTE fino: valor r0 (locale)
 exacto que pasa cada site de red. updateLoad y getLoadType: 0 bl directos
 → se invocan por puntero (dynsym exportadas, bucle del engine).
+
+### §98.1 — u413: locale (r0) exacto en los 8 sites de red de §98 — todo coherente con el mapa §96
+
+Leído insn a insn el setup inmediato de cada bl:
+
+| bl site | locale (r0) | caso §96 que activa |
+|---|---|---|
+| 0x1D94E communityListKey | 7 (movs @0x1D94C) | red: connectNetwork |
+| 0x1DB7E networkMenuKey | 21 o 22 (@0x1DB7A/@0x1DB7C, 2 paths) | caja botones [sp]=0x25 |
+| 0x1E748 serverRankingInfoKey | 19 (@0x1E746) | caja + setMyRankingInfo |
+| 0x1E9DE uploadSaveDataKey | 16 (@0x1E9DC) | caja ranking [sp]=8 |
+| 0x1EC8C downloadSaveDataKey | 16 (@0x1EC8A) | caja ranking [sp]=8 |
+| 0x2111E myRankingInfoKey | 16 (@0x2111C) | caja ranking [sp]=8 |
+| 0x214C8 handleReadData | 16 (@0x214C6) | caja ranking [sp]=8 |
+| 0x215AE handleReadData | 20 (@0x215AC) | setSelectIndex + caja [sp]=3 |
+
+Notas: los sites de upload/download también preparan movs r0,#0x1B (23,
+alta de unidad) con salto que BYPASSA el bl — camino alternativo que usa
+otro site de llamada no censado aquí (PENDIENTE fino menor). Ninguna
+función de red usa los locales 1/4 (logo) ni 6 (popup): el mapa §96 queda
+cerrado por los dos extremos (despacho y callers).

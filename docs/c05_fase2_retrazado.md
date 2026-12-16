@@ -4847,7 +4847,9 @@ r1=0x5374). **0 divergencias reales.**
   @0x29FF8; [sp]=5, r1=0xDC, r2=0x1C → `b 0x2A054`: `bl
   setButtonUIInfoByBoxInfo 0x28D2C` (56 B) @0x2A054 (0xDC, 0x1C, 0xF0,
   [sp]=5); `bl setMyRankingInfo 0x1DD34` (576 B) @0x2A058; exit.
-  (0x1EC180/0x1EC188 = .bss = dims de pantalla W/H.)
+  (0x1EC188 = width>>1 según censo de escritores de BRAVO u-BM5.28
+  [initScreenSize 0x1b1f5, asrs #1]; 0x1EC180 = word .bss de la misma
+  familia de pantalla, sin nombre.)
 - Locale 16 @0x2A006: r0 = W−0x67, r1 = H−0x54; setBoxUIInfo(r0, r1,
   0xCF, 0xC2) + getBoxUIInfo @0x2A01A-0x2A01E; [sp]=8, r1=0x93, r2=0x20,
   r3=3 → `b 0x2A0B2`: setButtonUIInfoByBoxInfo(0x93, 0x20, 3, [sp]=8)
@@ -4872,3 +4874,74 @@ r1=0x5374). **0 divergencias reales.**
   casos locale 1 (open_3.png) y 4 (logo2.png) son alcanzables desde el
   arranque; el resto de casos los alcanzan otros callers del menú
   (gameMenuPaint etc., §94.8).
+
+## §97 u409 — updateLoad 0x22b91 (380 B, dynsym 489) trazado insn a insn — máquina de estados de carga (loadType 0 y 3)
+
+- Prólogo @0x22B90: `push {r3, r4, r5, r6, r7, lr}`; `bl getLoadType
+  0x22840` (16 B) @0x22B92 → r0 = loadType; r4 = 0x79EB4 (lit
+  0x57316 @0x22CD0 + `add r4, pc` @0x22B9A, pc=0x22B9E) — misma ventana
+  GOT §94-§96; r6 = `*(GOT 0x793D8→0x10674C)` @0x22B9C = puntero al byte
+  de fase de carga.
+- Switch exterior sobre loadType @0x22B9E-0x22BA8: 0 → 0x22BAA; 3 →
+  0x22C6A; cualquier otro → exit 0x22CC8 SIN tocar nada.
+- Exit común @0x22CC8-0x22CCE: `ldrb r3, [r6]` → `adds r3, #1` → `strb
+  [r6]` — la fase de carga *(u8*)0x10674C se incrementa en CADA llamada
+  (tick de la máquina de estados) — y `pop {r3, r4, r5, r6, r7, pc}`.
+  Pool de literales 0x22CD0..0x22D08 (15 palabras).
+- loadType 0 @0x22BAA: r0 = `(s8)*r6` (fase); `subs r0, #1; cmp r0, #7;
+  bls` → dispatch; fuera de rango → exit. Índice = fase−1 ∈ [0,7].
+  Dispatch: `bl __gnu_thumb1_case_uqi 0x6E990` (18 B) @0x22BB6; helper
+  disasemblado completo @0x6E990-0x6E9A0 (ldrb índice, target = base +
+  2×byte, lr = base|1 — regla "fin_tabla" del §94.2 REFINADA: la base es
+  el INICIO de tabla, lr apunta ahí, target = inicio + 2×byte). Tabla de
+  8 bytes @0x22BBA..0x22BC1 (04 10 36 3B 3E 7E 7B 51), targets = 0x22BBA
+  + 2×byte: fase 1→0x22BC2, 2→0x22BDA, 3→0x22C26, 4→0x22C30, 5→0x22C36,
+  6→0x22CB6, 7→0x22CB0, 8→0x22C5C.
+- Fase 1 @0x22BC2: `bl createTempBuffer(*(GOT 0x7941C→0x1D649C), 0x384)
+  0x6E280` (188 B) @0x22BCC (0xE1<<2 = 0x384 = 900); `bl newGameMap(*(GOT
+  0x79420→0x116508), ...) 0x23510` (136 B) @0x22BD4 (0x116508 = bss mapa,
+  ya visto §92); exit.
+- Fase 2 @0x22BDA: `*(u16*)(*(GOT 0x79424→0x110B00)) = 0` @0x22BE0-0x22BE4
+  (rsbs r2,#0 → -1 en r2); 3 halfwords -1 en @0x110A22+0/2/4 (GOT
+  0x79278 — MISMA tabla de 3 s16 que §96 locale 7) @0x22BE6-0x22BEE;
+  `*(u32)(*(GOT 0x79428→0x11094C)) = 0` @0x22BF0-0x22BF6; 4 stores de
+  layout: `*(GOT 0x7942C→0x110948) = *(u32)(*(GOT 0x79200→0x1EC18C)) −
+  0x64` @0x22BF8-0x22C04; `*(GOT 0x79430→0x110944) = 0x32` @0x22C06-0x22C0E;
+  `*(GOT 0x79434→0x110940) = *(u32)(0x1EC18C) − 0x3E` @0x22C0A-0x22C14;
+  `*(GOT 0x79438→0x11093C) = *(u32)(*(GOT 0x791F8→0x1EC190)) − 0x64`
+  @0x22C16-0x22C22 (0x1EC18C/0x1EC190 = familia SCR* de pantalla según
+  u-BM5.28 de BRAVO); exit.
+- Fase 3 @0x22C26: `bl loadOption 0x4F0D4` @0x22C26 + `bl loadList
+  0x49ACC` (364 B) @0x22C2A; exit.
+- Fase 4 @0x22C30: `bl loadBaseImg 0x60288` (204 B) @0x22C30; exit.
+- Fase 5 @0x22C36: bucle 40× (r5 = 0..0x27): r4 = `*(GOT
+  0x7935C→0x1119FC) + r5*0x1E0` ((r5<<4)−r5)<<5 verificado @0x22C3C-0x22C42
+  — pool de unidades stride 0x1E0 (coherente §92.14); `bl newGameUnit(r4,
+  (s8)r5) 0x58C80` (88 B) @0x22C4A; `bl returnUnitToPool(r4, 0) 0x46D64`
+  (92 B) @0x22C52; exit al agotar.
+- Fase 6 @0x22CB6: `bl loadOpenImgs 0x60354` (68 B) @0x22CB6; exit.
+- Fase 7 @0x22CB0: `bl initGamePlaying(1) 0x536C8` (1082 B) @0x22CB0; exit.
+- Fase 8 @0x22C5C: `bl setGameStatusGameMenu(6) 0x29EAC` @0x22C5E + `bl
+  setGamePlayStatus(1) 0x22850` @0x22C64; exit.
+- loadType 3 @0x22C6A: r0 = `(s8)*r6`; `subs #1; cmp #5; bhi exit` →
+  índice = fase−1 ∈ [0,5]. Dispatch: `bl case_uqi` @0x22C74; tabla de 6
+  bytes @0x22C78..0x22C7D (03 0E 17 1C 1F 22), targets = 0x22C78 + 2×byte:
+  fase 1→0x22C7E, 2→0x22C94, 3→0x22CA6, 4→0x22CB0, 5→0x22CB6, 6→0x22CBC.
+- Fase 1 @0x22C7E: `bl freeAllEffectImages 0x66E84` (56 B) @0x22C7E; r0 =
+  `*(u32)(*(GOT 0x79318→0x11181C))` @0x22C82-0x22C86; `bl
+  initUnitAllBuffInfo 0x569A0` (22 B) @0x22C88; `bl clearFieldAllUnit(1)
+  0x47A54` (100 B, §94.4) @0x22C8E; exit.
+- Fase 2 @0x22C94: `bl resetCutSceneAlphaEffect 0x466A4` (28 B) @0x22C94;
+  `bl checkAndRemoveWarUnitToTarget 0x47088` (56 B) @0x22C98; `bl
+  clearMapTile(*(GOT 0x79420→0x116508)) 0x23300` (88 B) @0x22CA0; exit.
+- Fase 3 @0x22CA6: `bl freeObject(1) 0x47330` (52 B, §94.3) @0x22CA6; `bl
+  freeGamePlayingImgs 0x606B8` (28 B) @0x22CAA; exit.
+- Fase 4 @0x22CB0: `bl initGamePlaying(1) 0x536C8` (1082 B) @0x22CB0; exit.
+- Fase 5 @0x22CB6: `bl loadOpenImgs 0x60354` (68 B) @0x22CB6; exit.
+- Fase 6 @0x22CBC: `bl setGamePlayStatus(1) 0x22850` @0x22CBE; `bl
+  setGameStatusGameMenu(6) 0x29EAC` @0x22CC4 (orden INVERSA a la de
+  loadType 0 fase 8 — verificado en el dump); exit.
+- Enlace §94.1: setLoadType escribe el loadType que esta máquina consume
+  por getLoadType; la fase avanza 1 por llamada a updateLoad (tick), y el
+  progreso real de carga ocurre fase a fase. Caller de updateLoad en el
+  bucle de juego (gameMenuPaint/loadGame*, §94.8).

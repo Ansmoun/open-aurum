@@ -4961,3 +4961,8 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   ×2 dentro del helper, target = 0x29ED6 + 2×halfword), tabla exacta de 23
   casos locale→logo/caja/red/unidad, 17 GOTs resueltos, cadenas
   open_3/logo1/logo2.png. c05 §96.
+- u409 (contador real 176): updateLoad 0x22b91 (380 B, dynsym 489)
+  trazado insn a insn — máquina de estados de carga: loadType 0 (8 fases,
+  tabla case_uqi exacta) y loadType 3 (6 fases), fase++ por tick, exit
+  incrementa *(u8*)0x10674C. Tablas 8 y 6 bytes extraídas exactas.
+  Corrección §96: 0x1EC188 = width>>1 (u-BM5.28 de BRAVO). c05 §97.

@@ -4973,3 +4973,7 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   0x1EC19C →>1→ 0x1EC188. 0x1EC184 sin escritor verificado. c05 §97.1.
 - u411/A-V28 (contador real 190): auto-auditoría §96/§97 — 17/17 citas
   CONFORME por capstone (0 divergencias). c05 §97.2.
+- u412 (contador real 193): censo setGameStatusGameMenu — 11 bl en 9 fns
+  (6 Key de red/ranking/save, handleReadData x2, startGameInit,
+  updateLoad x2); updateLoad/getLoadType sin bl directos (puntero).
+  c05 §98.

@@ -4979,3 +4979,29 @@ rec[0xC9]/rec[0x82], exit fase++ ldrb/adds/strb, bl case_uqi, bucle
 newGameUnit + adds r5, bl initGamePlaying, setGameStatusGameMenu(6) en
 loadType 0 fase 8 y orden INVERSA en loadType 3 fase 6): 17 verbatim
 CONFORME. **0 divergencias.**
+
+## §98 u412 — censo de callers de setGameStatusGameMenu 0x29ead — 11 bl en 9 funciones (todas de red/menú)
+
+Barrido BL por patrón de bytes sobre .text (0x1B058..0x718CC), decodificador
+validado contra 3 sites conocidos (0x22998 = startGameInit §95;
+0x22C5E/0x22CC4 = updateLoad §97):
+
+| bl site | función que encierra |
+|---|---|
+| 0x1D94E | communityListKey+0xAE (0x1D8A0, 228 B) |
+| 0x1DB7E | networkMenuKey+0x7A (0x1DB04, 200 B) |
+| 0x1E748 | serverRankingInfoKey+0x5C (0x1E6EC, 116 B) |
+| 0x1E9DE | uploadSaveDataKey+0x7A (0x1E964, 168 B) |
+| 0x1EC8C | downloadSaveDataKey+0x7C (0x1EC10, 168 B) |
+| 0x2111E | myRankingInfoKey+0x3A (0x210E4, 88 B) |
+| 0x214C8 | handleReadData+0x168 (0x21360, 4656 B) |
+| 0x215AE | handleReadData+0x24E (0x21360, 4656 B) |
+| 0x22998 | startGameInit+0x64 (§95) |
+| 0x22C5E | updateLoad+0xCE (§97, loadType 0 fase 8) |
+| 0x22CC4 | updateLoad+0x134 (§97, loadType 3 fase 6) |
+
+Lectura: las 6 funciones Key de red/ranking/save-data y handleReadData
+(2 sites) cubren los casos de red/ranking del switch §96; startGameInit y
+updateLoad cubren los locales 1/4 y 6. PENDIENTE fino: valor r0 (locale)
+exacto que pasa cada site de red. updateLoad y getLoadType: 0 bl directos
+→ se invocan por puntero (dynsym exportadas, bucle del engine).

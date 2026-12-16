@@ -4170,3 +4170,26 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   describía solo startGameInit/setLocaleType, sin GL_Init/
   GL_FontInit. Fila 0x23098 -> 1:1 (re-trazado u314, c05 §38) | -.
   Sin golden (wrapper sin lógica). Tiempo real: ~5 min.
+- u315 (min ~140-152 de jornada): re-trazado drawDetailMiniMap2
+  @0x3d4f8 (0x348 B, capstone insn a insn): 4 CORRECCIONES
+  REALES al port. (1) campos MAP_DATA: binario lee +0x1c (grupo),
+  +0x1e (pos), +0x20 (conn), +0x22 (flag); port leia +0x14/+0x16/
+  +0x18/+0x1a (+0x14 = constante 1000 en datos -> gate roto; nota
+  "puntero +8" de minimap.h FALSA: GOT 0x79508 -> 0xbe2d6 exacto).
+  (2) rejilla: X = CX-0x43 + 0x23*(pos%4), Y = CY-0x3c +
+  0x23*(pos/4) — sin termino de textura (port sumaba cx-tex_w/2).
+  (3) 4 diagonales del switch uqi (tabla bytes 0x3d5aa) espejadas
+  en el port; geometria corregida + Bresenham en draw_line
+  (antes dibujaba vertical). (4) cajas: grp_fill_box mode 1 x2 +
+  grp_draw_box mode 2/1 con grp_set_color (port usaba
+  minimap_ui_box con borde negro). Ademas: fallback r2=1 de
+  drawDetailMiniMap 0x3d30c portado (mm_blit_full + marcador;
+  m_nMiniMapWidth/Height 0x10eae4/0x10eae0 <-> tex_w/tex_h);
+  pulso idivmod(g_nGameCounter 0x1ea100,12); marcador lider =
+  DrawSubImage 13x14 *(baseImg+0x64) sx=heroID*13 align 4
+  (placeholder rojo mantenido); flag +0x22==0 -> icono
+  gamePlayingImg+0x10c (deuda). Golden nuevo tests/mm2_golden.c +
+  mm2_test.py (fase fallback + fase grupo 35 con diagonal,
+  checksums + 12 muestras) 4 checks VERDE. make all 0 warnings.
+  Fila 0x3d4f8 -> 1:1 (re-trazado u315, c05 §39) | mm2_test.py.
+  Tiempo real: ~13 min.

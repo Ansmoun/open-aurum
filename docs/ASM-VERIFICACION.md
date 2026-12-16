@@ -516,7 +516,7 @@ Leyenda de verificación:
 | 0x394e0 | 0x494e0 | `createDetailMiniMap` | main.c, minimap.c, minimap.h … | 1:1+golden | ui_test.py |
 | 0x39aa4 | 0x49aa4 | `createFullMap` | main.c, map.c, map.h … | 1:1+golden | frame_test.py |
 | 0x3d30c | 0x4d30c | `drawDetailMiniMap` | main.c, minimap.h, rayapp.c | 1:1+golden | ui_test.py |
-| 0x3d4f8 | 0x4d4f8 | `drawDetailMiniMap2` | minimap.c, minimap.h, rayapp.c | 1:1 | - |
+| 0x3d4f8 | 0x4d4f8 | `drawDetailMiniMap2` | minimap.c, minimap.h, rayapp.c | 1:1 (re-trazado u315, correcciones field/geo/diagonales, c05 §39) | mm2_test.py |
 | 0x23b3c | 0x33b3c | `drawMap` | camera.h, main.c, map.c … | 1:1+golden | frame_test.py, objdraw_test.py, uibox_test.py |
 | 0x41098 | 0x51098 | `drawMiniMap` | main.c, minimap.c, minimap.h … | 1:1+golden | ui_test.py |
 | 0x60e16 | 0x70e16 | `getDivideDirection` | skill.c, skill.h | 1:1+golden | attack_test.py |

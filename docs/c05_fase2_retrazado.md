@@ -1178,3 +1178,74 @@ capstone insn a insn):
   (antes describía solo startGameInit/setLocaleType, sin GL_Init/GL_FontInit).
 - Sin cambio de código portado; sin golden (wrapper de init, sin lógica).
 - Fila 0x23098 -> 1:1 (re-trazado u314, c05 §38) | -.
+
+## §39 u315 — drawDetailMiniMap2 @0x3d4f8 (0x348 B, ELF; Ghidra 0x4d4f8)
+
+Re-trazado insn a insn con correcciones REALES al port (el binario manda):
+
+- **Estructura**: push/sub sp 0x44; SetColor(0x6b5518) @0x3d516 (entrada,
+  persiste); X0 = *CX (0x1ec188, GOT 0x79210) - 0x43; Y0 = *CY (0x1ec184,
+  GOT 0x79214) - 0x3c; cur = MAP_DATA (0xbe2d6, GOT 0x79508, addend
+  EXACTO verificado en .rel.dyn) + (s16)currentFieldMap (0x110efe, GOT
+  0x79324) * 0x24; count = (s16)cur+0x1c; gate count <= 0 -> fallback;
+  gate (s8)byMinimapType (0x10e999, GOT 0x79774) == 0 -> fallback.
+- **CORRECCION 1 (campos MAP_DATA)**: el port leia +0x14 (grupo; en los
+  datos es constante 1000 -> gate siempre pasado), +0x16 (pos), +0x18
+  (conn), +0x1a (flag). El binario lee **+0x1c** (grupo, valores 0..N en
+  los datos), **+0x1e** (pos de rejilla), **+0x20** (conector), **+0x22**
+  (flag). La nota de minimap.h "puntero desplazado +8" era FALSA: la
+  relocations del GOT 0x79508 apunta a 0xbe2d6 exacto. Corregidos los 4
+  accessors y minimap.h.
+- **CORRECCION 2 (centrado de la rejilla)**: el binario posiciona con X0/Y0
+  = CX/CY - 0x43/0x3c CONSTANTES (sin termino de textura); el port sumaba
+  cx - tex_w/2 y cy - tex_h/2 adicionales. Corregido: bx = cx - 0x43 +
+  0x23*(pos%4), by = cy - 0x3c + 0x23*(pos/4) (@0x3d564..0x3d598, div/mod
+  por 4 con magic 0x80000003 y fixup con signo).
+- **CORRECCION 3 (diagonales espejadas)**: switch __gnu_thumb1_case_uqi
+  @0x3d5a6 (bl 0x6e990; tabla de bytes @0x3d5aa = 05 0c 14 1b 23 33 43
+  4a 52 5a, destinos = 0x3d5aa + 2*byte) sobre conn-1, casos 0..9. Los 4
+  casos diagonales del port tenian los endpoints espejados verticalmente.
+  Geometria correcta (insn a insn): case 7: (X-12,Y-12)->(X+2,Y+2);
+  case 8: (X-12,Y+38)->(X-2,Y+24); case 9: (X+24,Y-2)->(X+38,Y-12);
+  case 10: (X+24,Y+24)->(X+38,Y+38). Los 6 casos rectos confirmados 1:1.
+  draw_line del port extendido con Bresenham (antes dibujaba VERTICAL en
+  diagonales; GRP_DrawLine = GL_LINES, rasterizacion aproximada —
+  divergencia documentada).
+- **CORRECCION 4 (cajas)**: el port usaba minimap_ui_box (fill completo +
+  borde negro 2px) donde el binario usa grp_fill_box/grp_draw_box con
+  modes: seleccionado = FillBox(bx+1,by+1,0x18,0x18,align 0,mode 1)
+  0xcaa27c + FillBox(bx+5,by+5,0x10,0x10,0,1) 0xffe3a1 + DrawBox(bx,by,
+  0x1a,0x1a,0,mode 2) 0x8e7652 + pulso SetAlpha + DrawBox(bx-1,by-1,
+  0x1c,0x1c,0,mode 1) 0xffffff; generico = 0x8a6e3c/0xa38755/0x715c3c
+  mismos modes. Pilas del asm: [sp]=0 (align), [sp+4]=1/2 (mode).
+  Sustituido por grp_set_color + grp_fill_box/grp_draw_box (ports 1:1).
+- **Pulso**: idivmod(*g_nGameCounter (0x1ea100, GOT 0x79250), 12)
+  @0x3d6dc (blx __aeabi_idivmod 0x6ea94); rem<=5: alpha = 20*rem+10; si
+  no: 250-20*rem. Port ya correcto (tick % 12; rayapp pasa frame_no).
+- **Marcador del lider** @0x3d70a: GRP_DrawSubImage 0x69618(bx+0xd,
+  by+0xd, 13, 14, [sp]=*(baseImg (0x11c7b4, GOT 0x792bc)+0x64), [sp+4]=
+  heroID (0x11c5a1, GOT 0x794a4, s8)*13, [sp+8]=0, [sp+0xc]=4 (align,
+  centrado), [sp+0x10]=0). El port mantiene placeholder rojo 5x5
+  (atlas baseImg sin portar) — adaptacion documentada.
+- **Flag icono** @0x3d78e: si (s16)rec+0x22 == 0 -> GRP_DrawImage 0x6964a
+  (*(gamePlayingImg (0x11c670, GOT 0x792d4)+0x10c), bx+0xd, by+0xd,
+  r3=4, [sp]=0). Deuda mantenida (textura UI sin portar), condicion
+  documentada.
+- **Fallback** @0x3d7c0 (count<=0 o byMinimapType==0): drawDetailMiniMap
+  0x3d30c(*CX - (*m_nMiniMapWidth (0x10eae4, GOT 0x79844) >> 1), *CY -
+  (*m_nMiniMapHeight (0x10eae0, GOT 0x79848) >> 1), r2=1) @0x3d7da. El
+  camino r2=1 de 0x3d30c (trazado aqui como bonus): draw 0x69668(x, y,
+  m_nMiniMapWidth, m_nMiniMapHeight, textura) = textura COMPLETA centrada
+  + marcador: DrawSubImage(x + leader_px*m_nMiniMapWidth/mapW, y +
+  leader_py*m_nMiniMapHeight/mapH, 13, 14, *(baseImg+0x64), heroID*13, 0,
+  align 4) con leader = *(s16)(unidad+0x92/0x94) y divisor = (s16) del
+  struct 0x116508 (GOT 0x79420) +0x5158/+0x515a (map pixel size). Port:
+  mm_blit_full + placeholder rojo, dentro del gate group<=0. m_nMiniMap
+  Width/Height <-> mm->tex_w/tex_h (dims px de la textura). Quedado: el
+  gate byMinimapType del binario se modela a nivel caller
+  (g_mm_overlay_on); trazar drawMiniMap 0x51098 para confirmar orden.
+- **Golden nuevo**: tests/mm2_golden.c + mm2_test.py (espejo Python
+  independiente: fase fallback cur_map=0 y fase grupo 35 de MAP_DATA
+  (7 records, diagonal conn=7 en rec 142), painted/checksum + 12
+  muestras) — 4 checks VERDE.
+- Fila 0x3d4f8 -> 1:1 (re-trazado u315, c05 §39) | mm2_test.py.

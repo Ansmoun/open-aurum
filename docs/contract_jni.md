@@ -449,3 +449,58 @@ Todo el juego se dibuja con UN solo primitivo (quad TRIANGLE_STRIP con
 UV del struct) + 3 primitivas de color; el escalado virtual→pantalla de
 §6/§8 (XM/XD, YM/YD) se aplica aguas arriba (GL_SetClip) y en los
 calculadores de coordenadas de cada caller, no en DrawTextureEX.
+
+## §10 — Fuente y texto (u431, oráculo tools/jni_u431_audit.py: 51 checks TODO CONFORME)
+
+### 10.1 Registro de fuentes
+
+- **GL_FontInit 0x6c2b9**: memset global vía slot **0x79E5C** (base de
+  registros de fuente) a 0 por 0x2030 bytes (8240 = 4 × 2060); loop de
+  4 fuentes con **stride 2060 = 0x80C** (`((f·257)<<1 + f)<<2`),
+  registro = base + 2060·f + 0xC, `strcpy` del nombre desde una tabla
+  PC-rel (lit 0xb1ef @0x6c31c) y `bl 0x6c298 GL_SetFontInfo(f, ...)`;
+  al final `bl 0x6c278 GL_SetFontType(1)` (fuente por defecto = 1).
+- **GL_GetFontName 0x6c321**: nombre = `*(slot 0x79E64) + (*(record+4) << 4)`
+  (offset de nombre en blob, factor 16).
+- **GL_GetFontSize 0x6c349** / GetFontType 0x6c289 / setters 0x6c279/
+  0x6c299: getters/setters triviales sobre el record/slot.
+- **GL_SetScale 0x6ce89 / GL_GetScale 0x6ce99**: global float compartido
+  vía slot **0x79E78** (ambos resuelven al mismo slot).
+
+### 10.2 GL_DrawString 0x6c415 — texto como textura cacheada
+
+1. `bl 0x6c288 GL_GetFontType` @0x6c420 (índice de fuente);
+2. `bl 0x1cc74` @0x6c428 (conversión del string Java → char*);
+3. record = base(0x79E5C) + 2060·f + 0xC; `strcmp` del nombre del font
+   contra el nombre cacheado @0x6c44e;
+4. si difiere: `strcpy` + `bl 0x6cc84 GL_DestroyTexture` @0x6c466 +
+   `bl 0x6cb58 GL_CreateTextTexture` @0x6c47c — **cada string se
+   rasteriza a UNA textura y se cachea por nombre de fuente**;
+5. el ancho de la textura usa el truco `(v==1)` (rsbs/adcs @0x6c470-
+   0x6c472, el mismo patrón que BRAVO confirmó en u423) sobre el byte
+   leído de **slot 0x7920C — el gate de escala touch 0x1ec180 de §6**:
+   el tamaño de la textura de texto depende del gate de escala;
+6. `bl 0x6ce88 GL_SetScale(0x3F000000 = 0.5f)` @0x6c4a4 (los glifos se
+   dibujan a media escala);
+7. rama escala!=0: `bl 0x6dd00 GL_DrawSubImageEX` @0x6c4c4; rama else:
+   `bl 0x6da80 GL_DrawSubImage` con flip=1 @0x6c4e2.
+
+GL_DrawMultiString 0x6c4f5 (232 B) = variante multilinea del mismo
+patrón; GL_DrawDataString 0x6c5dd / GL_DrawDataMultiString 0x6c6b5 =
+variantes sobre datos pre-rasterizados.
+
+### 10.3 Medición
+
+- **GL_GetStringWidth 0x6c365**: `bl 0x6c348 GL_GetFontSize` + helper
+  0x1b8d8 (r2=0) / 0x1bc2c (r2!=0).
+- GL_GetSubStringWidth 0x6c385, GL_GetStringDimensions 0x6c3dd,
+  GL_GetMultilineStringLineCount 0x6c3f9 / Height 0x6c3df: medición
+  sobre las métricas de fuente.
+
+### 10.4 Lectura (deducción, marcada como tal)
+
+El texto del juego es "bitmap-font render to texture, cached": la
+primera vez que una (fuente, string) se dibuja se rasteriza a textura y
+las siguientes se blit-tean. El acople con el gate touch (punto 5)
+sugiere que el ancho de atlas se duplica cuando la escala touch está
+activa (layouts 1.5-ratio), para no re-rasterizar al cambiar orientación.

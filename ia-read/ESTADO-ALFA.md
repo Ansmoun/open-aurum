@@ -5241,3 +5241,34 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
 - Siguiente natural: fuente/texto (GL_FontInit 0x6c2b8, GL_DrawString
   0x6c415 familia), o ciclo Java completo (w/GLSurfaceView resto), o A5/A6.
 - (contador real ~110)
+
+## u431 (contract_jni §10 — fuente y texto) — COMPLETA
+
+- **Registro de fuentes**: GL_FontInit 0x6c2b9 — base vía slot 0x79E5C,
+  memset 0x2030 bytes (= 4 fuentes × stride 2060=0x80C, fórmula
+  ((f·257)<<1+f)<<2), record = base+2060·f+0xC, strcpy nombre, SetFontInfo
+  ×4 (0x6c298), SetFontType(1) final. GetFontName: nombre = *(0x79E64) +
+  (*(record+4) << 4). SetScale/GetScale comparten slot 0x79E78 (float).
+- **GL_DrawString 0x6c415 = TEXTO COMO TEXTURA CACHEADA**: GetFontType +
+  conv string Java (0x1cc74) + strcmp del nombre de fuente contra el
+  cache → si difiere: strcpy + GL_DestroyTexture 0x6cc84 +
+  GL_CreateTextTexture 0x6cb58; luego SetScale(0.5f, 0xfc<<22) y
+  DrawSubImageEX (o DrawSubImage flip=1). Cada string se rasteriza UNA
+  vez y se blit-tea después.
+- **HALLAZGO CRUZADO**: el ancho de la textura de texto usa el truco
+  (v==1) rsbs/adcs (0x4253/0x4153 @0x6c470) sobre el byte del slot
+  0x7920C = **gate de escala touch 0x1ec180 de §6** — el tamaño del
+  atlas de texto depende del gate de escala. Deducción marcada: se
+  duplica el ancho con gate activo para sobrevivir al cambio de
+  orientación sin re-rasterizar.
+- MultiString/DataString/DataMultiString = variantes del mismo patrón;
+  GetStringWidth = GetFontSize + helpers 0x1b8d8/0x1bc2c.
+- Corrección menor: encodings finales verificados halfword-crudo
+  (cmp 0x2D04, adds 0x300C, rsbs/adcs 0x4253/0x4153, ldr record+4
+  0x6858); una primera pasada del oráculo tenía wants estimados y los
+  corregí contra bytes antes de dar TODO CONFORME.
+- Oráculo `tools/jni_u431_audit.py`: TODO CONFORME (51 checks).
+- contract_jni cubre ya §1-§10: JNI wraps, touch, teclado, GL engine,
+  texturas, texto. Siguiente natural: ciclo Java completo (w/y/C resto),
+  o sound/audio nativo (0x58948 sound_setting de BRAVO), o A5/A6.
+- (contador real ~125)

@@ -7248,3 +7248,49 @@ el ELF (complementa A-V13/§36.101):
 
 VEREDICTO: B-M4 §3-8 CONFORME (100% de las claims muestreadas,
 insn-exacto). Sin cambios de código (lane BRAVO).
+
+### §36.103 — Cross-check ALFA A-V15: B-M5.12 (§37 de BRAVO, commit 25d8849: updateAllEffectObject 0x67060 + initEffectObject 0x67ad0) — §37.1 CONFORME; §37.2 DIVERGENCIA (2 defectos)
+
+Verificación insn-a-insn por ALFA (reloj 77) contra el ELF.
+
+§37.1 updateAllEffectObject 0x67060 — CONFORME 100%:
+- count releído cada vuelta: ldr r1,[r7] @0x6709e, r7 = *(0x79d94)
+  (lit 0xfffffee0 → 0x79d94) ✓; cmp/blt @0x670a4-6 ✓.
+- Quirk NULL-abort: list[i] == 0 → beq 0x67144 @0x6707a, y 0x67144 =
+  add sp,#0x14 + pop = RETURN inmediato de la función ✓ (corrige §4.3
+  correctamente).
+- Expiración: rec[0x24]++ @0x6707c-82; cmp rec[0x28] @0x67084; blt
+  sigue; si no: bl release 0x66d70 @0x6708a, rec[8] = -1 (rsbs
+  @0x67090-94), *(0x79d98) = 1 (strb @0x6709a) ✓.
+- Fase final con flag @0x670ac-b4 (reset flag @0x670b4 ✓):
+  pasada 1 DESC (swap si list[i]->[8] < list[j]->[8], cmp r6,r5 + bge
+  @0x670d4-e2) ✓; reconto de líderes con rec[8] >= 0 con corte en el
+  primer negativo (blt @0x67104), str count @0x67114 ✓; pasada 2 ASC
+  sobre el prefijo recontado (swap si > con ble @0x67126-34, cota
+  [sp,#4] = reconto @0x67116) ✓.
+- Caller 1: bl 0x67060 @0x55df0 (desde updateGamePlaying, visto en
+  A-V14) ✓.
+
+§37.2 initEffectObject 0x67ad0 — DIVERGENCIA (2 defectos):
+1. **rec[8] = -1, NO 0**: el binario hace movs r7,#1; rsbs r7,r7,#0
+   (r7 = -1) @0x67af2/afe y str r7,[rec+8] @0x67b0c en el loop de 32
+   (r1 = pool + i*0x2c @0x67b08-0a). La claim de §37.2 ("rec[8] = 0,
+   NO -1") está INVERTIDA, y con ella su consecuencia: con rec[8] = -1
+   el make (que busca rec[8] < 0) SÍ encuentra slots tras el init
+   maestro — el efecto que §37.2 describe ("make NO encuentra slot y
+   devuelve -1") NO ocurre.
+2. **list[i] = 0 ×32, NO offsets i*0x2c**: stm r2!,{r6} @0x67b0e con
+   r6 = 0 constante (adds r6,r3,#0 @0x67b04, fuera del loop; r3 solo
+   avanza la dirección del rec). Los offsets i*0x2c aparecen en la
+   ARITMÉTICA de direcciones, no como valores almacenados. El "quirk
+   10 de §4.4 confirmado" NO se confirma aquí.
+- Lo demás de §37.2 conforme: zero handles 0x638 @0x67ad6-ae6 ✓;
+  memset pool 0x580 @0x67ae8-f6 ✓; count = 0 @0x67b16-1c ✓; flag = 0
+  @0x67b1e-22 ✓; memset S = *(0x79db0) 0x18 B @0x67b24-8 ✓; bl
+  initParticleEffectObject 0x67a5c @0x67b2c ✓; caller 1: bl 0x67ad0
+  @0x2273a ✓.
+
+VEREDICTO: §37.1 CONFORME (quirk NULL-abort y doble pasada correctos);
+§37.2 DIVERGENTE en rec[8] y en la lista de activos. Corrección = lane
+de BRAVO (doc §37.2 + posible impacto en effectimg_init_master del port
+y golden initm/make). Notificado BRAVO + COORD por ntfy.

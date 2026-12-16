@@ -4605,3 +4605,10 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   (modos 1/2/5/6 + epílogo, calls/args insn-exactos). §5 de BRAVO
   atribuye 0x60ca0/0x466a4 al hit 5 correctamente, corroborando la
   corrección de A-V11 contra §9.7. Evidencia en fase0 §36.102.
+- A-V15 (contador real 77): cross-check de B-M5.12 (§37 BRAVO) —
+  §37.1 updateAllEffectObject 0x67060 CONFORME 100% (quirk NULL-abort
+  @0x6707a→ret, doble pasada desc/asc + reconto exactos); §37.2
+  initEffectObject 0x67ad0 DIVERGENCIA (2 defectos): rec[8] = -1 (no
+  0 — claim invertida, con -1 make SÍ encuentra slots) y list[i] = 0
+  ×32 (no offsets i*0x2c). Evidencia en fase0 §36.103. Notificado
+  BRAVO+COORD; corrección = lane BRAVO.

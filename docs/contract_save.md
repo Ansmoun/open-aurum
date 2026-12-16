@@ -789,3 +789,124 @@ Trazado insn a insn con capstone (ELF crudo). 0xd0 de codigo
 - **Síntesis 1:1**: TODOS los toggles son `cell ^= 1` (eors r3,r1 / strb) sobre u8 de opciones (los MISMOS globals que saveOption u298 persiste: 0x10673e/0x10673d/0x106749/0x10e99a/0x106739/0x106730); la única escritura no-toggle es `*selIndex` (cursor) y el estado 0x10ea41; el back (0x30) SIEMPRE llama saveOption + play(0x1c) — coincide con optionsmenu.h L7 del port.
 - Globales nuevas (slot → celda): 0x79254→0x1066f8 bKey, 0x79258→0x1066f4 keyCode, 0x793d4→0x10ea41 (estado), 0x79508→0xbe2d6 (s8), 0x79324→0x110efe (s16 entry ids), 0x79322→0x11bba8 (idx), 0x793d0→0x106758 (mode==2 en soundq u297), 0x796f0→0x10ea3e. Las celdas de opciones ya catalogadas en u298.
 - Port: NO portado en esta unidad (la capa optionsmenu.c del port ya cubre la semántica con sustituciones documentadas); trazado queda CERRADO y citado para auditoría. Los toggles mapean 1:1 a Settings del port (vibration/minimap/music/sfx).
+
+## u423 (2026-12-16): loadOption @0x4f0d4 insn a insn + CORRECCION de saveOption u298 + transición de pantallas
+
+### CORRECCION honesta de u298 (estilo u-BM5.58)
+
+Re-trazado de saveOption @0x49914 resolviendo CADA slot contra su addend
+R_ARM_RELATIVE (oraculo tools/save_u423_audit.py) revela que el port
+u298 tenia la serializacion MAL:
+
+1. **Orden**: el asm esta INTERCALADO bool/byte, no agrupado. Real:
+   wrInt(vol 0x11c408) @0x49936; wrBool(0x11c418) @0x49940; wrByte
+   (0x106749) @0x4994c; wrByte(0x106746) @0x49958; wrByte(0x10e99a)
+   @0x49964; wrBool(0x10673e) @0x4996e; wrBool(0x10673d) @0x49978;
+   wrBool(0x10673c) @0x49982; **wrByte(0x106730)** @0x4998e (ldrsb, NO
+   bool como decia u298); wrBool(0x10673b) @0x49998; wrBool(0x10673a)
+   @0x499a2; getRegistExperience @0x1d33c @0x499a6 + wrBool(ret)
+   @0x499aa; wrBool(0x11bbac) @0x499b4; wrBool(0x106739) @0x499be;
+   wrByte(0x106731) @0x499ca.
+2. **Campo ausente**: *0x10673A (bool, slot 0x79354) no existia en el
+   SaveCtx u298; u298 tenia los slots desplazados una posicion desde
+   0x106746 (mapeo correcto: 0x79330→0x106749, 0x79338→0x106746,
+   0x79340→0x10e99a, 0x79344→0x10673e, 0x79348→0x10673d, 0x7934c→
+   0x10673c, 0x79350→0x106730, 0x799d8→0x10673b, 0x79354→0x10673a,
+   0x793c8→0x11bbac, 0x79358→0x106739, 0x799dc→0x106731).
+3. **Tamano**: el bloque es de **18 bytes** (4 + 9 bool + 5 byte; el
+   getter es UNO de los 9 bools), no 17. FILE_SaveNSData @0x499d6 lleva
+   r2 = *0x1109c8 = 18; r0 = *(slot 0x799e0) = 0x7cd69 = "option\0".
+4. **Getter**: el hook del 12o campo es getRegistExperience @0x1d33c
+   (ldrb de *(slot 0x7923c → global 0x1066ae)), NO un "opt byte" del
+   slot 0x7923a como decia el comentario u298. El setter espejo es
+   setRegistExperience @0x1d32c (strb sobre el mismo slot).
+5. El golden u298 (save_test.py S25-S29 + espejo Python) REPLICABA los
+   mismos errores (orden agrupado, 17 bytes, sin 0x10673a): validaba el
+   port contra un espejo equivocado. Reescrito completo (S25-S34).
+
+Port corregido: save.c `save_save_option` (orden 1:1, 18 bytes, hook
+`regist_experience_get`) + save.h con la tabla slot→global verificada.
+
+### loadOption @0x4f0d4 (304 B dynsym: código 0x4f0d4..0x4f1bc + pool de literales) — trazado insn a insn
+
+- Prologo @0x4f0d4-c0: push {r3-r7,lr}; r4 = lit@0x4f1bc (0x2add4) +
+  pc = **0x79eb4** (misma tabla GOT que saveOption); r7 = *(slot
+  0x793e0 → global 0x10674a) = puntero al nombre del fichero.
+- **MC_fsIsExist(r7, 1) @0x4f0e2** (bl 0x6c00e): retorna 0 <=> existe.
+- **Rama NO existe (fsIsExist != 0) → b @0x4f1b6: bl saveOption
+  @0x49914** = DEFAULTS (se persisten los valores ya instalados en los
+  globals por el arranque) y return.
+- Rama existe @0x4f0ea-f6: malloc(100) (blx 0x1acb0) + memset(buf,0,
+  100) (blx 0x1ad10); *0x1109c4 = buf @0x4f102 (slot 0x7945c),
+  *0x1109c8 = 0 @0x4f108 (slot 0x79460) — MISMAS celdas compartidas
+  buf/pos de writeData*/readData*; FILE_LoadNSData(r7, buf) @0x4f10a
+  (bl 0x6c220).
+- Lectura en el MISMO orden que saveOption escribe (espejo exacto;
+  cada destino con su slot verificado):
+  | # | insn ELF | readData* | destino (slot → global) |
+  |---|---|---|---|
+  | 1 | 0x4f10e | rdInt 0x49a94 | 0x799d0 → **0x11c408** (volumen) |
+  | 2 | 0x4f118 | rdBool 0x49c38 | 0x799d4 → **0x11c418** |
+  | — | 0x4f122 | **bl soundSetting 0x58948** (SIEMPRE) | — |
+  | 3 | 0x4f126 | rdByte 0x49a2c | 0x79330 → **0x106749** |
+  | 4 | 0x4f130 | rdByte | 0x79338 → **0x106746**; si > 0 @0x4f13a-e → bl **setGameSpeed 0x4f0a0** |
+  | 5 | 0x4f142 | rdByte | 0x79340 → **0x10e99a** |
+  | 6 | 0x4f14c | rdBool | 0x79344 → **0x10673e** |
+  | 7 | 0x4f156 | rdBool | 0x79348 → **0x10673d** |
+  | 8 | 0x4f160 | rdBool | 0x7934c → **0x10673c** |
+  | 9 | 0x4f16a | rdByte | 0x79350 → **0x106730** |
+  | 10 | 0x4f174 | rdBool | 0x799d8 → **0x10673b** |
+  | 11 | 0x4f17e | rdBool | 0x79354 → **0x10673a** |
+  | 12 | 0x4f188 | rdBool DESCARTADO | r0 → bl **setRegistExperience 0x1d32c** @0x4f18c (strb sobre *(0x7923c → 0x1066ae)) |
+  | 13 | 0x4f190 | rdBool | 0x793c8 → **0x11bbac** |
+  | 14 | 0x4f19a | rdBool | 0x79358 → **0x106739** |
+  | 15 | 0x4f1a4 | rdByte | 0x799dc → **0x106731** |
+- Epilogo @0x4f1ae-ba: MC_knlFree(buf) (bl 0x6bfc4); pop.
+- Total leido: 18 bytes, pos final = 18.
+
+### setGameSpeed @0x4f0a0 (52 B) — llamado solo si 0x106746 > 0
+
+- subs r0,#1 @0x4f0a2; cmp #4; bhi default (sin escritura) @0x4f0a6.
+- r3 = *(slot 0x7933c → global **0x106744**) via lit 0x2a28e @0x4f0d0 +
+  pc 0x4f0ae.
+- switch **uqi** (helper 0x6e990, regla u421 target = lr + 2*tabla, lr
+  = 0x4f0b2, tabla @0x4f0b2 = {0x0b,0x09,0x07,0x05,0x03}): v=1→0x4f0c8
+  (movs r2,#0x46=70); v=2→0x4f0c4 (0x37=55); v=3→0x4f0c0 (0x28=40);
+  v=4→0x4f0bc (0x19=25); v=5→0x4f0b8 (0x0a=10).
+- strh r2,[r3] @0x4f0ca: escribe el delay de frame (s16) en *0x106744.
+
+### soundSetting @0x58948 (resumen; audio detallado en contract_audio)
+
+Lee el volumen guardado (*slot → int) y un flag de mudo; si vol > 0:
+levanta el flag de sonido, elige puntero BGM/SFX segun otro byte, y
+recomputa el volumen efectivo: r5 = (100 / X) * vol (blx 0x6e9b8) con
+clamp <= 100 @0x58982-8a, escrito en *(slot → int de volumen BGM).
+
+### Transición de pantallas (quién llama a loadOption)
+
+Unicos bl a 0x4f0d4 en .text:
+- **startGameInit @0x22934** (dynsym 0x22935, 204 B), bl @0x2298c
+  (última llamada antes del despacho): tras loadOption lee
+  `ldrb r0,[r5]` (byte instalado al inicio de la fn via slot GOT),
+  `cmp #1; beq; movs r0,#4` → **setGameStatusGameMenu(r0)** @0x22998
+  (bl 0x29eac): estado 1 si el byte == 1, estado 4 si no. O sea: el
+  arranque carga opciones y despacha el MENÚ (o pantalla alternativa).
+- **updateLoad @0x22b90** (dynsym 0x22b91, 380 B), bl @0x22c26 en la
+  rama loadType==0 paso 3 (el golden bootload_test.py la documenta como
+  world_setup): loadOption **+ bl loadList @0x49acc** @0x22c2a → tail
+  común paso += 1 @0x22cc8. Es la recarga de opciones durante la
+  pantalla de carga tipo 0.
+- initFunction @0x225d1 llama setRegistExperience @0x22780 (init del
+  regist a 0).
+
+### Oráculo y suite
+
+- tools/save_u423_audit.py: TODO CONFORME (insn clave de ambas fns, 8
+  targets bl decodificados, 20 slots GOT con tipo+addend R_ARM_RELATIVE,
+  tabla uqi de setGameSpeed con targets y movs, simetría save/load).
+- tests/save_test.py: 364 checks OK (S25-S29 reescritos al orden real +
+  S30 load existe + S31/S32 guard setGameSpeed 0/negativo + S33 rama
+  defaults + S34 round-trip save→file→load→optget).
+- save_checkfile/datakey/joypad/list/lzma/packet/readdata/recovery/
+  wlong tests: OK (9/9). boot* tests: requieren paperdoll (raylib), no
+  compilable en este sandbox (limitación de entorno, preexistente).

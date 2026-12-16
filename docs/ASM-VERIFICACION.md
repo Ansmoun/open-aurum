@@ -166,7 +166,7 @@ Leyenda de verificación:
 | 0x49e30 | 0x59e30 | `loadJoypadFromFile` | save.c `save_load_joypad_from_file` (u117) | 1:1+golden | save_joypad_test.py, u117_joypad_golden.c |
 | 0x49acc | 0x59acc | `loadList` | save.c `save_load_list` (u118) | 1:1+golden | bootload_test.py, save_list_test.py, u118_list_golden.c |
 | 0x60354 | 0x70354 | `loadOpenImgs` | boot.c, openimgs.h | 1:1+golden | bootload_test.py |
-| 0x4f0d4 | 0x5f0d4 | `loadOption` | settings.c, settings.h | 1:1+golden | bootload_test.py |
+| 0x4f0d4 | 0x5f0d4 | `loadOption` | save.c `save_load_option` (u423, contract_save.md; espejo 1:1 de saveOption con hooks soundSetting/setGameSpeed/setRegistExperience) | 1:1+golden | save_u423_audit.py, save_test.py S30-S34, bootload_test.py |
 | 0x603cc | 0x703cc | `loadPlayingImgs` | hud.h, objdraw.c | 1:1+golden | gpi_test.py, loadimgs_test.py, objdraw_test.py |
 | 0x23358 | 0x33358 | `loadTile` | map.c, map.h, zone.c … | 1:1+golden | move_test.py |
 | 0x20914 | 0x30914 | `makeDataPacket` | save.c, save.h | 1:1+golden | save_packet_test.py, save_readdata_test.py, u123_packet_golden.c, u124_readdata_golden.c |
@@ -180,7 +180,7 @@ Leyenda de verificación:
 | 0x4cfb8 | 0x5cfb8 | `saveData` | zone.h | 1:1+golden | save_golden.c, save_packet_test.py, save_readdata_test.py, save_recovery_test.py, save_test.py, u119_recovery_golden.c |
 | 0x49d3c | 0x59d3c | `saveJoypad2File` | save.c `save_save_joypad_2_file` (u117) | 1:1+golden | save_joypad_test.py, u117_joypad_golden.c |
 | 0x494b4 | 0x594b4 | `saveList` | zone.h | 1:1+golden | save_list_test.py, save_readdata_test.py, u118_list_golden.c |
-| 0x49914 | 0x59914 | `saveOption` | save.c `save_save_option` (u298) | 1:1+golden | save_golden.c, save_test.py |
+| 0x49914 | 0x59914 | `saveOption` | save.c `save_save_option` (u298; orden/slots/18 bytes CORREGIDOS en u423) | 1:1+golden | save_u423_audit.py, save_golden.c, save_test.py S25-S29 |
 | 0x22884 | 0x32884 | `setLoadType` | boot.c, rayapp.c, selecthero.c … | 1:1+golden | bootconfirm_test.py, bootload_test.py, bootlogo_test.py, ingamemenu_test.py, selecthero_test.py |
 | 0x1d37c | 0x2d37c | `setSendSaveData` | save.c, save.h | 1:1+golden | save_packet_test.py, save_recovery_test.py, u119_recovery_golden.c |
 | 0x22b90 | 0x32b90 | `updateLoad` | boot.c, boot.h | 1:1+golden | bootconfirm_test.py, bootload_test.py, bootlogo_test.py |

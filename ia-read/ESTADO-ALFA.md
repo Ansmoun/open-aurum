@@ -5034,3 +5034,24 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   4 insn clave del oráculo estaban mal transcritas a mano (want) — el
   doc era correcto; capstone confirma 0x0209/0x5E99/0x3B0E/0xDB56.
   Oráculo: tools/c05_u422_audit.py TODO CONFORME.
+- u423 (contador real 32): A2 Banda 2 — loadOption @0x4f0d4 insn a insn
+  (304 B) + defaults + transicion de pantallas. CORRECCION honesta de
+  u298 (estilo u-BM5.58): saveOption @0x49914 esta INTERCALADO
+  bool/byte (no agrupado), el bloque es de 18 bytes (no 17), falta el
+  campo *0x10673A (bool), 0x106730 es BYTE (ldrsb) y los slots GOT
+  estaban desplazados desde 0x106746; el getter del 12o campo es
+  getRegistExperience @0x1d33c (slot 0x7923c → 0x1066ae). El golden
+  u298 replicaba los errores (espejo equivocado): reescrito (S25-S34).
+  loadOption = espejo exacto de saveOption (mismos slots, mismo orden);
+  rama no-existe → saveOption (defaults); setGameSpeed @0x4f0a0 (switch
+  uqi tabla @0x4f0b2: v 1..5 → {70,55,40,25,10} strh en *(0x7933c →
+  0x106744)); soundSetting @0x58948 siempre tras el bool 0x11c418.
+  Transicion: startGameInit @0x22934 bl @0x2298c →
+  setGameStatusGameMenu(byte==1 ? 1 : 4); updateLoad @0x22b90 rama lt0
+  bl @0x22c26 + loadList. Port: save.c save_save_option corregido +
+  save_load_option nuevo (hooks sound_setting/set_game_speed/
+  regist_experience_get/set). Oraculos: tools/save_u423_audit.py TODO
+  CONFORME; tests/save_test.py 364 checks OK; save_* 9/9 OK. Arreglo
+  colateral del golden: scripted_file_load copiaba 0x4e20 sobre buf
+  (0x1000) y aplastaba SaveCtx → ahora copia file_size (1:1 con
+  FILE_LoadNSData). c05 §98.7; contract_save.md §u423.

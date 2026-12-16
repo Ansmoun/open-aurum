@@ -64,29 +64,53 @@ typedef struct SaveCtx_ {
     int32_t *cur_10fff0;  /* GOT 0x794a0: {anio, mes, dia, hora, min}
                            * que llena getCurrentTime @0x47d28 */
 
-    /* ===== refs u298 (saveOption @0x49914, tabla GOT r4 = 0x79eb4
-     * ELF, verificada contra el binario: slots 0x7945c/0x79460 y
-     * negatives 0xfffff5a8..0xfffffb2c resolviendo cada R_ARM_RELATIVE
-     * a su global) =====
-     * buf/pos de writeData* son los compartidos (GOT 0x7945c/0x79460,
-     * campos buf/pos de arriba). */
-    uint8_t *opt_11c418;      /* GOT 0x799d4 (0xfffff47c) */
-    const int8_t *opt_106749; /* GOT 0x79330 (0xfffff484) */
-    const int8_t *opt_106746; /* GOT 0x79340 (0xfffff48c) */
-    const int8_t *opt_10e99a; /* GOT 0x79344 (0xfffff490) */
-    const uint8_t *opt_10673e;/* GOT 0x79348 (0xfffff494) */
-    const uint8_t *opt_10673d;/* GOT 0x7934c (0xfffff498) */
-    const uint8_t *opt_10673c;/* GOT 0x79350 (0xfffff49c) */
-    const uint8_t *opt_106730;/* GOT 0x79354 (0xfffff4a0) */
-    const uint8_t *opt_10673b;/* GOT 0x793c8 (0xfffff514) */
-    const uint8_t *opt_11bbac;/* GOT 0x79358 (0xfffff4a4) */
-    const uint8_t *opt_106739;/* GOT 0x799dc (0xfffffb28) */
-    const int8_t *opt_106731; /* GOT 0x799e0 (0xfffffb2c) */
-    uint8_t (*get_opt_byte)(const struct SaveCtx_ *s); /* getter
-                               * @0x1d33c (bl @0x499a6, 4o byte):
-                               * retorna *(u8*)*(slot 0x7923a) */
-    int *vol_11c408;          /* GOT 0x799d0 (0xfffffb1c): volumen
-                               * bruto actual (docs/contract_audio.md) */
+    /* ===== refs u298 (saveOption @0x49914); slots RE-VERIFICADOS en
+     * u423 resolviendo cada R_ARM_RELATIVE del .so (la u298 los tenia
+     * desplazados desde 0x106746 y omitia 0x10673a; CORRECCION
+     * documentada en contract_save.md) =====
+     * buf/pos de writeData* y readData* son los compartidos (GOT
+     * 0x7945c/0x79460, campos buf/pos de arriba). Orden real del
+     * bloque: 18 bytes = int + 9 bool + regist + 5 byte, INTERCALADOS
+     * (no agrupados): int 0x11c408 (slot 0x799d0), bool 0x11c418
+     * (0x799d4), byte 0x106749 (0x79330), byte 0x106746 (0x79338),
+     * byte 0x10e99a (0x79340), bool 0x10673e (0x79344), bool 0x10673d
+     * (0x79348), bool 0x10673c (0x7934c), byte 0x106730 (0x79350),
+     * bool 0x10673b (0x799d8), bool 0x10673a (0x79354), regist
+     * (getter 0x1d33c / setter 0x1d32c sobre *(slot 0x7923c ->
+     * global 0x1066ae)), bool
+     * 0x11bbac (0x793c8), bool 0x106739 (0x79358), byte 0x106731
+     * (0x799dc). */
+    uint8_t *opt_11c418;      /* GOT 0x799d4 */
+    int8_t *opt_106749; /* GOT 0x79330 */
+    int8_t *opt_106746; /* GOT 0x79338 */
+    int8_t *opt_10e99a; /* GOT 0x79340 */
+    uint8_t *opt_10673e;/* GOT 0x79344 */
+    uint8_t *opt_10673d;/* GOT 0x79348 */
+    uint8_t *opt_10673c;/* GOT 0x7934c */
+    int8_t *opt_106730; /* GOT 0x79350: BYTE (ldrsb @0x4998c) */
+    uint8_t *opt_10673b;/* GOT 0x799d8 */
+    uint8_t *opt_10673a;/* GOT 0x79354 (anadido u423) */
+    uint8_t *opt_11bbac;/* GOT 0x793c8 */
+    uint8_t *opt_106739;/* GOT 0x79358 */
+    int8_t *opt_106731; /* GOT 0x799dc */
+    int (*regist_experience_get)(const struct SaveCtx_ *s); /* getter
+                               * getRegistExperience @0x1d33c (bl
+                               * @0x499a6): ldrb de *(slot
+                               * 0x7923c -> global 0x1066ae) */
+    int *vol_11c408;          /* GOT 0x799d0: volumen bruto actual
+                               * (docs/contract_audio.md) */
+
+    /* ===== hooks u423 (loadOption @0x4f0d4, espejo de saveOption) ==
+     * sound_setting = soundSetting @0x58948 (bl @0x4f122, SIEMPRE tras
+     * el bool 0x11c418); set_game_speed = setGameSpeed @0x4f0a0 (bl
+     * @0x4f13e, SOLO si el byte 0x106746 leido es > 0; mapea 1..5 ->
+     * {70,55,40,25,10} via case_uqi (tabla @0x4f0b2) y los escribe
+     * como s16 en *(slot 0x7933c -> global 0x106744); NULL -> no-op
+     * (en el port el audio propio se re-aplica aparte). */
+    void (*sound_setting)(void);
+    void (*set_game_speed)(int v);
+    void (*regist_experience_set)(int v); /* setRegistExperience
+                          * @0x1d32c (bl @0x4f18c con el bool leido) */
 
     /* getCurrentTime @0x47d28 (catalogado no aplica): hook, NULL ->
      * no-op. El original llena cur_10fff0 via localtime (PLT 0x1ad64
@@ -343,20 +367,56 @@ int save_load_list(SaveCtx *s, int arg);
  * QUIRK: solo el valor 1 escribe 1 (cmp #1 @0x498fc); 2+ escribe 0. */
 void save_write_data_boolean(SaveCtx *s, int v);
 
-/* saveOption @0x49914 (u298): buffer = malloc(100) blx 0x1acb0
- * @0x49916-8, *buf_1109c4 = buffer @0x49928, *cnt_1109c8 = 0
- * @0x4992e (buf/cnt son los compartidos de writeData*: GOT
- * 0x7945c/0x79460, hechos apuntar a las celdas 0x1109c4/0x1109c8).
- * writeDataInt(*vol_11c408) @0x49936; 8 writeDataBoolean @0x4993e-4a0
- * (opt_11c418, 10673e, 10673d, 10673c, 106730, 10673b, 11bbac, 106739);
- * 5 writeDataByte @0x4994c-8/0x499ca (opt_106749, 106746, 10e99a,
- * 106731 + el de getter @0x1d33c = *(u8*)*(slot 0x7923a); el original
- * aplica lsls/asrs #0x18 a la salida del getter = no-op como byte).
- * Total 4+8+5 = 17 bytes; el campo 0x11c418 se pisa con el resto en
- * el binario (bytes 4..16). FILE_SaveNSData("option") bl 0x6c214 con
- * r0 = ptr @0x7cd69, r1 = *buf_1109c4, r2 = *cnt_1109c8 (retorno
- * DESCARTADO @0x499da) y free @0x499dc. */
+/* saveOption @0x49914 (u298; orden CORREGIDO en u423 contra el asm):
+ * buffer = malloc(100) blx 0x1acb0 @0x49916-8, *buf_1109c4 = buffer
+ * @0x49928, *cnt_1109c8 = 0 @0x4992e (buf/cnt = los compartidos GOT
+ * 0x7945c/0x79460). Secuencia REAL intercalada (cada bl con su slot
+ * verificado contra las R_ARM_RELATIVE):
+ *   wrInt(*vol_11c408) @0x49936 (slot 0x799d0);
+ *   wrBool(*0x11c418) @0x49940 (0x799d4);
+ *   wrByte(*0x106749) @0x4994c (0x79330, ldrsb);
+ *   wrByte(*0x106746) @0x49958 (0x79338, ldrsb);
+ *   wrByte(*0x10e99a) @0x49964 (0x79340, ldrsb);
+ *   wrBool(*0x10673e) @0x4996e (0x79344); wrBool(*0x10673d) @0x49978
+ *   (0x79348); wrBool(*0x10673c) @0x49982 (0x7934c);
+ *   wrByte(*0x106730) @0x4998e (0x79350, ldrsb);
+ *   wrBool(*0x10673b) @0x49998 (0x799d8); wrBool(*0x10673a) @0x499a2
+ *   (0x79354);
+ *   getRegistExperience @0x1d33c @0x499a6 + wrBool(ret) @0x499aa
+ *   (getter: ldrb de *(slot 0x7923e); el wrBool aplica el quirk ==1);
+ *   wrBool(*0x11bbac) @0x499b4 (0x793c8); wrBool(*0x106739) @0x499be
+ *   (0x79358); wrByte(*0x106731) @0x499ca (0x799dc, ldrsb).
+ * Total 4+9+1+5 = 18 bytes (pos = 18; la u298 escribia 17 con orden
+ * agrupado y sin 0x10673a). FILE_SaveNSData @0x499d6: r0 = *(slot
+ * 0x799e0) = 0x7cd69 ("option\0" en rodata), r1 = *buf_1109c4, r2 =
+ * *cnt_1109c8 = 18 (retorno DESCARTADO @0x499da); free @0x499dc. */
 void save_save_option(SaveCtx *s);
+
+/* loadOption @0x4f0d4 (u423): espejo 1:1 de saveOption.
+ *   MC_fsIsExist(*(slot 0x793e0 -> global 0x10674a, nombre "option"),1)
+ *   @0x4f0e2: 0 <=> existe.
+ * - NO existe (fsIsExist != 0) -> bl saveOption @0x4f1b6: se persisten
+ *   los defaults ya instalados en los globals (DEFAULTS).
+ * - existe: malloc(100)+memset @0x4f0ea-f6, *0x1109c4 = buf @0x4f102,
+ *   *0x1109c8 = 0 @0x4f108, FILE_LoadNSData @0x4f10a y lectura en el
+ *   MISMO orden que saveOption escribe: rdInt @0x4f10e -> 0x11c408
+ *   (0x799d0); rdBool @0x4f118 -> 0x11c418 (0x799d4); soundSetting
+ *   @0x58948 @0x4f122 (SIEMPRE); rdByte @0x4f126 -> 0x106749 (0x79330);
+ *   rdByte @0x4f130 -> 0x106746 (0x79338) y SI > 0 bl setGameSpeed
+ *   @0x4f0a0 @0x4f13e (switch uqi tabla @0x4f0b2: v-1 en 0..4 ->
+ *   strh {70,55,40,25,10}[v-1] sobre *(slot 0x79254)); rdByte
+ *   @0x4f142 -> 0x10e99a (0x79340); rdBool @0x4f14c -> 0x10673e
+ *   (0x79344); @0x4f156 -> 0x10673d (0x79348); @0x4f160 -> 0x10673c
+ *   (0x7934c); rdByte @0x4f16a -> 0x106730 (0x79350); rdBool @0x4f174
+ *   -> 0x10673b (0x799d8); rdBool @0x4f17e -> 0x10673a (0x79354);
+ *   rdBool DESCARTADO @0x4f188 + setRegistExperience @0x1d32c @0x4f18c
+ *   (strb del bool leido sobre *(slot 0x7923e)); rdBool @0x4f190 ->
+ *   0x11bbac (0x793c8); rdBool @0x4f19a -> 0x106739 (0x79358); rdByte
+ *   @0x4f1a4 -> 0x106731 (0x799dc); MC_knlFree @0x4f1b0.
+ * Adaptacion del port: el buffer lo aporta el caller (s->buf; el
+ * binario hace malloc 100 y FILE_LoadNSData lo llena; aqui file_load_ns
+ * hace de FILE_LoadNSData). Hooks NULL -> se omite la llamada. */
+void save_load_option(SaveCtx *s);
 
 /* writeDataQuickSlot @0x49458: ldrsb [r0] -> byte; ldrsh [r0,#2] ->
  * short (9->3 bytes totales). */

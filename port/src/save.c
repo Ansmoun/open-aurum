@@ -77,46 +77,74 @@ void save_write_data_boolean(SaveCtx *s, int v)
     s->pos = s->pos + 1;
 }
 
-/* saveOption @ELF 0x49914 (u298): serializacion del bloque de opciones
- * (17 bytes: int + 8 boolean + 5 byte) y FILE_SaveNSData("option").
- * buf/cnt: el original fija *0x1109c4 = malloc(100) @0x49928 y
- * *0x1109c8 = 0 @0x4992e (str r3,[r6]); son el buffer y el cursor que
- * comparten TODAS las writeData* (GOT 0x7945c/0x79460 apuntan a esas
- * celdas). Los 4 primeros bytes son writeDataInt(*0x11c408)
- * @0x49930-6; luego 8 writeDataBoolean @0x4993e-4b8 y 5 writeDataByte
- * @0x4994c-a/0x499c2-8 (el 4o llama al getter @0x1d33c = *(u8*)*(slot
- * 0x7923a) y aplica lsls/asrs #0x18 @0x4998-42, no-op como byte).
- * FILE_SaveNSData("option", buf, pos) bl 0x6c214 @0x499d6 con r1 = *r5
- * @0x499d0, r2 = *r6 @0x499d2 (retorno DESCARTADO @0x499da); free bl
- * 0x6bfc4 @0x499dc. Sin valor de retorno (pop @0x499e0). El port usa
- * buf/pos de SaveCtx (el caller fija s->buf/s->pos como en el binario:
- * ver save_golden "optinit"). */
+/* saveOption @ELF 0x49914 (u298; orden y slots CORREGIDOS en u423
+ * contra el asm: la secuencia real esta INTERCALADA bool/byte y el
+ * bloque es de 18 bytes, no 17; ver save.h para el detalle slot a
+ * slot). El port usa buf/pos de SaveCtx (el caller los fija como en
+ * el binario: ver save_golden "optinit"). */
 void save_save_option(SaveCtx *s)
 {
-    s->buf[s->pos + 0] = (uint8_t)*s->vol_11c408;
-    s->buf[s->pos + 1] = (uint8_t)((int)*s->vol_11c408 >> 8);
-    s->buf[s->pos + 2] = (uint8_t)((int)*s->vol_11c408 >> 16);
-    s->buf[s->pos + 3] = (uint8_t)((uint32_t)*s->vol_11c408 >> 24);
-    s->pos = s->pos + 4;                     /* bl 0x49470 @0x49936 */
-    save_write_data_boolean(s, *s->opt_11c418);   /* @0x4993e */
-    save_write_data_boolean(s, *s->opt_10673e);   /* @0x49962 */
-    save_write_data_boolean(s, *s->opt_10673d);   /* @0x4996e */
-    save_write_data_boolean(s, *s->opt_10673c);   /* @0x4997a */
-    save_write_data_boolean(s, *s->opt_106730);   /* @0x4997e */
-    save_write_data_boolean(s, *s->opt_10673b);   /* @0x4998e */
-    save_write_data_boolean(s, *s->opt_11bbac);   /* @0x4999a */
-    save_write_data_boolean(s, *s->opt_106739);   /* @0x499a2 */
+    save_write_data_int(s, (uint32_t)*s->vol_11c408);   /* @0x49936 */
+    save_write_data_boolean(s, *s->opt_11c418);   /* @0x49940 */
     save_write_data_byte(s, *s->opt_106749);      /* @0x4994c */
-    save_write_data_byte(s, *s->opt_106746);      /* @0x49956 */
-    save_write_data_byte(s, *s->opt_10e99a);      /* @0x4998a */
-    save_write_data_byte(s, s->get_opt_byte(s)); /* @0x499a6-8e: getter
-                                                  * @0x1d33c = *(u8*)
-                                                  * *(slot 0x7923a) */
-    save_write_data_byte(s, *s->opt_106731);      /* @0x499c6 */
+    save_write_data_byte(s, *s->opt_106746);      /* @0x49958 */
+    save_write_data_byte(s, *s->opt_10e99a);      /* @0x49964 */
+    save_write_data_boolean(s, *s->opt_10673e);   /* @0x4996e */
+    save_write_data_boolean(s, *s->opt_10673d);   /* @0x49978 */
+    save_write_data_boolean(s, *s->opt_10673c);   /* @0x49982 */
+    save_write_data_byte(s, *s->opt_106730);      /* @0x4998e */
+    save_write_data_boolean(s, *s->opt_10673b);   /* @0x49998 */
+    save_write_data_boolean(s, *s->opt_10673a);   /* @0x499a2 */
+    save_write_data_boolean(s, s->regist_experience_get
+                                 ? s->regist_experience_get(s)
+                                 : 0);            /* @0x499a6+aa */
+    save_write_data_boolean(s, *s->opt_11bbac);   /* @0x499b4 */
+    save_write_data_boolean(s, *s->opt_106739);   /* @0x499be */
+    save_write_data_byte(s, *s->opt_106731);      /* @0x499ca */
     if (s->file_save_ns)
-        s->file_save_ns("option", s->buf, 17); /* bl 0x6c214 @0x499d6:
-                                            * r2 = *r6 = 17 (el contador
-                                            * del binario, no pos) */
+        s->file_save_ns("option", s->buf, s->pos); /* bl 0x6c214
+                                            * @0x499d6: r2 = *r6 = 18
+                                            * (el contador del binario,
+                                            * igual a pos aqui) */
+}
+
+/* loadOption @ELF 0x4f0d4 (u423): espejo 1:1 de saveOption; ver
+ * save.h para la secuencia completa con direcciones. */
+void save_load_option(SaveCtx *s)
+{
+    int v;
+
+    /* MC_fsIsExist(nombre,1) @0x4f0e2: retorna 0 <=> existe. El hook
+     * del port devuelve NO cero si existe (convencion save.h). */
+    if (!s->file_exist || !s->file_exist("option")) {
+        save_save_option(s);            /* bl 0x49914 @0x4f1b6 */
+        return;
+    }
+    s->pos = 0;                         /* *0x1109c8 = 0 @0x4f108 */
+    if (s->file_load_ns)
+        s->file_load_ns("option", s->buf); /* FILE_LoadNSData @0x4f10a */
+    *s->vol_11c408 = (int32_t)save_read_data_int(s);       /* @0x4f10e */
+    *s->opt_11c418 = (uint8_t)save_read_data_boolean(s);   /* @0x4f118 */
+    if (s->sound_setting)
+        s->sound_setting();             /* bl 0x58948 @0x4f122 */
+    *s->opt_106749 = (uint8_t)save_read_data_byte(s);      /* @0x4f126 */
+    v = save_read_data_byte(s);                            /* @0x4f130 */
+    *s->opt_106746 = (uint8_t)v;
+    if (v > 0 && s->set_game_speed)
+        s->set_game_speed(v);           /* bl 0x4f0a0 @0x4f13e */
+    *s->opt_10e99a = (uint8_t)save_read_data_byte(s);      /* @0x4f142 */
+    *s->opt_10673e = (uint8_t)save_read_data_boolean(s);   /* @0x4f14c */
+    *s->opt_10673d = (uint8_t)save_read_data_boolean(s);   /* @0x4f156 */
+    *s->opt_10673c = (uint8_t)save_read_data_boolean(s);   /* @0x4f160 */
+    *s->opt_106730 = (uint8_t)save_read_data_byte(s);      /* @0x4f16a */
+    *s->opt_10673b = (uint8_t)save_read_data_boolean(s);   /* @0x4f174 */
+    *s->opt_10673a = (uint8_t)save_read_data_boolean(s);   /* @0x4f17e */
+    v = save_read_data_boolean(s);                         /* @0x4f188 */
+    if (s->regist_experience_set)
+        s->regist_experience_set(v);    /* bl 0x1d32c @0x4f18c */
+    *s->opt_11bbac = (uint8_t)save_read_data_boolean(s);   /* @0x4f190 */
+    *s->opt_106739 = (uint8_t)save_read_data_boolean(s);   /* @0x4f19a */
+    *s->opt_106731 = (uint8_t)save_read_data_byte(s);      /* @0x4f1a4 */
 }
 
 /* writeDataQuickSlot @ELF 0x49458: ldrsb [r4] -> byte @0x4945e;

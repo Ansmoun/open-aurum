@@ -1633,3 +1633,17 @@ detección frágil) y fue DESCARTADO; solo se publican los dos slots
 verificados instrucción a instrucción (removeData, saveData).
 
 Oráculo tools/jni_u468_audit.py: TODO CONFORME.
+
+## 42. checkNetworkStatus: wrapper 0x1C704, confirma el modelo (u471)
+
+Desglose a mano del wrapper de checkNetworkStatus: la función real es
+0x1C704-0x1C75A+ (el límite 0x1C6F0 de §29 era la cola de la función
+anterior; corregido). Verificado: struct familia *(0x1C70C+0xE9BCC) =
+0x1062D8 (env +0), env2 *(0x1C71A+0x5CAD2) = 0x791EC,
+GetStaticMethodID (0xE2->0x1C4) con nombre 0x1C736+0x581B1 = 0x748E7
+"checkNetworkStatus" y firma 0x1C738+0x581C2 = 0x748FA "()I" — devuelve
+INT (estado de red), no bool. Guarda el mid en 0x1C742+0x5CAAE =
+0x791F0: TERCER wrapper confirmado con el slot genérico (removeData,
+saveData, checkNetworkStatus — §41 validado con 3 datos).
+
+Oráculo tools/jni_u471_audit.py: TODO CONFORME.

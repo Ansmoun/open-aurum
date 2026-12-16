@@ -5966,3 +5966,11 @@ Contador: 7612 s.
 - Escaneo de secretos en los archivos tocados (contract_jni, ESTADO):
   ninguno. El blob RSA citado es la clave pública embebida en el
   binario objetivo (dato del juego, no credencial).
+
+## u471 — contract_jni §42: checkNetworkStatus confirma el modelo
+
+- Wrapper real 0x1C704 (límite §29 corregido: 0x1C6F0 era cola de la
+  función anterior). Verificado: struct 0x1062D8, env2 0x791EC,
+  nombre 0x748E7, firma "()I" (devuelve int), mid al slot genérico
+  0x791F0 — tercer wrapper que valida §41.
+- Oráculo tools/jni_u471_audit.py: 7 checks, TODO CONFORME.

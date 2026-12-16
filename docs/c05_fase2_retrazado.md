@@ -4190,3 +4190,29 @@ además de loadData (restore) e initGamePlaying (reset).
   removeUnitPosition es, pues, un puntero global a zona bss (estado vivo,
   no file-init). Corrige la lectura de §92.3 donde "slot 0x79420" podía
   entenderse como slot de datos.
+
+### §92.5 — Añádase (u381, 2026-12-16): removeUnitPosition 0x23599 trazado insn a insn + censo de callers
+
+- **removeUnitPosition 0x23599** (56 B, dynsym 583, exportada). Firma
+  `(slot, x, y, tipo)` — r0=slot (el puntero bss pasado por deleteGroupUnit
+  desde la .got 0x79420 → 0x116508), r1=x, r2=y, r3=tipo. Flujo:
+  1. `w = (s8)*(slot+0x5155)` (lit @0x235c4); `if (x >= w) return`;
+  2. `h = (s8)*(slot+0x5156)` (lit @0x235c8); `if (y >= h) return`;
+  3. `cell = slot + x*0x33 + y + 0x4728` (stride de fila 0x33=51, lit
+     0x4728 @0x235cc) → rejilla 51×51 de bytes con dims (w,h) en
+     +0x5155/+0x5156 (layout: 51*51=2601=0xA2D → 0x4728+0xA2D+4=0x5155,
+     dims justo tras la 2.ª rejilla);
+  4. `if ((s8)*(cell+4) == tipo) *(cell+4) = 0xFF` — limpia la celda de
+     ocupación (byte +4, 2.ª rejilla paralela @+0x472C) SOLO si el tipo
+     coincide; 0xFF = celda vacía. Si no coincide, no toca nada.
+- **Censo de callers: 13** (barrido BL/BLX por patrón) — pushFootStep+0x84,
+  runCutScene+0x11e, runResult+0xfe, deleteGroupUnit+0x58 (la baja de
+  §92.3/§92.4), deleteUnit+0x6e, unitWarMove+0x194 y +0x378,
+  updateUnitMovingForward+0x92, moveMap+0x11a y +0x40a, moveMapP+0x3c,
+  deletePet+0x34, updateBossUnit+0x154. removeUnitPosition es la limpiadora
+  de ocupación de celda del mapa: la invocan las muertes/bajas (delete*),
+  los movimientos (unitWarMove, updateUnitMovingForward, moveMap*) y la
+  huella (pushFootStep).
+- Verificación doble: halfwords de progreso y destino del bl de
+  deleteGroupUnit+0x58 confirmados por capstone en §92.4; literales
+  0x5155/0x5156/0x4728 leídos de los pools @0x235c4/c8/cc.

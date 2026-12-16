@@ -4869,3 +4869,7 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   0x49089 tiene 2 callers (runCutScene+0x1f4 @0x254bc, runResult+0xf02
   @0x271ee, verificados capstone); 0x23599 = removeUnitPosition (dynsym
   583, 56 B FUNC); slot 0x79420 = entrada .got → 0x116508 (bss). c05 §92.4.
+- u381 (contador real 135): removeUnitPosition 0x23599 trazado insn a
+  insn — firma (slot,x,y,tipo), dims w/h @+0x5155/56, rejilla 51x51
+  stride 0x33 @+0x4728, limpia byte +4 (rejilla ocupación) a 0xFF si
+  tipo coincide; 13 callers censados. c05 §92.5.

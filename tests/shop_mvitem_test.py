@@ -31,8 +31,10 @@ Fuente: desensamblado capstone (port/src/shop.c u106).
   con id (s16) < 0 en [0, max); < 0 -> return 0 @0x6558e.
 - setItem(base + e*0x6a, id, (s8)rec[0x12]) bl 0x64230 @0x655a2: rama
   weapon (getWeaponItemType @0x63894 != -1, WEAPON_TYPE_TAB @0x779f3)
-  NO escribe; si no escribe id en +0 y +0x12 = ITEM_DATA[id*9+1]
-  @0x64288-a8.
+  llama setItemLevel @0x63bb0 (bl @0x6425a; verificado con capstone,
+  u279): escribe id en +0 y +0x12 = param_3 salvo overwrite (subtipo > 2
+  o checkEquipItem == 0 -> ITEM_DATA[id*9+1]); rama no-weapon escribe
+  id en +0 y +0x12 = ITEM_DATA[id*9+1] @0x64288-a8.
 - Relee kind: ==3 -> memcpy(dst, 0x11d9f0 + idx*0x6a, 0x6a) blx 0x1ad04
   @0x655d0; ==4 -> 0x11ccae + idx*0x6a @0x655c6-d0; otro -> sin memcpy
   @0x655d4.
@@ -138,6 +140,13 @@ def mirror_mvitem(kind, idx, ids3, ids4, subv, v12, recid, recsub,
                 if weapon_type(id_) == -1:
                     inv[t][e] = u16(id_)    # setItem: id en +0
                     qb[t][e] = ITEM[id_][2]     # f_12 = ITEM_DATA b1
+                else:
+                    # rama weapon: setItemLevel @0x63bb0 escribe id en +0 y
+                    # +0x12 = param_3 (rec[2]); overwrite solo si subtipo > 2
+                    # o checkEquipItem == 0. Unico weapon del test: id 0
+                    # (subtipo 0, checkEquipItem != 0) -> queda param_3.
+                    inv[t][e] = u16(id_)
+                    qb[t][e] = u8(rec[2])
                 if k == 3:
                     inv[t][e] = u16(tab3[idx][0])
                     qb[t][e] = tab3[idx][2]     # memcpy: +0x12 = v12

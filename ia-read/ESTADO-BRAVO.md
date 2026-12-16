@@ -1171,3 +1171,18 @@ lecturas PT_LOAD):
 - Coincide con la cola replicada en port/src/zone.c (sin diffs de semántica).
 - Commit c0575fa (solo docs, territorio propio). Suite no afectada.
 - Próxima: helpers de updateAllParticleObject 0x68cc0/0x68c94/0x68d68/0x68c90.
+
+## u-BM5.12 (reloj ~70min) — B-M5.12 updateAllEffectObject + initEffectObject
+- Port 1:1: effectimg_tick_all (0x67060) + effectimg_init_master (0x67ad0)
+  en port/src/effectimg.{c,h}; hooks screen_S/init_particle para los
+  accesos cruzados (S 0x79db0, initParticleEffectObject 0x67a5c).
+- Trazado nuevo en fase0_efectos_particulas.md §37: criterio de orden
+  RESUELTO (doble selección desc/reconto/asc por rec[8], §10.4-análogo) y
+  QUIRK NUEVO: list[i]==0 aborta la función entera (beq 0x67144 @0x6707a),
+  no continue. init maestro deja rec[8]=0 (make devuelve -1 hasta
+  initEffectSystem). No estable (selección).
+- Golden 16/16 (6 casos nuevos); suite 175/175; make all + rayapp
+  0 warnings. Wiring rayapp.c = COORD (hooks nuevos documentados).
+- Commits 25d8849 (+78d89d7 ESTADO u-BM4.2, c0575fa B-M4.2 §9). Próxima:
+  frontera de buzón; si vacío, familia por-arma 0x66ebc/0x66f60/0x67038
+  (loadAttackEffectImages etc.) o PREGUNTA de ALFA.

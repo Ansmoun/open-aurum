@@ -1623,3 +1623,46 @@ lecturas PT_LOAD):
 - Declarado PENDIENTE para cola del COORD. No lo porteo esta jornada
   (reloj ~175/300; golden 1:1 exige resetOurUnitStat + verificación de
   sus 4 globals — unidad siguiente si el admin lo asigna).
+
+## u-BM5.42 (reloj ~178min) — resetOurUnitStat 0x5ad1a trazado parcial: determinista, switch 4 casos, PENDIENTE de port
+- Propósito: dependencia de spawnMyUnit (u-BM5.41). dynsym 0x5ad1b
+  (402 B → 0x5ad1a..0x5aeac).
+- Gate: (s16)u[0xa6] != 0 → salida inmediata @0x5ad2a-2e (solo unidades
+  nuestras, tipo 0).
+- Resets verificados: u[0xda]=u[0xdb]=0 @0x5ad34-6; u[0x20]=u[0x28]=10
+  @0x5ad3a-3c; u[0x34..0x40]=1 (words) @0x5ad50-6; u[0x44..0x60]=0
+  (8 words) @0x5ad58-66; u16[0x64/0x66/0x68/0x6a]=0 @0x5ad6a-70;
+  u16[0x70]=u16[0x78]=1 @0x5ad76-7c; u16[0x7a]=u16[0x7c]=1 @0x5ad82-8;
+  u16[0x7e]=u16[0x80]=0 @0x5ad8e-90; strh r5 → u+0x90 @0x5ad92 (r5=arg1).
+- Switch: (s8)u[0x82]-1 <= 3 @0x5ad96-a0 via trampolín
+  __gnu_thumb1_case_uqi 0x6e990 @0x5ada6 (NO es call — dispatch de
+  tabla); 4 casos reasignan punteros r5/r6/r7 (@0x5adb6-dd8) para los
+  strh siguientes. bl 0x6e990 con r2/r3 = args del trampolín, no args
+  de llamada.
+- Fórmulas: idiv __aeabi_idiv 0x6e9b8 (blx @0x5ae22/0x5ae2e/0x5ae36/
+  0x5ae48/0x5ae50/0x5ae78 — divisiones por 0xa/0x28/0x64 sobre productos
+  0x19*arg, 0x12*arg etc.) → u[0x24]=u[0x28]=arg1 @0x5ae1c-e; HP/MP:
+  r3=(3*r5) [sp,0x10]... (3*r5+0x14+idiv) - (s16)idiv - 10 → u[0x20]=
+  u[0x1c] @0x5ade2-0e; u[0x40]=u[0x38]= suma idiv @0x5ae5a-e;
+  u[0x3c]=u[0x34]= u[0x38]-arg1-3 @0x5ae60-8; u16[0x70]=0 @0x5ae6a;
+  u16[0x78]=0x50 @0x5ae6e; u16[0x7c]=5 @0x5ae74; u16[0x7e]=0x64 @0x5ae76;
+  u[0x44]=[sp,8]*v², u[0x48]=v1*v2, u[0x4c]=v1*v3, u[0x50]=v1*r6
+  @0x5ae86-92 (r5 = valor tras el switch — ver abajo, pendiente de
+  precisar el flujo de registros por caso).
+- Clamps finales: u[0x1c] = min(u[0x1c], u[0x20]) @0x5ae94-9c; u[0x24] =
+  min(u[0x24], u[0x28]) @0x5ae9e-a6. Cola 0x5aea8-0x5aeac = epílogo
+  (add sp,#0x1c; pop {r4,r5,r6,r7,pc}) — función cerrada.
+- Tabla del switch LEÍDA (raw @0x5adaa, offset=va en seg1): bytes
+  02 06 0d 13 → casos 0/1/2/3 → 0x5adae / 0x5adb6 / 0x5adc4 / 0x5add0
+  (todos dentro del bloque ya desensamblado; caso 0: strh r3,[r1] +
+  r7=r5, r6=0; caso 1: r7=0, r6=r5, strh r3,[sp4-ptr]; caso 2: r6=0,
+  strh r3,[r7], r7=0, sp4=r5; caso 3: strh r3,[r6], r6=0, sp8=r5,
+  r7=0). strh r3 (0x12c) = escritura del valor 300 en el halfword
+  apuntado. Flujo fino de r1/r5 (proviene de r1=u+0x68 antes del
+  switch; asrs r5,r1,#0xc @0x5adac común) requiere simulación de
+  registros caso a caso en la unidad de port — anotado, sin inferir.
+- Veredicto: determinista (sin RNG — idiv, no getRandom); portable 1:1
+  con golden espejo. NO porteado este turno: el switch de 4 casos exige
+  leer su tabla y trazar los strh de cada caso antes de escribir el C
+  (regla: nada inventado). Queda PENDIENTE junto a spawnMyUnit (u-BM5.41)
+  — unidad estimada 60-90 min en próxima jornada.

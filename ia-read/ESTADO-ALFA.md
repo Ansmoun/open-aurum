@@ -5837,3 +5837,13 @@ Contador: 7612 s.
   tabla [r0*2 + sp+0x18], r1 = sub_28D80(0) = SKU string); rutas
   alternativas a sub_2B334/sub_28D80 sin compra (§32bis).
 - Oráculo u455 se mantiene (4 checks TC); §31/§32 documentación.
+
+## u457 — contract_jni §33: disparador de vibración
+
+- 0x60CBC-0x60CF4 consume la petición con TRIPLE gate: pendiente
+  *(0x79D2C) != 0, setting (int8)*(0x79330) > 0, estado *(0x79D28)
+  != 0. Si estado == 0 -> 0x60CA0 (reset/init) y NO vibra; si != 0
+  -> startVibrator 0x1C968. Siempre limpia el pendiente al salir.
+- Corrección honesta del oráculo: fórmula bl de 2 halfwords mal
+  implementada por mí; sustituida por census de jni_u435.
+- Oráculo tools/jni_u457_audit.py: 7 checks, TODO CONFORME.

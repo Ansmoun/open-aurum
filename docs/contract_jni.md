@@ -1502,3 +1502,15 @@ La función 0x3FE44 llama a requestPurchaseItem (0x1C8C4) en 0x3FF1E
 con r0 = elemento de tabla [r0*2 + (sp+0x18)] y r1 = resultado de
 sub_28D80(0) (string del SKU). Rutas alternativas de la función
 desvían a sub_2B334 / sub_28D80 sin compra.
+
+## 33. Disparador de vibración (llamador de startVibrator)
+
+Función 0x60CBC-0x60CF4: vibra solo si se cumplen TRES condiciones:
+(1) byte pendiente *(0x79D2C) != 0; (2) setting con signo
+(int8)*(0x79330) > 0 (preferencia del usuario); (3) estado
+*(0x79D28) != 0. Si estado == 0 llama 0x60CA0 (reset/init) y NO
+vibra; si estado != 0 llama startVibrator (0x1C968). Al salir limpia
+el pendiente (strb #0 a 0x79D2C). La petición la escribe otro
+subsistema; 0x60CBC la consume una vez por llamada.
+
+Oráculo tools/jni_u457_audit.py: TODO CONFORME.

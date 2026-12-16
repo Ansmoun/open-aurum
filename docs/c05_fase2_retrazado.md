@@ -4402,3 +4402,34 @@ además de loadData (restore) e initGamePlaying (reset).
   mapa quedan censadas: ocupación u8 @+0x4728 (byte +4), auxiliar u8
   @+0xD (byte directo, debe ser 0), u16 @+0x32D8 (marca 0xC8, §92.11) —
   dims comunes (s8)@0x5155/0x5156, stride fila 0x33.
+
+### §92.13 — Añádase (u389, 2026-12-16): dropUnit 0x238cd (592 B, dynsym 590) — trazo de flujo con llamadas clave verificadas
+
+- Firma `(mapa, x, y, tipo, flag)` (flag byte @sp+0x58). Flujo:
+  1. rec = pool + tipo*0x1E0 — resolve 0x238e2 + 0x55a7a (lit @0x23b18) =
+     **0x7935C (base pool, §92)** @0x238d8-0x238e6; guardado @sp+0x2C;
+  2. si flag != 0 → `bl setUnitStatus 0x58df0 @0x238f4` (rec, 0;
+     **setUnitStatus 0x58df1**, 220 B, dynsym 369) — reset de estado;
+  3. `bl checkPositionMoveO 0x23728 @0x23904` (mapa, x, y, tipo,
+     **flag=0** — estricto, §92.12). Si pasa:
+     `bl setUnitObjPosition 0x58d94 @0x23912` (rec, x, y; 30 B,
+     dynsym 591) + `bl setUnitMapObjPosition 0x235d0 @0x239b0` (mapa, x,
+     y, tipo, 0) → **return 1**;
+  4. si NO pasa: búsqueda en ventana adyacente — dos bucles espejo
+     (0x2396e.. y 0x239d8.., unidos por b @0x23b10) que prueban
+     candidatos (offset ±[sp+0x18] sobre y y sobre x, bounds u16 y±1 /
+     x±1 preparados @0x23922-0x23944): por candidato,
+     `bl checkPositionMoveO @0x2398c` (flag=0); al primero que pasa →
+     `bl setUnitObjPosition @0x239a0` + `bl setUnitMapObjPosition
+     @0x239b0` → return 1. Agotada la ventana → **return 0**
+     (movs r0,#0 @0x23b12).
+- Es decir: dropUnit intenta colocar la unidad del pool (índice=tipo) en
+  (x,y); si está bloqueada, busca la celda libre más próxima en la
+  ventana 3×3 y la coloca ahí; setUnitMapObjPosition con flag=0 solo
+  escribe si la celda está vacía (§92.9) — coherente. En
+  setAllUnitPosition (§92.8) el flag=1 apilado es el arg de
+  setUnitStatus (reset), no el de las celdas.
+- Nivel: llamadas, resolves y veredictos verificados con cites; los dos
+  bucles espejo trazados a nivel de flujo (sin insn-a-insn completo de
+  0x23922..0x23b10) — suficiente para el contrato de alta; PENDIENTE
+  fino anotado si se necesita el orden exacto de la ventana.

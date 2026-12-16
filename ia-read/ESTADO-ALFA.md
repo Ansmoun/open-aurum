@@ -4897,3 +4897,7 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   dims, pool index=tipo (stride 0x1E0, +0xA4/+0x12), rejillas mapa
   +0x4728/+0xD, veredicto occ (0xFF/tipo pasan, estado 2 bloquea,
   flag final). Cierra PENDIENTE §92.11. c05 §92.12.
+- u389 (contador real 143): dropUnit 0x238cd trazo de flujo — pool
+  index=tipo, setUnitStatus(flag), checkPositionMoveO estricto,
+  setUnitObjPosition + setUnitMapObjPosition, ventana 3x3 de reserva;
+  return 0 si agota. c05 §92.13.

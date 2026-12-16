@@ -306,3 +306,24 @@ makeDataPacket/handleReadData (save_make_data_packet/save_handle_read_data,
 SUBSISTEMAS filas 0x20914/0x21360). Esta lane NO toca ese código (rompería
 los goldens u123/u124: 106+1566 checks verdes); [C11] rige el trabajo NUEVO.
 Las 4 restantes (0x1b07c + los 3 getters) no tienen cuerpo C y NO se portean.
+
+## §99 Auto-auditoría (u374, 2026-12-16, ALFA): muestreo de citas de este doc — CONFORME
+
+Re-verificación byte-level de una muestra de las citas de este
+documento (el binario manda; re-medido en el turno):
+
+1. dynsym sub-helpers: `290: 0001f011 12 FUNC getSendGiftItem`,
+   `313: 0001fa19 16 FUNC getCashItemListTempStruct`,
+   `323: 0001fb65 16 FUNC getPackageItemTempStruct` ✓ (§0.1 exacto).
+2. PLT: 0x1acbc = **strncpy**, 0x1ad04 = **memcpy** (rel.plt, fórmula
+   plt @0x1ac84 + 20 + 12*idx) ✓ (§0.3 exacto).
+3. Jump table @0x1b0ba = bytes `03 0a 11 18 1f 26` crudos ✓ (§1 caso 4).
+4. Cadenas .rodata: 0x742c0 = "getLanguageCode\0", 0x742d5 =
+   "getCountryCode\0" ✓ (§1 tabla).
+5. GOTs: init @file 0x781ec = 0x202620 y @file 0x781f0 = 0x202624 ✓
+   (§1 pasos 2/4 — delta RW −0x1000).
+6. Tamaños de las 5 huérfanas re-verificados por frontera de prólogo:
+   0x1b1f4 / 0x1d108 / 0x1d1c8 / 0x1f1a0 / 0x1fcf4 comienzan con push →
+   376 / 240 / 192 / 388 / 384 B ✓.
+
+14/14 CONFORME, sin divergencias. Fricción de la unidad: ninguna.

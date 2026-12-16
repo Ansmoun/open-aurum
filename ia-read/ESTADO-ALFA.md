@@ -4826,3 +4826,8 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   GL_DestroyTexture = glDeleteTextures(1,&tex) + free (PLT idx 0-based
   38/7), spot-checks 3/8 questbookui + 2/3 drop + 4/4 sceneinput
   byte-level con capstone. Sin divergencias. Detalle en §36.112.
+- u374 (contador real 131): auto-auditoría de fase0_zona_red.md (U-F0.116)
+  — muestreo 14/14 CONFORME (dynsym sub-helpers, PLT strncpy/memcpy,
+  tabla jump 0x1b0ba, cadenas 0x742c0/d5, GOTs 0x202620/24, tamaños de
+  las 5 huérfanas por frontera de prólogo). Sin divergencias. Detalle
+  en fase0_zona_red §99.

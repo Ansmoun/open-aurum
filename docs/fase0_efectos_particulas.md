@@ -7447,3 +7447,25 @@ effectobj_draw/effectobj.c existen. Corrección de Ghidra addr
 loadAttackEffectImages ("PORTADA") queda marcado en mi A-V18: el port
 actual de freeEffectImagesByEffectType 0x66f60 diverge del binario
 (§36.106) — la fila se corrige cuando BRAVO aplique el fix.
+
+### §36.109 — Cross-check ALFA A-V20: fix A-V18 de BRAVO (a44474d) — CONFORME (golden ejecutado en verde)
+
+Re-verificación del fix de BRAVO al A-V18 (relwt producto cruzado):
+
+1. Port effectimg.c: doble bucle a (exterior) × b (interior) con
+   `vb < 0 → break` (aborta scan b → siguiente a) y
+   `va == vb → marks[a] = -1` — estructura IDÉNTICA al binario
+   (0x66fd8/0x66fe0 re-arranque, 0x66fb6 blt aborto, 0x66fc6-d0 marca)
+   según §36.106. ✓
+2. Golden `relwt_cross` NO alineado (ids 3={10..17}, record tipo 4
+   ids={17,99,...}): verificado a mano contra el binario — a=0: va=17
+   == vb@b=7 → marks[0]=-1; a=1..7: 99 sin match → destruye 11..17 y
+   conserva 10 (fm=0). Distingue del mismo-índice (que habría destruido
+   10..17 completo). ✓
+3. **Golden EJECUTADO por ALFA** (driver recompilado desde los blobs de
+   a44474d en /tmp): SUITE B-M5.4 COMPLETA OK — 23 casos OK incluyendo
+   relwt_cross. ✓
+4. Doc §38.2 rev.2 correcta, cita la evidencia §36.106. ✓
+
+Divergencia A-V18 RESUELTA. La fila de loadAttackEffectImages como
+PORTADA en la matriz queda plenamente válida.

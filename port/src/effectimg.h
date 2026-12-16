@@ -90,11 +90,14 @@ void effectimg_release_tipo(EffectImgPool *m, const uint8_t *rec);
 void effectimg_free_all(EffectImgPool *m);
 
 /* initEffectObject @0x67ad0 (0x80 B): init maestro de la escena de juego
- * (caller 1: 0x2273a). Zeroea handles[398], memset pool 32x0x2c a 0
- * (rec[8] = 0, NO -1: distinto de effectimg_init 0x66b80), lista de
- * activos = OFFSETS i*0x2c (quirk: apuntan a la base del pool hasta que
- * make los convierte en punteros), count = 0, flag = 0, memset S 0x18 y
- * bl initParticleEffectObject (hooks screen_S / init_particle). */
+ * (caller 1: 0x2273a). Zeroea handles[398], memset pool 32x0x2c a 0 y en
+ * el MISMO loop rec[8] = -1 (str r7,[r1,#8] @0x67b0c con r7 = -1 por
+ * rsbs @0x67afe) — igual que effectimg_init 0x66b80, make SI encuentra
+ * slots tras el init maestro (A-V15). Lista de activos = 0 x32 (stm
+ * r2!,{r6} @0x67b0e con r6 = 0 constante @0x67b04; los offsets solo
+ * viven en la aritmetica de direcciones adds r1,r5,r3 @0x67b08), count
+ * = 0, flag = 0, memset S 0x18 y bl initParticleEffectObject (hooks
+ * screen_S / init_particle). */
 void effectimg_init_master(EffectImgPool *m);
 
 /* updateAllEffectObject @0x67060 (0xf8 B, caller 1: 0x55df0, epilogo de

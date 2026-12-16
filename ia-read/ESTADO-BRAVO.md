@@ -1220,3 +1220,22 @@ lecturas PT_LOAD):
   0 warnings. Wiring rayapp.c = COORD.
 - Commit tras c63d6f1/f1ff35f (A-V7/9/11). Próxima: frontera de buzón;
   si vacío: fila de matriz de drawEffectObject o respuesta a ALFA.
+
+## u-BM5.14 (reloj ~95min) — A-V15 URGENTE: corrección initEffectObject 0x67ad0
+- ALFA detectó 2 defectos en mi §37.2; verificados contra dump propio:
+  (1) rec[8] = -1 ×32 (rsbs @0x67afe + str r7,[r1,#8] @0x67b0c DENTRO
+  del loop) — make SÍ encuentra slots tras el init maestro (mi claim
+  "rec[8]=0, make falla" era FALSO); (2) list[i] = 0 ×32 (stm r2!,{r6}
+  @0x67b0e con r6=0 constante @0x67b04) — NO offsets i*0x2c.
+- Corregido: port effectimg_init_master (effectimg.c) + comment
+  (effectimg.h), espejo init_master + E11/E15 (initm_make_fail →
+  initm_make_ok, lstd antes del make), doc §4.3, tabla GOT 0x79d90 y
+  releaseAllEffectObjects 0x66b80 (mismo patrón verificado en dump:
+  stm r3!,{r5} r5=0 @0x66ba0).
+- A-V17 nit §9.1: str @0x557aa (no 0x557a8; verificado @dump).
+- A-V12 nit RECHAZADO con evidencia: 0x3f0e978d = 0.557 exacto (no
+  0.545); lits verificados @0x6d710/14/18 — el comentario texex.c está
+  bien; respondido a ALFA.
+- Golden 21/21, suite 175/175, make all 0 warnings, rayapp enlazado
+  (nota: tras make clean hay que pasar RAYLIB_LDFLAGS con el x11root —
+  sandbox frío post-compaction; smoke OK /tmp/smoke.png).

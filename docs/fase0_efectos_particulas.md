@@ -204,7 +204,7 @@ manda el binario (correcciones anotadas).
 | GOT | Contenido |
 |---|---|
 | 0x79d8c | Puntero al pool de objetos de efecto: 32 registros × 0x2c |
-| 0x79d90 | Puntero a lista de activos: 32 words. Init (release/init) = offsets 0,0x2c,...,0x580; al activar un registro su entrada se SOBREESCRIBE con el puntero al registro |
+| 0x79d90 | Puntero a lista de activos: 32 words. Init (release 0x66b80 / init maestro 0x67ad0) = 0 ×32 (A-V15); al activar un registro su entrada se SOBREESCRIBE con el puntero al registro |
 | 0x79d94 | Puntero al contador de activos (s32) |
 | 0x79d98 | Puntero al flag byte "lista sucia" (set por updateAllEffectObject al expirar un efecto) |
 | 0x79d9c | Puntero a tabla de capas por tipo: `capas[tipo*8 + capa]` (s32) → índice global de imagen; <0 = sin capa. 398 entradas visibles por el rango de texturas |
@@ -233,9 +233,11 @@ String de ruta: `res/img/effect/effect_%d.png` @0x773ea; el `%d` es el
 - pdc `freeEffectObjectUsingIndex.c` coincide.
 
 #### releaseAllEffectObjects @ELF 0x66b80 (0x3c B)
-- Para los 32 registros: `[8] = -1` (rsbs). Lista de activos
-  (GOT 0x79d90) reiniciada a offsets 0,0x2c,...; contador = 0;
-  flag byte = 0.
+- Para los 32 registros: `[8] = -1` (rsbs @0x66b94, str @0x66b9e).
+  Lista de activos (GOT 0x79d90) reiniciada a 0 ×32 (A-V15:
+  `stm r3!,{r5}` @0x66ba0 con r5 = 0 constante @0x66b96 — los
+  offsets solo viven en la aritmética `adds r0,r2,r1` @0x66b9a);
+  contador = 0; flag byte = 0.
 - Caller (1): 0x4b4c6 = dentro de clearAllUiEffects @0x4b4b4
   (PORTADA zone.h) — la liberación de efectos de UI pasa por aquí.
 
@@ -339,8 +341,10 @@ String de ruta: `res/img/effect/effect_%d.png` @0x773ea; el `%d` es el
 
 #### initEffectObject @ELF 0x67ad0 (0x80 B) — NO LISTADA
 - Init maestro: texturas[398] = 0; pool 32×0x2c a 0 con `[8] = -1`
-  en todos; lista de activos = offsets 0..0x580 (32 words);
-  contador = 0; flag = 0; memset(screen_effect_S, 0, 0x18)
+  en todos; lista de activos = 0 ×32 (A-V15: `stm r2!,{r6}` @0x67b0e
+  con r6 = 0 constante @0x67b04 — los offsets solo viven en la
+  aritmética de direcciones `adds r1,r5,r3` @0x67b08); contador = 0;
+  flag = 0; memset(screen_effect_S, 0, 0x18)
   (GOT 0x79db0); `bl initParticleEffectObject @0x67a5c`.
 - Caller (1): 0x2273a (boot de la escena de juego).
 

@@ -210,8 +210,9 @@ class Pool:
 
     def init_master(self):                          # 0x67ad0
         for r in self.recs:
-            r[:] = bytes(REC)                       # memset 0: rec[8] = 0
-        self.lst = [('o', i * REC) for i in range(POOL)] + [self.lst[POOL]]
+            r[:] = bytes(REC)                       # memset 0x67ae8-f6
+            struct.pack_into('<i', r, 8, -1)  # str r7,[r1,#8] (A-V15)
+        self.lst = [None] * POOL + [self.lst[POOL]]  # stm r2!,{r6}; r6=0
         self.count = 0
         self.flag = 0
         self.handles = [0] * HANDLES
@@ -480,8 +481,9 @@ def main():
         'dlog', 'hdz', 'fmv',
     ])
 
-    # E11 (B-M5.12): initm 0x67ad0 — handles a 0, pool memset (rec[8]=0),
-    # lista = offsets, count/flag 0, S zeroeada, hook particulas 1 llamada
+    # E11 (B-M5.12, A-V15): initm 0x67ad0 — handles a 0, pool memset con
+    # rec[8] = -1, lista = 0 ×32, count/flag 0, S zeroeada, hook
+    # particulas 1 llamada
     ok &= run_case('initm', [
         'init', 'preload', 'initm',
         'lstd', 'cnt', 'flag', 'hdz', 'tick', 'cnt', 'flag',
@@ -520,11 +522,12 @@ def main():
         'tick', 'cnt', 'flag', 'recd 0', 'recd 1',
     ])
 
-    # E15 (B-M5.12): tras initm el pool queda a 0 (rec[8]=0, no -1):
-    # make no encuentra slot y devuelve -1 (1:1 con el binario)
-    ok &= run_case('initm_make_fail', [
-        'initm', 'ids 1 5 6 7 8 9 10 11 12',
-        'make 0 0 0 0 1 5', 'cnt', 'lstd', 'tick', 'cnt',
+    # E15 (B-M5.12, A-V15): tras initm rec[8] = -1 y list = 0 ×32:
+    # make SÍ encuentra slot (devuelve 0), lista queda con puntero en [0]
+    # (lstd antes del make: 0s crudos en ambos lados)
+    ok &= run_case('initm_make_ok', [
+        'initm', 'lstd', 'ids 1 5 6 7 8 9 10 11 12',
+        'make 0 0 0 0 1 5', 'cnt', 'tick', 'cnt',
     ])
 
     # E16 (B-M5.12): expiracion seguida de NULL — flag queda a 1 SIN

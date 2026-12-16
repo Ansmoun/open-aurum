@@ -153,7 +153,8 @@ literal pool estándar). Todos los slots viven en el anclaje GOT r5=0x79EB4.
 - Después: `freeObject 0x47330` (@0x5578e), `clearDropItem 0x4e038`
   (@0x55792), `clearFieldAllUnit 0x47a54` (@0x55798), `clearMapTile
   0x23300` (@0x557a0, CORRECCIÓN A-V11; las 4 direcciones previas eran
-  erróneas), slot loader (0x79458→0x10670c) = 0 @0x557a8 → cola 0x55b40.
+  erróneas), slot loader (0x79458→0x10670c) = 0 @0x557aa (ldr @0x557a8,
+  nit A-V17) → cola 0x55b40.
 
 ### 9.2 B2/B3/B4 — carga de mapa/tiles/imágenes (0x557c2..0x557fa)
 - B2: `loadMap 0x25b6c` (args de 0x79458/0x79420). B3: `loadTile 0x23358`.

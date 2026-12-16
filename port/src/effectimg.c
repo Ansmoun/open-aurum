@@ -22,15 +22,22 @@ static void st32(uint8_t *p, uint32_t v)
 #define EFFECTIMG_FMT "res/img/effect/effect_%d.png"
 
 /* initEffectObject 0x67ad0 (port 1:1; hooks para S 0x79db0 y
- * initParticleEffectObject 0x67a5c). Ver effectimg.h. */
+ * initParticleEffectObject 0x67a5c). CORRECCION A-V15: en el loop
+ * único 0x67b08-b14, `str r7,[r1,#8]` (r7 = -1 por rsbs @0x67afe)
+ * deja rec[8] = -1 en los 32 (make SÍ encuentra slots tras el init
+ * maestro) y `stm r2!,{r6}` con r6 = 0 constante deja list[i] = 0
+ * (los offsets solo viven en la aritmética de direcciones r1 = r5+r3).
+ * Ver effectimg.h. */
 void effectimg_init_master(EffectImgPool *m)
 {
     int i;
 
     memset(m->handles, 0, sizeof m->handles);       /* 0x67ad6-ae6 */
     memset(m->recs, 0, sizeof m->recs);             /* 0x67ae8-f6 */
-    for (i = 0; i < EFFECTIMG_POOL_OBJS; i++)       /* 0x67afa-b14 */
-        m->list[i] = (uintptr_t)(i * EFFECTIMG_REC_SIZE);
+    for (i = 0; i < EFFECTIMG_POOL_OBJS; i++) {     /* 0x67afa-b14 */
+        st32(m->recs[i] + EFFECTIMG_REC_IDX, 0xffffffffu); /* 0x67afe-c */
+        m->list[i] = 0;                             /* 0x67b0e */
+    }
     m->count = 0;                                   /* 0x67b16-1c */
     m->flag_79d98 = 0;                              /* 0x67b1e-22 */
     if (m->screen_S != 0)

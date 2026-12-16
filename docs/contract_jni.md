@@ -1458,9 +1458,10 @@ extiende §27/§29/§30:
   - requestPurchaseItem "(Ljava/lang/String;I)V" @0x74B40/0x74B54 ->
     wrapper 0x1C8C4-0x1C946: GetStaticMethodID (r1=0xE2->0x1C4),
     NewStringUTF (r3=0xA7->0x29C) para el argumento String, y llamada
-    con slot DINÁMICO movs r4,#0xE4; lsls r4,r6 @0x1C92E (r6=1 en la
-    ruta observada -> 0x1C8 CallStaticObjectMethod; variante no
-    estándar, HIPÓTESIS: ruta alternativa con otro desplazamiento).
+    con slot DINÁMICO movs r4,#0xE4; lsls r4,r6 @0x1C92E (corrección
+    u456: r6 = #1 es la ÚNICA asignación antes del desplazamiento,
+    0x1C906, sin otra ruta -> slot fijo 0x1C8 CallStaticObjectMethod
+    para un método void; el jobject devuelto se descarta).
   - startVibrator "()V" @0x74B6B -> wrapper 0x1C968-0x1C9C2:
     GetStaticMethodID + CallStaticVoidMethod (movs r3,#0x8D; lsls #2
     -> 0x234, idx 141) @0x1C9B4.
@@ -1494,3 +1495,10 @@ Censo bl 0x10000-0x74000 (u455, census de jni_u435):
   entrada bl de función: es la secuencia de init/cacheo interna.
 
 Oráculo tools/jni_u455_audit.py: TODO CONFORME.
+
+### 32bis. Contexto del llamador IAP (u456)
+
+La función 0x3FE44 llama a requestPurchaseItem (0x1C8C4) en 0x3FF1E
+con r0 = elemento de tabla [r0*2 + (sp+0x18)] y r1 = resultado de
+sub_28D80(0) (string del SKU). Rutas alternativas de la función
+desvían a sub_2B334 / sub_28D80 sin compra.

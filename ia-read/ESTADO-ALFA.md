@@ -5826,3 +5826,14 @@ Contador: 7612 s.
 - createBitmapBuffer <- bl 0x6E288 (función 0x6E280) y 0x6E348
   (función 0x6E33C), zona gráfica.
 - Oráculo tools/jni_u455_audit.py: 4 checks, TODO CONFORME.
+
+## u456 — corrección honesta §31 + contexto IAP (§32bis)
+
+- REFUTADA la HIPÓTESIS de ruta alternativa en requestPurchaseItem:
+  r6 = #1 (0x1C906) es la única asignación antes del lsls r4,r6
+  (0x1C930) -> slot fijo 0x1C8 CallStaticObjectMethod para método
+  void (jobject devuelto descartado). §31 enmendado.
+- Contexto del llamador IAP 0x3FE44: requestPurchaseItem(r4 = elem
+  tabla [r0*2 + sp+0x18], r1 = sub_28D80(0) = SKU string); rutas
+  alternativas a sub_2B334/sub_28D80 sin compra (§32bis).
+- Oráculo u455 se mantiene (4 checks TC); §31/§32 documentación.

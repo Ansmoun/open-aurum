@@ -4643,3 +4643,33 @@ positivos por formato del separador en el comparador; normalizado).
 - Layout tabla de objetos: 145 × 16 B en 0x110F08, campo +4 = handle
   vivo. freeObject es el barrido de limpieza llamado por setLoadType
   (§94.1).
+
+### §94.4 — Añádase (u401, 2026-12-16): familia de limpieza trazada — freeImageGameObject 0x45e15 (20 B), freeOpenImgs 0x60399 (52 B), clearAllUiEffects 0x4b4b5 (28 B), clearFieldAllUnit 0x47a55 (100 B)
+
+- **freeImageGameObject 0x45e15** (20 B, dynsym 1346): si
+  `*(u32*)(obj+4) != 0` → `bl GL_DestroyTexture 0x6cc85` (A-V23) y
+  `obj[+4] = 0`. PRECISA §94.3: el campo +4 de la tabla de objetos
+  (0x110F08, 145×0x10) es un HANDLE DE TEXTURA GL, no un handle genérico.
+- **freeOpenImgs 0x60399** (52 B, dynsym 446): base = *(GOT 0x79664 →
+  0x11C798) (resolve 0x603a4+0x192c0 lit @0x603c4); loop 8 punteros
+  (step 4, hasta 0x1C): si *p != 0 → GL_DestroyTexture + *p = 0; al
+  final `*(u32*)(*(GOT 0x79458 → 0x10670C)) = 0` (resolve
+  0x603c0+0x19098 lit @0x603c8) — 2.º escritor del slot compartido
+  0x10670C (además de freeObject §94.3 y returnUnitToPool §92).
+- **clearAllUiEffects 0x4b4b5** (28 B, dynsym 449): secuencia fija de 5:
+  `bl initDamagePrint 0x46b81` (32 B, dynsym 676) →
+  `bl clearMissile 0x4b495` (32 B, dynsym 1369) →
+  `bl setShake(0,0) 0x48125` (48 B, dynsym 676-slot) →
+  `bl releaseAll 0x66b81` (el de BRAVO B-F1) →
+  `bl releaseAllSkillObjects 0x6b929` (76 B, dynsym 1511).
+- **clearFieldAllUnit 0x47a55** (100 B, dynsym 448): `flag = (arg >= 1)`
+  (sbcs @0x47a5a). Para g = 0..2 sobre ptrs/counts de §92 (GOTs
+  0x79318/0x794C4, fila stride 0xA0): **grupos 1 y 2 SIEMPRE**; grupo 0
+  (héroe) SOLO si flag: por j en 0..counts[g]-1 →
+  `bl returnUnitToPool 0x46d65(ptrs[g*40+j])` @0x47a7a, luego
+  `counts[g] = 0` (strb @0x47a96). Final: `*(u32*)(*(GOT 0x79984 →
+  0x110020)) = 0` (resolve 0x47aa8+0x31edc lit @0x47ab4).
+- El set de limpieza de setLoadType (§94.1) queda al 100% trazado:
+  freeOpenImgs (texturas abiertas), initGamePlaying (§92),
+  clearFieldAllUnit (registro de campo), clearAllUiEffects (5 limpiadoras
+  UI/efectos), freeObject (objetos/texturas del mapa).

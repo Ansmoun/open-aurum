@@ -4934,3 +4934,7 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
 - u400 (contador real 153): setGameReadyStatus 0x479e1 (byte
   0x1101E0) + freeObject 0x47331 (145 objs stride 0x10 @0x110F08,
   freeImageGameObject, contador 0x10670C compartido). c05 §94.3.
+- u401 (contador real 153): familia de limpieza trazada —
+  freeImageGameObject (handle=textura GL), freeOpenImgs (8 texturas
+  @0x11C798), clearAllUiEffects (5 bls identificados), clearFieldAllUnit
+  (grupos 1/2 siempre, grupo 0 solo si arg>=1). c05 §94.4.

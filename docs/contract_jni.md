@@ -1680,3 +1680,17 @@ Resumen de §29-§43 para el COORD y el merge:
   (u444-u468: 20, más u471/u472). Batería u469: 20/20 TODO CONFORME;
   u471/u472 verificados individualmente al crearse. Errata "21
   archivos" de la primera versión de §44 corregida aquí (u474).
+
+## 45. El env compartido 0x791EC: 42 sitios (u476)
+
+Barrido de pares ldr+add con target 0x791EC: 43 referencias — todas
+las funciones JNI 0x1B08C-0x1CFA0 (los ~40 wrappers, cada una al
+inicio: ldr r5,[pc]; add r5,pc; ldr r5,[r5] = env) más una en la capa
+adaptadora 0x6C8AA. Modelo de doble env confirmado: JNI_OnLoad guarda
+su env en el struct familia 0x1062D8+0, mientras que TODOS los
+wrappers usan el env cacheado en *(0x791EC). Ninguna escritura (str)
+al slot 0x791EC cerca de los sitios: su inicialización queda
+pendiente (HIPÓTESIS: función de arranque temprana fuera del patrón
+ldr+add o escritura directa; no forzada).
+
+Oráculo tools/jni_u476_audit.py: TODO CONFORME.

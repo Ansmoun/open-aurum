@@ -6002,3 +6002,13 @@ Contador: 7612 s.
 - Lista explícita tools/jni_u444..u472: 22 archivos (u451/u456 sin
   oráculo propio por diseño). El dato de §44 corregido en u474 es
   CORRECTO. El 23 del glob anterior incluía jni_u443 (jornada previa).
+
+## u476 — contract_jni §45: env compartido 0x791EC (42 sitios)
+
+- 42 referencias con el patrón: todos los wrappers JNI (0x1B08C-
+  0x1CFA0) + capa adaptadora 0x6C8AA. Doble env confirmado (struct
+  familia 0x1062D8+0 vs env de wrappers 0x791EC). Init de 0x791EC
+  pendiente (HIPÓTESIS marcada, no forzada).
+- Corrección honesta: primer conteo "43" era erróneo (42 real);
+  corregido §45 y oráculo ANTES del push.
+- Oráculo tools/jni_u476_audit.py: 2 checks, TODO CONFORME.

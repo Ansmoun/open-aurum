@@ -5691,3 +5691,17 @@ llamadores): espejo exacto; rama ausente → init blob (3 words desde
 offset 4 (cursor inicial 4) en ambos records. Oráculo
 tools/jni_u445_audit.py: 131 checks, TODO CONFORME.
 Contador: 7080 s.
+
+## u446 — ciclo Java: clases w (renderer GL + input) e y (multitouch) (contract_jni §24)
+
+w = GLSurfaceView.Renderer + dispatcher: campos a(Natives)/b(Context)/
+c,d(J); mapa de llamadas verificado sitio a sitio (ndkKeyPress/
+TouchPress/KeyRelease/TouchRelease/KeyRepeat/TouchDrag/OpenGLDraw/
+SurfaceChanged/OpenGLInit @0x42C54-0x42EB2). Strings FBO
+(GL_OES_framebuffer_object) y chequeo de sourceDir del APK en <init>
+(HIPÓTESIS anti-tamper). y = multitouch (MotionEvent 6 métodos) que
+delega en Activity.h(Z) y w.a/b/c(VIII) vía x. Cierre del ciclo:
+única entrada Java externa = Activity (pauseGame ×1, resumeGame ×2);
+el resto es nativo→JNI. Oráculo tools/jni_u446_audit.py: 45 checks,
+TODO CONFORME (scans blindados contra ids salvajes de switch
+payloads). Contador: 7197 s.

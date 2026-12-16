@@ -1231,3 +1231,46 @@ ambos records el payload empieza en el offset 4 del buffer (cursor
 inicial = 4); los primeros 4 B quedan sin escribir.
 
 Oráculo tools/jni_u445_audit.py: 131 checks, TODO CONFORME.
+
+## 24. Ciclo Java: clases w (renderer GL + input) e y (multitouch)
+
+### 24.1 Clase w = GLSurfaceView.Renderer y dispatcher de entrada
+
+Campos: a = instancia Natives, b = Context, c/d = J (timers de
+onDrawFrame). Métodos: direct <init> VLII, a(ZL), a(ZLL); virtuales
+a(VI)/a(VIII)/b(VI)/b(VIII)/c(VI)/c(VIII) (dispatch par tecla/touch),
+onDrawFrame(VL), onSurfaceChanged(VLII), onSurfaceCreated(VLL).
+
+Mapa de llamadas (sitios verificados): <init> → Natives.<init>
+@0x42C54; a(VI) → ndkKeyPress(VI) @0x42D2C; a(VIII) →
+ndkTouchPress(VIII) @0x42D48; b(VI) → ndkKeyRelease(VI) @0x42D64;
+b(VIII) → ndkTouchRelease(VIII) @0x42D80; c(VI) → ndkKeyRepeat(VI)
+@0x42D9C; c(VIII) → ndkTouchDrag(VIII) @0x42DB8; onDrawFrame →
+ndkOpenGLDraw(V) @0x42DE4 (con System.currentTimeMillis, Thread.sleep
+y glGetString); onSurfaceChanged → ndkSurfaceChanged(VII) @0x42E70;
+onSurfaceCreated → w.a(ZL) @0x42EAA + ndkOpenGLInit(VLZ) @0x42EB2;
+a(ZL) → a(ZLL) @0x42C74 (ndkKeyPress/Release/Repeat).
+
+Strings: "GL_OES_framebuffer_object" (glGetString: chequeo de
+extensión FBO), " ", "com.oddyarts.AurumBladeEXNative". <init> lee
+PackageManager.getApplicationInfo + ApplicationInfo.sourceDir +
+String.indexOf (HIPÓTESIS: verificación anti-tamper de la ruta del
+APK), RuntimeException + printStackTrace en el fallo.
+
+### 24.2 Clase y = OnTouchListener multitouch
+
+y.onTouch(ZLL): MotionEvent.getAction/getActionIndex/getPointerCount/
+getPointerId/getX/getY; delega en Activity.h(Z) @0x42FBA (umbral/
+filtro del activity) y en w.a/b/c(VIII) @0x43010/0x4304A/0x43096/
+0x430E0/0x43128 (pulsar/soltar/arrastrar por puntero). Estado
+compartido vía x: x.a = w, x.b = Activity, x.c = I; y.a = x.
+
+### 24.3 Cierre del ciclo
+
+Única entrada Java externa a Natives: Activity con pauseGame ×1 y
+resumeGame ×2 (ciclo de vida). Todo lo demás (play, loadBGMResource,
+ndk*, etc.) lo invoca el nativo vía JNI (§13); el ciclo completo es
+nativo → Natives (JNI) → p/r (audio) y Java (w/y/Activity) → Natives
+→ nativo.
+
+Oráculo tools/jni_u446_audit.py: 45 checks, TODO CONFORME.

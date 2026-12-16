@@ -4032,3 +4032,22 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   composicion; with_stash=0; cur 0x80 -> (s8) doble; curs
   inmutables). Docs: contract_inventory §23, c05_fase2 §28, fila
   0x65b78 -> 1:1+golden | sortall_test.py. Tiempo real: ~15 min.
+
+- u305 (min ~117-122 de jornada): releaseAllEffectObjects
+  @0x66b80..0x66bb8 (0x38 B) + clearAllUiEffects @0x4b4b4..0x4b4ce
+  (0x1c B) trazados insn a insn (capstone) y PORTADOS en zone.c/h.
+  releaseAllEffectObjects: reset del pool (32 records 0x2c, [rec+8] =
+  -1 via rsbs; tab 32 dwords = 0 via stm r5; count = 0; sort flag
+  byte = 0; slots GOT 0x79d8c/0x79d90/0x79d94/0x79d98 -> 0x130a84/
+  0x130a04/0x130a00/0x1309fe, confirmados por pool words 0x13204/
+  0x131fe/0x131e6/0x131e2 + ancla 0x79eb4) — port
+  zone_release_all_effect_objects(ZoneEffectPoolEnv*). clearAllUiEffects:
+  5 bl en orden fijo (0x46b80, 0x4b494, 0x48124 con (0,0), 0x66b80,
+  0x6b928), sin pool/GOT propia — port zone_clear_all_ui_effects
+  (ZoneClearUiEnv*) con hooks inyectables + log (patron u286); 3 de
+  los callees son reales del port, setShake real no portada (hook).
+  Golden tests/clrui_golden.c + clrui_test.py: 10 checks VERDE (orden,
+  shake args, reset exacto con bytes ajenos intactos, hooks NULL).
+  Fila 0x4b4b4 -> 1:1+golden | clrui_test.py; fila nueva 0x66b80.
+  make all 0 warnings; suite7 (u304) 157/157 VERDE; suite8 (u305)
+  lanzada. Tiempo real: ~15 min.

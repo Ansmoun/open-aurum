@@ -890,3 +890,33 @@ en stash discrimina el gate por composicion; with_stash=0; cur
 0x80 -> (s8) doble). Contract: contract_inventory.md §23. Fila
 0x65b78 ASM-VERIFICACION -> 1:1+golden | sortall_test.py (la fila
 vieja citaba goldens del pipeline viejo).
+
+## §29 Bloque 24 — releaseAllEffectObjects 0x66b80 + clearAllUiEffects 0x4b4b4 portados + golden (u305)
+
+- releaseAllEffectObjects @0x66b80..0x66bb8 (0x38 B, capstone):
+  reset del pool de efectos. Bucle @0x66b92-a6 (r4 = 0xb0<<3 = 0x580,
+  paso 0x2c, 32 records): [rec+8] = -1 (movs r6,#1; rsbs r6,r6,#0;
+  str r6,[r0,#8] @0x66b94/66b9e, r0 = off + *(GOT 0x79d8c) = 0x130a84)
+  y *tab++ = 0 (stm r3!,{r5}, r5 = 0 @0x66b96/66ba0, tab = *(GOT
+  0x79d90) = 0x130a04); cola: count = 0 (str r0,[r3] @0x66bae, GOT
+  0x79d94 -> 0x130a00) y sort flag byte = 0 (strb @0x66bb6, GOT 0x79d98
+  -> 0x1309fe). Confirma contract_combate §18.3 slot a slot. Port:
+  zone_release_all_effect_objects(ZoneEffectPoolEnv*) en zone.c/h (los
+  4 slots del pool via env).
+- clearAllUiEffects @0x4b4b4..0x4b4ce (0x1c B, capstone): push {r3,lr}
+  + 5 bl en orden fijo SIN pool ni GOT propia: initDamagePrint 0x46b80
+  @0x4b4b6 (REAL hud_init_damage_print), clearMissile 0x4b494 @0x4b4ba
+  (REAL skill_clear_missile), setShake 0x48124 con (0,0) @0x4b4be-c2
+  (movs r0,#0; adds r1,r0 — real no portada como fn, hook del
+  CombatEnv), releaseAllEffectObjects 0x66b80 @0x4b4c6 (REAL arriba),
+  releaseAllSkillObjects 0x6b928 @0x4b4ca (REAL skill_release_all_
+  objects) + pop. Port: zone_clear_all_ui_effects(ZoneClearUiEnv*) en
+  zone.c/h con hooks inyectables + log de orden (patron u286); el hook
+  z->hooks.clear_all_ui_effects de zone.h:44 queda como estaba (rayapp
+  lo deja NULL; wiring del env real fuera de alcance, rayapp.c
+  intocable).
+- Golden: tests/clrui_golden.c + tests/clrui_test.py — 2 escenarios x
+  5 checks = 10 VERDE (orden 1..5, shake (ud,0,0) con ud=0x1234abcd /
+  hooks NULL -> shake no llamado, reset exacto del pool: 32 x
+  [rec+8] == -1 con el RESTO de bytes intactos, 32 tab a 0, count 0,
+  flag 0).

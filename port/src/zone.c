@@ -592,3 +592,49 @@ void zone_load_skill_icon_imgs(unsigned int *slots, ZoneLoadImgEnv *env)
 {
     load_img_slots(slots, 3, "res/img/skillicon/skillicon_%d.png", env);
 }
+
+/* ---- u305: releaseAllEffectObjects 0x66b80 + clearAllUiEffects 0x4b4b4 */
+
+/* releaseAllEffectObjects @ELF 0x66b80..0x66bb8 (ver zone.h): reset del
+ * pool de efectos, espejo de skill_release_all_objects (u168). */
+void zone_release_all_effect_objects(const ZoneEffectPoolEnv *env)
+{
+    unsigned char *recs = (unsigned char *)env->effect_recs;
+    unsigned int *tab = env->effect_ptr_tab;
+    unsigned int off;
+
+    for (off = 0; off != 0xb0u * 8u; off += 0x2c) {
+                                                /* @0x66b92-a6 */
+        *(int *)(recs + off + 8) = -1;          /* str r6,[r0,#8] @0x66b9e */
+        *tab++ = 0;                             /* stm r3!,{r5} @0x66ba0 */
+    }
+    *env->effect_count = 0;                     /* str r0,[r3] @0x66bae */
+    *env->effect_sort_flag = 0;                 /* strb r0,[r3] @0x66bb6 */
+}
+
+/* clearAllUiEffects @ELF 0x4b4b4..0x4b4ce (ver zone.h). */
+void zone_clear_all_ui_effects(ZoneClearUiEnv *env)
+{
+#define ZCUI_LOG(n)                                \
+    do {                                           \
+        if (env->log_n < (int)sizeof env->log)     \
+            env->log[env->log_n++] = (n);          \
+    } while (0)
+
+    ZCUI_LOG(1);
+    if (env->init_damage_print)
+        env->init_damage_print();               /* bl 0x46b80 @0x4b4b6 */
+    ZCUI_LOG(2);
+    if (env->clear_missile)
+        env->clear_missile();                   /* bl 0x4b494 @0x4b4ba */
+    ZCUI_LOG(3);
+    if (env->set_shake)
+        env->set_shake(env->shake_ud, 0, 0);    /* (0,0) @0x4b4be-c2 */
+    ZCUI_LOG(4);
+    zone_release_all_effect_objects(&env->pool);
+                                                /* bl 0x66b80 @0x4b4c6 */
+    ZCUI_LOG(5);
+    if (env->release_all_skill_objects)
+        env->release_all_skill_objects();       /* bl 0x6b928 @0x4b4ca */
+#undef ZCUI_LOG
+}

@@ -303,7 +303,8 @@ Leyenda de verificación:
 
 | ELF | Ghidra | Función | C (referencia en port) | Verificación | Golden(es) |
 |---|---|---|---|---|---|
-| 0x4b4b4 | 0x5b4b4 | `clearAllUiEffects` | zone.h | 1:1 | - |
+| 0x4b4b4 | 0x5b4b4 | `clearAllUiEffects` | zone.c, zone.h (u305; composicion con hooks + log, patron u286) | 1:1+golden | clrui_test.py |
+| 0x66b80 | 0x76b80 | `releaseAllEffectObjects` | zone.c, zone.h (u305; reset del pool 0x130a84 via env) | 1:1+golden | clrui_test.py |
 | 0x5b464 | 0x6b464 | `drawUnitEffect` | rayapp.c | 1:1 | - |
 | 0x66d60 | 0x76d60 | `getWeaponEffectDataIndex` | combat.c, combat.h | 1:1+golden | attack_test.py, effectstate_golden.c, effectstate_test.py |
 | 0x476de | 0x576de | `resetCardEffect` | enemyai.c | 1:1+golden | combo_test.py |

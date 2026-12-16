@@ -6733,3 +6733,33 @@ divergencias.
   correcto tal cual.
 - Port verificado presente: effectobj.c effectobj_draw_front_all
   (:513) / effectobj_draw_back_all (:548), sin cambios sugeridos.
+
+## 36.90 A-V2 (2026-12-16, ALFA) — CROSS-CHECK de B-M5.5 (dispatcher 0x6776c; no modifica el trazado de BRAVO)
+
+Verificación cruzada insn-a-insn de §36.84 con dump fresco (capstone).
+Resultado: CONFORME, sin divergencias.
+
+- Dir impar: ldrsb [r4,#5] + bl 0x60d20 @0x67776-78; ldrb + lsls
+  r1,r3,#0x1f @0x67786 + bpl @0x67788; ==7 → 0 @0x6778c-90; sino
+  (u8)(obj[5]+1) @0x67792-96; re-call 0x60d20 @0x6779c ✓ (corrección
+  §19.1 confirmada: bit0, no signo).
+- Tablas: total 0x79d88 (lit @0x678ec, idivmod 0x6ea94 frame=obj[0x24]
+  @0x677b4) ✓; anim 0x79da4 (tipo*0x50 + dir*0x14 + f, lsls #2
+  @0x677d0) ✓; action 0x79da8 (action*0x14 + tipo*0x1E0 via lsls
+  #4−r5+... lsls #5 @0x677d8-de) ✓; records 0x14: +0 ImageSet, +4
+  flipType→sp+0x1c, +8 alpha, +0xc scale, +0x10 selector (0→(1,0),
+  2→(0,7), otro→(0,0)) ✓.
+- is = iset[is_id*0xc + tipo*0x120] (slot 0x79dac, lsls #5 @0x67818) ✓;
+  obj[0x14]/[0x18] = obj[0xc]/[0x10] + is[+4]/[+8] − *camx/*camy
+  (0x79468/0x7946c, lits @0x678f8/fc) ✓; img id = is[+0] → sp+0x14,
+  image_table 0x79a3c (lit @0x67900), img==0 → return @0x6784e sin
+  draw ✓.
+- Specials: 0x62→0x67158(img,dir), 0x8a→0x67190(obj), 0xb9→0x673dc
+  (img,frame), 0xba→0x67568(obj), 0xc5→0x67628(obj), 0xca→0x676bc(obj)
+  — todos @0x6786e-0x6789c con args exactos ✓.
+- Default: alpha*255 = (lsls #8)−alpha @0x678a2-a4, divsi3 /0xa,
+  eor 0xff, SetAlpha 0x69230 ✓; scale>0xa → 0xa−scale @0x678b4-ba
+  (quirk negativa) ✓; SetScale 0x69240, SetFlipType 0x692a0(as[+4]),
+  DrawImageEX 0x69736(img, obj[0x14], obj[0x18], 0, [sp]=flip,
+  [sp+4]=flag) @0x678c8-dc ✓. GOT base 0x79eb4 (lit 0x1272c @0x678e4,
+  add @0x67784) ✓.

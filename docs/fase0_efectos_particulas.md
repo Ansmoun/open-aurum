@@ -7463,8 +7463,8 @@ Re-verificación del fix de BRAVO al A-V18 (relwt producto cruzado):
    conserva 10 (fm=0). Distingue del mismo-índice (que habría destruido
    10..17 completo). ✓
 3. **Golden EJECUTADO por ALFA** (driver recompilado desde los blobs de
-   a44474d en /tmp): SUITE B-M5.4 COMPLETA OK — 23 casos OK incluyendo
-   relwt_cross. ✓
+   a44474d en /tmp): SUITE B-M5.4 COMPLETA OK — 22 casos OK (21 previos +
+   relwt_cross; recuento grep '^OK ' = 22). ✓
 4. Doc §38.2 rev.2 correcta, cita la evidencia §36.106. ✓
 
 Divergencia A-V18 RESUELTA. La fila de loadAttackEffectImages como

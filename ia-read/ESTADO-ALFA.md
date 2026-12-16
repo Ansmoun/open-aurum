@@ -4780,5 +4780,5 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
 - A-V20 (contador real 110): fix A-V18 de BRAVO (a44474d) CONFORME —
   port con doble bucle idéntico al binario, relwt_cross no alineado
   verificado a mano contra el binario y SUITE B-M5.4 completa ejecutada
-  por ALFA (23/23 OK, driver recompilado desde los blobs). Divergencia
+  por ALFA (22/22 OK, driver recompilado desde los blobs). Divergencia
   resuelta. Detalle en §36.109.

@@ -1794,3 +1794,12 @@ Enigmas abiertos (para la próxima sesión):
 - **Corrección honesta de u455**: el `bl` a startVibrator está en **0x60CEC**, no 0x60CBC; 0x60CBC es la ENTRADA de la función triple gate (§33). Único sitio, verificado por censo.
 - Estructura del gate (fase0_dis2 0x60CBC-0x60CF4): pendiente==0 → salida; setting(int8)<=0 → salida; estado *(0x79D28)≠0 → `bl startVibrator` @0x60CEC; estado==0 → `bl helper 0x60CA0` @0x60CE6 → solo resetea flags (`movs r2,#0; strb r2,[pendiente]; str r2,[estado]; bx lr`), SIN llamada JNI.
 - El helper 0x60CA0 es compartido: 11 llamadores en .text.
+
+## 52. Relocations e inicialización del env — enigma REDUCIDO (u489)
+
+- **.rel.dyn**: 833 relocs, tipos {R_ARM_RELATIVE(23): 830, tipo21: 3}. **.rel.plt**: 80 R_ARM_JUMP_SLOT.
+- Los slots **0x791EC y 0x791F0 tienen reloc tipo 23** con addends 0x202620 y 0x202624: en carga el linker escribe `*(0x791EC) = base+0x202620` y `*(0x791F0) = base+0x202624`. La inicialización de los slots SÍ viene de relocations (primera mitad del enigma, RESUELTA).
+- Destino y struct familia (**0x1062D8** incluida) están en **.bss** del PT_LOAD va=0x790C4: filesz termina en 0x1062D4, memsz en 0x202629. Ninguna existe en el fichero; se rellenan en runtime.
+- Censo de pares `ldr rX,[pc]+add rX,pc`: **42** resuelven 0x791EC, **40** resuelven 0x791F0, **43** resuelven 0x1062D8, **CERO** resuelven 0x202620/0x202624 → no hay escritor pc-rel directo de las celdas bss.
+- Wrapper getFileSize 0x1C304: `r6 = 0x1C30E+0xE9FCA = 0x1062D8` (struct familia), `r0 = [r6]`, `r5 = *(0x791EC)`, `r1 = r5`, `blx [vtable(r0)+0x10]`, luego `env = [r5]`. Con vtable JavaVM idx 4 = +0x10 el patrón encaja con **AttachCurrentThread(vm, &celda_bss, 0)** — HIPÓTESIS marcada, no verificada.
+- Estado del enigma: slot inicializado por relocation (RESUELTO) + celda bss rellenada en runtime sin escritor pc-rel (quién la escribe: probablemente AttachCurrentThread u otra vía indirecta — ABIERTO-PARCIAL).

@@ -2720,3 +2720,16 @@ cada stat (ids 0x2f/0x31/0x35/0x51/0x2c/0x32/0x53) PENDIENTE de
 mapear a las etiquetas KEY_STR_* — no afecta al 1:1 estructural.
 
 Tiempo real: ~18 min. Cola plain "1:1": 2 -> 0. COLA [C05] AGOTADA.
+
+### Resolución PENDIENTE (1) de §70 (u349, mismo día)
+
+Mini-selector 0x4e40e-16 verificado byte a byte (raw: 0x4e40e=2000
+movs r0,#0; 0x4e410=e002 b; 0x4e412=2003 movs r0,#3; 0x4e414=e000 b;
+0x4e416=2004 movs r0,#4) y barrido de TODAS las ramas de
+0x4e284..0x4e6c4 con capstone: NINGUNA rama apunta a 0x4e40e/0x4e412/
+0x4e416. Es código muerto del compilador (patrón de switch plegado): la
+ruta viva llama siempre 0x64cec(r0=0, w, entry, (s8)item << 20) — los
+dos lsls 0x4e408/0x4e40a (raw 0303/0503) dejan r3 = ret << 20 (el
+primer lsls #0xc es sobrescrito por el #0x14). PENDIENTE (1) CERRADO.
+PENDIENTE (2) (suma ponderada 5 tablas) sigue abierto, sin impacto en
+el port (hook).

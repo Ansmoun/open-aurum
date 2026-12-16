@@ -3602,6 +3602,34 @@ campos de un registro de skill.
   U-F0.2-U-F0.7) NO renderizan vía FBO backbuffer con este binario
   actual; el buffer 2 queda creado pero sin switch observado.
 
+### 36.15.2.1 U-BM5.31 [C04] (2026-12-16, BRAVO) — hipótesis dlsym REFUTADA: createBackBuffer y GRP_Buffer* son CÓDIGO MUERTO
+
+Resolución de la HIPÓTESIS de §36.15.2 y de la gemela de §36.18
+(GRP_BufferEffectUsingImage/ExceptImage/DrawBuffer/DrawBufferAlpha),
+por evidencia de AMBOS extremos:
+
+- **Lado nativo**: el .so NO importa dlopen/dlsym (censo de los 83
+  UND de .dynsym: ni un símbolo dl*/JNI* de registro) → no puede
+  autodescubrir símbolos en runtime. Única vía de entrada Java→nativo:
+  binding por nombre Java_com_oddyarts_... .
+- **Lado Java** (evidencia directa docs/jni-dex, B-D1): Natives.java
+  declara EXACTAMENTE 14 natives (nativeStart, ndkResumeStatus,
+  ndkCloseSocket, ndkKeyPress/Release/Repeat, ndkOpenGLDraw,
+  ndkOpenGLInit, ndkResultPurchaseInt/Str, ndkSurfaceChanged,
+  ndkTouchDrag/Press/Release) y el único load es
+  `System.loadLibrary("GameNDKLIB")` (:19); cero reflexión a otros
+  símbolos.
+- **Lado export**: los 14 Java_* exportados del .so coinciden 14/14
+  con los declarados en el dex. createBackBuffer 0x6e33d,
+  GRP_BufferEffectUsingImage 0x69995, GRP_BufferEffectExceptImage
+  0x6a6f9, GRP_DrawBuffer 0x6a72d y GRP_DrawBufferAlpha 0x6a731 se
+  exportan con nombre PLANO (sin prefijo Java_) → JNI no puede
+  bindearlos ni dlsym alcanza a llamarlos.
+- **Conclusión**: las 5 funciones son CÓDIGO MUERTO en este binario
+  (no "dlsym desde Java"). El port NO debe implementarlas; el clúster
+  de screen-effects renderiza directo (drawBack/FrontScreenEffect,
+  §36.21), sin FBO backbuffer. HIPÓTESIS CERRADA.
+
 ### 36.15.3 Lecciones de método
 
 1. Antes de declarar un rango .data como "blob estructural", cruzar

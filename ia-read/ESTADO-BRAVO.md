@@ -1405,3 +1405,10 @@ lecturas PT_LOAD):
 - Conclusión: lluvia caso 9 (arg!=0) es efecto ligado al ciclo del DROP;
   solo termina por free externo (retirada del drop o teardown
   mapa/campo). HIPÓTESIS CONFIRMADA; port no necesita timer propio.
+
+## u-BM5.31 (reloj ~152min) — hipótesis dlsym REFUTADA: 5 fns = código muerto (§36.15.2.1)
+- createBackBuffer 0x6e33d + GRP_Buffer* (0x69995/0x6a6f9/0x6a72d/
+  0x6a731): el .so no importa dlopen/dlsym (83 UND censados), Java
+  declara exactamente 14 natives (dex, Natives.java) = 14/14 con los
+  Java_* exportados; las 5 se exportan con nombre plano → JNI no puede
+  bindearlas. CÓDIGO MUERTO; port no las implementa. HIPÓTESIS CERRADA.

@@ -4513,3 +4513,11 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   decay de buffs (getBladeSkill 3 modula el step), switch u[0x96] 5/0xb
   y loop de party. Sin cambios de codigo. Fila ASM actualizada.
   Cola: 4 -> 3.
+- u347 (contador real ~240): setDropItemForEquip @0x4e284 (1088 B)
+  re-trazado insn-a-insn (c05 §70): cierra el hook pendiente de drop.h.
+  Camino A (id>=0) fill directo espejo de setDropItem; camino B (id<0)
+  drop aleatorio ponderado con 5 tablas de pesos, caso especial
+  count==5, ajuste de precio (quirk +0x64 con revert) y nombre
+  compuesto ("KEY_STR_120"/"KEY_STR_121" + sprintf "%s %s" a buffer
+  0x79b3c). 2 detalles menores PENDIENTE anotados (no afectan al hook).
+  Sin cambios de codigo. Fila ASM actualizada. Cola: 3 -> 2.

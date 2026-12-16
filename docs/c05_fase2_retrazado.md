@@ -2506,3 +2506,82 @@ update propio — trazado como insumo de verificacion).
   Epilogo @0x551ca.
 
 Tiempo real: ~12 min. Cola plain "1:1": 4 -> 3.
+
+## §70 u347 — setDropItemForEquip 0x4e284 (1088 B, 0x4e284..0x4e6c4): re-trazado insn a insn
+
+Sin cambios de codigo: el port la tiene como hook inyectable
+(drop_hook_set_for_equip, drop.h); esta traza cierra el "pendiente" del
+hook con el contrato real del binario. 8 argumentos (r0..r3 + 4 en
+stack, verificado contra la llamada de setDropItem 0x4e71e..36):
+r0 = owner/map, r1 = id, r2 = count, r3 = -1; stack A@+0x40 = -1,
+B@+0x44 = px, C@+0x48 = py, D@+0x4c = 1. GOT base r4 = 0x79eb4 (lit
+0x4e580). Nota: A/B/C/D se leen como (s16) (ldrsh) en 0x4e292-0x4e2b2.
+
+- **Camino A (id >= 0, 0x4e2bc..0x4e34e)** — relleno directo del record
+  (espejo del cuerpo de setDropItem 0x4e6ec): rand r7 = 0x6baf4(0x65)
+  @0x4e2b6 (se llama siempre, se usa solo en camino B); dropArray =
+  *(GOT 0x79ab4), 15 slots stride 0x54, terminador (s16)rec[0] == -1
+  @0x4e2c8-ce; sin slot libre → 0x4e6c2 (return). Fill en orden
+  exacto @0x4e2d0-0x4e33e: rec[0] = (u16)id (strh 0x4e2dc); rec+4 =
+  cOtP(cPtO(B)) (bl 0x60d10 + bl 0x60d04 @0x4e2de-e2); rec+8 =
+  cOtP(cPtO(C)) @0x4e2f0-f8; rec+0xc = D @0x4e2fe; rec+0x18 = 0xf0
+  @0x4e300-02; rec+0x14 = 0x19 @0x4e304-06; rec+0x10 (byte) =
+  ITEM_DATA[id*9+1] (GOT 0xfffff42c → 0x792e0, index r6*9 via lsls 3
+  +add @0x4e30c-12); rec+0x20 (u16) = ITEM_OPTION_DATA[id*0x1a+6]
+  (GOT 0xfffff73c → 0x795f0, ldrh +6 @0x4e316-22); memcpy(rec+0x22,
+  ITEM_NAME + id*0x2d (GOT 0xfffff448 → 0x792fc), 0x32) via blx
+  0x1acbc @0x4e326-36; rec+0x53 = 0 @0x4e33a-e. Salta al tail comun
+  0x4e6a6 con (owner, slot).
+- **Camino B (id < 0, 0x4e350..0x4e42e)** — drop aleatorio ponderado:
+  loop k = 0..4 (r5) @0x4e35c-a6 sobre 5 tablas de pesos s16 via GOTs
+  0xfffffc08/0c/10/14/18 → 0x79abc/c0/c4/c8/acc; si count (r2 arg)
+  <= 5: bl 0x6e990(count) → r5 = ret.lo << 0xc, r3 = ret.hi >> 0x18
+  @0x4e364-6c; acumulador r3 += (s16)tabla[k][id] con gates sobre el
+  stack arg A (cmp A,0 @0x4e374). Al terminar: si r7 (rand) <= r3 →
+  item = (u8)*(GOT 0xfffffc1c → 0x79ad0)[k] @0x4e392-96, guardado en
+  [sp+0x10]; si item & 0x80 → return sin drop @0x4e39a-e; si r7 > r3 →
+  siguiente k; 5 k's agotados → return @0x4e3a8.
+  - Caso count == 5 @0x4e3aa-c0: flag = *(GOT 0xfffffc20 → 0x79ad4);
+    si *flag == 0: *flag = 1 y item = 3 ([sp+0x10] = 3) — drop
+    especial de primera vez.
+  - Lookup @0x4e3c2-0x4e42c: idx = (s16)*(GOT 0xfffff470 → 0x79a44);
+    entry = *(GOT 0xfffff654 → 0x79860) + idx*0x24; w = (s16)entry[0xc]
+    @0x4e3d8-de. w < 0 → bl 0x64a34(A, (s8)item) @0x4e41e-22. w >= 0:
+    si *(GOT 0xfffff608 → 0x798ac) (byte) != 0 y (u16)(w-1) <= 0x11 →
+    w = 0x12 @0x4e3e2-f6; si (s8)item > 4 → return @0x4e3f8-fc; bl
+    0x6e990((s8)item) @0x4e404; r7 = ret; mini-seleccion r0 ∈ {0,3,4}
+    @0x4e40e-16 (selector de 2 saltos; condiciones exactas PENDIENTE de
+    fijar insn a insn); bl 0x64cec(r0, w) @0x4e418. r6 = (s16)ret →
+    [sp+8] = item id final; si < 0 → return @0x4e42a-e.
+- **Fill comun camino B (0x4e430..0x4e480)**: primer slot libre del
+  dropArray (mismo bucle que camino A, r6 = k*0x54); rec[0] = (u16)id
+  final (strh @0x4e44a); rec+4 = cOtP(cPtO(B)); rec+8 = cOtP(cPtO(C));
+  rec+0xc = D; rec+0x10 = (u8)[sp+0x10] (item byte del camino B,
+  ldrb [sp+0x10] @0x4e472); rec+0x18 = 0xf0; rec+0x14 = 0x19; rec+0x20
+  = (u16)ITEM_OPTION_DATA[item*0x1a+6] @0x4e47e-88.
+- **Ajuste de precio (quirk) 0x4e48a-0x4e4c4**: A = stack arg A; w =
+  (s16)rec+0x20. Ajusta (rec+0x20 = w + 0x64) si (A > 0x63 && w > 0x63)
+  o (0x54 < A <= 0x63 && w <= 0x1d); tras ajustar, si A <= 0x81 y
+  w > 0x32 revierte (rec+0x20 = w) @0x4e4b8-c4. Si no aplica, deja w.
+- **Nombre 0x4e4c6-0x4e680**: si (s16)rec+0x20 > 0x63 (item caro) →
+  nombre compuesto: switch (s8)item: == 3 → getString("KEY_STR_120")
+  (lit 0x4e5b8 → 0x77157) + sprintf("%s %s", buf, nombre) @0x4e4de-502;
+  == 4 → "KEY_STR_121" (0x77163) @0x4e508-52a; item ∈ {0,1,2} → si
+  count <= 5 @0x4e53e-46: bl 0x6e990(count), tabla de sufijos
+  *(GOT 0xfffffc24 → 0x79ad8)[item*0x10] (lsls 4) + getString
+  @0x4e546-5a, luego sprintf "%s %s" @0x4e55e-57a. El sprintf escribe
+  en el buffer *(GOT 0xfffff378 → 0x79b3c) via blx 0x1ad34 (sprintf
+  PLT) y cae a 0x4e626/0x4e66c. Si rec+0x20 <= 0x63 → 0x4e682: memcpy
+  directo de ITEM_NAME[item*0x2d]. En ambos: memcpy(rec+0x22, fuente,
+  0x32) @0x4e676/0x4e696; rec+0x53 = 0 @0x4e67e.
+- **Tail comun (0x4e6a2-0x4e6c4)**: bl dropValidCheck(owner, slot)
+  0x4e0f4 @0x4e6a6; drop_flag_any = 1 (byte, *(GOT 0xfffffc04 →
+  0x79ab8) → 0x10fedf) @0x4e6aa-b0; epilogo 0x4e6c2. Return implicito
+  r0 = retorno de dropValidCheck.
+
+PENDIENTE (no inventado): (1) condiciones exactas del mini-selector
+r0 ∈ {0,3,4} en 0x4e40e-16; (2) semantica fina de la suma ponderada de
+las 5 tablas 0x4e36c-0x4e38c (gates sobre stack arg A por tabla y
+particion del u64 de 0x6e990). Ambos no afectan al port (hook).
+
+Tiempo real: ~14 min. Cola plain "1:1": 3 -> 2.

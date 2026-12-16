@@ -645,3 +645,61 @@ Si `*0x11c3e8 != 0` y `*0x11c400 >= 0`:
   `bl stop` @0x58c30 y marca `*0x11c3e8 = 1`.
 - Deducción marcada: play2 es el ticker que re-encola el sonido de
   fondo según contexto y corta todo cuando el nivel de volumen es 0.
+
+## §13 — Puente JNI de audio: 0x1c398-0x1c6c0 → Java (u434, oráculo tools/jni_u434_audit.py: 97 checks TODO CONFORME)
+
+### 13.1 El "mixer" no es nativo
+
+Los 8 wrappers 0x1c3xx-0x1c6xx que §12 llamaba backend son **llamadas
+JNI a métodos estáticos de `com.oddyarts.AurumBladeEXNative.Natives`**.
+El audio (BGM y efectos) lo reproduce Java (MediaPlayer/SoundPool en
+el dex); el nativo solo decide cuándo.
+
+Patrón común verificado byte-crudo:
+
+- slot JavaVM* (GOT) 0x1062d8, jclass en *(0x1062dc).
+- slot JNIEnv* 0x791ec → .bss 0x202620; slot jmethodID 0x791f0 →
+  .bss 0x202624.
+- `AttachCurrentThread` vía [vtbl JavaVM+0x10] (idx 4), args
+  (&env, NULL).
+- `GetStaticMethodID` vía [env+0x1C4] (idx 113; enc: movs r7,#0xe2 +
+  lsls r7,#1).
+- `CallStaticVoidMethod` vía [env+0x234] (idx 141; enc: movs r3,#0x8d
+  + lsls r3,#2). isPlayingBGM devuelve el jboolean (idx CallStatic…-
+  variante booleana implícita por retorno).
+
+### 13.2 Mapa wrapper → método Java (strings 0x74857-0x748e7)
+
+| wrapper | firma ASM | método Java |
+|---|---|---|
+| 0x1c398(id) | (I) | `loadBGMResource(I)V` |
+| 0x1c408() | () | `releaseBGMResource()V` |
+| 0x1c470(bool) | (Z) | `startBGMSound(Z)V` |
+| 0x1c4e0() | () → ret | `isPlayingBGM()Z` |
+| 0x1c554() | () | `stopBGMSound()V` |
+| 0x1c5bc(id) | (I) | `loadEffectSound(I)V` |
+| 0x1c62c(id, .) | (I) | `playEffectSound(I)V` |
+| 0x1c69c() | () | `stopAllEffectSound()V` |
+
+Además en la misma tabla de strings: `checkNetworkStatus()I`,
+`setSecurityKey(Ljava/lang/String;)V` (con clave pública RSA embebida
+@0x7492f), getResourceData/getResourceSize/saveData/loadData/
+removeData/getFileSize (la familia que §u423 usó para opciones).
+
+### 13.3 Verificación dex
+
+`extracted/classes.dex` contiene la clase `Natives` con los 10 métodos
+puente, todos estáticos y con shorty exacto (VI/V/VZ/Z/VI/VI/V/I/VL).
+La clase se busca con FindClass sobre la string
+`com/oddyarts/AurumBladeEXNative/Natives` (0x74ab8, y mensaje de error
+"Unable to find class: …" 0x74ae0).
+
+### 13.4 Consecuencias para el mapa de audio
+
+- ids 0..12 = pistas BGM (loadBGMResource(i) + startBGMSound(loop)).
+- ids 13..31 = efectos (loadEffectSound(i) en el loop 0x6c144,
+  playEffectSound(id) en runSound vía startSound id>12).
+- El flag de loop de runSound (−1/1) entra como booleano Z a
+  startBGMSound; los efectos se lanzan sin loop.
+- Pendiente: lado Java real (cuerpos de los métodos en el dex) y
+  productores nativos de play() por estado de juego.

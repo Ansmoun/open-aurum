@@ -5345,3 +5345,37 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   (0x1c398/0x1c408/0x1c470/0x1c4e0/0x1c554/0x1c5bc/0x1c62c/0x1c69c) y
   productores de play (Java side). Alternativas: ciclo Java, A5, A6.
 - (contador echo ~85; real estimado ~140)
+
+## u434 — contract_jni §13: puente JNI de audio → Java
+
+- **El "mixer" 0x1c3xx-0x1c6xx NO es nativo**: 8 wrappers JNI a métodos
+  estáticos de `com.oddyarts.AurumBladeEXNative.Natives`. Patrón común:
+  slot JavaVM* GOT 0x1062d8, jclass *(0x1062dc), slot JNIEnv 0x791ec →
+  .bss 0x202620, slot jmethodID 0x791f0 → .bss 0x202624;
+  AttachCurrentThread [vtbl+0x10] (idx 4), GetStaticMethodID
+  [env+0x1C4] (idx 113; movs 0xe2 + lsls 1), CallStaticVoidMethod
+  [env+0x234] (idx 141; movs 0x8d + lsls 2).
+- Mapa wrapper→Java: 0x1c398→loadBGMResource(I)V, 0x1c408→
+  releaseBGMResource()V, 0x1c470→startBGMSound(Z)V, 0x1c4e0→
+  isPlayingBGM()Z (devuelve el jboolean: guard de startSound),
+  0x1c554→stopBGMSound()V, 0x1c5bc→loadEffectSound(I)V, 0x1c62c→
+  playEffectSound(I)V, 0x1c69c→stopAllEffectSound()V.
+- **Verificación dex**: la clase existe en classes.dex con los 10
+  métodos estáticos y shorty exacto. Clase FindClass string
+  'com/oddyarts/AurumBladeEXNative/Natives' @0x74ab8 (+ mensaje de
+  error @0x74ae0). Misma tabla de strings: checkNetworkStatus()I,
+  setSecurityKey(Ljava/lang/String;)V con RSA pubkey embebida @0x7492f,
+  familia getResourceData/saveData/loadData (u423).
+- Consecuencia: ids 0..12 = BGM, 13..31 = efectos; el loop −1/1 de
+  runSound entra como booleano Z a startBGMSound; efectos sin loop.
+- Correcciones honestas del oráculo: encoding ldr r3,[r3,#0x10] =
+  0x691B (no 0x685B); los slots 0x791ec/0x791f0 son punteros a .bss
+  0x202620/0x202624 (primera lectura asumí vacíos); lits verificados
+  por dirección de literal explícita (no add−2, que falla con str
+  intermedio); segunda ocurrencia de la clase es parte del mensaje de
+  error (0x74ae0).
+- Oráculo `tools/jni_u434_audit.py`: TODO CONFORME (97 checks).
+- contract_jni cubre §1-§13. Pendiente: cuerpos Java de los métodos de
+  audio en el dex, productores nativos de play() por estado, ciclo Java
+  completo, A5, A6.
+- (contador echo ~92; real estimado ~150)

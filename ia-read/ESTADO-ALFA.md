@@ -6105,3 +6105,4 @@ Contador: 7612 s.
 - u513: bateria total 57/57 oraculos TODO CONFORME (u512 incluido).
 - Índice §58-§61 (u514): §58 sanidad ELF (u504) · §59 censo strings JNI (u506) · §60 getFileSize en 42 lectores (u508) · §61 helpers definidos con direcciones (u512).
 - u515: posición de los 14 Java_* en .dynsym — 13 ndk* en índices 23-49, nativeStart @82. 2 checks TODO CONFORME (contract_jni §62).
+- u516: bateria total 58/58 oraculos TODO CONFORME (u515 incluido).

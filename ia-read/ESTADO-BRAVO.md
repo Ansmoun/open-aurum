@@ -1038,3 +1038,43 @@ captura /tmp/smoke.png. Sandbox reconstruido de cero esta jornada.
 Sin pushes de código de juego: unidad documental (JNI); territorio tocado:
 docs/jni-dex/**, tools/jni_vtable_scan.py, docs/contract_jni.md (append),
 ia-read/ESTADO-BRAVO.md. Próxima: M4 jumptable updateGamePlaying.
+
+## u-BM4 — jumptable de updateGamePlaying y flujo de pantallas (M4, rev.7)
+Reloj: 31 min. Rama agent/bravo.
+- `updateGamePlaying` @ELF 0x55718 (dynsym: nombre+size 1804). Doble dispatch
+  con `bl 0x6e9a4` (__gnu_thumb1_case_uhi, dynsym size 20, tabla u16 en lr):
+  - **Dispatch A** (modo, s8 de *0x110f01 vía GOT 0x79374, base GOT 0x79eb4
+    desde pool 0x5597c): bl @0x55730, lr=0x55734, tabla A (u16 ×7):
+    07 00 0b 02 e4 02 60 03 60 03 5c 02 35 03 → modo 0→0x55742 (cae al B),
+    1→0x55b4a (playing), 2→0x55cfc (diálogo), 3/4→0x55df4 (epílogo no-op),
+    5→0x55bec (popups/vibración), 6→0x55d9e (fin cutscene), default→0x55df4.
+  - **Dispatch B** (paso loader, s8 de *0x10674c vía GOT 0x793d8): bl @0x55756,
+    lr=0x5575a, tabla B (u16 ×8): 08 00 2a 00 37 00 3f 00 45 00 52 00 5a 00
+    39 01 → pasos 1..8 → 0x5576a/0x557ae/0x557c8/0x557d8/0x557e4/0x557fe/
+    0x5580e/0x559cc; default→cola 0x55b40 (paso++: ldr r4,[sp,#0xc];
+    ldrb r3,[r4]; adds r3,#1; strb r3,[r4]; b 0x55df4).
+- Fingerprints (primera bl de cada handler, target resuelto por bytes y
+  verificado contra dynsym, 13/13): B1 clearAllUiEffects 0x4b4b4 @0x5576a,
+  B2 loadMap 0x25b6c @0x557c2, B3 loadTile 0x23358 @0x557d2,
+  B4 loadGamePlayingImgs 0x606a0 @0x557de, B5 loadObject 0x472a4 @0x557f2,
+  B6 loadFieldEnemy 0x47ab8 @0x55808, B7 setAllUnitPosition 0x474a0 @0x55814,
+  B8 checkAutoLootItem 0x4f070 @0x559d4, A1 isAlert 0x4b30c @0x55b4a,
+  A2 nextDialogSetting 0x4a6b8 @0x55d24, A5 searchItemFromInven 0x6295c
+  @0x55c0a, A6 updateUnitActionCount 0x58ecc @0x55db2, cierre
+  updateAllEffectObject 0x67060 @0x55df0. Epílogo 0x55df4: add sp,#0x1c;
+  pop {r4-r7,pc}. Pools (no código): 0x55980..0x559c8 y 0x55e00..0x55e20.
+- Golden: tests/updategameplaying_jt_test.py (58/58 OK) — re-decodifica el
+  ELF: tablas crudas, destinos, slots GOT+contenido, gates (cmp/bls/b),
+  fingerprints bl (bytes exactos + nombre dynsym del target), helpers
+  case_uhi/case_uqi byte a byte, epílogo. Corrección honesta de la primera
+  pasada del golden: mis encodings esperados tenían un -1 espurio en b/bl y
+  4 encodings mal escritos a mano; el trazado (direcciones+targets) estaba
+  bien y quedó 13/13 verificado contra dynsym tras decodificar S/I1/I2 bien.
+- Doc: docs/fase0_updategameplaying_jt.md (estilo fase0_gamemenupaint_jt.md).
+  Nota: el doc decía helper 0x6e9a4..0x6e9b6; corregido a ..0x6e9b7 (20 B,
+  size dynsym). Sin cambios de código de juego (M4 es retrazado; el port 1:1
+  ya existía con goldens dlgkey/zone).
+- Verificación DOO: make all + make rayapp al día, 0 warnings; suite
+  completa 174/174 verde (173 previos + el golden nuevo del M4). Territorio:
+  docs/fase0_updategameplaying_jt.md (nuevo), tests/updategameplaying_jt_test.py
+  (nuevo), ia-read/ESTADO-BRAVO.md. Próxima: M5 partículas (createParticleObject).

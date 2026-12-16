@@ -391,7 +391,7 @@ Leyenda de verificación:
 
 | ELF | Ghidra | Función | C (referencia en port) | Verificación | Golden(es) |
 |---|---|---|---|---|---|
-| 0x4f070 | 0x5f070 | `checkAutoLootItem` | zone.c, zone.h | 1:1 | - |
+| 0x4f070 | 0x5f070 | `checkAutoLootItem` | inventory.c, inventory.h (u300), zone.c (caller) | 1:1+golden | dropaloot_golden.c, dropaloot_test.py |
 | 0x2c5e0 | 0x3c5e0 | `deleteMultiItemPopupKey` | shop.c, shop.h (u100) | 1:1+golden | ingamemenu_test.py, shop_bmdraw_test.py, shop_deldraw_test.py, shop_delkey_test.py, shop_deltouch_test.py, shop_seldraw_test.py |
 | 0x2c770 | 0x3c770 | `deleteMultiItemPopupTouch` | shop.c, shop.h (u100) | 1:1+golden | shop_bmdraw_test.py, shop_deldraw_test.py, shop_delkey_test.py, shop_deltouch_test.py, shop_seldraw_test.py |
 | 0x28ad8 | 0x38ad8 | `drawDeleteMultiItemPopup` | shop.c, shop.h (u101) | 1:1+golden | shop_bmdraw_test.py, shop_deldraw_test.py, shop_okdraw_test.py, shop_seldraw_test.py |

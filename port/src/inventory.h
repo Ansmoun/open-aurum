@@ -622,3 +622,20 @@ int inven_strip_item_inven(void *unit, int slot, InvenStripEnv *env);
 void inven_strip_item(void *unit, int slot, InvenStripEnv *env);
 
 #endif
+
+/* ---- u300: setAutoLootState + checkAutoLootItem ------------------------ */
+
+/* setAutoLootState @0x4edcc (contract_combate §16.5; contract_inventory
+ * SS11): strb r0 -> *(ancla GOT 0x79af4) = m_bAutoLoot 0x1101e1
+ * (global drop_auto_loot en drop.c). */
+void inven_set_auto_loot_state(int v);
+
+/* checkAutoLootItem @0x4f070 (ELF, Thumb, 11 insns + pool 0x4f094..9f;
+ * u300, verificado capstone insn a insn): m_bAutoLoot =
+ * (getItemTotalCount @0x65018(mainItemInven 0x123b4a,
+ * (s8)currentMainInvenSize 0x123b49, 0x312) != 0). Item fijo 0x312
+ * (786) del pool literal 0x4f09c; bool via asrs #31/subs/lsrs #31
+ * (@0x4f088..8c); bl setAutoLootState @0x4f08e. Los slots GOT 0x792e4/
+ * 0x792e8 guardan punteros directos a los globals (NO son
+ * bKey/keyCode). Caller: updateDrawWar paso 8 @0x559d4. */
+void inven_check_auto_loot_item(void);

@@ -768,3 +768,29 @@ play2 los checks rec[+0x12]==-1 y bgm>=0 saltan al TAIL (0x58c1c), no
 a la salida; counter = sbcs (vol!=0)?-1:1 @0x58b0a. contract_audio.md
 §3.6-3.8 nuevos. Golden tests/soundq_test.py (40 escenarios). Suite
 154/154; make all + rayapp 0 warnings.
+
+## §24 Bloque 20 — setAutoLootState + checkAutoLootItem portados + golden (u300)
+
+- **PORTADAS** en inventory.c/inventory.h: setAutoLootState 0x4edcc
+  (`inven_set_auto_loot_state`) y checkAutoLootItem 0x4f070
+  (`inven_check_auto_loot_item`, SIN params — usa los globals reales
+  inven_main 0x123b4a / inven_main_cur_size 0x123b49, como el asm).
+  Ambas verificadas insn a insn con capstone (contract_combate
+  §16.5); escriben drop_auto_loot 0x1101e1 (global en drop.c desde
+  u290, extern via drop.h).
+- Resolución del bloqueo heredado: los slots de checkAutoLootItem NO
+  eran bKey/keyCode. Slots verificados por R_ARM_RELATIVE (type 23,
+  sym 0): 0x792e4 → 0x123b49 `currentMainInvenSize` (s8),
+  0x792e8 → 0x123b4a `mainItemInven` (112×0x6a), ancla del setter
+  0x79af4 → 0x1101e1 `m_bAutoLoot` (nombres de symtab: validación
+  fuerte). Anclas con pc = insn+4 SIN alinear (0x4edd2, 0x4f07c,
+  0x4f080): confirmadas en las tres.
+- Semántica 1:1: `m_bAutoLoot = (getItemTotalCount(mainItemInven,
+  (s8)currentMainInvenSize, 0x312) != 0)`; item fijo 0x312 (786) del
+  pool literal 0x4f09c; conversión bool vía asrs #31 / subs / lsrs #31
+  (@0x4f088..8c). Caller: updateDrawWar paso 8 @0x559d4 (hook
+  check_auto_loot_item en zone.c; sigue NULL en el demo, rayapp.c del
+  COORD).
+- Golden tests/dropaloot_test.py (12 escenarios, espejo Python
+  independiente desde ASM; getItemTotalCount real via inventory.c):
+  OK 12 escenarios. Fila 0x4f070 en ASM-VERIFICACION → 1:1+golden.

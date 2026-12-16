@@ -1683,6 +1683,37 @@ Limpia todos los drops (cambio de mapa). Caller: updateGamePlaying
 SUBSISTEMAS). Loop 15 records: id = -1; si +0x1c >= 0 →
 freeParticleObjectUsingIndex, +0x1c = -1. dropItemCheckFlag = 0.
 
+### 16.5 setAutoLootState + checkAutoLootItem — PORTADAS u300
+
+- setAutoLootState @0x4edcc / G 0x5edcc — PORTADA u300: 4 insns
+  (ldr r3,[pc,#8] @0x4edcc, pool 0x4edd8 = 0x2ad22; add r3,pc
+  @0x4edce con pc = insn+4 SIN alinear = 0x4edd2 → ancla GOT 0x79af4,
+  R_ARM_RELATIVE, word 0x1101e1; ldr r3,[r3]; strb r0,[r3]; bx lr).
+  Port: inventory.c inven_set_auto_loot_state (nombre ya planeado en
+  contract_inventory SS11); escribe drop_auto_loot (global m_bAutoLoot
+  0x1101e1 definido en drop.c desde u290, extern via drop.h).
+- checkAutoLootItem @0x4f070 / G 0x5f070 — PORTADA u300: 11 insns +
+  pool 0x4f094..9f (fin 0x4f092; función nueva tras updateDrawWar
+  @0x4eec5 size 0x1ac, symof confirma). GOTs: r3 = slot 0x792e4 →
+  &currentMainInvenSize 0x123b49 (pool 0x4f094 = 0x2a268 + pc 0x4f07c);
+  r0 = slot 0x792e8 → mainItemInven 0x123b4a (pool 0x4f098 + pc
+  0x4f080); r2 = 0x312 (pool 0x4f09c). r1 = (s8)*currentMainInvenSize
+  (ldrsb @0x4f080); bl getItemTotalCount 0x65018 @0x4f084 (ya portada,
+  inven_get_item_total_count); (r0 != 0) ? 1 : 0 via asrs r3,r0,#31 /
+  subs r0,r3,r0 / lsrs r0,r0,#31 (@0x4f088..8c); bl setAutoLootState
+  @0x4f08e; pop {r3,pc}. Semántica: m_bAutoLoot = (el inventario main
+  contiene el item fijo 0x312 (786) con suma de cantidades > 0).
+  NOTA u300: el slot 0x792e4 NO es bKey/keyCode — hipótesis previa
+  descartada; los slots guardan punteros directos a globals .bss.
+  Caller: updateDrawWar paso 8 @0x559d4 (zone.c hook
+  check_auto_loot_item, aún NULL en el demo — rayapp.c del COORD).
+  Port: inventory.c inven_check_auto_loot_item(void) — SIN params:
+  usa los globals reales del port inven_main (0x123b4a) e
+  inven_main_cur_size (0x123b49), como el asm (ldr r0,[slot]).
+  Golden tests/dropaloot_test.py (12 escenarios: vacío, qty 0, suma
+  múltiple, count u16 0x100, size (s8) negativo, id vecino 0x311,
+  id fuera de cur, setter siempre escribe, strb 0xff).
+
 ## 17. handleLootDropItem — u167 (CERRADO trazado 1:1, sin port)
 
 1 función FALTANTE → ENTENDIDO: `handleLootDropItem` (ELF 0x4e9b0).

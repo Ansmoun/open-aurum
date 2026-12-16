@@ -3854,3 +3854,25 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   bytes en 0x2d6ea/0x2d702); gate *bKey 0x1066f8 + keyCode
   *(0x1066f4). Globales nuevas: 0x10ea41 estado, 0xbe2d6 (s8),
   0x110efe/0x11bba8 (sfx condicional fila 2). Tiempo real: ~25 min.
+
+- u300: setAutoLootState @0x4edcc + checkAutoLootItem @0x4f070
+  PORTADAS 1:1 en inventory.c/inventory.h (inven_set_auto_loot_state /
+  inven_check_auto_loot_item, esta ultima SIN params: globals reales
+  inven_main/inven_main_cur_size como el asm; estado drop_auto_loot
+  extern de drop.c u290). Bloqueo heredado del trazado parcial RESUELTO:
+  los slots 0x792e4/0x792e8 NO son bKey/keyCode — son punteros directos
+  a globals .bss validados por nombre de symtab: 0x123b49
+  currentMainInvenSize (s8), 0x123b4a mainItemInven (112×0x6a), y el
+  ancla del setter 0x79af4 -> 0x1101e1 m_bAutoLoot. El word "impar"
+  0x123b49 era la propia direccion del byte (ldrsb), no un slot roto.
+  Semantica: m_bAutoLoot = (getItemTotalCount 0x65018(mainItemInven,
+  (s8)currentMainInvenSize, 0x312) != 0) — item fijo 0x312 del pool
+  0x4f09c; bool via asrs #31/subs/lsrs #31 @0x4f088..8c; strb al
+  global via ancla GOT 0x79af4 (pc = insn+4 SIN alinear = 0x4edd2,
+  tercera confirmacion). Caller: updateDrawWar paso 8 @0x559d4 (hook
+  zone.c, NULL en demo — rayapp.c del COORD). Golden
+  tests/dropaloot_test.py: 11 escenarios OK (espejo Python
+  independiente; getItemTotalCount real via inventory.c).
+  contract_combate.md §16.5 nuevo; c05_fase2 §24; ASM-VERIFICACION
+  fila 0x4f070 -> 1:1+golden. Tiempo real: ~35 min (incluye ida y
+  vuelta drop.c->inventory.c por romper el link de dropget_test).

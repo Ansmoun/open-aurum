@@ -2,6 +2,7 @@
 #include "item.h"
 #include "gamedata.h"
 #include "question.h"        /* question_sort_flag 0x10673c (u110) */
+#include "drop.h"            /* drop_auto_loot 0x1101e1 (m_bAutoLoot, u300) */
 #include <string.h>          /* memcpy blx 0x1ad04 @0x62efa (u110) */
 #include <stdlib.h>          /* malloc blx 0x1acb0 / free bl 0x6bfc4 (u137) */
 #include "rng.h"             /* getRandom 0x6baf4 (bl @0x63abe, u142) */
@@ -2760,4 +2761,51 @@ void inven_strip_item(void *unit, int slot, InvenStripEnv *env)
         break;                          /* slots 2/5 y default: nada */
     }
     strip_common(unit, env);
+}
+
+/* --- setAutoLootState 0x4edcc + checkAutoLootItem 0x4f070 (u300) ---
+ * Verificados insn a insn con capstone (u300). Port en inventory.c
+ * (contrato SS11 ya planeaba el nombre inven_set_auto_loot_state aqui);
+ * el estado m_bAutoLoot vive en drop.c desde u290 (drop_auto_loot,
+ * extern via drop.h). checkAutoLootItem NO estaba trazado: el slot
+ * 0x792e4 NO es bKey/keyCode — hipotesis descartada; los slots guardan
+ * punteros directos a globals .bss (nombres de symtab validados).
+ */
+
+/* setAutoLootState @0x4edcc (ELF, Thumb, 4 insns + pool):
+ *   ldr r3,[pc,#8] @0x4edcc (pool 0x4edd8 = 0x2ad22) + add r3,pc
+ *   @0x4edce (pc = insn+4 sin alinear = 0x4edd2) -> ancla GOT 0x79af4
+ *   (R_ARM_RELATIVE type 23 sym 0, word 0x1101e1 = m_bAutoLoot);
+ *   ldr r3,[r3] @0x4edd0; strb r0,[r3] @0x4edd2; bx lr @0x4edd4. */
+void inven_set_auto_loot_state(int v)
+{
+    drop_auto_loot = (unsigned char)v;
+}
+
+/* checkAutoLootItem @0x4f070 (ELF, Thumb, 11 insns + pool 0x4f094..9f,
+ * fin 0x4f092; symof: inicio de funcion nueva tras updateDrawWar
+ * @0x4eec5 size 0x1ac):
+ *   ldr r3,[pc,#0x20] @0x4f072 (pool 0x4f094 = 0x2a268) + add r3,pc
+ *     @0x4f078 (pc = 0x4f07c) -> GOT 0x792e4 (R_ARM_RELATIVE) ->
+ *     &currentMainInvenSize 0x123b49;
+ *   ldr r0,[pc,#0x20] @0x4f074 (pool 0x4f098 = 0x2a268) + add r0,pc
+ *     @0x4f07c (pc = 0x4f080) -> GOT 0x792e8 (R_ARM_RELATIVE) ->
+ *     mainItemInven 0x123b4a;
+ *   movs r1,#0 @0x4f076; ldr r3,[r3] @0x4f07a; ldr r2,[pc,#0x1c]
+ *     @0x4f07e (pool 0x4f09c = 0x312, item fijo 786); ldrsb r1,[r3,r1]
+ *     @0x4f080 -> r1 = (s8)currentMainInvenSize; ldr r0,[r0] @0x4f082
+ *     -> r0 = base del array;
+ *   bl getItemTotalCount 0x65018 @0x4f084 (ya portada:
+ *   inven_get_item_total_count);
+ *   (r0 != 0) ? 1 : 0: asrs r3,r0,#0x1f @0x4f088 / subs r0,r3,r0
+ *     @0x4f08a / lsrs r0,r0,#0x1f @0x4f08c;
+ *   bl setAutoLootState 0x4edcc @0x4f08e; pop {r3,pc} @0x4f092.
+ * Caller: updateDrawWar paso 8 @0x559d4 (zone.c hook
+ * check_auto_loot_item, NULL en el demo — rayapp.c del COORD). */
+void inven_check_auto_loot_item(void)
+{
+    int total = inven_get_item_total_count(&inven_main[0][0],
+                                           (signed char)inven_main_cur_size,
+                                           0x312);
+    inven_set_auto_loot_state(total != 0 ? 1 : 0);
 }

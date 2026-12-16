@@ -971,3 +971,54 @@ Natives.loadData/saveData.
 
 Oráculo tools/jni_u438_audit.py: 87 checks, TODO CONFORME (blx-census
 con bit12=0 y Align(T=0) del target).
+
+## 18. Familia de records persistidos (getFileSize y keys)
+
+### 18.1 Corrección honesta de §17.4 paso 2
+
+La prosa de u438 invirtió la condición: en 0x4F0D4 el `bne 0xD165`
+@0x4F0E8 salta al serializador cuando r6 != 0, y r6 = 0x6C00E(key,1)
+devuelve **0 si el registro existe** (fileSize >= 0) y **−1 si está
+ausente** (fileSize < 0). Es decir: registro PRESENTE → carga (pasos
+3-5); registro AUSENTE → serializa defaults (paso 6). Los bytes
+citados eran correctos; la lectura de la condición, no.
+
+### 18.2 Puente JNI getFileSize 0x1C304
+
+Mismo patrón §13: vm slot 0x1062D8 (lit 0xE9FCA), env slot 0x791EC
+(lit 0x5CED0), GetStaticMethodID [env+0x1C4] (0x24E2/0x0064), name
+"getFileSize" @0x7484B, sig "(Ljava/lang/String;)I" @0x747E9.
+push {r0-r2,r4-r7,lr} (0xB5F7).
+
+### 18.3 Wrapper 0x6C234 y exists 0x6C00E
+
+- 0x6C234: push 0xB508 → bl 0x1C304 @0x6C236 → mvns r0 (0x43C0) +
+  lsrs r0,r4,#31 (0x0FC0) → predicado fileSize >= 0 → pop 0xBD08.
+- 0x6C00E(key, flag): fileSize >= 0 → truco subs r0,r4,#1 (0x1E60) /
+  rsbs r4,r0,#0 (0x4244) / adcs r0,r4 (0x4160) / subs r0,#1 (0x3801)
+  → 0; fileSize < 0 → movs r0,#1 (0x2001) + rsbs (0x4240) → −1.
+- Llamadores (census bl): 0x229A8, 0x49ADA, 0x49E3C, 0x4D51C, 0x4D5E2,
+  0x4D674, 0x4F0E2 (opciones), 0x60702 — cada uno previo a su
+  loadData/saveData del mismo record.
+
+### 18.4 Familia saveData (census bl 0x6C214, 9 sitios)
+
+| sitio | record | key |
+|---|---|---|
+| 0x499D6 | opciones (§16.4) | *(slot 0x799E0) |
+| 0x495C6 | settings UI | *(slot 0x799CC) |
+| 0x49D1E | share de datos de juego | "shareGData" @0x76EA8 |
+| 0x49E0E | joypad | "joypadData" @0x76EB3 |
+| 0x4CE5A | imagen | "bladex.png" @0x7592F |
+| 0x4CEE4 | temporal | "tempdata" @0x77147 |
+| 0x4CF84 | share | "shareData" @0x74E0D |
+| 0x1D498 | — | key dinámica (sp+8) |
+| 0x4D406 | — | key dinámica (sp+0x14) |
+
+dex: `Natives.getFileSize(String)I` (shorty IL, acc 9 = static). Con
+§16-§18 el capítulo de persistencia nativa queda cerrado: primitivas
+de stream (§16.2/§17.3), serializador/deserializador (§16.4/§17.4),
+puentes Java saveData/loadData/getFileSize (§16.5/§17.1/§18.2) y
+familia de records (§18.4).
+
+Oráculo tools/jni_u439_audit.py: 42 checks, TODO CONFORME.

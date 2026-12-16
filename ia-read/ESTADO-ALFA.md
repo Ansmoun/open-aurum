@@ -5470,3 +5470,20 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   target (bit12=0); corregido en u438 (el blx de malloc en u437 pasó
   por alineación casual).
 - Oráculo tools/jni_u438_audit.py: 87 checks, TODO CONFORME.
+
+## u439 — contract_jni §18 familia de records persistidos + corrección §17.4
+
+- Corrección honesta: §17.4 paso 2 tenía la condición invertida —
+  bne 0xD165 @0x4F0E8 envía al serializador cuando el registro está
+  AUSENTE (0x6C00E → −1 con fileSize<0), no cuando existe. Bytes
+  correctos, prosa corregida en §18.1.
+- 0x1C304 = Natives.getFileSize "(Ljava/lang/String;)I" (strings
+  @0x7484B/0x747E9); wrapper 0x6C234 = predicado fileSize>=0
+  (mvns/lsrs r0,r4,#31); exists 0x6C00E(key,flag): existe→0, ausente→−1
+  (truco subs/rsbs/adcs/subs). 8 llamadores.
+- Familia saveData: 9 sitios census bl 0x6C214; keys estáticos
+  shareGData/joypadData/bladex.png/tempdata/shareData + opciones
+  (slot 0x799E0) + settings UI (slot 0x799CC) + 2 keys dinámicas en
+  stack (0x1D498, 0x4D406). dex getFileSize IL estático ✓.
+- Capítulo persistencia nativa cerrado (§16-§18).
+- Oráculo tools/jni_u439_audit.py: 42 checks, TODO CONFORME.

@@ -1958,3 +1958,20 @@ lecturas PT_LOAD):
   Siguiente: wiring de canvas_blit_tinted dentro de drawNormalSizeUnit del
   port (paperdoll.c es mío) cuando el retrazado de sus 14 call sites lo
   justifique unidad a unidad, o bloques [C05] / cross en vuelo.
+
+## u-BM5.50 (reloj ~240min) — WIRING del tinte en drawNormalSizeUnit: paperdoll_draw_frame_tinted + CLI frametint + test 5/5; SUITE PASS=179
+- paperdoll.c: draw_frame_core recibe tint (int[4] RGBA, NULL = camino
+  normal); modos 4/5/6 + tint → canvas_blit_tinted en cada slot (los 14
+  call sites del binario pasan mode=(s8)u[0xc9] y color=u[0xcc] —
+  u-BM5.49); paperdoll_draw_frame/scaling sin cambios de firma (goldens
+  frame/scaled intactos). API nueva paperdoll_draw_frame_tinted(p, st,
+  dir, frame, cv, ox, oy, mode 4|5|6, tint[4]) — otros modos → -1.
+- CLI `frametint <estado> <out.ppm> <mode> <tr> <tg> <tb> <ta> [dir]
+  [charIdx]` en main.c. tests/frametint_test.py FRAMETINT PASS=5 FAIL=0:
+  mode 4 rojo dibuja slots (pixeles no-fondo), mode 5 distinto de mode 4,
+  mode 6 OK, mode 7 rechazado (contract -1), determinista.
+- Verificación: SUITE PASS=179 FAIL=0; make all 0 warnings. El golden
+  PIXEL del blit sigue en blittint_test (nivel raster, determinista); el
+  paperdoll-level es smoke+wiring (el golden pixel completo requeriría
+  replicar el zorder en Python, ya cubierto por frame/scaled_test para
+  el camino normal).

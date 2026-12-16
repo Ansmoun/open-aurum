@@ -2790,6 +2790,37 @@ int main(int argc, char **argv)
                tr, tg, tb, ta, dx, dy, sw, sh, outp);
         return 0;
     }
+    if (!strcmp(argv[2], "frametint")) {
+        /* frametint <estado> <out.ppm> <mode 4|5|6> <tr> <tg> <tb> <ta>
+         * [dir] [charIdx] — drawNormalSizeUnit @0x44d50 con tinte:
+         * mode = (s8)u[0xc9], color = u[0xcc] (u-BM5.49) -> los 14 slots
+         * se dibujan con canvas_blit_tinted (u-BM5.48). */
+        if (argc < 10) { fprintf(stderr, "frametint necesita <estado> <out.ppm> <mode> <tr> <tg> <tb> <ta>\n"); return 2; }
+        int st = state_of(argv[3]);
+        if (st < 0) { fprintf(stderr, "estado invalido: %s\n", argv[3]); return 2; }
+        const char *outp = argv[4];
+        int mode = atoi(argv[5]);
+        int tint[4] = { atoi(argv[6]), atoi(argv[7]), atoi(argv[8]), atoi(argv[9]) };
+        int dir = (argc > 10) ? atoi(argv[10]) : 0;
+        int char_idx = (argc > 11) ? atoi(argv[11]) : 0;
+        int parts[NUM_SLOTS];
+        paperdoll_resolve_parts(char_idx, parts);
+        Paperdoll *pd = paperdoll_load(root, parts, 0);
+        if (!pd) { fprintf(stderr, "carga del paperdoll falla\n"); return 1; }
+        Canvas *cv = canvas_new(240, 200);
+        for (int i = 0; i < 240 * 200; i++) {
+            cv->px[i * 4 + 0] = 46; cv->px[i * 4 + 1] = 46;
+            cv->px[i * 4 + 2] = 54; cv->px[i * 4 + 3] = 255;
+        }
+        int drawn = paperdoll_draw_frame_tinted(pd, st, dir, 0, cv, 90, 70, mode, tint);
+        int rc = (drawn < 0) ? -1 : write_ppm(outp, cv, 46, 46, 54);
+        canvas_free(cv);
+        paperdoll_free(pd);
+        if (rc != 0) { fprintf(stderr, "frametint: drawn=%d\n", drawn); return 1; }
+        printf("OK frametint mode=%d tinte=(%d,%d,%d,%d) drawn=%d -> %s\n",
+               mode, tint[0], tint[1], tint[2], tint[3], drawn, outp);
+        return 0;
+    }
     if (!strcmp(argv[2], "camera")) {
         /* camera <mapW> <mapH> <frames> <tx> <ty> [shake 0|1] [shakedir -1|1]
          * — setCamera @0x33fe4 + updateCamera @0x34098 + setDrawLimit @0x33e78.

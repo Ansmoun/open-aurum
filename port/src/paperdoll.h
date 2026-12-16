@@ -73,6 +73,15 @@ void paperdoll_free(Paperdoll *p);
 int paperdoll_draw_frame(const Paperdoll *p, int state, int dir, int frame,
                          Canvas *canvas, int ox, int oy);
 
+/* drawNormalSizeUnit @0x44d50 con mode = (s8)u[0xc9] y color = u[0xcc]
+ * (u-BM5.49: los 14 call sites de drawUnitImg @0x60730 pasan esos campos).
+ * modos 4/5/6 -> canvas_blit_tinted (u-BM5.48: GRP_SetColor + draw EX,
+ * MODULATE + GL_SRC_ALPHA/GL_ONE). Resto de modos sin tinte: blit normal
+ * (mismo camino que paperdoll_draw_frame). */
+int paperdoll_draw_frame_tinted(const Paperdoll *p, int state, int dir, int frame,
+                                Canvas *canvas, int ox, int oy,
+                                int mode, const int tint[4]);
+
 /* Variante escalada (drawScalingUnit @0x554b8, usada por drawUnit solo con
  * modo 1/2/9): posiciones y sprites con factor 1 + escala/10, ancla top-left.
  * El tamano del sprite usa escala 10 en modos 1/2 y la escala dada en modo 9

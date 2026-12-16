@@ -3716,3 +3716,63 @@ Máquina de estados del byte 0x96 de la unidad (el campo que u363 usa para el ta
 
 - Dump 0x58df0..0x58ec8 (disann) + pool crudo; slot 0x793a0→0x110a0d (.bss).
 - dynsym: setUnitStatus (369), isHeroUnit (667), decideRunByRandomRate (1639).
+
+## §86 u365 — pressTouchEvent 0x23105 (136 B, 0x23104..0x2318c) + readyTouchPress 0x22d61 (20 B): re-trazado insn a insn
+
+dynsym: `00023105 136 FUNC GLOBAL pressTouchEvent` (37), `00022d61 20 FUNC GLOBAL readyTouchPress` (191). Completa la familia táctil (u354/u355/u356).
+
+### Trazado (r0 = arg0, r1 = arg1; base .got r4 = 0x79eb4)
+
+```
+0x23104  push {r4,r5,r6,lr}
+0x23106  ldr r4,[pc,#0x6c] ; 0x2310c add r4,pc     ; r4 = 0x79eb4
+0x23108  adds r5,r0,#0 ; 0x2310a adds r6,r1,#0
+0x2310e  bl 0x60b88                    ; checkReturnKey() (u357)
+0x23112  cmp r0,#0
+0x23114  bne 0x23172                   ; early return
+; --- escalado de coords: IDÉNTICO a releaseTouchEvent (u355) y dragTouchEvent (u356) ---
+0x23116..0x23146: flag *(u8*)(*(0x7920c→0x1ec180)); si != 0:
+  r5 = arg0 * *(int*)(*(0x79204→0x1ec198)) / *(int*)(*(0x791f4→0x1ec1a0))
+  r6 = arg1 * *(int*)(*(0x79208→0x1ec194)) / *(int*)(*(0x791fc→0x1ec19c))
+  (__divsi3 0x6e9b8, trunc hacia 0)
+0x23148  bl 0x22d60                    ; readyTouchPress()
+0x2314c  cmp r0,#0
+0x2314e  beq 0x23172                   ; 0 → solo pop (sin procesar)
+0x23150  adds r1,r6,#0 ; 0x23152 adds r0,r5,#0
+0x23154  bl 0x22d74                    ; pressGameTouchEvent(r5, r6)  (u354)
+0x23158  bl 0x6c090                    ; isPad()
+0x2315c  adds r1,r6,#0 ; 0x2315e adds r2,r0,#0
+0x23160  adds r0,r5,#0
+0x23162  cmp r2,#0
+0x23164  beq 0x2316e
+0x23166  movs r2,#0
+0x23168  bl 0x5092c                    ; gamePlayingPressTouch4iPad(r5, r6, 0)
+0x2316c  b 0x23172
+0x2316e  bl 0x5053c                    ; gamePlayingPressTouch(r5, r6, 0)
+0x23172  pop {r4,r5,r6,pc}
+; pool 0x23174..0x2318c: 0x56da4(base), 0xfffff358, 0xfffff350, 0xfffff340, 0xfffff354, 0xfffff348
+```
+
+### readyTouchPress 0x22d61 (20 B)
+
+```
+0x22d60  ldr r3,[pc,#0xc] ; lit@0x22d70=0x565c6
+0x22d62  add r3,pc                     ; eff=0x7932c (.got) → 0x1066d0 (mismo S de u354/355/356)
+0x22d64  ldr r3,[r3]
+0x22d66  ldrb r0,[r3,#0x10]            ; S[0x10]
+0x22d68  subs r3,r0,#1
+0x22d6a  sbcs r0,r3                    ; return (S[0x10] != 0) ? 1 : 0
+0x22d6c  bx lr
+```
+
+### Semántica / contexto
+
+- pressTouchEvent = entry nativo del PRESS (caller único 0x1b3c0 en `ndkTouchPress` 0x1b3bb, 12 B, JNI; barrido BL). Mismo guard (checkReturnKey) y mismo escalado de coords que release (u355) y drag (u356).
+- readyTouchPress = `(S[0x10] != 0)` sobre el estado de vista 0x1066d0 — el flag que pressGameTouchEvent (u354) PONE a 0 al registrarse (S[0x10]=0) y que este check exige distinto de 0 ANTES de procesar. Es decir: solo se acepta un press nuevo si el flag S[0x10] está levantado (lo levanta otra parte del sistema; PENDIENTE quién escribe S[0x10]=1).
+- Dispatch: press usa r2=0 (gamePlayingPressTouch 0x5053d / ...4iPad 0x5092d), drag usa r2=1 (u356) — mismo handler, flag distinto.
+- Familia táctil completa (entries JNI → handlers): ndkTouchPress→pressTouchEvent, ndkTouchRelease→releaseTouchEvent, ndkTouchDrag→dragTouchEvent; los tres comparten guard + escalado; estados S[0x10]/S[0x11] distinguen press/release.
+
+### Verificación
+
+- Dump 0x23104..0x23190 + 0x22d60..0x22d74 (disann); slots iguales a u355/u356.
+- dynsym: pressTouchEvent (37), readyTouchPress (191); caller único 0x1b3c0 (ndkTouchPress).

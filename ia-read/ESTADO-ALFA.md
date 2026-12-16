@@ -4716,3 +4716,9 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   4/0xb/5/0x2d; sentinel 0x00ffffff verificado crudo, disann lo trunca).
   Complemento §84: pushFootStep tiene un único caller (runResult
   0x262ed) y cPtO = (s16)(v/18). Detalle en c05 §85.
+- u365 (contador real 98): re-trazado insn-a-insn de pressTouchEvent
+  0x23105 (136 B) + readyTouchPress 0x22d61 (20 B). Entry nativo del
+  press (caller ndkTouchPress @0x1b3c0): guard checkReturnKey (u357),
+  escalado coords igual a u355/u356, gate S[0x10]!=0 (el flag que
+  pressGameTouchEvent u354 limpia), dispatch con r2=0. Familia táctil
+  completa. Detalle en c05 §86.

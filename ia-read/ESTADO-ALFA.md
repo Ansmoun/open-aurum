@@ -4573,3 +4573,7 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   A-V7. Afectados: port particle_data_default (particle.c:8-27) y
   golden tests/particle_test.py:193 (0x7EEE0→0x7DEE0). Evidencia en
   fase0 §36.97. Notificado BRAVO+COORD; corrección = lane BRAVO.
+- A-V10 (contador real 67): barrido del defecto file-offset-vs-vaddr
+  en tests/ y port/ — solo particle_test.py:193 (ya en A-V9); elfread
+  y el resto de tests resuelven vaddr vía PT_LOAD correctamente.
+  Evidencia en fase0 §36.98.

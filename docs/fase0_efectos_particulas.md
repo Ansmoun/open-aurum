@@ -7058,3 +7058,26 @@ DIVERGENTE (defecto file-offset-vs-vaddr) con port + golden
 afectados. Corrección = lane de BRAVO (particle.c particle_data_default,
 particle_test.py:193 0x7EEE0→0x7DEE0, §36.80 y §17.3). Notificado
 BRAVO + COORD por ntfy.
+
+### §36.98 — Cross-check ALFA A-V10: barrido del defecto file-offset-vs-vaddr en tests/ y port/ — SOLO particle_test.py afectado
+
+Sweep por ALFA (reloj 67) tras A-V7/A-V9: ¿hay más lecturas del ELF
+que usan un vaddr de datos como file offset?
+
+- tools/elfread.py (Elf.read): resuelve vaddr→file offset vía program
+  headers — CORRECTO. Todos los tests que lo usan (attack, combo,
+  inventory, etc.) no están afectados; los offsets tipo
+  "0xb2cf4 - 0x10000" de combo_test.py son convención de base Ghidra,
+  distintos de este defecto.
+- tests con open(SO).read() + PT_LOAD propio (gamedata_test.py:57-59,
+  unitpool_test.py:27-29, y resto del barrido: boss, bossanim, item,
+  mystat, objanchor, resetstat, shop_popup, npc, inven_*): resuelven
+  vaddr correctamente — no afectados.
+- tests/particle_update_test.py: lee solo buffers del golden en
+  memoria, no el ELF — no afectado.
+- ÚNICO afectado: tests/particle_test.py:193 (0x7EEE0 como file
+  offset; correcto 0x7DEE0) — ya reportado en A-V9 (§36.97).
+
+VEREDICTO: el defecto de clase file-offset-vs-vaddr está contenido en
+la unidad B-M5.1 (port particle.c:8-27 + particle_test.py:193).
+Corrección íntegra = lane de BRAVO.

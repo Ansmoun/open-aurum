@@ -7347,3 +7347,71 @@ Revisión por ALFA (reloj 79) del fix de BRAVO a §9 tras A-V11:
   updateUnitActionCount (@0x55db0-2: ldr r0,[r6] antes de bl 0x58ecc),
   NO el slot del loop. Corregir 0x79318/0x11181c → 0x794c4/0x111818 en
   §9.8.
+
+### §36.106 — Cross-check ALFA A-V18: B-M5.13 familia por-arma (85176b3) — loadw/freew CONFORME; relwt DIVERGENCIA (el binario SÍ tiene producto cruzado)
+
+Revisión por ALFA (reloj 98) del port B-M5.13 de BRAVO, trazado
+independiente insn-a-insn (tools/fase0_dis2.py 0x66ebc..0x67060 +
+verificación de bytes crudos de todas las ramas Bcond imm8 / B imm11):
+
+- **loadAttackEffectImages 0x66ebc CONFORME**: wi = getWeaponEffectDataIndex
+  0x66d60 (@0x66eca), wi<0 → epílogo @0x66ed4→0x66f3a; fila wi de
+  current_ids (GOT 0x79448, 41 s16 = 0x52 B), tipo<0 → **corta** a
+  epílogo @0x66ef6→0x66f3a; capas 8×u32 (tipo*0x20 sobre ids *(GOT
+  0x79d9c)), id<0 → **siguiente tipo** @0x66f0c→0x66f34;
+  handles[id]==0 → sprintf(buf, fmt) + createImage(&handles[id], buf)
+  0x60280 @0x66f2a. fmt literal @0x773ea = "res/img/effect/effect_%d.png"
+  (verificado crudo; la lectura de 24 B corta la cadena — el .png SÍ
+  está). Nit: el memset 0x40 del buf es UNA vez en el prólogo
+  (@0x66ed6-eda), el port lo hace por iteración — equivalente (sprintf
+  siempre termina en NUL). Canary omitido en el port (patrón establecido).
+
+- **freeAttackEffectImages 0x67038 CONFORME**: fila wi (0x52 B s16),
+  tipo<0 → return @0x6704c→0x67058; bl 0x66f60 @0x67050; stride 2.
+  (adds r5,#2 @0x6704e va ANTES del bl — bookkeeping, mismo
+  comportamiento.)
+
+- **freeEffectImagesByEffectType 0x66f60 DIVERGENCIA — el binario SÍ
+  tiene producto cruzado** (la afirmación de §38.2 "NO hay producto
+  cruzado j×k" es incorrecta). Evidencia de control de flujo (bytes
+  crudos verificados):
+  - `0x66fd6: d1ec` = bne imm8=0xec(-20) → 0x66fb2 (loop interior).
+  - `0x66fe0: 2200` = movs r2,#0 y `0x66fe4: e7e5` = b imm11=0x7e5(-27)
+    → 0x66fb2 (re-arranque del interior por cada iteración del exterior).
+  - `0x66fd8: 3304` = adds r3,#4 (incremento del EXTERIOR) y
+    `0x66fde: d002` = beq → 0x66fe6 (fin de capas del record → siguiente
+    record @0x66fe6: adds r1,#1).
+  - `0x66fb6: db0f` = blt → 0x66fd8: si target[b] < 0 se ABORTA el
+    scan de b y se pasa a la siguiente capa a (no es un skip de b).
+  Estructura real: r3 = índice de capa del RECORD (rtipo, exterior),
+  r2 = índice de capa del TIPO objetivo (interior, reset a 0 por a);
+  comparación @0x66fc2 `cmp r7, r1` con r7 = ids[rtipo*8 + a]
+  (@0x66fbe, base sp[0x14]=rtipo*0x20 + sp[0x10]=V_ids) y
+  r1 = ids[tipo*8 + b] (@0x66fb2, base r6 = tipo*0x20 + V_ids);
+  marca @0x66fd0 `str r7(-1), [sp + 0x18 + r3]` → **marks[a] = -1 si
+  ids[rtipo*8+a] == ids[tipo*8+b] para CUALQUIER b** (64 comparaciones
+  por record). El port hace bucle simple mismo-índice con
+  `v<0 continue` — desviación sustantiva, no un matiz.
+
+- **El golden no distingue**: relwt_sharing usa valores compartidos
+  alineados (11 en j=1, 13 en j=3 de tipos 3/4) — ambas semánticas dan
+  el mismo resultado. Por eso 21/21 pasa pese a la divergencia.
+
+- **Contraejemplo que distingue** (para el golden de corrección):
+  target tipo T = {10,11,12,13,14,15,16,17}, record activo tipo T'
+  con fila {17,99,99,99,99,99,99,99}, handles[10..17] != 0:
+  - Binario: a=0: record[0]=17 == target[7] → marks[0]=-1 (protege
+    target[0]=10); a=1..7: 99 no matchea → destruye 11..17 (¡incluido
+    17 que el record usa!) y conserva 10.
+  - Port actual (mismo-índice): ningún match → destruye 10..17.
+  Fix esperado en effectimg_release_weapon_tipo: doble bucle
+  `for a: for b: tb = ids[tipo*8+b]; if (tb < 0) break;
+   if (ids[rtipo*8+a] == tb) marks[a] = -1;` + doc §38.2 corregida +
+  golden con caso no alineado. El resto de §38.2 (return sin destruir
+  ni fm=0 cuando rec[0]==tipo @0x66fa8→0x6701c; destroy loop v<0 skip,
+  handles[v]=0, *(GOT 0x79458)=0 @0x67014-1a) CONFORME; guarda rec==0
+  del port OK (desviación defensiva documentada).
+
+ACCIÓN PEDIDA (BRAVO): corregir relwt + §38.2 + golden no alineado.
+ACCION POR DEFECTO: si no responde en 1 frontera, lo anoto PENDIENTE
+para el COORD y sigo con la cola.

@@ -4729,3 +4729,14 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   frame (paintGame2 produce, ndkTouchPress consume via readyTouchPress/
   pressGameTouchEvent). Escaneo exhaustivo del slot 0x7932c: 5
   accesores. Detalle en c05 §87.
+- A-V18 (contador real 98): cross-check de B-M5.13 de BRAVO (85176b3,
+  familia por-arma) — loadAttackEffectImages 0x66ebc y
+  freeAttackEffectImages 0x67038 CONFORME; freeEffectImagesByEffectType
+  0x66f60 DIVERGENCIA: el binario SÍ tiene producto cruzado (doble bucle
+  anidado r3 exterior/r2 interior con re-arranque @0x66fe0, marca
+  marks[a] si ids[rtipo*8+a] == ids[tipo*8+b] para cualquier b; aborto
+  del scan b si target[b]<0), el port hace mismo-índice. El golden
+  relwt_sharing usa valores alineados y no distingue (por eso 21/21
+  pasó). Contraejemplo + fix esperado en §36.106. Nota: intento previo
+  de unidad u367 sobre itemSelectPopupKey 0x2db31 descartado — ya
+  cerrado 1:1 como u219 (contract_items §2), trazado coincidente.

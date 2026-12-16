@@ -4909,3 +4909,6 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   espacial completa. c05 §92.15.
 - u392 (contador real 145): auto-auditoría consolidada §92.4-§92.15 —
   18/18 citas CONFORME por capstone, 0 divergencias. c05 §92.16.
+- u393 (contador real 146): setUnitStatus 0x58df1 trazado — status byte
+  +0x96, switch {4,5,0xB,0x2D}, isHeroUnit + decideRunByRandomRate(90),
+  timer +0xCC (0xFFFFFF / 0xA), máscara 1<<aux. c05 §93.

@@ -4476,3 +4476,34 @@ deleteGroupUnit), 0x235be-0x235c0 (limpia 0xFF removeUnitPosition),
 0x1E0 searchUnitByPos), 0x58da4 (strh rec+0x92), 0x60d06 (cOtP *0x12+9).
 **18/18 CONFORME, 0 divergencias** (primera pasada reportó 6 falsos
 positivos por formato del separador en el comparador; normalizado).
+
+## §93 u393 — setUnitStatus 0x58df1 (220 B, dynsym 369) trazado insn a insn — máquina de estados del record de unidad
+
+- Firma `(rec, status)`. Campos del record que toca: status byte
+  **+0x96**, contador u16 **+0xAC**, campo u32 **+0x14**, aux byte
+  **+0xC9**, espejo byte **+0xCA**, timer u32 **+0xCC**, destino u32
+  **+0xD0**.
+- Flujo: `old = (s8)rec[+0x96]`; si `old != status` → `rec[+0xAC] = 0`
+  (strh @0x58e06); `rec[+0x96] = (u8)status` @0x58e08. Switch:
+  - **status ∈ {4, 0xB}** (@0x58e20): `bl isHeroUnit 0x58d49 @0x58e22`
+    (32 B, dynsym 667); si es héroe → `*(u8*)(*(GOT 0x793A0)) = 0`
+    (GOT → 0x110A0D, flag global de héroe; strb @0x58e32). Re-lee
+    status: si `== 4 && (s8)rec[+0x12] == 0xA` →
+    `bl decideRunByRandomRate 0x6bb81(0x5A) @0x58e4c` (84 B, dynsym 1639;
+    prob. 90); si retorna != 0 → `rec[+0x14] = 0` @0x58e56.
+  - **status == 5** (@0x58e5a): si `(s16)rec[+0xAC] != 0` → fuera; aux =
+    (s8)rec[+0xC9]; si aux == 2 o == 4 → fuera; `rec[+0xCA] = aux`
+    (guarda) @0x58e7c; `*(u32*)(rec+0xD0) = *(u32*)(rec+0xCC)` (copia
+    timer) @0x58e80-0x58e84. Si `aux <= 7`: máscara `1 << aux`:
+    bit ∈ 0xB9 (bits 0,1,3,4,5,7) → `rec[+0xC9] = 4` y
+    `rec[+0xCC] = 0xFFFFFF` (@0x58ea4/0x58eaa); bit ∈ 0x6 (bits 1,2) →
+    `rec[+0xC9] = 2` y `rec[+0xCC] = 0xA` (@0x58e9c/0x58ea0+0x58eaa);
+    resto → fuera.
+  - **status == 0x2D (45)** (@0x58eae): si `rec[+0xCC] == 0xFFFFFF` →
+    `rec[+0xC9] = 0` (fin de estado largo) @0x58ebe.
+  - **default** → epílogo @0x58ec0.
+- Uso en la cadena de alta (§92.13): dropUnit llama setUnitStatus(rec, 0)
+  para reset cuando flag != 0 — por la tabla, status 0 va al default
+  (solo escribe +0x96 y limpia +0xAC si cambió).
+- Verificación doble: bls 0x58d49/0x6bb81 y GOT 0x793A0 → 0x110A0D
+  verificados; lit 0xFFFFFF @0x58ec8; dynsym 667/1639.

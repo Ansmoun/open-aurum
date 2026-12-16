@@ -2363,3 +2363,41 @@ lecturas PT_LOAD):
   middleware GRP). Ambos no goldenable sin dobles del middleware JNI;
   filas 1:1 correctas. Barrido ASAN masivo de drivers descartado (cada
   driver tiene deps propias de su *_test.py; ya cubiertos pngcrc y runeol).
+
+## u-BM5.66 (reloj ~59min) — PORT + golden de drawImageNumber @0x6084c (kill.c)
+- Trazado completo (0x6084c..0x6098b, 320 B) + helpers:
+  - contador de digitos 0x6bc90: r5 = (num|(num-1))>>31 = 1 si num<=0;
+    do-while r3 = r4+r5; r4++; si num>0 num/=10 (__divsi3 0x6e9b8); ret r3.
+  - estilos jt uqi @0x60888 (helper 0x6e990: salto = tabla + 2*byte; bytes
+    05 29 29 0b 29 11 17 1d 23): estilo 0 -> tabla *(GOT 0x792bc)=0x11c7b4
+    campo 0x3c, w 8 h 9; 3 -> *(GOT 0x792d4)=0x11c670 campo 4, w14 h17;
+    5 -> campo 0x30 w4 h7; 6 -> campo 8 w21 h20; 7 -> 0x2c w5 h7;
+    8 -> 0x28 w6 h7; 1/2/4 y >8 -> default 0x608da (w=h=0, handle 0).
+  - matematica: spc = spacing + spacing*scale/10; dwe = w + w*scale/10
+    (__divsi3, truncado C); total = count*(dwe+spc) - spc; GRP_SetAlign
+    @0x6ccaa (modo a3) y x += total (0x6091a).
+  - loop por digito (unidades primero, idivmod con signo 0x6ea94):
+    GRP_SetAlpha(alpha) @0x69230->0x6cda0, GRP_SetScale(scale) @0x69240,
+    acc += dwe + (i==0?0:spc), GRP_DrawSubImageEX @0x69668 con
+    (x-acc, y, w, h, handle, digit*w, 0, 0, a4, a5). Wrapper 0x69668 con
+    handle 0: GRP_SetScale(0) + GRP_SetAlpha(0xff) y no dibuja
+    (0x69672..84). GL_DrawSubImageEX @0x6dd00: dw=(int)(w*factor),
+    factor = n*0.1f+1.0f; a4=iw / a5=ih (ih leida con ldrb -> &0xff).
+- PORT: kill_draw_image_number (kill.c) + kill.h (include raster.h + doc).
+  Adaptaciones documentadas: (1) handles -> imagenes resueltas (tbl_a/tbl_b
+  como arrays de const unsigned char*); (2) scale/alpha como parametros
+  (en el asm se leen de los globals GRP_GetScale 0x6926c / GRP_GetAlpha
+  0x69238; grp.c no expone getters y es compartido — sin tocarlo).
+  Dependencia nueva kill.c -> grp.c/raster.c: compile lines de
+  kill_test.py y reward_test.py actualizadas (grp.c + raster.c).
+- Golden: tests/killnum_golden.c (driver stdin, canvas 220x90, 6 atlas
+  sinteticos de paso 210) + tests/killnum_test.py (espejo insn a insn,
+  16 escenarios OK, pixel a pixel): estilos 0/3/5/6/7/8 y default sin
+  dibujo, num 0/7/12/123/456/999/1234/1000000, num negativo (digit = -4,
+  sx = -32, idivmod con signo), spacing 2/3/5, scale 0/1/2/3, alpha
+  128/200/255, aligns 0/1/2/8, clips de origen y bordes, determinismo.
+  ASAN+UBSan limpio. 790 pixeles en el dump de control (no vacio).
+- Suite completa 182/182 (181 + killnum), make -C port all 0 warnings.
+  Matriz: HUD/UI COMUN 38|38|0 (fila 0x7084c -> 1:1+golden, port files
+  kill.c+kill.h). kill.h: drawKill ya no lista drawImageNumber como
+  PENDIENTE real (queda el hook draw_img para GRP_DrawImage).

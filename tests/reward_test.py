@@ -544,6 +544,8 @@ def main():
                          os.path.join(SRC, "inventory.c"),
                          os.path.join(SRC, "rng.c"),
                          os.path.join(SRC, "kill.c"),
+                         os.path.join(SRC, "grp.c"),
+                         os.path.join(SRC, "raster.c"),
                          os.path.join(SRC, "question.c"),
                                             # question_sort_flag (u111)
                          "-o", BIN],

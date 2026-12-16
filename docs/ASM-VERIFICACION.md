@@ -37,7 +37,7 @@ Leyenda de verificación:
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 39 | 36 | 3 | 0 | 0 |
 | MAPA/MOVIMIENTO/NPC/CAMARA | 26 | 26 | 0 | 0 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 13 | 12 | 1 | 0 | 0 |
-| HUD/UI COMUN | 38 | 37 | 1 | 0 | 0 |
+| HUD/UI COMUN | 38 | 38 | 0 | 0 | 0 |
 | INPUT (TOUCH/KEY/PAD) | 8 | 8 | 0 | 0 | 0 |
 | LOOP PRINCIPAL/JUEGO | 28 | 20 | 8 | 0 | 0 |
 | BOOT/MENU/FLUJO | 8 | 5 | 3 | 0 | 0 |
@@ -570,7 +570,7 @@ Leyenda de verificación:
 | 0x61208 | 0x71208 | `drawGameUIBaseWidthBox` | grp.c, grp.h, mainmenu.c | 1:1+golden | wbox_golden.c, wbox_test.py |
 | 0x61670 | 0x71670 | `drawGameUIBox` | grp.c, grp.h, minimap.c … | 1:1+golden | shop_bmdraw_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py, shop_fcdraw_test.py, shop_okdraw_test.py, shop_seldraw_test.py, ui_test.py |
 | 0x61964 | 0x71964 | `drawGameUIWidthBox` | grp.c, grp.h, mainmenu.h … | 1:1+golden | mmenu_test.py, shop_bmdraw_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py, shop_okdraw_test.py, shop_seldraw_test.py |
-| 0x6084c | 0x7084c | `drawImageNumber` | kill.h | 1:1 | - |
+| 0x6084c | 0x7084c | `drawImageNumber` | kill.c, kill.h | 1:1+golden | killnum_golden.c, killnum_test.py |
 | 0x2797c | 0x3797c | `drawImagePopup` | popupdraw.c, popupdraw.h, question.c … | 1:1+golden | popupdraw_test.py |
 | 0x3d2bc | 0x4d2bc | `drawKeyInfo` | minimap.h | 1:1+golden | keyinfo_golden.c, keyinfo_test.py |
 | 0x27910 | 0x37910 | `drawMutiBoxPopup` | popupdraw.c, popupdraw.h, question.c … | 1:1+golden | popupdraw_golden.c, popupdraw_test.py |

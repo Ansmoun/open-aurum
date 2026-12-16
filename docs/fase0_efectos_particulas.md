@@ -4426,6 +4426,29 @@ lit 0xbcb8 → 0xbcb8+0x6e1fc = 0x79EB4).
   — listado completo en el censo; sin escritores ocultos: el censo es
   exhaustivo (161/161 words, 0 sin resolver).
 
+### 36.36.6 U-BM5.30 [C04] (2026-12-16, BRAVO) — HIPÓTESIS §36.36.3 RESUELTA: el ciclo de lluvia (arg!=0) solo termina por free externo
+
+Censo BL/BLX de freeParticleObjectUsingIndex 0x67c10 (decodificador
+Thumb BL correcto: S + J1/J2 XOR + imm10/imm11; validado contra los 11
+callers conocidos de createParticleObject 0x67b50 — coinciden 11/11 con
+el censo §18.2, incl. handleRemoveDropItem @0x4ee88):
+
+- **5 callers, todos EXTERNOS al dispatcher de partículas** (ninguno en
+  updateAllParticleObject 0x67d15 ni helpers):
+  1. `bl` @0x25b98 — loadMap (teardown de mapa);
+  2. `bl` @0x4e050 — clearDropItem;
+  3. `bl` @0x4e95e — getDropItem;
+  4. `bl` @0x4eea0 — handleRemoveDropItem (el mismo fn que CREA el
+     contenedor de lluvia vía bl createParticleObject @0x4ee88);
+  5. `bl` @0x58d12 — clearMyField.
+- **Conclusión**: la lluvia (caso 9, container[0x19]!=0, §36.36.3) es
+  un efecto ligado al ciclo de vida del DROP: se crea al soltar el item
+  y su ciclo infinito solo lo corta un free externo — la retirada del
+  drop (clear/get/handleRemove) o el teardown de mapa/campo. Nada en el
+  propio updater mata el contenedor (coherente con el kill-si-último
+  @0x68c86 que solo actúa cuando arg==0). HIPÓTESIS CONFIRMADA
+  estructuralmente; el port particle.c no necesita timer propio.
+
 ## 36.37 U-F0.79 [C04] (2026-12-15, tarde, rev. 69) — caso 10 del jt (0x6847e..0x685a4): lluvia hacia abajo — COMPLETO
 
 Entrada jt: 0x391 → **0x6847E** (0x67d5c + 2·0x391 = 0x67d5c+0x722 ✓).

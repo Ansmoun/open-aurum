@@ -1394,3 +1394,14 @@ lecturas PT_LOAD):
   0x66d50-8/0x66d60-8, 0x466ac/0x466b4, skip-tab 0x56aaa..0x56ad0
   (ldrsh/cmp @0x56aae-b0, bne @0x56ab2, cmp/beq @0x56abc-e, movs
   @0x56aba, subs/sbcs @0x56ac0-c8, loop @0x56aca-ce) ✓.
+
+## u-BM5.30 (reloj ~150min) — HIPÓTESIS §36.36.3 RESUELTA (ciclo lluvia) (§36.36.6)
+- Censo BL/BLX correcto de freeParticleObjectUsingIndex 0x67c10 (5
+  callers externos: loadMap @0x25b98, clearDropItem @0x4e050, getDropItem
+  @0x4e95e, handleRemoveDropItem @0x4eea0, clearMyField @0x58d12).
+- Decodificador BL corregido (S + J1/J2 XOR + imm10/imm11); validado:
+  createParticleObject 0x67b50 → 11/11 callers coinciden con censo §18.2;
+  initScreenSize → 1 caller nativeStart @0x1c876 ✓.
+- Conclusión: lluvia caso 9 (arg!=0) es efecto ligado al ciclo del DROP;
+  solo termina por free externo (retirada del drop o teardown
+  mapa/campo). HIPÓTESIS CONFIRMADA; port no necesita timer propio.

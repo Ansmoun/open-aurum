@@ -627,3 +627,16 @@ releaseTouchEvent 0x2318c / dragTouchEvent 0x23204. Cadena raíz Java→
 GL→frame_update→updateGamePlaying/updateLoad + frame_paint→paintGame2
 cerrada. Sin cambios de código. docs: fase0_boot_dungeons_otros.md §9,
 fase0_INDEX.md rev. 125.
+
+## B-F5.6 (rev. 126, 2026-12-16) — HECHA
+st2 (diálogo 0x55cfc) y st6 (cutscene 0x55d9e) de updateGamePlaying
+verificados insn-a-insn. st2: si estado (*(GOT 0x799f0))==2 lanza
+temporizador byte 20 (*(GOT 0x799ec)); doble temporizador (byte +
+int *(GOT 0x799e8)); al llegar a 0: si nextDialogSetting()!=0 →
+putEvent(map*(GOT 0x79420), 2, 6, 9, **(GOT 0x793a4)) +
+setGameStatusGamePlaying((s8)**(GOT 0x79378)). st6: loop
+updateUnitActionCount sobre *(GOT 0x79318)+0x140 stride 4 count
+(s8)r7[2], updateCamera(map), checkRunCutScene → runCutScene o loop
+MC_knlFree sobre array *(GOT 0x794d4) count (s16)**(GOT 0x794cc);
+updateAllEffectObject al final. Sin cambios de código. docs:
+fase0_boot_dungeons_otros.md §10, fase0_INDEX.md rev. 126.

@@ -420,3 +420,44 @@ Java ndkOpenGLDraw → glClear/glClearColor → frame\_update 0x230d8
 updateGamePlaying/updateLoad) → frame\_paint 0x230e4 (paintGame2 →
 openPaint|gamePlayingPaint|drawLoadStatus|gameMenuPaint +
 drawFrontScreenEffect + drawTouchEffect + initTouchEvent + play2).
+
+## 10. B-F5.6 (2026-12-16, BRAVO, rev. 126) — st2 (diálogo) y st6 (cutscene) de updateGamePlaying verificados insn-a-insn
+
+Slots GOT resueltos con la regla B-F5.2 (base = (insn&~3)+4+imm×4,
+r5 = 0x79eb4): 0x799f0/0x799ec/0x799e8 (estado y temporizadores de
+diálogo), 0x79420 (struct de mapa — tercera aparición), 0x793a4,
+0x79378, 0x794c4/0x79318/0x794cc/0x794d4 (cutscene).
+
+### st2 — DIÁLOGO (0x55cfc-0x55d8a)
+
+- pA = *(GOT 0x799f0) = byte de estado de diálogo; pB = *(GOT 0x799ec)
+  = temporizador byte.
+- Si (s8)*pA == 2 → *pB = 0x14 (20) @0x55d0e (lanza cuenta de 20).
+- Temporizador byte: b = *pB; si (s8)b > 0 → b-- (u8) y store; si llegó
+  a 0 (@0x55d22 bne falla) → avance de diálogo (bloque común abajo).
+- Temporizador int (@0x55d4e): pC = *(GOT 0x799e8); v = *pC; si v > 0
+  → v--, store; si llegó a 0 → mismo avance.
+- BLOQUE DE AVANCE (0x55d24-0x55d4a y 0x55d60-0x55d8a, idéntico):
+  si nextDialogSetting() != 0:
+    putEvent(pMap = *(GOT 0x79420), 2, 6, 9, *(stack) = **(GOT 0x793a4))
+    @0x245dc/0x55d3e;
+    setGameStatusGamePlaying((s8)**(GOT 0x79378)[0]) @0x4a8c4/0x55d4a.
+- Exit @0x55df4.
+
+### st6 — CUTSCENE (0x55d9e-0x55df0)
+
+1. r7 = *(GOT 0x794c4) (record de cutscene), r6 = *(GOT 0x79318).
+2. Loop @0x55d8c-0x55dae: r4 = 0 .. (s8)r7[2] - 1:
+   updateUnitActionCount(*(r6 + r4*4 + 0x140)) — array stride 4 en
+   offset 0x140 del record base.
+3. updateUnitActionCount(*r6) @0x55db2 (registro base entero).
+4. updateCamera(*(GOT 0x79420)) @0x55dba.
+5. checkRunCutScene() @0x55dbe:
+   - != 0 → runCutScene((s8)**(GOT 0x79378)) @0x55dce; salta al final.
+   - == 0 → r4 = 0; loop @0x55dd4-0x55dee sobre
+     (s16)**(GOT 0x794cc) elementos de array *(GOT 0x794d4) (stride 4):
+     MC_knlFree(ptr) @0x55dde — liberación de objetos de cutscene.
+6. updateAllEffectObject (0x67060) @0x55df0. Exit @0x55df4.
+
+Coherencia: GOT 0x79318 = mismo slot que initUnitAllBuffInfo en la
+rama ==3 de updateLoad (§6); GOT 0x79420 = struct de mapa (§6 y §5).

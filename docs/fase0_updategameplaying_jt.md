@@ -134,6 +134,12 @@ en `port/src/zone.c`/rayapp.c (orden rayapp.c-106744).
 
 ## 9. Cuerpos de handlers (retrazado [C05], B-M4.2)
 
+> **REV. 2 (A-V11, cross-check ALFA)**: la rev. 1 de esta sección citaba
+> 8 direcciones de llamada que NO corresponden al binario (mezcla con
+> addrs Ghidra/otras funciones) y fusionaba los dos cuerpos de A5.
+> Corregido contra dynsym + desensamblado insn-a-insn (los nombres son
+> los de dynsym, addr dynsym − 1 bit Thumb).
+
 Trazado de los cuerpos internos de cada handler (evidencia: desensamblado
 `/tmp/bm4_handlers.asm` + literales pc-rel resueltos con
 `(insn&~2)+4+imm` → word → slot = 0x79EB4+off → contenido; fórmula Thumb
@@ -141,11 +147,13 @@ literal pool estándar). Todos los slots viven en el anclaje GOT r5=0x79EB4.
 
 ### 9.1 B1 — reset (0x5576a..0x557c0)
 - `clearAllUiEffects 0x4b4b4` (r0=modo*0x110f01, slot GOT 0x7925c→0x10edf1).
-- `getGameReadyStatus 0x43c98` → si 0: `setNewUnitAndItem 0x4d76c`; si 1:
-  `loadData 0x4d9b0` (bifurcación @0x557a0, ambos convergen).
-- Después: `freeObject 0x6816c`, `clearDropItem 0x5eb9c`,
-  `clearFieldAllUnit 0x4e6f0`, `clearMapTile 0x23258`, slot loader
-  (0x79458→0x10670c) = 0 @0x557b8 → cola paso++ 0x55b40.
+- `getGameReadyStatus 0x479f0` (bl @0x5576e; CORRECCIÓN A-V11: 0x43c98
+  era erróneo) → si 0: `setNewUnitAndItem 0x4d76c`; si 1: `loadData
+  0x4d9b0` con (s8)*slot (bifurcación @0x55770-82, ambos convergen).
+- Después: `freeObject 0x47330` (@0x5578e), `clearDropItem 0x4e038`
+  (@0x55792), `clearFieldAllUnit 0x47a54` (@0x55798), `clearMapTile
+  0x23300` (@0x557a0, CORRECCIÓN A-V11; las 4 direcciones previas eran
+  erróneas), slot loader (0x79458→0x10670c) = 0 @0x557a8 → cola 0x55b40.
 
 ### 9.2 B2/B3/B4 — carga de mapa/tiles/imágenes (0x557c2..0x557fa)
 - B2: `loadMap 0x25b6c` (args de 0x79458/0x79420). B3: `loadTile 0x23358`.
@@ -162,9 +170,12 @@ literal pool estándar). Todos los slots viven en el anclaje GOT r5=0x79EB4.
   struct cámara).
 
 ### 9.5 B8 — arranque (0x559cc..0x559f0)
-- `checkAutoLootItem 0x4f070`; `setGameStatusGamePlaying(1) 0x43898`;
-  `checkNewFreePowerDungeon 0x4f2b0` → si truthy: `putNewAlert(1,0x15)
-  0x2b2f0`. Slot GOT 0x79368→0x110f05 (byte estado post-arranque).
+- paso loader = 8 (strb @0x559d2, slot GOT 0x79368→0x110f05);
+  `checkAutoLootItem 0x4f070` (@0x559d4); `setGameStatusGamePlaying(1)
+  0x4a8c4` (@0x559da); `checkNewFreePowerDungeon 0x49f5c` (@0x559de) →
+  si truthy: `putNewAlert(1,0x15) 0x4b350` (@0x559ea). SIEMPRE al final:
+  `bl getCashDungeonPlayStruct 0x50d90` (@0x559ee — OMITIDO en la rev.
+  previa de esta sección, detectado en A-V11).
 
 ### 9.6 A1 — tick playing (0x55b4a..0x55d86)
 - `isAlert 0x4b30c` → si alerta: modo=3 (escritura modo*0x110f01 vía
@@ -173,11 +184,22 @@ literal pool estándar). Todos los slots viven en el anclaje GOT r5=0x79EB4.
 - `updateOurLeader 0x54f78`; loop `updateOurUnit 0x5bacc` sobre
   (s8)*r6[0] (GOT 0x794c4→0x111818, array unidades propias).
 
-### 9.7 A5 — popups de loot (0x55bec..0x55c6a)
-- Contador (s32)*slot (GOT 0x79394→0x110a34) decrementa; al llegar 5
-  (@0x55c6a) y 0xa (@0x55c7e): `searchItemFromInven(0x310) 0x6295c`
-  (item id 0x310 literal @0x55c1a) → `setPopupInfo 0x2b334` +
-  flag popup byte (GOT 0x79400→0x110ae8) = 0.
+### 9.7 A5 — popups de loot (0x55bec..0x55c80) — CORREGIDO (A-V11;
+### coincide con B-F5.7/rev.127 de ESTADO-BRAVO y fase0_boot_dungeons_otros §11)
+- Contador (s32)*(GOT 0x79394→0x110a34) DECREMENTA (0x55bf8-bfa); si
+  <= 0 → epílogo 0x55df4; al valer 5 (@0x55c6a) o 0xa (@0x55c00):
+  - **hit 5** (0x55c6a-80, CUERPO PROPIO — no searchItemFromInven):
+    `stopVib 0x60ca0` + `resetCutSceneAlphaEffect 0x466a4` +
+    `clearAllUiEffects 0x4b4b4` + `initUnitAllBuffInfo(**GOT
+    0x79318) 0x569a0`.
+  - **hit 0xa** (0x55c06-68): `searchItemFromInven(0x310) 0x6295c`
+    (0xc4<<2 @0x55c06-8) → si !=0: `setPopupInfo(0,-1,str@0x215ca+pc)
+    0x2b334` + *(GOT **0x79238**) = 0 (@0x55c30, NO 0x79400) +
+    `setPopupNextStepType(0x11) 0x277d8`; si ==0: **(GOT
+    0x79400→0x110ae8) > 1 ? `setPopupInfo(0x11,…)` +
+    `setPopupNextStepType(0x12)` : `setPopupInfo(0x12,…)` +
+    `setPopupNextStepType(0x13)` (0x55c34-68). Literales 0xfff9d7/
+    0xf03300 pasan directos como 4º arg de setPopupInfo.
 
 ### 9.8 A6(6) — fin de cutscene (0x55d9e..0x55dde)
 - Loop sobre (s8)slot[2] (GOT 0x79318→0x11181c): `updateUnitActionCount

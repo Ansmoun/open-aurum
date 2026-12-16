@@ -2750,6 +2750,46 @@ int main(int argc, char **argv)
         paperdoll_free(pd);
         return rc;
     }
+    if (!strcmp(argv[2], "blittint")) {
+        /* blittint <out.ppm> <cw> <ch> <tr> <tg> <tb> <ta> [dx dy] [sw sh]
+         * — golden de canvas_blit_tinted (drawUnitImg @0x60730 modos 4/5/6:
+         * GRP_SetColor + draw EX 0x69668 -> 0x6dd00 -> quad 0x6d288 style
+         * 1/4/5 @0x6d69e: MODULATE + glBlendFunc(GL_SRC_ALPHA, GL_ONE)).
+         * Sprite sintetico determinista de 32x32 centrado en el canvas. */
+        if (argc < 9) { fprintf(stderr, "blittint necesita <out.ppm> <cw> <ch> <tr> <tg> <tb> <ta>\n"); return 2; }
+        const char *outp = argv[3];
+        int cw = atoi(argv[4]), ch = atoi(argv[5]);
+        int tr = atoi(argv[6]), tg = atoi(argv[7]), tb = atoi(argv[8]), ta = (argc > 9) ? atoi(argv[9]) : 255;
+        int dx = (argc > 10) ? atoi(argv[10]) : 24;
+        int dy = (argc > 11) ? atoi(argv[11]) : 18;
+        int sw = (argc > 12) ? atoi(argv[12]) : 32;
+        int sh = (argc > 13) ? atoi(argv[13]) : 32;
+        if (cw <= 0 || ch <= 0 || sw <= 0 || sh <= 0) { fprintf(stderr, "dimensiones invalidas\n"); return 2; }
+        uint8_t *sprite = malloc((size_t)sw * sh * 4);
+        if (!sprite) return 1;
+        for (int y = 0; y < sh; y++) {
+            for (int x = 0; x < sw; x++) {
+                uint8_t *p = sprite + ((size_t)y * sw + x) * 4;
+                p[0] = (uint8_t)((x * 13 + y * 7 + 3) & 0xff);
+                p[1] = (uint8_t)((x * 29 + y * 5 + 11) & 0xff);
+                p[2] = (uint8_t)((x * 7 + y * 31 + 19) & 0xff);
+                p[3] = (x < 4 && y < 4) ? 0 : (uint8_t)((x * 11 + y * 17 + 40) & 0xff);
+            }
+        }
+        Canvas *cv = canvas_new(cw, ch);
+        for (int i = 0; i < cw * ch; i++) {
+            cv->px[i * 4 + 0] = 46; cv->px[i * 4 + 1] = 46;
+            cv->px[i * 4 + 2] = 54; cv->px[i * 4 + 3] = 255;
+        }
+        canvas_blit_tinted(cv, sprite, sw, sh, dx, dy, tr, tg, tb, ta);
+        int rc = write_ppm(outp, cv, 46, 46, 54);
+        free(sprite);
+        canvas_free(cv);
+        if (rc != 0) { fprintf(stderr, "fallo al escribir %s\n", outp); return 1; }
+        printf("OK blittint tinte=(%d,%d,%d,%d) blit=(%d,%d) sprite=%dx%d -> %s\n",
+               tr, tg, tb, ta, dx, dy, sw, sh, outp);
+        return 0;
+    }
     if (!strcmp(argv[2], "camera")) {
         /* camera <mapW> <mapH> <frames> <tx> <ty> [shake 0|1] [shakedir -1|1]
          * — setCamera @0x33fe4 + updateCamera @0x34098 + setDrawLimit @0x33e78.

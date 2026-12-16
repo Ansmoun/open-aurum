@@ -1896,3 +1896,36 @@ lecturas PT_LOAD):
 - Próxima unidad: trazado de 0x6d288 (0x6d288-0x6d3dc aprox, censo BLX
   ya validado por ALFA) → resolución completa de styles → port
   canvas_blit_tinted + golden.
+
+## u-BM5.48 (reloj ~226min) — TINTES MODOS 4/5/6 PORTEADOS: canvas_blit_tinted 1:1 + CLI blittint + golden espejo 7/7; cadena completa verificada extremo a extremo
+- Cadena binaria completa (evidencia en los dos extremos): drawUnitImg
+  @0x60730 modos 4/5/6 → GRP_SetColor([sp,#0x38]) @0x69228 → bl 0x69668
+  (style 1/4/5 + flag u8 = mode ≠ 0) → 0x6dd00: glBlendFunc(GL_SRC_ALPHA
+  0x302, GL_ONE) [flag≠0 @0x6dda0] → bl 0x6d288 → switch case_uhi
+  (__gnu_thumb1_case_uhi @0x6e9a4, tabla @0x6d36c u16, lr=0x6d36c):
+  style 0→0x6d758, 1/4/5→0x6d69e (MISMO CASO), 2→0x6d37c, 3→0x6d45a,
+  6/7→0x6d750, >7→0x6d76a → caso común @0x6d69e: glColor4f(*(r4-0xB4),
+  *(r4-0xB8), *(r4-0xBC), *(r4-0xC0)) = color GRP_SetColor como color de
+  vértice → glDrawArrays.
+- SEMÁNTICA VERIFICADA: modos 4/5/6 = GL_MODULATE + blend (GL_SRC_ALPHA,
+  GL_ONE) = aditivo modulado: fa = tex.a*tinte.a; out.rgb = dst.rgb +
+  tex.rgb*tinte.rgb*fa/255²; out.a = dst.a + fa²/255 (clamp 255). Modos
+  7/8 (styles 2/3, flag=0): blend (SRC_ALPHA, ONE_MINUS_SRC_ALPHA) normal
+  + configs texenv COMBINE de dos texturas (0x6d37c tiene glActiveTexture
+  GL_TEXTURE1 0x84C1 + 2ª config @0x6d404-0x6d44a — son los texenv EX del
+  pendiente M5). Modo 3 (style 0): glColor4f(1,1,1, alpha global).
+- Port: canvas_blit_tinted en port/src/raster.c + decl en raster.h (mul8
+  redondeado +127/255 fija convención entera replicada en Python, misma
+  aproximación que canvas_blit vs PIL). CLI `blittint <out.ppm> <cw> <ch>
+  <tr> <tg> <tb> <ta> [dx dy] [sw sh]` en main.c (sprite sintético
+  determinista 32x32 con zona alpha=0). Golden tests/blittint_test.py:
+  BLITTINT PASS=7 FAIL=0 (7 tintes: blanco, rojo, azul, gris, alpha 128,
+  negro no-op, mixto).
+- Verificación: SUITE PASS=178 FAIL=0 (177 + blittint); make all 0
+  warnings. make rayapp NO construible en sandbox (falta
+  raylib-src/src/libraylib.a, no descargable sin red — preexistente, no
+  causado por este cambio; raster.c/main.c no entran en rayapp).
+- PENDIENTE: wiring de canvas_blit_tinted en los callers de drawUnitImg
+  con modos 4/5/6 (requiere trazado de dichos callers, M4 jumptable
+  updateGamePlaying); texenv EX styles 2/3 (0x6d37c/0x6d45a) ahora
+  localizados y semi-trazados.

@@ -107,6 +107,40 @@ void canvas_blit_scaled(Canvas *dst, const uint8_t *src, int sw, int sh,
     }
 }
 
+/* Tinte 1:1 de drawUnitImg modos 4/5/6 (trazado u-BM5.45/u-BM5.47): MODULATE
+ * + (GL_SRC_ALPHA, GL_ONE). mul8 redondeado fija la convencion entera que el
+ * golden Python replica; GL en punto fijo no especifica redondeo identico. */
+static UINT32 mul8(UINT32 a, UINT32 b)
+{
+    return (a * b + 127u) / 255u;
+}
+
+void canvas_blit_tinted(Canvas *dst, const uint8_t *src, int sw, int sh,
+                        int x, int y, int tr, int tg, int tb, int ta)
+{
+    for (int sy = 0; sy < sh; sy++) {
+        int dy = y + sy;
+        if (dy < 0 || dy >= dst->h) continue;
+        for (int sx = 0; sx < sw; sx++) {
+            int dx = x + sx;
+            if (dx < 0 || dx >= dst->w) continue;
+            const uint8_t *s = src + ((size_t)sy * sw + sx) * 4;
+            UINT32 fa = mul8((UINT32)s[3], (UINT32)ta);
+            if (fa == 0) continue;
+            uint8_t *dp = dst->px + ((size_t)dy * dst->w + dx) * 4;
+            const UINT32 tint[3] = { (UINT32)tr, (UINT32)tg, (UINT32)tb };
+            for (int ch = 0; ch < 3; ch++) {
+                UINT32 frag = mul8((UINT32)s[ch], tint[ch]);
+                UINT32 add = mul8(frag, fa);
+                UINT32 v = (UINT32)dp[ch] + add;
+                dp[ch] = (uint8_t)(v > 255u ? 255u : v);
+            }
+            UINT32 va = (UINT32)dp[3] + mul8(fa, fa);
+            dp[3] = (uint8_t)(va > 255u ? 255u : va);
+        }
+    }
+}
+
 void canvas_copy_rect(Canvas *dst, const Canvas *src,
                       int sx, int sy, int w, int h, int dx, int dy)
 {

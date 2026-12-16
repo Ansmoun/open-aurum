@@ -695,3 +695,13 @@ w/alto), putEvent con eventboard sin deref extra y stack arg
 **(GOT 0x1109c0), setGameStatusGamePlaying((s8)**(GOT 0x110f00)),
 quirks de retorno por pila. CONFORME 1:1, sin correcciones. docs:
 fase0_boot_dungeons_otros.md §15, fase0_INDEX.md rev. 131.
+
+## B-F2.3 (rev. 132, 2026-12-16, Fase 2 [C05]) — HECHA
+Portada questionpopup.c (u77-u78) re-verificada contra el binario:
+drawLeftRightQuestionPopup 0x27f50 (orden de 11 draws, literal
+0xcccccc @pool 0x28068, strings KEY_STR_1977/1978 @0x75bf1/0x75bfe,
+cursor izq/der según (s8)flag 0x10ede0) y
+leftRightQuestionPopupTouch 0x2af78 (rects izq/der → wearItem(id,
+sort, 3|4) con getSortIndex, icono → setPopupType(0) + play(0x1c),
+orden ASM respetado). CONFORME 1:1, sin correcciones. docs:
+fase0_boot_dungeons_otros.md §16, fase0_INDEX.md rev. 132.

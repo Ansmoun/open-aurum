@@ -624,3 +624,35 @@ Re-trazado fresco insn-a-insn de las 3 portadas u74-u76
 
 CONCLUSIÓN FASE 2 sceneinput: CONFORME 1:1, sin correcciones, sin
 golden nuevo (sceneinput_test.py + sceneinput_golden.c ya cubren).
+
+## 16. B-F2.3 (2026-12-16, BRAVO, rev. 132) — Fase 2 [C05]: portada questionpopup.c RE-VERIFICADA contra el binario (confirmación, sin correcciones)
+
+Re-trazado fresco insn-a-insn de las 2 portadas u77-u78
+(port/src/questionpopup.c) contra el ASM:
+
+- drawLeftRightQuestionPopup @0x27f50 (0x128 B) ✓: getPopupInfo
+  @0x2785c, getPopupArea @0x277bc, gate info+0x88 != 0 (@0x27f66),
+  drawGameUIBox @0x61670 (área[2..5], 0, 1), GRP_DrawImage @0x6964a
+  con imgs[0x44] (x = a[2]+a[4]-0x19, y = a[3]+8 @0x27f8e-0x27f90),
+  getStrHalfHeight @0x62622, drawSimpleText @0x622ac (a[4]-0x28, 3, 1,
+  \*(info+0x84)), drawGameUIWidthBox ×2 @0x61964 (0x10), GRP_SetColor
+  @0x69228 con literal 0xcccccc (pool @0x28068 ✓ leído crudo),
+  GL_DrawString ×2 @0x6c414 ("KEY_STR_1977"/"KEY_STR_1978" verificados
+  en .rodata @0x75bf1/0x75bfe, r3 = 4), cursor imgs[0x18] al final:
+  (s8)\*(flag 0x10ede0) == 0 → caja izq (a[8]+a[0xc]-0x14,
+  a[9]+a[0xd]-0xa) @0x2803a-0x28046; si no → caja der
+  (a[0xa]+a[0xc]-0x14, a[0xb]+a[0xd]-0xa) @0x2804a-0x28056.
+- leftRightQuestionPopupTouch @0x2af78 (0xd8 B) ✓: getTouchEvent,
+  getPopupArea, readyTouchPress (!= 0 → pop); rect izq = área
+  [0x20],[0x24],[0x30],[0x34]: hit → getSortIndex((s8)\*\*(GOT
+  0x10ea51)) con item = \*\*(GOT 0x11181c), wearItem(item, sort, 3)
+  @0x5fa70/0x2afce, setPopupType(0) @0x29e14/0x2b00e; rect der
+  ([0x28],[0x2c],[0x30],[0x34]): wearItem(..., 4) @0x2b008,
+  setPopupType(0); icono título (a[2]+a[0x10]-0x19... sp 0x28/0x28):
+  setPopupType(0) @0x2b032 y play(0x1c) @0x58a20/0x2b03a — ORDEN
+  setPopupType→play conforme al ASM y al port (líneas 154-161).
+  Quirk: r0 de setPopupType en ambos caminos = 0 (rect1 guarda su
+  resultado en [sp,0xc] @0x2afae y se relee en 0x2b00c).
+
+CONCLUSIÓN FASE 2 questionpopup: CONFORME 1:1, sin correcciones, sin
+golden nuevo (questionpopup_test.py + questionpopup_golden.c ya cubren).

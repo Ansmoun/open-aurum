@@ -1370,3 +1370,5 @@ EOF
 ## Rev. 130 (2026-12-16, B-F2/Fase 2 [C05]) — B-F2.1: portada touchevent.c re-verificada contra ASM — CONFORME 1:1 sin correcciones; corrección propia: 0x6e9b8 = __divsi3 (dynsym #2402), no "helper sin nombre"
 
 ## Rev. 131 (2026-12-16, B-F2/Fase 2 [C05]) — B-F2.2: portada sceneinput.c re-verificada contra ASM — CONFORME 1:1 (cutSceneKey/cutSceneTouch/dialogTouch: gates, rects, putEvent sin deref, quirks de retorno)
+
+## Rev. 132 (2026-12-16, B-F2/Fase 2 [C05]) — B-F2.3: portada questionpopup.c re-verificada contra ASM — CONFORME 1:1 (draw con color 0xcccccc + cursor izq/der según flag 0x10ede0; touch con wearItem mode 3/4 y play(0x1c) tras setPopupType(0))

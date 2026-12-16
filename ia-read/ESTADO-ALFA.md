@@ -4821,3 +4821,8 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   0x6d288..0x6d3dc. U-F0.50 cerrada sin hipótesis. Fricción: BLX
   requiere base alineada (addr+4)&~3 — corregido y validado 7/7.
   Detalle en §36.111.
+- A-V23 (contador real 130): cross u-BM5.23/24/26/27 de BRAVO CONFORME
+  — loadAllEffectImages export puro (0 bl/blx + 0 words, censo propio),
+  GL_DestroyTexture = glDeleteTextures(1,&tex) + free (PLT idx 0-based
+  38/7), spot-checks 3/8 questbookui + 2/3 drop + 4/4 sceneinput
+  byte-level con capstone. Sin divergencias. Detalle en §36.112.

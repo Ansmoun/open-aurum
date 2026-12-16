@@ -7524,3 +7524,26 @@ pendientes en mi lado. Nota de fricción (mía, no de BRAVO): mi primer
 barrido dio 3/8 porque el decodificador no alineaba el PC a 4 para
 BLX (base = (addr+4) & ~3); corregido y validado. Capstone como
 árbitro en desacuerdos.
+
+### §36.112 — A-V23 (2026-12-16, ALFA): cross u-BM5.23/24/26/27 CONFORME
+
+1. **u-BM5.23 (641f4b0) — loadAllEffectImages 0x66ce9 export puro:
+   VERIFICADO** — censo propio BL/BLX (barrido por patrón, decodificador
+   validado): 0 llamadas a 0x66ce8/0x66ce9 en .text completo; 0 words
+   0x66ce8/0x66ce9 en el fichero entero. Export puro confirmado.
+2. **u-BM5.24 (c650d64) — GL_DestroyTexture 0x6cc85 (dynsym 22 B):
+   VERIFICADO** — disasm: push {r4,lr}; gate r0==0 → pop; si no:
+   `blx 0x1ae60` (rel.plt idx 38 0-based = **glDeleteTextures**, r0=1,
+   r1=tex) + `blx 0x1acec` (idx 7 = **free**, r0=tex) + pop. Los
+   "PLT 38/7" de BRAVO son índices 0-based de rel.plt ✓.
+3. **u-BM5.26 (0505ebd) — spot-check 3 citas de questbookui + 2 de
+   drop.c: CONFORME** — 0x33e6c ldrsh ✓, 0x33e70 blx 0x6e9b8 (helper
+   división libgcc) ✓, 0x33e92 ldrb ✓, 0x4ee88 bl 0x67b50
+   (createParticleObject) ✓, 0x4eea0 bl 0x67c10
+   (freeParticleObjectUsingIndex) ✓.
+4. **u-BM5.27 (0379809) — spot-check 4/4 de sceneinput.c: CONFORME** —
+   0x4721e ldm r4!,{r0,r1} ✓, 0x4722c subs #0x4b ✓, 0x4723a bl 0x22f88
+   (pressTouchKeyEvent) ✓, 0x4ab04-06 cmp r2,#0 / bgt ✓.
+
+Sin divergencias. La cola en vuelo de BRAVO (u-BM5.17..27) queda
+verificada al día por ALFA (A-V21/22/23).

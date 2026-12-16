@@ -3980,3 +3980,136 @@ u360 documentó setHeroCharSetNumber 0x46cf5 construyendo 15 records de
 PENDIENTE cerrado sin cambios de código. Los 3 records escritos por
 setHeroCharSetNumber son el estado que stripItemInven restaura al
 quitar el arma del héroe (ciclo wear/strip coherente).
+
+## §92 u371 — PENDIENTE de §72 (u351) CERRADO: sitios de REGISTRO del campo (counts 0x111818 / ptrs 0x11181c) — alta=addNewUnit 0x46df9, baja=removeUnitFromGroup 0x47d79, reset=initGamePlaying 0x536c9, restore=loadData 0x4d9b1
+
+u351 (§72) dejó PENDIENTE localizar quién ESCRIBE counts[] y los
+punteros. Método: barrido ldr-lit de los slots .got 0x794c4 (counts,
+19 accesos) y 0x79318 (ptrs, 134 accesos) sobre .text completo,
+enclosing function por dynsym bisect; los 4 escritores son dynsym.
+
+### El pool de unidades (insumo del alta)
+
+- **getUnitFromPool 0x46dc1** (56 B, dynsym 1389) — allocador first-fit:
+  base = *(slot 0x7935c → 0x1119fc; init .data @file 0x7835c =
+  fc191100); 40 records de stride 0x1E0 (avance del scan r2 += 0xE1 +
+  0xFF = 0x1E0 @0x46de4-e8); busy flag u8 @rec+0xD8 (@0x46dcc);
+  scan i=0..0x27, el primer slot con flag==0 se marca 1 (@0x46de0) y se
+  retorna; agotado → 0 (@0x46dee).
+- **returnUnitToPool 0x46d65** (92 B, dynsym 392): 12 limpiadores con
+  r0=rec — 0x58f81, 0x58fd9, 0x58f29, 0x59031, 0x59085, 0x59141,
+  0x59195, 0x591e9, 0x5923d, 0x59781, 0x590d9, 0x58cd9 — y cierre
+  *(u32*)(slot 0x79458) = 0 (@0x46db6). Su cuerpo NO toca el busy flag
+  +0xD8 (la reutilización depende de los limpiadores o de
+  initGamePlaying).
+
+### ALTA — addNewUnit 0x46df9 (192 B, dynsym 669): ÚNICO escritor incremental
+
+```
+0x46dfe  bl 0x46dc0            ; rec = getUnitFromPool(); 0 → out @0x46ea4
+0x46e0a  strh r5,[r3]          ; *(u16*)(rec+0xA6) = groupId (arg1)
+0x46e12  add r3,pc             ; eff slot 0x794c4 → 0x111818 (counts)
+0x46e14  ldr r3,[r3]           ; M counts
+0x46e1a  add r2,pc             ; eff slot 0x79318 → 0x11181c (ptrs)
+0x46e1c  ldr r2,[r2]           ; M ptrs
+0x46e18  ldrb r1,[r3,r5]       ; r1 = counts[g]
+0x46e16  muls r0,r5,#0x28      ; g*0x28 ENTRADAS (= 0xA0 B/grupo: casa con u351)
+0x46e22  adds r0,r0,r7         ; + counts[g]
+0x46e24  lsls r0,r0,#2         ; *4 B
+0x46e28  str r4,[r0,r2]        ; ptrs[g*0x28 + counts[g]] = rec   ← REGISTRO
+0x46e2a  strb r1(+1),[r3,r5]   ; counts[g]++                     ← REGISTRO
+```
+
+Dispatch de init por grupo: g==0 → 0x5975d(rec,typeId) + 0x5fda9(rec,g);
+g==1 → 0x596f5(rec,typeId) + 0x5fda9 + 0x5b44d(rec) [r0∈{0,1} →
+rec+0xC9=9, *(u32*)(rec+0xCC)=5; r0==1 → *(slot 0x79b84→0x11e730)=rec,
+*(u16*)(slot 0x79b88→0x11e732)=0x1E; luego rec+0xD9=0]; g==2 →
+0x59725(rec,typeId); otro g → sin init. Siempre retorna rec.
+
+### BAJA — removeUnitFromGroup 0x47d79 (104 B, dynsym 1434): firma (g, idx, freeFlag)
+
+- freeFlag != 0 (@0x47d82): returnUnitToPool(ptrs[g*0x28+idx])
+  (@0x47d94; misma aritmética g*0x28+idx, lsls #2).
+- Compactación SIEMPRE (@0x47da4-0x47dce): count = (s8)counts[g]
+  (ldrb+sext @0x47da6-aa); shift-left de ptrs[g*0x28+idx .. count-2] ←
+  +1 (bucle 0x47db2-dc8, comparación (s8) sign-extendida); counts[g] =
+  count-1 (strb @0x47dce).
+- Nota ABI: `pop {r0,r1,r2,r4,r5,r6,r7,pc}` (@0x47dd0) — retorno
+  clobberiza r0-r2 con basura de pila (sin valor de retorno utilizable).
+
+### RESET — initGamePlaying 0x536c9 (1082 B, dynsym 447), site +0x73 = 0x5373c
+
+- @0x5373c-0x53748: counts[0] = counts[1] = counts[2] = 0 (3× strb
+  sobre *(slot 0x794c4)) — SOLO los 3 grupos del registro.
+- @0x5372a-0x5373a: recicla el pool completo — bucle i=0..0x27:
+  returnUnitToPool(poolBase + i*0x1E0) (lsls #4 / subs / lsls #5 =
+  ×0x1E0; poolBase = *(slot 0x7935c), MISMO slot que getUnitFromPool).
+- No se observa zero del array ptrs en la ventana trazada: counts=0
+  deja los punteros viejos inalcanzables (mismo patrón que u351, que
+  solo zeroa counts).
+- Adyacente: 17 bytes a 1 en *(slot 0x795a4→0x11c4e1) (@0x5370e-d4);
+  2 bytes a 0 @0x795a8 (@0x5371c-e); *(u32*)(slot 0x793e8)=0 (@0x53724);
+  *(u16*)(slot 0x79424)=0 (@0x5374e); bucle u16 0x14E B alternando
+  0 / -1 sobre slots 0x7949c/0x79670 (@0x5375c-e).
+
+### RESTORE — loadData 0x4d9b1 (1672 B, dynsym 1576), @0x4da18-0x4da26
+
+- Slot counts: `ldr r3,[pc,#0x2b4]` lit 0xfffff610 @0x4da18 → slot
+  0x794c4; `ldr r3,[r5,r3]` @0x4da1a (r5 = base .got); **counts[0] = 1**
+  (`strb r4=1,[r3]` @0x4da1c; r4=1 de movs @0x4da0c).
+- `bl 0x46dc0` getUnitFromPool @0x4da1e; slot ptrs: lit 0xfffff464
+  @0x4da22 → slot 0x79318, `ldr r7,[r5,r3]` @0x4da24; **ptrs[0] = rec**
+  (`str r0,[r7]` @0x4da26). Grupo 0 = el héroe del save.
+- Verificación byte-level (delta .text = 0, file == vaddr): 0x4da1c =
+  1c70 (strb r4,[r3]), 0x4da26 = 3860 (str r0,[r7]), lits 0x4bad/0x4bac
+  → 0x4dcd0/0x4dcd4 ✓ (0xfffff610/0xfffff464).
+
+### ALTA EN MASA — spawnMyUnit 0x5b899 (508 B, dynsym 565): usa addNewUnit, no toca counts/ptrs directo
+
+- Gates: (s8)*(slot 0x7958c→0x7d808) >= 0 (@0x5b8a8-b4, si no → out
+  0x5ba70); (s16)*(slot 0x7989c→0x11bbf4) <= 0 (@0x5b8bc-c4).
+- r5 = ptrs[0] (ldr [0x11181c] @0x5b8aa); exige *(r5+0x24) >=
+  getBladeDataValue 0x5809d(id, 8) (@0x5b8f6-fe) — el coste en el
+  campo +0x24 del héroe.
+- Despawn (@0x5b916-0x5b95e, hacia abajo j = counts0-1..1, índice 0 =
+  héroe NO se toca): setDamagePrint 0x466c1(8, (s16)*(rec+0x92),
+  (s16)((u16)*(rec+0x94)+0x28)) + deleteUnit 0x4911d(0, (s8)rec[0]).
+- Coste: *(r5+0x24) -= bladeVal8 (@0x5b960-6a).
+- Spawn (@0x5b97e-0x5ba60): N = (s8)getBladeDataValue(id, 1); type =
+  (u16) field+2 de la tabla *(slot 0x795bc→0x100418)[id] (stride 10);
+  por unidad: rec = addNewUnit(type, 0) (0 → skip); resetOurUnitStat
+  0x5ad1b(rec, (s16)bladeVal9); x/y = cPtO 0x60d11((s16)*(r5+0x92))
+  ×2; dropUnit 0x238cd(*(slot 0x79548→0x110af0), x, y, (s8)rec[0], 0);
+  setUnitStatus 0x58df1(rec, 0); bl 0x67b51((s16)*(rec+0x92),
+  (s16)*(rec+0x94), 1, 0); stats getBladeDataValue(id,k): k=5 →
+  +0x20,+0x1C; k=3 → +0x40,+0x38; k=7 → (u8)+0x83; k=4 → (u16)+0x70;
+  k=6 → +0x18 y +0x14 = 6*6; k=0 → (u16)+0x1D8 y +0x1DA.
+- Cierre (@0x5ba62-0x5ba6e): *(u16*)(*(slot 0x79898→0x7d806)) = 0x12C y
+  *(u16*)(*(slot 0x7989c→0x11bbf4)) = 0x12C (300) — el gate de entrada
+  exigía <= 0: cooldown de 300 tras el spawn.
+
+### Contrato completo del registro de campo (cierre del PENDIENTE de §72)
+
+| Operación | Función | Efecto sobre counts/ptrs |
+|---|---|---|
+| ALTA (1 unidad) | addNewUnit 0x46df9 | ptrs[g*0x28+counts[g]]=rec; counts[g]++ |
+| ALTA (masa, grupo 0) | spawnMyUnit 0x5b899 | vía addNewUnit ×N; despawn previo de índices 1..counts0-1 |
+| BAJA | removeUnitFromGroup 0x47d79 | shift-left desde idx; counts[g]-- |
+| RESET | initGamePlaying 0x536c9 (+0x73) | counts[0..2]=0 + pool ×40 returnUnitToPool |
+| RESET (parcial) | clearFieldAllUnit 0x47a55 (u351) | counts[g]=0 por grupo (flag querk grupo 0) |
+| RESTORE | loadData 0x4d9b1 (stores @+0x6b/+0x75) | counts[0]=1; ptrs[0]=getUnitFromPool() |
+
+Lectores (134 accesos al slot ptrs): searchAndSetEnemyTarget,
+questEmoticonCheck, getRewardFromTarget, updateGrenade,
+updateGamePlaying ×3, goBackTownHero, setSkillAllAffectedBuff,
+setSummonBuff, hitSwordAttack, updateEnemyUnitCommon,
+updateOurLeader+0x209, checkMoreFieldSpawn, removeUnitFromGroup,
+spawnMyUnit, clearFieldAllUnit, 0x60bbc (§u354/u357).
+
+PENDIENTE de §72/u351 CERRADO sin cambios de código: el correlato del
+port (grupos gestionados por npc_register_occ/zh_load_map, §69) sigue
+válido — la estructura binaria (3×40 slots, stride 0xA0 B) ya está
+reflejada y el contrato de alta/baja no añade estado nuevo que portear.
+Fricción de la unidad: dumps previos de spawnMyUnit/removeUnitFromGroup
+salieron garbled por arrancar en `entry` en vez de `entry-1`; re-hechos
+con la convención.

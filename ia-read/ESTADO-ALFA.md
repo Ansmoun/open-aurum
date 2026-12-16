@@ -4782,3 +4782,13 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   verificado a mano contra el binario y SUITE B-M5.4 completa ejecutada
   por ALFA (22/22 OK, driver recompilado desde los blobs). Divergencia
   resuelta. Detalle en §36.109.
+- u371 (contador real 116): PENDIENTE de §72/u351 CERRADO — sitios de
+  REGISTRO del campo localizados y trazados insn-a-insn: ALTA=addNewUnit
+  0x46df9 (ptrs[g*0x28+counts[g]]=rec; counts[g]++; stride 0x28
+  entradas = 0xA0 B casa con u351), BAJA=removeUnitFromGroup 0x47d79
+  (shift-left + counts[g]--), RESET=initGamePlaying 0x536c9 @+0x73
+  (counts[0..2]=0 + pool 40x0x1E0 reciclado via returnUnitToPool
+  0x46d65), RESTORE=loadData 0x4d9b1 @+0x67 (counts[0]=1,
+  ptrs[0]=getUnitFromPool 0x46dc1). spawnMyUnit 0x5b899 (508 B) hace
+  alta en masa vía addNewUnit con despawn previo de índices 1..n-1.
+  Detalle en c05 §92.

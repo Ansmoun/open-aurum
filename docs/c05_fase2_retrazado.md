@@ -2988,3 +2988,79 @@ dynsym: `00022d75 68 FUNC GLOBAL pressGameTouchEvent` (516), `000691d9 16 FUNC G
 - Dump 0x22d74..0x22dc0 + 0x691d8..0x691e8 + 0x23140..0x23170 (disann).
 - .data init de S: file 0x1056d0 = 91000000 07000000 (S[0]=0x91, S[4]=7 en carga; valores runtime posteriores).
 - dynsym: pressGameTouchEvent (516), getViewType (517); contenedor del bl 0x23154 = pressTouchEvent (0x23105, 136).
+
+## §76 u355 — releaseTouchEvent 0x2318d (120 B, 0x2318c..0x23204) + releaseGameTouchEvent 0x22ded (56 B): re-trazado insn a insn
+
+dynsym: `0002318d 120 FUNC GLOBAL releaseTouchEvent` (38), `00022ded 56 FUNC GLOBAL releaseGameTouchEvent` (519), `0006c091 16 FUNC GLOBAL isPad` (568), `00050c85 228 FUNC GLOBAL gamePlayingReleaseTouch4iPad` (571), `00050855 216 FUNC GLOBAL gamePlayingReleaseTouch` (572), `00022d61 20 FUNC GLOBAL readyTouchPress` (191).
+
+### Trazado releaseTouchEvent (r0 = arg0, r1 = arg1; base .got r4 = 0x79eb4)
+
+```
+0x2318c  push {r4,r5,r6,lr}
+0x2318e  ldr r4,[pc,#0x5c] ; lit@0x231ec=0x56d1c
+0x23194  add r4,pc                     ; r4 = 0x79eb4 (base .got)
+0x23190  ldr r3,[pc,#0x5c] ; lit@0x231f0=0xfffff358
+0x23192  adds r5,r0,#0                 ; r5 = arg0
+0x23196  ldr r3,[r4,r3]                ; slot 0x7920c → 0x1ec180
+0x23198  adds r6,r1,#0                 ; r6 = arg1
+0x2319a  ldrb r3,[r3]                  ; flag = *(u8*)(*(0x7920c))
+0x2319c  cmp r3,#0
+0x2319e  beq 0x231c8                   ; flag==0: sin conversión
+0x231a0  ldr r3,[pc,#0x50] ; =0xfffff350 → slot 0x79204 → 0x1ec198
+0x231a4  ldr r0,[r3]                   ; mx = *(int*)(*(0x79204))
+0x231a8  muls r0,r5,r0                 ; arg0 * mx
+0x231a6/aa  ldr r3,[pc,#0x50] ; =0xfffff340 → slot 0x791f4 → 0x1ec1a0
+0x231ac  ldr r1,[r3]                   ; dx = *(int*)(*(0x791f4))
+0x231ae  blx 0x6e9b8                   ; __divsi3 (sdiv, trunca hacia 0)
+0x231b4  adds r5,r0,#0                 ; r5 = arg0*mx/dx
+0x231b6..0x231c2 (idéntico en y):
+  slot 0x79208 → 0x1ec194 (my), slot 0x791fc → 0x1ec19c (dy)
+  r6 = arg1*my/dy
+0x231c8  adds r0,r5,#0
+0x231ca  adds r1,r6,#0
+0x231cc  bl 0x22dec                    ; releaseGameTouchEvent(r5, r6)
+0x231d0  bl 0x6c090                    ; isPad()
+0x231d4  cmp r0,#0
+0x231d6  beq 0x231e2
+0x231d8  bl 0x50c84                    ; gamePlayingReleaseTouch4iPad(r5, r6)
+0x231e0  b 0x231ea
+0x231e2  bl 0x50854                    ; gamePlayingReleaseTouch(r5, r6)
+0x231ea  pop {r4,r5,r6,pc}
+; pool 0x231ec..0x23204: 0x56d1c(base), 0xfffff358, 0xfffff350, 0xfffff340, 0xfffff354, 0xfffff348
+```
+
+### releaseGameTouchEvent 0x22ded (56 B) — hermano de release de u354
+
+```
+0x22dec  push {r3,r4,r5,lr}
+0x22dee  adds r4,r1,#0 ; 0x22df0 adds r5,r0,#0
+0x22df2  bl 0x691d8                    ; getViewType()
+0x22df6  adds r2,r4,#0                 ; r2 = arg1
+0x22df8  cmp r0,#2
+0x22dfa  bne 0x22dfe
+0x22dfc  adds r2,r5,#0                 ; tipo==2: r2 = arg0
+0x22dfe  ldr r3,[pc,#0x1c] ; lit@0x22e1c=0x56528
+0x22e00  add r3,pc                     ; eff=0x7932c (.got) → 0x1066d0 (mismo S que u354)
+0x22e02  ldr r3,[r3]
+0x22e04  str r2,[r3]                   ; S[0x00] = (tipo==2 ? arg0 : arg1)
+0x22e06  cmp r0,#2
+0x22e08  beq 0x22e14
+0x22e0a  lit@0x22e20=0x563f0 → eff=0x79200 → 0x1ec18c (.bss)
+0x22e10  ldr r4,[r2=r4?] → r4 = *T
+0x22e12  subs r4,r4,r5                 ; r4 = *T - arg0
+0x22e14  movs r2,#0
+0x22e16  str r4,[r3,#4]                ; S[0x04] = r4
+0x22e18  strb r2,[r3,#0x11]            ; S[0x11] (u8) = 0   ← release: flag a 0
+0x22e1a  pop {r3,r4,r5,pc}
+```
+
+### Semántica / contexto
+
+- releaseTouchEvent = entry nativo del RELEASE táctil: el único caller es 0x1b3cc dentro de `ndkTouchRelease` (0x1b3c7, 12 B, JNI). Conversión de coordenadas opcional: si *(u8*)(*(0x7920c→0x1ec180)) != 0, escala x e y con multiplicador/divisor runtime (slots 0x79204/0x791f4 para x, 0x79208/0x791fc para y, todos .bss; __divsi3 trunca hacia 0). Luego releaseGameTouchEvent (marca release en el estado de vista S=0x1066d0: S[0x11]=0, simétrico de pressGameTouchEvent u354 que pone S[0x11]=1) y dispatch a gamePlayingReleaseTouch 0x50855 o gamePlayingReleaseTouch4iPad 0x50c85 según isPad().
+- Diferencia press/release en S (u354 vs u355): press escribe S[0x00], S[0x04], S[0x08], S[0x0c], S[0x10]=0, S[0x11]=1, S[0x14]=0; release escribe solo S[0x00], S[0x04] y S[0x11]=0.
+
+### Verificación
+
+- Dump 0x2318c..0x23210 + 0x22dec..0x22e24 (disann).
+- Slots .got leídos de .data (file = vaddr-0x1000): 0x7920c→0x1ec180, 0x79204→0x1ec198, 0x791f4→0x1ec1a0, 0x79208→0x1ec194, 0x791fc→0x1ec19c (todos → .bss).
+- dynsym de los 6 símbolos citados; caller único 0x1b3cc (ndkTouchRelease) por barrido BL.

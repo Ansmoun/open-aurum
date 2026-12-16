@@ -4652,3 +4652,10 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   S[0x00]/S[0x08] y S[0x04]/S[0x0c] según tipo de vista (==2 usa arg0
   directo; si no, *T-arg0 con T=*(0x79200→0x1ec18c)). Caller único:
   pressTouchEvent @0x23154. Detalle en c05 §75.
+- u355 (contador real 88): re-trazado insn-a-insn de releaseTouchEvent
+  0x2318d (120 B) + releaseGameTouchEvent 0x22ded (56 B). Entry nativo
+  del release táctil (caller: ndkTouchRelease @0x1b3cc); escala coords
+  si flag *(0x7920c→0x1ec180)!=0 (mult/div runtime .bss, __divsi3),
+  marca release en S=0x1066d0 (S[0x11]=0, simétrico de u354) y despacha
+  a gamePlayingReleaseTouch 0x50855 o ...4iPad 0x50c85 según isPad.
+  Detalle en c05 §76.

@@ -1660,3 +1660,21 @@ El modelo §40/§41 queda validado con 4 wrappers independientes
 (removeData, saveData, checkNetworkStatus, isPlayingBGM).
 
 Oráculo tools/jni_u472_audit.py: TODO CONFORME.
+
+## 44. Índice del bloque JNI de la jornada (u473, MODO CIERRE)
+
+Resumen de §29-§43 para el COORD y el merge:
+- §29 patrón de referencia strings + mapa 32 wrappers + removeData
+  0x1C26C. §30 callWebView 0x1CE58. §31 censo región extendida:
+  clase Natives 0x74AB8 + 4 nativos (rPI/vibradores/bitmap) + blob
+  RSA completo. §32/§32bis llamadores + slot fijo rPI. §33 disparador
+  vibración 0x60CBC. §34/§35 refs claves/UPLOAD (parcialmente
+  refutado por §36). §36 UPLOAD/DOWN = UI. §37/§38 KEY_STR_4 = UI.
+  §39 save0/save1/save2. §40 JNI_OnLoad 0x1C81C + struct 0x1062D8.
+  §41 slot mid genérico 0x791F0 + env2 0x791EC. §42 checkNetwork-
+  Status ()I. §43 isPlayingBGM ()Z. Modelo validado con 4 wrappers.
+- Refutaciones registradas: §27 "0 referencias" (bug escáner),
+  §31 HIPÓTESIS ruta rPI, §34 cifrado KEY_STR_4, §35 UPLOAD/DOWN
+  nativos. Toda refutación con unidad de corrección propia.
+- Oráculos de la jornada: 21 archivos tools/jni_u4XX_audit.py
+  (u444-u468), 20/20 TODO CONFORME en la batería final.

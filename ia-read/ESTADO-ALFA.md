@@ -5983,3 +5983,9 @@ Contador: 7612 s.
   independientes.
 - Corrección honesta del oráculo: pc del add = insn+4 (0x1C512).
 - Oráculo tools/jni_u472_audit.py: 7 checks, TODO CONFORME.
+
+## u473 — contract_jni §44: índice de cierre del bloque JNI
+
+- Índice de §29-§43 con refutaciones registradas, para COORD/merge.
+- Verificado: todas las secciones citadas existen en contract_jni.
+- Conteo de oráculos de la jornada en tools/: verificado por ls.

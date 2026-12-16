@@ -5379,3 +5379,25 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   audio en el dex, productores nativos de play() por estado, ciclo Java
   completo, A5, A6.
 - (contador echo ~92; real estimado ~150)
+
+## u435 — contract_jni §14: pump de audio + censo bl
+
+- **Decodificador bl corregido**: con J1/J2/S → I1/I2, offset 25 bits.
+  El censo preliminar sin J-bits perdía bls (0x589e4/0x58a12). El
+  decodificador correcto vive dentro del oráculo (byte-crudo).
+- **Censo .text 0x1000-0x77a9c**: play 132, play2 1 (0x22f66), stop 13
+  (12 externos: 0x25674, 0x4a94a, cluster settings 0x4f5xx-0x4ffxx,
+  0x568a0; + 0x58c30 interno), soundSetting 3 (init + volumeUp/Down),
+  runSound 1, startSound 1. Única cadena: play encola → tick consume
+  (runSound) → startSound → JNI → Java.
+- **runSound corre cada tick** desde 0x22d0c (bl @0x22d12, tras
+  0x6b7d4, antes de 0x60cbc/0x67930 y del switch de estado *0x793D0:
+  ==2→0x55718, ==3→0x22b90; coincide con dispatcher §8).
+- **play2 corre en render** (bl @0x22f66, cola de bloque 0x22e6c/
+  0x22e50, pop 0xBD10). Deducción: por frame.
+- Correcciones honestas: push tick = 0xB508 (no 0xB503); bne estado
+  0xD105 (no 0xD103); censo preliminar descartado por J-bits.
+- Oráculo `tools/jni_u435_audit.py`: TODO CONFORME (24 checks).
+- contract_jni cubre §1-§14. Pendiente: cuerpos Java de audio en dex,
+  desglose de los 132 callers de play por estado, ciclo Java, A5, A6.
+- (contador echo ~99; real estimado ~158)

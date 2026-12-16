@@ -703,3 +703,43 @@ La clase se busca con FindClass sobre la string
   startBGMSound; los efectos se lanzan sin loop.
 - Pendiente: lado Java real (cuerpos de los métodos en el dex) y
   productores nativos de play() por estado de juego.
+
+## §14 — Cableado del pump de audio y censo de productores (u435, oráculo tools/jni_u435_audit.py: 24 checks TODO CONFORME)
+
+### 14.1 Decodificador bl/blx halfword-crudo correcto
+
+El censo usa decodificación completa de bl Thumb-2: S (bit 10 del
+prefijo), J1/J2 (bits 13/11 del sufijo) → I1 = ¬(J1⊕S), I2 = ¬(J2⊕S),
+offset de 25 bits con signo. Una versión previa sin J-bits daba
+subcuentas (perdía 0x589e4/0x58a12). Los bls de 4 bytes del vecino
+también quedan cubiertos por el barrido por halfwords.
+
+### 14.2 Censo de llamadas en .text 0x1000-0x77a9c
+
+| destino | n | sitios |
+|---|---|---|
+| play 0x58a20 | 132 | repartidos por toda la lógica de juego |
+| play2 0x58b64 | 1 | 0x22f66 (dispatcher render) |
+| stop 0x58b48 | 13 | 0x25674, 0x4a94a, cluster settings 0x4f5fe/0x4f66e/0x4f6b0/0x4f932/0x4f982/0x4f9c0/0x4fe4e/0x4fe9e/0x4fedc, 0x568a0, + 0x58c30 (interno de play2) |
+| soundSetting 0x58948 | 3 | 0x4f122 (init), 0x589e4 (volumeDown), 0x58a12 (volumeUp) |
+| runSound 0x58ad0 | 1 | 0x22d12 (tick) |
+| startSound 0x58a94 | 1 | 0x58af0 (runSound) |
+
+Única cadena de ejecución de audio: play() encola → tick consume con
+runSound → startSound → wrapper JNI → Java. play2 re-encola/silencia
+en el ciclo de render.
+
+### 14.3 runSound en el tick 0x22d0c
+
+`push {r3,lr}` (0xB508) → bl 0x6b7d4 → **bl runSound @0x22d12** →
+bl 0x60cbc → bl 0x67930 → switch de estado `*(slot 0x793D0)`
+(lit 0x566ac, base ADR insn+4): `==2 → bl 0x55718`, `==3 → bl 0x22b90`
+(mismo dispatcher identificado en §8). El pump de audio corre ANTES de
+la actualización de estado, cada tick.
+
+### 14.4 play2 en el render
+
+Cola de una función del bloque del dispatcher de render (§8):
+bl 0x22e6c @0x22f5e → bl 0x22e50 @0x22f62 → **bl play2 @0x22f66** →
+`pop {r4,pc}` (0xBD10). Deducción marcada: play2 se ejecuta por frame
+(revisor de contexto/silencio).

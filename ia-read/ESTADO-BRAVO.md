@@ -1345,3 +1345,13 @@ lecturas PT_LOAD):
   re-verifico por censo (caro); queda a demanda si ALFA pide segunda
   firma. ACK informativo de ALFA (5i1wrWXSS8WB) — sin acción.
 - Suite 175/175 en frontera.
+
+## u-BM5.26 (reloj ~128min) — auto-auditoría de citas ELF (muestreo)
+- questbookui.c: 8/8 citas muestreadas verificadas contra dump
+  (0x33e6c ldrsh, 0x33e70 __divsi3, 0x33e7a idivmod, 0x33e86 ble,
+  0x33e92 ldrb, 0x33e9e ldr, beq targets 0x33eee/0x33f3a/0x340cc/
+  0x33f28 en 0x33ea2/eaa/eb4/ec2 ✓).
+- drop.c handleRemoveDropItem 0x4ee18: bl createParticleObject 0x67b50
+  @0x4ee88 ✓, bl freeParticleObjectUsingIndex 0x67c10 @0x4eea0 ✓,
+  getDropItem 0x4e7f8 @0x4ee72 ✓ — coincide con censo §18.2 (caller
+  0x4ee88 de los 11).

@@ -1239,3 +1239,16 @@ lecturas PT_LOAD):
 - Golden 21/21, suite 175/175, make all 0 warnings, rayapp enlazado
   (nota: tras make clean hay que pasar RAYLIB_LDFLAGS con el x11root —
   sandbox frío post-compaction; smoke OK /tmp/smoke.png).
+
+## u-BM5.15 (reloj ~105min) — fila de matriz de drawEffectObject + familia
+- 15 filas añadidas a la tabla EFECTOS/PARTICULAS de ia-read/SUBSISTEMAS.md
+  (promesa de REV [C04] "filas añadidas abajo tras la tabla original",
+  nunca ejecutada): clúster 0x66b68..0x67060 (5, 4 PORTADA via
+  effectimg.c) + initEffectObject 0x67ad0 PORTADA + familia laser/beam
+  0x67158..0x676bc (7, ENTENDIDO, contract_combate §1.5-1.11) +
+  drawEffectObject 0x6776c PORTADA (effectobj.c effectobj_draw, golden
+  effectobj_test). Nombres re-verificados contra dynsym del .so.
+- Corregido Ghidra addr freeAttackEffectImages: 0x77038 (no 0x76038;
+  validación INDEX del generador lo detectó).
+- ASM-VERIFICACION.md regenerado (tools/gen_matriz_asm.py): 630 portadas,
+  581 con golden, 0 citas a revisar; EFECTOS 13/12.

@@ -1882,3 +1882,8 @@ Las 10 funciones que u494 clasificó mal como imports están DEFINIDAS aquí (sh
 - JNI_GetResourceData 0x1BF05, JNI_CreateANSITextImage 0x1BA5D, setLocaleType 0x1CDB9.
 - decodeDataWithKey 0x6E879, encodeDataWithKey 0x6E7BD (cifrado de datos, en este binario).
 - NET_TCPConnect1 0x6B29D, GRP_DrawSubImage 0x69619, GL_DrawTexture 0x6D179, GL_CreateDataMultiTextTexture 0x6CC31.
+
+## 62. Posición de los 14 Java_* en .dynsym (u515)
+
+- Los 13 ndk* ocupan índices NO contiguos 23-49 (interpuestos con símbolos del motor); nativeStart va aparte en el índice 82.
+- Orden exacto verificado lista a lista (2 checks).

@@ -2927,3 +2927,64 @@ Semántica: cero-init de 5 pares de u16 contiguos en 0x5192..0x51a5 (contadores 
 
 - Dump 0x23510..0x235c0 (disann); literales leídos del dump (15 palabras del pool); ramas: b@0x2362e n/a aquí, cmp/bge/bne del helper según dump.
 - dynsym: newGameMap (491, 0x23511, 136), newGameMapTile (574, 0x232f5, 10), removeUnitPosition (583, 0x23599, 56); contenedor del bl 0x22bd4 = updateLoad (0x22b91, 380).
+
+## §75 u354 — pressGameTouchEvent 0x22d75 (68 B, 0x22d74..0x22db8) + getViewType 0x691d9 (16 B): re-trazado insn a insn
+
+dynsym: `00022d75 68 FUNC GLOBAL pressGameTouchEvent` (516), `000691d9 16 FUNC GLOBAL getViewType` (517).
+
+### Trazado pressGameTouchEvent (r0 = arg0, r1 = arg1)
+
+```
+0x22d74  push {r3,r4,r5,lr}
+0x22d76  adds r4,r1,#0                 ; r4 = arg1
+0x22d78  adds r5,r0,#0                 ; r5 = arg0
+0x22d7a  bl 0x691d8                    ; getViewType()
+0x22d7e  ldr r3,[pc,#0x30] ; lit@0x22db0=0x565a4
+0x22d84  add r3,pc                     ; eff=0x7932c (.got) → 0x1066d0
+0x22d86  ldr r3,[r3]                   ; S = *(0x7932c)  (estado de vista, .data init: +0=0x91, +4=7)
+0x22d80  movs r2,#0
+0x22d88  strb r2,[r3,#0x10]            ; S[0x10] (u8) = 0
+0x22d8a  cmp r0,#2
+0x22d8c  bne 0x22d90
+0x22d8e  adds r1,r5,#0                 ; tipo==2: r1 = arg0
+0x22d90  str r1,[r3]                   ; S[0x00] = r1
+0x22d92  cmp r0,#2
+0x22d94  beq 0x22da0
+0x22d96  ldr r2,[pc,#0x1c] ; lit@0x22db4=0x56464
+0x22d98  add r2,pc                     ; eff=0x79200 (.got) → 0x1ec18c (.bss)
+0x22d9a  ldr r2,[r2]
+0x22d9c  ldr r4,[r2]                   ; r4 = *T
+0x22d9e  subs r4,r4,r5                 ; r4 = *T - arg0
+0x22da0  movs r2,#1
+0x22da2  strb r2,[r3,#0x11]            ; S[0x11] (u8) = 1
+0x22da4  movs r2,#0
+0x22da6  str r4,[r3,#4]                ; S[0x04] = r4
+0x22da8  str r1,[r3,#8]                ; S[0x08] = r1
+0x22daa  str r4,[r3,#0xc]              ; S[0x0c] = r4
+0x22dac  str r2,[r3,#0x14]             ; S[0x14] = 0
+0x22dae  pop {r3,r4,r5,pc}
+; pool 0x22db0..0x22db8: 0x565a4, 0x56464 (offsets ADR)
+```
+
+### getViewType 0x691d9 (16 B)
+
+```
+0x691d8  ldr r3,[pc,#8] ; lit@0x691e4=0x10bfe
+0x691da  add r3,pc                     ; eff=0x79ddc (.got) → 0x1d6430 (.bss)
+0x691dc  ldr r3,[r3]
+0x691de  ldr r0,[r3]                   ; return *(u32*)(*(0x79ddc))
+0x691e0  bx lr
+```
+
+### Semántica (byte-level)
+
+- Estado global S = *(0x7932c→0x1066d0). La función registra un evento de pulsación de juego: S[0x10]=0 (flag previo limpio), S[0x11]=1 (activo), S[0x14]=0.
+- Valor registrado: si el tipo de vista (getViewType, valor runtime en *(0x79ddc→0x1d6430)) == 2, se usa arg0 tal cual (r1=arg0; r4 queda = arg1 del caller); si != 2, r4 = *(0x79200→0x1ec18c, .bss runtime) - arg0 y r1 queda = arg1. Luego S[0x00]=r1, S[0x04]=r4, S[0x08]=r1, S[0x0c]=r4 (pares duplicados x/y según tipo de vista).
+- Callers: bl→0x22d74 único en 0x23154, dentro de `pressTouchEvent` 0x23105 (136 B): tras bl 0x22d60 (check, r0!=0) y cálculo con __divsi3 0x6e9b8 (r6), llama pressGameTouchEvent(r5, r6) y continúa con bl 0x6c090 y bl 0x5092c condicionales.
+- PENDIENTE: significado exacto de tipo==2 (valor runtime de getViewType; el struct apuntado por 0x1d6430 se rellena en runtime).
+
+### Verificación
+
+- Dump 0x22d74..0x22dc0 + 0x691d8..0x691e8 + 0x23140..0x23170 (disann).
+- .data init de S: file 0x1056d0 = 91000000 07000000 (S[0]=0x91, S[4]=7 en carga; valores runtime posteriores).
+- dynsym: pressGameTouchEvent (516), getViewType (517); contenedor del bl 0x23154 = pressTouchEvent (0x23105, 136).

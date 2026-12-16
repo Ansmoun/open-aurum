@@ -4646,3 +4646,9 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   @0x22bd4. Cross-ref: removeUnitPosition 0x23599 confirma la rejilla
   stride 0x33 base 0x4728 (celda+4 = la que limpia clearUnitPosition
   u352). Detalle en c05 §74.
+- u354 (contador real 86): re-trazado insn-a-insn de pressGameTouchEvent
+  0x22d75 (68 B) + getViewType 0x691d9 (16 B). Registra pulsación en
+  estado S=*(0x7932c→0x1066d0): S[0x10]=0, S[0x11]=1, S[0x14]=0, pares
+  S[0x00]/S[0x08] y S[0x04]/S[0x0c] según tipo de vista (==2 usa arg0
+  directo; si no, *T-arg0 con T=*(0x79200→0x1ec18c)). Caller único:
+  pressTouchEvent @0x23154. Detalle en c05 §75.

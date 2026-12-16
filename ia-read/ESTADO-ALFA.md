@@ -4285,3 +4285,16 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   Sin golden nuevo (sin cambio de codigo). Quedan del bloque 1:
   updateOurUnit 0x5bacc, checkDialogHeadAndEmoticon 0x4a100. Tiempo
   real: ~10 min.
+- u323 (contador real ~166): updateOurUnit @0x5bacc (0x244 B) —
+  re-trazado COMPLETO insn a insn (u276 §3 solo tenia prólogo+tabla).
+  Dispatch uqi 0x6e990 con tbb @0x5bb40 (03 24 85 3a bf a9): st0
+  searchAndSetEnemyTarget/global 0x11cc4, st1 aproximar a héroe
+  (0xb64), st2 auto-ataque (m_nAnimDataMemoryId 0x10f8cc[(s16)u[+4]],
+  0x54070 en último frame), st3 seguir target de directPoint 0x1119fc
+  con umbral unit[+0x14], st4 borrado por (0xa6==0 && 0xac>5), st5
+  restauración (+0xca→+0xc9, +0xd0→+0xcc). REFINAMIENTO: el timer
+  +0x1da es de PRÓLOGO (todos los estados), no de st4 como decía §3 —
+  aclarado en c05 §47. Port follow_leader: desviación estructural
+  justificada se mantiene. Sin cambios de código. Fila 0x5bacc AÑADIDA.
+  Queda del bloque 1: checkDialogHeadAndEmoticon 0x4a100. Tiempo real:
+  ~10 min.

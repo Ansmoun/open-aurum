@@ -384,6 +384,7 @@ Leyenda de verificación:
 | 0x54808 | 0x64808 | `unitWarMove` | main.c, move.c, move.h … | 1:1+golden | move_test.py |
 | 0x570b0 | 0x670b0 | `updateChaseEnemyPos` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py |
 | 0x54260 | 0x64260 | `updateEnemyUnitCommon` | enemyai.c, enemyai.h, rayapp.c | 1:1+golden | combo_test.py |
+| 0x5bacc | 0x6bacc | `updateOurUnit` | rayapp.c | adaptación estructural justificada (u276; re-trazado completo insn a insn u323, c05 §47) | zone_golden.c, zone_test.py |
 | 0x5b078 | 0x6b078 | `updateKill` | kill.c, kill.h | 1:1+golden | kill_golden.c, kill_test.py |
 | 0x56f28 | 0x66f28 | `updateMovingToEnemyPos` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py |
 | 0x58ecc | 0x68ecc | `updateUnitActionCount` | main.c, rayapp.c, selecthero.c … | 1:1+golden | boss_test.py, unitstat_test.py |

@@ -1528,3 +1528,50 @@ bucles a `npc_register_occ` (npc.c, llamada en load_map_world /
 carriles de main.c) ya cubren todo; sin cambios de código, sin golden
 nuevo. Fila 0x474a0 AÑADIDA a ASM-VERIFICACION (queda fuera del bloque
 1: updateOurUnit 0x5bacc, checkDialogHeadAndEmoticon 0x4a100).
+
+## §47 u323 — updateOurUnit 0x5bacc: re-trazado completo (u276 §3 confirmado)
+
+Dump 0x5bacc..0x5bd00 (0x244 B = 580 B, dynsym `updateOurUnit`
+0x5bacd) y cotejo insn a insn contra §3 (u276). Confirmado, con dos
+refinamientos:
+
+- **Dispatch**: switch sobre (s8)unit[+0x96] vía helper uqi 0x6e990
+  (bl @0x5bb3c); tabla tbb @0x5bb40 = bytes crudos `03 24 85 3a bf a9`,
+  base 0x5bb40 (lr del bl): st0→0x5bb46, st1→0x5bb88, st2→0x5bc4a,
+  st3→0x5bbb4, st4→0x5bcbe, st5→0x5bc92.
+- **st0** @0x5bb46: unit[+0xc9] = 0; searchAndSetEnemyTarget
+  0x47b80(unit, 1, global sin nombre @0x11cc4); si halló (ret != 0) →
+  setUnitStatus(unit, 3); si no: closeUnitBetweenP 0x47ae8(unit, héroe,
+  0xb64) → si cerca, return (sigue st0); si no, setNewTarget 0x5a870
+  (unit, 1, (s8)héroe[0], 8) + setUnitStatus(unit, 1).
+- **st1** @0x5bb88: si (s16)unit[+0xa0] != 1 → estado 0; si
+  closeUnitBetweenP(unit, héroe, 0xb64) → estado 0; si no,
+  moveFieldUnitToTarget 0x5a2b4(unit, 1) + estado 1.
+- **st2** @0x5bc4a: dir = getMiniDirectionOld((s8)unit[+0x97]); ptr =
+  m_nAnimDataMemoryId 0x10f8cc[(s16)unit[+4]] (GOT 0x79930); len =
+  getArrayDataLength 0x45d30(ptr + (dir+8)*0x42 + 0x388); si len > 0 y
+  (s16)unit[+0xac] % len == len-1 → ACTION_ATTACK_commonAct 0x54070.
+- **st3** @0x5bbb4: target = (s16)unit[+0xa2]; si -1 o
+  target[0x96] == 4 → estado 0 (+0xa0 = 0, +0xa2 = -1); si
+  closeUnitBetweenP(unit, directPoint 0x1119fc + target*0x1E0 (GOT
+  0x7935c), umbral POR UNIDAD *(u32*)(unit+0x14)) → divideDirection
+  0x60d3c + setUnitDirection 0x58de8, y si (s16)unit[+0xae] <= 0 →
+  estado 2; si lejos: si (s16)unit[+0xac] > 0x3b → estado 0, si no
+  moveFieldUnitToTarget(unit, 1) y sigue st3.
+- **st4** @0x5bcbe: REFINAMIENTO vs §3 — no es el timer +0x1da (ese
+  está en el PRÓLOGO para todos los estados: --(s16)unit[+0x1da] <= 0 →
+  setDamagePrint(8, x, y+0x28) + deleteUnit(0, (s8)unit[0])). El bloque
+  st4 borra la unidad cuando (s16)unit[+0xa6] == 0 y (s16)unit[+0xac] >
+  5 (mismo damage print + deleteUnit).
+- **st5** @0x5bc92: restauración — si (s16)unit[+0xac] > 1: unit[+0xc9]
+  = unit[+0xca] y *(u32*)(unit+0xcc) = *(u32*)(unit+0xd0), luego
+  setUnitStatus(unit, 0). (§3 lo asignaba bien a st5.)
+- **Globals del prólogo**: r5 = *unitIndex[0] (héroe, GOT 0x79318);
+  getBladeDataValue 0x5809c((s8)selectBlade 0x7d808 (GOT 0x7958c), 2) +
+  setSummonBuff 0x586b8; unit[+0x83] = héroe[+0x83] ✓.
+
+Port: `follow_leader` (rayapp.c) sigue siendo la desviación estructural
+justificada de u276 (st2/st4/st5 no aplican a compañeros permanentes;
+invocación sin portar, pendiente M2b). Sin cambios de código, sin
+golden nuevo. Fila 0x5bacc AÑADIDA a ASM-VERIFICACION. Bloque 1 [C05]
+queda solo con checkDialogHeadAndEmoticon 0x4a100 sin fila.

@@ -4259,3 +4259,15 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   layout). Golden nuevo tests/mmenu_golden.c + mmenu_test.py 20
   checks VERDE (incl. sfx). make all 0 warnings. Suite 20 (lanzada
   antes del edit) SUITE-DONE sin FALLOs. Tiempo real: ~15 min.
+- u321 (min ~161-172 de jornada): re-verificacion selectHeroTouch
+  @0x3a7b0 (4 rects + sel wrap + addNewUnit/deleteUnit/setLoadType,
+  sin SFX) y drawSelectHero @0x40adc (12 pasos @0x40afa-0x40c82)
+  insn a insn vs port selecthero.c — EXACTOS con adaptaciones ya
+  documentadas. FILAS ANADIDAS a ASM-VERIFICACION (las 5 front-end
+  del bloque 1 [C05] no tenian fila); mainMenuKey/Touch actualizadas
+  a u320|mmenu_test.py. Quedan sin fila: setAllUnitPosition 0x474a0,
+  updateOurUnit 0x5bacc, checkDialogHeadAndEmoticon 0x4a100.
+  CORRECCION de reloj: la lectura real del contador da min ~161 (las
+  estimaciones ~175 de los reportes previos estaban infladas ~14 min;
+  los tiempos por unidad si son mediciones reales). Sin golden nuevo
+  (selecthero_golden preexistente). Tiempo real: ~11 min.

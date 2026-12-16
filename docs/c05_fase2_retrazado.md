@@ -1451,3 +1451,45 @@ Re-trazado insn a insn con correcciones REALES al port (el binario manda):
   Python independiente de key y touch; 10 teclas x estados + 10
   puntos: 4 cajas, miss, back-zone, facebook-zone, esquinas) — 20
   checks VERDE (incluye conteo de sfx play(0x1b) en confirmar).
+
+## §45 u321 — drawSelectHero @0x40adc (0x1f0 B) + selectHeroTouch
+## @0x3a7b0 (0x188 B, ELF; Ghidra 0x50adc/0x4a7b0): re-verificación
+## insn a insn; filas AÑADIDAS a ASM-VERIFICACION (estaban ausentes)
+- Las 5 adaptaciones front-end del bloque 1 [C05] NO tenian fila en la
+  matriz. Verificadas esta unidad las 2 del selector de heroe:
+- **selectHeroTouch** (GOT base r4 = 0x3a7c6 + 0x3f6ee = 0x79eb4):
+  getTouchEvent 0x22e24 + gate readyTouchPress 0x22d60 (release);
+  4 rects closePointToRect 0x22fac: der (SCRWIDTH-0x4b, CY+0x32,
+  0x28, 0x28) @0x3a7fa, izq (SCRWIDTH-0xf5, CY+0x32, 0x28, 0x28)
+  @0x3a820, confirm (SCRWIDTH-0xf0, CY+0x6e, 0xc8, 0x20) @0x3a896,
+  cancel ([sp+0x10]-0x1f, 0, 0x1f, 0x1f) @0x3a8d2. Der/izq → sel
+  wrap 0..2 + loadDialogHeadImg 0x4a0b8 + deleteUnit 0x4911c +
+  addNewUnit 0x46df8 (+0xc9=0, +0x82=0); confirm → selectHeroIdx
+  (0x10e998, GOT 0x796ac) = sel + freeDialogHeadImg 0x4a09c +
+  deleteUnit + setLoadType(1) 0x22884, sin SFX. Port selecthero.c
+  EXACTO (golden selecthero_golden.c preexistente valida key+touch
+  contra espejo del ELF).
+- **drawSelectHero** (GOT base r4 = 0x40ae8 + 0x393cc = 0x79eb4): 12
+  pasos verificados en direcciones exactas @0x40afa-0x40c82:
+  DrawImage(dialogHeadImg, 0, SCRHEIGHT, 6, [sp]=1) 0x6964a;
+  drawDarkBackground 0x401b4; drawGameUIWidthBox(0, 0x14, 0xd2, 0,
+  0x11) 0x61964; SetColor(0x94a6c4) + SetFontType(3) +
+  GL_DrawString(0x35c0e "KEY_STR_5", 0x69, 0x1e, 4) 0x6c414;
+  drawGameUIBox(SCRWIDTH-0xfa, CY-0x64, 0xdc, 200, 0, 0) 0x61670;
+  SetColor(0xef7d6b) + drawThickString 0x61e82(HERO_STR+sel*0x10,
+  SCRWIDTH-0x8c, CY-0x4b, 4); drawUnit 0x5c83c(tmpHeroUnit,
+  SCRWIDTH-0x8c, CY-0x14, 0); SetFontType(1) + drawSimpleText
+  0x622ac(HERO_FEATURE_STRING+sel*0x9d, SCRWIDTH-0xe6, CY-0xa, 0xb4,
+  5, 0, 0xceb67b); flechas DrawImage(SCRWIDTH-0xe1/-0x37, CY+0x46);
+  dots DrawSubImage 0x69618(SCRWIDTH-0xa4+i*0xf, CY+0x46, 6, 6);
+  drawGameUIWidthBox(SCRWIDTH-0xf0, CY+0x6e, 200, 0, 0xf);
+  SetColor(0xded7de) + GL_DrawString(0x35ac8 "KEY_STR_6",
+  SCRWIDTH-0x8c, CY+0x7e, 4) + drawCancelButton 0x60bdc. Port
+  selecthero_paint conforme (sustituciones de fuente/texto ya
+  documentadas en selecthero.h).
+- Filas añadidas: 0x3a7b0 → 1:1+golden | selecthero_golden.c,
+  selecthero_test.py; 0x40adc → 1:1 (re-trazado u321) |
+  selecthero_test.py. Filas mainMenuKey/mainMenuTouch actualizadas a
+  re-trazado u320 | mmenu_test.py.
+- Quedan del bloque 1 sin fila: setAllUnitPosition 0x474a0,
+  updateOurUnit 0x5bacc, checkDialogHeadAndEmoticon 0x4a100.

@@ -603,9 +603,10 @@ Leyenda de verificación:
 | 0x2a4d0 | 0x3a4d0 | `gameTitleTouch` | boot.c, boot.h, rayapp.c | 1:1+golden | bootconfirm_test.py |
 | 0x22b20 | 0x32b20 | `keyPressed2` | keyevt.c, keyevt.h | 1:1+golden | keyevt_golden.c, keyevt_test.py |
 | 0x22b58 | 0x32b58 | `keyReleased2` | keyevt.c, keyevt.h | 1:1+golden | keyevt_golden.c, keyevt_test.py |
-| 0x2a324 | 0x3a324 | `mainMenuKey` | boot.h, mainmenu.c, mainmenu.h … | 1:1 | - |
-| 0x2a3d0 | 0x3a3d0 | `mainMenuTouch` | boot.h, mainmenu.c, mainmenu.h … | 1:1 | - |
+| 0x2a324 | 0x3a324 | `mainMenuKey` | boot.h, mainmenu.c, mainmenu.h … | 1:1 (re-trazado u320, c05 §44) | mmenu_test.py |
+| 0x2a3d0 | 0x3a3d0 | `mainMenuTouch` | boot.h, mainmenu.c, mainmenu.h … | 1:1 (re-trazado u320, zona back portada, c05 §44) | mmenu_test.py |
 | 0x22d60 | 0x32d60 | `readyTouchPress` | ingamemenu.c, ingamemenu.h, mainmenu.h … | 1:1+golden | bootconfirm_test.py, ingamemenu_test.py, popupdraw_test.py, ptouch_test.py, questionpopup_test.py, sceneinput_test.py, shop_bmtouch_test.py, shop_deltouch_test.py, shop_enctouch_test.py, shop_fctouch_test.py, shop_fetouch_test.py, shop_mtouch_test.py, shop_smtouch_test.py, shop_stouch_test.py, shop_touch_test.py, touchevent_golden.c, touchevent_test.py |
+| 0x3a7b0 | 0x4a7b0 | `selectHeroTouch` | selecthero.c, selecthero.h, rayapp.c | 1:1+golden (re-trazado u321, rects @0x3a7fa-0x3a8d2, c05 §45) | selecthero_golden.c, selecthero_test.py |
 | 0x3a938 | 0x4a938 | `selectWeaponKey` | selecthero.c, selecthero.h, zone.c | 1:1+golden | selecthero_golden.c, selecthero_test.py |
 
 ### LOOP PRINCIPAL/JUEGO
@@ -649,6 +650,7 @@ Leyenda de verificación:
 | 0x29338 | 0x39338 | `drawMainMenu` | mainmenu.c, mainmenu.h, openimgs.h … | 1:1 | - |
 | 0x292b4 | 0x392b4 | `drawMainMenuBG` | boot.c, mainmenu.c, mainmenu.h … | 1:1+golden | shop_mtouch_test.py |
 | 0x2d8bc | 0x3d8bc | `drawMainMenuOption` | grp.c, optionsmenu.c, optionsmenu.h … | 1:1 | - |
+| 0x40adc | 0x50adc | `drawSelectHero` | selecthero.c, selecthero.h, rayapp.c | 1:1 (re-trazado u321, 12 pasos @0x40afa-0x40c82; fuentes via uitext, adaptación documentada, c05 §45) | selecthero_test.py |
 | 0x3af70 | 0x4af70 | `drawNewGame` | mainmenu.h, rayapp.c, selecthero.h | 1:1 | - |
 | 0x28e3c | 0x38e3c | `drawOddyArtsLogo` | boot.c | 1:1+golden | bootlogo_test.py |
 | 0x2a4e8 | 0x3a4e8 | `drawPublishLogo` | boot.c | 1:1 | - |

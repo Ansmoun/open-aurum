@@ -4433,3 +4433,17 @@ además de loadData (restore) e initGamePlaying (reset).
   bucles espejo trazados a nivel de flujo (sin insn-a-insn completo de
   0x23922..0x23b10) — suficiente para el contrato de alta; PENDIENTE
   fino anotado si se necesita el orden exacto de la ventana.
+
+### §92.14 — Añádase (u390, 2026-12-16): searchUnitByPos 0x49221 (76 B, dynsym 1444) trazado insn a insn — consulta lineal del pool
+
+- Firma `(x, y)` → devuelve el RECORD del pool en la tile o 0. Flujo:
+  r3 = *(GOT @0x4922c+0x30130 lit @0x49268 = **0x7935C, base pool**);
+  r5 = pool + 0x92 (campo x del rec 0). Loop i = 0..0x27 (40 slots):
+  `if (cPtO((s16)*rec_x) == x && cPtO((s16)*rec_y) == y) → return
+  pool + i*0x1E0` (r4*15<<5 @0x4925a-0x49260; bls cPtO @0x49238/0x49244);
+  avance r5 += 0xE1+0xFF = **0x1E0** (stride de §92 confirmado aquí
+  también) @0x4924c/0x49250. Agotado → movs r0,#0 @0x49256.
+- Búsqueda lineal SIN orden (primer match por posición); completa la
+  familia de consultas espaciales junto a checkGatePos/checkPositionMoveO
+  (§92.11/§92.12) — todas sobre el pool 0x7935C/0x1119fc y la conversión
+  cPtO (/18).

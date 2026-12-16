@@ -4901,3 +4901,6 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   index=tipo, setUnitStatus(flag), checkPositionMoveO estricto,
   setUnitObjPosition + setUnitMapObjPosition, ventana 3x3 de reserva;
   return 0 si agota. c05 §92.13.
+- u390 (contador real 144): searchUnitByPos 0x49221 trazado — búsqueda
+  lineal 40 slots stride 0x1E0 sobre pool 0x7935C, match cPtO(x)==x &&
+  cPtO(y)==y, retorna rec o 0. c05 §92.14.

@@ -4313,3 +4313,12 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   marcador → ret 0/1 sin render. Pendiente u277 se mantiene (efectos de
   marcador sin portar). Sin cambios de código. Fila 0x4a100 AÑADIDA —
   BLOQUE 1 [C05] CERRADO. Tiempo real: ~14 min.
+- u325 (contador real ~176): bloque 2 [C05] — re-trazado/verificacion
+  de los 7 hooks (clearDropItem 0x4e038, loadFieldEnemy 0x47ab8,
+  clearMapTile 0x23300, freeObject 0x47330, loadObject 0x472a4,
+  setGameReadyStatus 0x479e0, setNewUnitAndItem 0x4d76c prologo) contra
+  el binario: TODO conforme a §5/u278, sin divergencias. 7 FILAS
+  ANADIDAS a ASM-VERIFICACION (clearDropItem y loadFieldEnemy 1:1 con
+  golden/hook portado; las otras 5 NULL justificado con detalle ASM
+  citado). c05 §49. Bloque 2 CERRADO. Suite completa relanzada en fondo.
+  Sin cambios de codigo. Tiempo real: ~12 min.

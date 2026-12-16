@@ -1621,3 +1621,38 @@ de conducta; refinamientos:
 Fila 0x4a100 AÑADIDA a ASM-VERIFICACION. Con esto el BLOQUE 1 [C05]
 queda CERRADO: las 622 portadas del re-trazado tienen fila (u321 añadió
 las front-end; u322-u324 las tres que faltaban).
+
+## §49 u325 — Bloque 2: hooks verificados contra binario y filas añadidas
+
+Re-trazado/verificación de los 7 hooks del bloque 2 (§5, u278) contra el
+binario; sin divergencias, filas añadidas a ASM-VERIFICACION:
+
+- **clearDropItem 0x4e038** (64 B): idéntico a §5 — `strh -1,[rec]`
+  @0x4e04a ANTES del test, `[rec+0x1c] >= 0` → freeParticleObjectUsingIndex
+  0x67c10 + `[rec+0x1c] = -1` @0x4e054, 15 records × 0x54 (loop hasta
+  0x4ec @0x4e56-5c), dropItemCheckFlag (0x10fedf) = 0 @0x4e066. Portado
+  (drop_clear_all + hook) con golden drop_golden.c.
+- **loadFieldEnemy 0x47ab8** (32 B): 30 halfwords (r2 = 0x96<<1 = 0x12c
+  bytes) a 0 en board+0x523e, stride 0xa @0x47ac2-cc. Portado (hook).
+- **clearMapTile 0x23300** (88 B): *(s16*)(board[0]+0x515c) = -1
+  @0x2330a; GL_DestroyTexture 0x6cc84 sobre board[+4] y board[+8] con
+  NULL-out; reset GRP (push de -1s). NULL justificado (port reconstruye
+  board+atlas completos en load_map_world).
+- **freeObject 0x47330** (52 B): loop 0x91 records × 0x10 (base
+  *(GOT 0x79470)); [rec+4] != 0 → freeImageGameObject 0x45e14; contador
+  final *(GOT) = 0. NULL justificado (capa decorativa sin portar).
+- **loadObject 0x472a4** (140 B): loop 0x91; si board[0x51a7+i] == 0 →
+  free previo + newGameObject 0x45d46/loadImageGameObject 0x45d4c;
+  reset final de 0x1e bytes. NULL justificado (ídem).
+- **setGameReadyStatus 0x479e0** (16 B): *(u8*)(*GOT 0x79344) = r0
+  (m_byGPlayReadyStatus 0x1101e0); getter 0x479f0. NULL justificado
+  (init-path, sin consumers).
+- **setNewUnitAndItem 0x4d76c** (580 B): prólogo verificado
+  (addNewUnit 0x46df8(0,0) @0x4d772; carga de defaults por clase con
+  stride 0xc y flags de toggles stride 3 hasta 0x33); cuerpo conforme a
+  contract_unidades §2/§8 (trazado 1:1 en su unidad). NULL justificado
+  (world_setup del port es el equivalente, se ejecuta antes de la
+  máquina).
+
+Bloque 2 [C05] queda con TODAS sus unidades con fila. Suite completa
+relanzada en fondo (/tmp/suiteN.log) al abrir la unidad.

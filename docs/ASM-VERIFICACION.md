@@ -316,6 +316,7 @@ Leyenda de verificación:
 
 | ELF | Ghidra | Función | C (referencia en port) | Verificación | Golden(es) |
 |---|---|---|---|---|---|
+| 0x4e038 | 0x5e038 | `clearDropItem` | drop.c (drop_clear_all u278), zone.c (hook zh_clear_drop_item) | 1:1 (re-trazado u278 c05 §5; re-verificado u325) | drop_golden.c, drop_test.py |
 | 0x5af28 | 0x6af28 | `addKill` | combat.c, combat.h, kill.c … | 1:1+golden | attack_test.py, kill_golden.c, kill_test.py, reward_test.py |
 | 0x46df8 | 0x56df8 | `addNewUnit` | cutscene.c, cutscene.h, event.c … | 1:1+golden | bossevt_golden.c, bossevt_test.py, combo_test.py, scaled_test.py, selecthero_test.py, unitpool_test.py |
 | 0x4e078 | 0x5e078 | `checkDropObjOk` | drop.c, drop.h | 1:1+golden | drop_test.py |
@@ -367,11 +368,13 @@ Leyenda de verificación:
 | 0x474a0 | 0x574a0 | `setAllUnitPosition` | npc.c, npc.h, rayapp.c | 1:1 (re-trazado u275 c05 §2; re-verificado insn a insn u322, bucles → npc_register_occ desviación justificada, c05 §46) | bossevt_golden.c, zone_golden.c |
 | 0x4e6ec | 0x5e6ec | `setDropItem` | drop.c, drop.h, reward.h | 1:1+golden | drop_test.py |
 | 0x596f4 | 0x696f4 | `setEnemyUnitType` | unitpool.c, unitpool.h | 1:1+golden | unitpool_test.py |
+| 0x479e0 | 0x579e0 | `setGameReadyStatus` | zone.c (hook NULL justificado u278: init-path, m_byGPlayReadyStatus 0x1101e0 sin consumers en el port) | 1:1 (re-trazado u325: *(u8*)(*GOT) = r0) | - |
 | 0x22850 | 0x32850 | `setGamePlayStatus` | boot.c, boot.h, ingamemenu.c … | 1:1+golden | bootconfirm_test.py, bootinit_test.py, bootload_test.py, bootlogo_test.py, ingamemenu_test.py, inven_usi_test.py, save_list_test.py, save_test.py, shop_fckey_test.py, shop_fctouch_test.py, shop_fekey_test.py, shop_fetouch_test.py, shop_mkey_test.py, shop_mtouch_test.py, shop_skey_test.py, shop_stouch_test.py |
 | 0x29eac | 0x39eac | `setGameStatusGameMenu` | boot.c, boot.h, ingamemenu.c … | 1:1+golden | bootconfirm_test.py, bootinit_test.py, bootload_test.py, bootlogo_test.py, ingamemenu_test.py, save_list_test.py, save_test.py, selecthero_test.py |
 | 0x4a8c4 | 0x5a8c4 | `setGameStatusGamePlaying` | audio.h, cutscene.c, cutscene.h … | 1:1+golden | ingamemenu_golden.c, ingamemenu_test.py, inven_usi_test.py, sceneinput_test.py, zone_golden.c, zone_test.py |
 | 0x28d90 | 0x38d90 | `setLogoStatus` | boot.c | 1:1+golden | bootinit_test.py, bootlogo_test.py, combo_test.py |
 | 0x5fda8 | 0x6fda8 | `setMyStat` | levelup.h, main.c, move.c … | 1:1+golden | attack_test.py, bossevt_golden.c, combo_test.py, hud_test.py, inven_usi_test.py, levelup_golden.c, levelup_test.py, move_test.py, mystat_test.py, resetstat_test.py, save_test.py |
+| 0x4d76c | 0x5d76c | `setNewUnitAndItem` | rayapp.c (world_setup; hook NULL justificado u278: el port inicializa el mundo una vez antes de la máquina) | 1:1 (prólogo re-trazado u325: addNewUnit 0x46df8(0,0) + defaults por clase; cuerpo según contract_unidades §2/§8 u278) | - |
 | 0x5a870 | 0x6a870 | `setNewTarget` | enemyai.c, enemyai.h | 1:1+golden | bosstgt_test.py, combo_test.py |
 | 0x59724 | 0x69724 | `setNpcUnitType` | npc.h, unitpool.c, unitpool.h | 1:1+golden | unitpool_test.py |
 | 0x5975c | 0x6975c | `setOurUnitType` | npc.h, unitpool.c, unitpool.h | 1:1+golden | unitpool_test.py |
@@ -510,6 +513,7 @@ Leyenda de verificación:
 
 | ELF | Ghidra | Función | C (referencia en port) | Verificación | Golden(es) |
 |---|---|---|---|---|---|
+| 0x23300 | 0x33300 | `clearMapTile` | zone.c (hook NULL justificado u278/u203: el port reconstruye board+atlas en load_map_world) | 1:1 (re-trazado u325: *(s16*)(board+0x515c)=-1, GL_DestroyTexture 0x6cc84 ×2, reset GRP) | - |
 | 0x60d04 | 0x70d04 | `cOtP` | camera.c, camera.h, drop.c … | 1:1+golden | bossevt_test.py, camera_test.py, drop_test.py, inven_usi_test.py, questmenu_test.py, save_readdata_test.py, u124_readdata_golden.c, unitpool_test.py, zone_golden.c, zone_test.py |
 | 0x60d10 | 0x70d10 | `cPtO` | camera.c, camera.h, combat.c … | 1:1+golden | bosstgt_test.py, combo_test.py, drop_test.py, unitpool_test.py, zone_golden.c, zone_test.py |
 | 0x2452c | 0x3452c | `checkNextFieldMovePos` | move.c, move.h | 1:1+golden | move_test.py |
@@ -526,6 +530,7 @@ Leyenda de verificación:
 | 0x60d20 | 0x70d20 | `getMiniDirectionOld` | enemyai.h, paperdoll.c, paperdoll.h | 1:1+golden | combo_test.py |
 | 0x60dfe | 0x70dfe | `getRotateDirection` | move.c, move.h, rayapp.c | 1:1+golden | combo_test.py, skill_test.py |
 | 0x59a74 | 0x69a74 | `getWallDirection` | enemyai.c, enemyai.h | 1:1+golden | combo_test.py |
+| 0x47ab8 | 0x57ab8 | `loadFieldEnemy` | main.c (hook zh_load_field_enemy u278), unitpool.c | 1:1 (re-trazado u278 c05 §5; re-verificado u325: 30 halfwords a 0 en board+0x523e stride 0xa) | unitpool_test.py |
 | 0x25b6c | 0x35b6c | `loadMap` | main.c, map.c, map.h … | 1:1+golden | mapsweep_golden.c, mapsweep_test.py, move_test.py, npc_test.py |
 | 0x59cc8 | 0x69cc8 | `moveMap` | main.c, move.c, move.h … | 1:1+golden | combo_test.py, move_test.py |
 | 0x5a12c | 0x6a12c | `moveMapP` | combat.c, combat.h, cutscene.c … | 1:1+golden | combo_test.py |
@@ -546,6 +551,8 @@ Leyenda de verificación:
 | 0x46094 | 0x56094 | `drawMapObject` | camera.h, main.c, map.c … | 1:1+golden | frame_test.py, objdraw_test.py |
 | 0x45f58 | 0x55f58 | `drawObjectAnimation` | objdraw.h | 1:1+golden | objdraw_test.py |
 | 0x45f10 | 0x55f10 | `drawObjectShadow` | objdraw.c, objdraw.h | 1:1+golden | objdraw_test.py |
+| 0x47330 | 0x57330 | `freeObject` | zone.c (hook NULL justificado u278/u149: capa de objetos decorativos sin portar) | 1:1 (re-trazado u325: loop 0x91 records ×0x10, freeImageGameObject 0x45e14, contador=0) | - |
+| 0x472a4 | 0x572a4 | `loadObject` | zone.c (hook NULL justificado u278/u149: capa de objetos decorativos sin portar) | 1:1 (re-trazado u325: loop 0x91, newGameObject 0x45d46/loadImageGameObject 0x45d4c según flags board+0x51a7) | - |
 | 0x4a09c | 0x5a09c | `freeDialogHeadImg` | dialog.c, dialog.h, rayapp.c … | 1:1+golden | selecthero_test.py |
 | 0x66b68 | 0x76b68 | `freeEffectObjectUsingIndex` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py |
 | 0x66bcc | 0x76bcc | `getEffectObjectUsingIndex` | skill.c, skill.h, main.c | 1:1+golden | attack_test.py |

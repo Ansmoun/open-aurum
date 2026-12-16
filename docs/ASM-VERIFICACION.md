@@ -491,7 +491,7 @@ Leyenda de verificación:
 | 0x29910 | 0x39910 | `getQuestList` | quest.h, questbook.c, questbook.h | 1:1+golden | questbook_golden.c, questbook_test.py |
 | 0x22e24 | 0x32e24 | `getTouchEvent` | ingamemenu.c, ingamemenu.h, popup.h … | 1:1+golden | ptouch_test.py, shop_bmtouch_test.py, shop_deltouch_test.py, shop_enctouch_test.py, shop_fctouch_test.py, shop_fetouch_test.py, shop_mtouch_test.py, shop_smtouch_test.py, shop_stouch_test.py |
 | 0x2b050 | 0x3b050 | `leftRightQuestionPopupKey` | question.c, question.h | 1:1+golden | question_test.py |
-| 0x470c0 | 0x570c0 | `loadCutSceneImage` | cutscene.c, cutscene.h, rayapp.c | 1:1 | - |
+| 0x470c0 | 0x570c0 | `loadCutSceneImage` | cutscene.c, cutscene.h, rayapp.c | 1:1 (re-trazado u338, c05 §61: switch (s16)hardCutSceneType 0x7cd98 via GOT 0x794fc; 0 → createImage perezosa por slot nulo en cutSceneImage 0x110008 con effect_244/278/279/33/208/209; 1 → effect_191/290/291/292 + QUIRK 294 escribe en slot[0xc]; otro → sin cargar) | - |
 | 0x24584 | 0x34584 | `loadEvent` | event.c, event.h, main.c … | 1:1+golden | event_test.py, mapsweep_golden.c, mapsweep_test.py |
 | 0x4a6b8 | 0x5a6b8 | `nextDialogSetting` | cutscene.h, dialog.c, dialog.h … | 1:1+golden | dlgkey_golden.c, sceneinput_golden.c |
 | 0x22f88 | 0x32f88 | `pressTouchKeyEvent` | popup.h | 1:1+golden | ingamemenu_golden.c, ingamemenu_test.py, popupdraw_test.py, ptouch_test.py |
@@ -586,7 +586,7 @@ Leyenda de verificación:
 | 0x61208 | 0x71208 | `drawGameUIBaseWidthBox` | grp.c, grp.h, mainmenu.c | 1:1+golden | wbox_test.py |
 | 0x61670 | 0x71670 | `drawGameUIBox` | grp.c, grp.h, minimap.c … | 1:1+golden | shop_bmdraw_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py, shop_fcdraw_test.py, shop_okdraw_test.py, shop_seldraw_test.py, ui_test.py |
 | 0x61964 | 0x71964 | `drawGameUIWidthBox` | grp.c, grp.h, mainmenu.h … | 1:1+golden | shop_bmdraw_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py, shop_okdraw_test.py, shop_seldraw_test.py |
-| 0x6084c | 0x7084c | `drawImageNumber` | kill.h | 1:1 | - |
+| 0x6084c | 0x7084c | `drawImageNumber` | kill.h | 1:1 (re-trazado u338, c05 §61: switch style jt uqi @0x60888 (0→baseImg+0x3c 8x9; 3/5/6/7/8→gamePlayingImg +4/+0x30/+8/+0x2c/+0x28; 1/2/4→w=h=0) + W = n*(wS+D)-D + GRP_SetAlign + bucle derecha-a-izquierda con SetAlpha/SetScale por digito y GRP_DrawSubImageEX srcx=digito*w) | - |
 | 0x2797c | 0x3797c | `drawImagePopup` | popupdraw.c, popupdraw.h, question.c … | 1:1+golden | popupdraw_test.py |
 | 0x3d2bc | 0x4d2bc | `drawKeyInfo` | minimap.h | 1:1+golden | keyinfo_test.py |
 | 0x27910 | 0x37910 | `drawMutiBoxPopup` | popupdraw.c, popupdraw.h, question.c … | 1:1+golden | popupdraw_golden.c, popupdraw_test.py |
@@ -732,7 +732,7 @@ Leyenda de verificación:
 
 | ELF | Ghidra | Función | C (referencia en port) | Verificación | Golden(es) |
 |---|---|---|---|---|---|
-| 0x601d4 | 0x701d4 | `createChangePaletteImage` | atlas.c, rayapp.c | 1:1 | - |
+| 0x601d4 | 0x701d4 | `createChangePaletteImage` | atlas.c, rayapp.c | 1:1 (re-trazado u339, c05 §62: paletteIdx<0 → JNI_CreateImage; PNG_Get_PLTE_POS/Count + bucle 5 B en buf2 con UTIL_ByteToInt + memcpy PLTE count*3 + PNG_Write_CRC + JNI_CreateDataImage + MC_knlFree x2) | - |
 | 0x60280 | 0x70280 | `createImage` | boot.c, rayapp.c, selecthero.c … | 1:1+golden | bootinit_test.py, loadimgs_test.py |
 | 0x60454 | 0x70454 | `freePlayingImgs` | zone.c, zone.h | 1:1+golden | freeimgs_golden.c |
 | 0x6066c | 0x7066c | `freeTmpImgs` | boot.c | 1:1+golden | bootlogo_test.py, freeimgs_golden.c |
@@ -746,12 +746,12 @@ Leyenda de verificación:
 | 0x6cb58 | 0x7cb58 | `GL_CreateTextTexture` | mainmenu.h | 1:1 (re-trazado u334: color via getColotInt 0x6cb1d + JNI_CreateUTFTextImage 0x1b748 + GL_MakeTexture 0x6c8a8) | - |
 | 0x6c6b4 | 0x7c6b4 | `GL_DrawDataMultiString` | tables.h | 1:1+golden | npc_test.py, unitpool_test.py |
 | 0x6de50 | 0x7de50 | `GL_DrawImageEX` | grp.h | 1:1+golden | loadstatus_test.py |
-| 0x6c4f4 | 0x7c4f4 | `GL_DrawMultiString` | selecthero.c, selecthero.h | 1:1 | - |
-| 0x6e020 | 0x7e020 | `GL_DrawShadowImage` | objdraw.c, rayapp.c | 1:1 | - |
+| 0x6c4f4 | 0x7c4f4 | `GL_DrawMultiString` | selecthero.c, selecthero.h | 1:1 (re-trazado u340, c05 §63: cache por font entry = 0x1ea140 + font*2060 + 0xc, strcmp → strcpy + GL_DestroyTexture + GL_CreateMultiTextTexture; draw con GL_SetScale(0.5f) + GL_DrawSubImageEX si b*(0x1ec180)!=0 sino GL_DrawSubImage; strdup sin free) | - |
+| 0x6e020 | 0x7e020 | `GL_DrawShadowImage` | objdraw.c, rayapp.c | 1:1 (re-trazado u339, c05 §62: GL_GetScale + wS/hS trunc + SetAlign + y_gl = H-hS-y + blend por alphaG *(0x1ec1bc) con flag additive + switch colorMode jt @0x6e0d0 (1/2/4/5→color global; 0/3→blanco; 6/7→blanco+GL_ONE) + GL_DrawShadowTexture 0x6d968 + resets SetRotate/SetScale/SetFlipType) | - |
 | 0x6c414 | 0x7c414 | `GL_DrawString` | boot.c, mainmenu.c, mainmenu.h … | 1:1+golden | shop_bmdraw_test.py, shop_ccpop_test.py, shop_cipop_test.py, shop_deldraw_test.py, shop_dic_test.py, shop_draw_test.py, shop_fcdraw_test.py, shop_fedraw_test.py, shop_inv_test.py, shop_seldraw_test.py |
 | 0x6da80 | 0x7da80 | `GL_DrawSubImage` | boot.c, grp.c, grp.h … | 1:1+golden | frame_test.py, loadstatus_test.py, scaled_test.py, shop_bmdraw_test.py, shop_deldraw_test.py, shop_seldraw_test.py |
 | 0x6dd00 | 0x7dd00 | `GL_DrawSubImageEX` | boot.c, grp.c, grp.h … | 1:1+golden | loadstatus_test.py, scaled_test.py, shop_bmdraw_test.py, shop_deldraw_test.py, shop_seldraw_test.py |
-| 0x6dbe0 | 0x7dbe0 | `GL_DrawSubImageFull` | map.c | 1:1 | - |
+| 0x6dbe0 | 0x7dbe0 | `GL_DrawSubImageFull` | map.c | 1:1 (re-trazado u339, c05 §62: SetAlign + y_gl = screenH-h-y + glBindTexture(img[0]) + blend por alphaG *(0x1ec1bc) additive + GL_DrawTexture(x,y,w,h,img,f6,f7,1.0f) 0x6d178 + restauracion color 0x1ec1b8/b4/b0 + SetAlpha 0xff + blend 0x302/0x303) | - |
 | 0x6d084 | 0x7d084 | `GL_FillRect` | hud.h | 1:1+golden | grpbox_test.py, hudgage_test.py |
 | 0x6c288 | 0x7c288 | `GL_GetFontType` | strhalf.c, strhalf.h | 1:1+golden | strhalf_golden.c |
 | 0x6c3de | 0x7c3de | `GL_GetMultilineStringHeight` | strhalf.c, strhalf.h | 1:1+golden | strhalf_golden.c |
@@ -770,7 +770,7 @@ Leyenda de verificación:
 | 0x695f0 | 0x795f0 | `GRP_FillMapRect` | drop.h, item.c, item.h | 1:1+golden | inven_sck_test.py |
 | 0x69238 | 0x79238 | `GRP_GetAlpha` | main.c, question.h, shop.h | 1:1+golden | shop_cikey_test.py |
 | 0x691f8 | 0x791f8 | `GRP_GetTransparentColor` | ingamemenu.c, main.c, shop.c … | 1:1+golden | shop_enctouch_test.py, shop_mtouch_test.py, shop_stouch_test.py |
-| 0x697b4 | 0x797b4 | `GRP_Init` | mystat.h | 1:1 | - |
+| 0x697b4 | 0x797b4 | `GRP_Init` | mystat.h | 1:1 (re-trazado u340, c05 §63: setViewType(2) + GRP_SetBufferEffect(0,0,0,0,-1,-1,-1) + initUtil_LIB + generacion de 5 tablas via GOT 0x79e00-e10 con clamps 0x1f/0x3f y constantes 0x3c1/0xf81 + rampa 256 words (i*0xff)/0x2000) | - |
 | 0x6ccaa | 0x7ccaa | `GRP_SetAlign` | boot.c, grp.c, grp.h … | 1:1+golden | grpbox_test.py |
 | 0x69230 | 0x79230 | `GRP_SetAlpha` | grp.c, objdraw.c, rayapp.c … | 1:1+golden | grpbox_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py |
 | 0x69228 | 0x79228 | `GRP_SetColor` | boot.c, grp.h, map.c … | 1:1+golden | shop_alchemy_test.py, shop_bmdraw_test.py, shop_deldraw_test.py, shop_dic_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py, shop_seldraw_test.py |
@@ -778,7 +778,7 @@ Leyenda de verificación:
 | 0x69240 | 0x79240 | `GRP_SetScale` | boot.c, grp.c, grp.h … | 1:1+golden | combo_test.py, loadstatus_test.py, scaled_test.py, shop_bmdraw_test.py, shop_deldraw_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py, shop_okdraw_test.py, shop_seldraw_test.py |
 | 0x6927c | 0x7927c | `GRP_SetScaleType` | boot.c, kill.h | 1:1+golden | combo_test.py, ingamemenu_test.py, save_packet_test.py, save_readdata_test.py |
 | 0x6928c | 0x7928c | `GRP_getScaleType` | boot.c | 1:1+golden | combo_test.py |
-| 0x1adf4 | 0x2adf4 | `glBlendFunc` | grp.c, grp.h, map.c | 1:1 | - |
+| 0x1adf4 | 0x2adf4 | `glBlendFunc` | grp.c, grp.h, map.c | 1:1 (re-trazado u340, c05 §63: stub PLT libGL, rel.plt idx 29 — no aplica, raster propio del port) | - |
 
 ### PUENTE JNI/ANDROID
 
@@ -803,16 +803,16 @@ Leyenda de verificación:
 
 | ELF | Ghidra | Función | C (referencia en port) | Verificación | Golden(es) |
 |---|---|---|---|---|---|
-| 0x22fd4 | 0x32fd4 | `_INIT_0` | boot.c | 1:1 | - |
-| 0x6f9ac | 0x7f9ac | `__aeabi_fcmpgt` | camera.c | 1:1 | - |
+| 0x22fd4 | 0x32fd4 | `_INIT_0` | boot.c | 1:1 (re-trazado u340, c05 §63: init de constructores C++ NDK — no aplica en port C99) | - |
+| 0x6f9ac | 0x7f9ac | `__aeabi_fcmpgt` | camera.c | 1:1 (re-trazado u340, c05 §63: rutina libgcc comparacion float — no aplica como port) | - |
 | 0x6ea94 | 0x7ea94 | `__aeabi_idivmod` | rng.h, shop.c, shop.h | 1:1+golden | inven_mvs_test.py, inven_stash_test.py, shop_fcdraw_test.py, shop_fedraw_test.py |
-| 0x718ac | 0x818ac | `__aeabi_uidivmod` | rayapp.c | 1:1 | - |
+| 0x718ac | 0x818ac | `__aeabi_uidivmod` | rayapp.c | 1:1 (re-trazado u340, c05 §63: rutina libgcc div/mod u64 — no aplica como port) | - |
 | 0x6e9b8 | 0x7e9b8 | `__divsi3` | cutscene.h, eventtime.c, eventtime.h … | 1:1+golden | blade_test.py, cutscene_test.py, ingamemenu_test.py, inven_mvs_test.py, inven_stash_test.py, inven_usi_test.py, mystat_test.py, reward_test.py, scaled_test.py, shop_bmkey_test.py, shop_dmelting_test.py, shop_fcdraw_test.py, shop_fctouch_test.py, shop_fedraw_test.py, shop_fetouch_test.py, uibox_test.py |
 | 0x6f9c0 | 0x7f9c0 | `__fixsfsi` | grp.h | 1:1+golden | combo_test.py |
 | 0x6e9a4 | 0x7e9a4 | `__gnu_thumb1_case_uhi` | ingamemenu.h | 1:1+golden | inven_sort_test.py, inven_usi_test.py, shop_hforge_test.py |
 | 0x6e990 | 0x7e990 | `__gnu_thumb1_case_uqi` | item.c, mystat.c | 1:1+golden | bossevt_test.py, grpbox_test.py, ingamemenu_test.py |
-| 0x6fa70 | 0x7fa70 | `__muldi3` | eventtime.c, eventtime.h | 1:1 | - |
-| 0x1b034 | 0x2b034 | `abort` | datfile.c | 1:1 | - |
+| 0x6fa70 | 0x7fa70 | `__muldi3` | eventtime.c, eventtime.h | 1:1 (re-trazado u340, c05 §63: rutina libgcc mult 64x64 — no aplica como port) | - |
+| 0x1b034 | 0x2b034 | `abort` | datfile.c | 1:1 (re-trazado u340, c05 §63: stub PLT libc — no aplica) | - |
 | 0x1ad70 | 0x2ad70 | `atoi` | boot.c, main.c, optionsmenu.c … | 1:1+golden | alert_golden.c, effectstate_golden.c, equipgrp_golden.c, eventtime_golden.c, grpbox_golden.c, hudgage_golden.c, invenhelper_golden.c, inventory_golden.c, item_set_golden.c, itemlevel_golden.c, popup_golden.c, popupdraw_golden.c, purchase_golden.c, questbook_golden.c, questbookui_golden.c, questemoti_golden.c, questionpopup_golden.c, rng_golden.c, sceneinput_golden.c, screenfx_golden.c, selecthero_golden.c, uibox_golden.c, zone_golden.c |
 | 0x1afe0 | 0x2afe0 | `close` | dialog.c, rayapp.c, stb_image_write.h | 1:1+golden | attack_test.py, combo_test.py, dlgkey_golden.c, dlgkey_test.py, ingamemenu_test.py, questbookui_golden.c, questbookui_test.py, questionpopup_golden.c, save_golden.c, save_readdata_test.py, sceneinput_golden.c, selecthero_golden.c, selecthero_test.py, settings_fix_test.c, shop_a2_test.py, shop_bmkey_test.py, shop_bmtouch_test.py, shop_delkey_test.py, shop_deltouch_test.py, shop_enctouch_test.py, shop_fctouch_test.py, shop_fetouch_test.py, shop_mtouch_test.py, shop_smkey_test.py, shop_smtouch_test.py, shop_stouch_test.py, shop_touch_test.py, u124_readdata_golden.c |
 | 0x1ad58 | 0x2ad58 | `exit` | rayapp.c, strtable_data.h | 1:1+golden | alert_test.py, attack_test.py, blade_test.py, bootconfirm_test.py, bootinit_test.py, bootload_test.py, bootlogo_test.py, boss_test.py, bossanim_test.py, bossevt_test.py, bosstgt_test.py, camera_test.py, combo_test.py, cutscene_run_test.py, cutscene_test.py, defmode_test.py, dialog_test.py, dialogs_es_test.py, dlgkey_test.py, drop_test.py, dropget_test.py, droptick_test.py, effectstate_test.py, equipgrp_test.py, event_test.py, eventtime_test.py, frame_test.py, freeimgs_test.py, gadl_test.py, gamedata_test.py, golden_test.py, gpi_test.py, grpbox_test.py, hud_test.py, hudgage_test.py, ingamemenu_sbt_test.py, ingamemenu_test.py, inven_cqin_test.py, inven_cui_test.py, inven_fgi_test.py, inven_gil_test.py, inven_gov_test.py, inven_ilist_test.py, inven_mst_test.py, inven_mvs_test.py, inven_rmitem_test.py, inven_rsum_test.py, inven_sck_test.py, inven_sort_test.py, inven_stash_test.py, inven_udata_test.py, inven_ufi_test.py, inven_usi_test.py, invenhelper_test.py, inventory_test.py, item_set_test.py, item_test.py, itemlevel_test.py, keyevt_test.py, kill_test.py, levelup_test.py, loadimgs_test.py, loadstatus_test.py, mapsweep_test.py, misc283_test.py, move_test.py, mystat_test.py, npc_test.py, objanchor_test.py, objdraw_test.py, popup_test.py, popupdraw_test.py, ptouch_test.py, purchase_test.py, quest_test.py, questbook_test.py, questbookui_test.py, questemoti_test.py, question_test.py, questionpopup_test.py, questmenu_test.py, quickslot_test.py, rdstr_test.py, resetstat_test.py, reward_test.py, rng_test.py, save_checkfile_test.py, save_datakey_test.py, save_joypad_test.py, save_list_test.py, save_lzma_test.py, save_packet_test.py, save_readdata_test.py, save_recovery_test.py, save_test.py, save_wlong_test.py, scaled_test.py, sceneinput_test.py, screenfx_test.py, selecthero_test.py, settings_test.py, shop_a2_test.py, shop_alchemy_test.py, shop_bmdraw_test.py, shop_bmkey_test.py, shop_bmtouch_test.py, shop_ccpop_test.py, shop_cikey_test.py, shop_cipop_test.py, shop_crystal_test.py, shop_deldraw_test.py, shop_delkey_test.py, shop_deltouch_test.py, shop_dic_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_draw_test.py, shop_dsketting_test.py, shop_enckey_test.py, shop_enctouch_test.py, shop_fcdraw_test.py, shop_fckey_test.py, shop_fctouch_test.py, shop_fedraw_test.py, shop_fekey_test.py, shop_fetouch_test.py, shop_hforge_test.py, shop_inv_test.py, shop_melrate_test.py, shop_mkey_test.py, shop_mtouch_test.py, shop_mvitem_test.py, shop_okdraw_test.py, shop_popup_test.py, shop_rmitem_test.py, shop_seldraw_test.py, shop_skey_test.py, shop_smkey_test.py, shop_smtouch_test.py, shop_stouch_test.py, shop_test.py, shop_touch_test.py, skill_test.py, soundq_test.py, strhalf_test.py, strip_test.py, touchevent_test.py, ui_test.py, uibox_test.py, unitpool_test.py, unitstat_test.py, unitstatus_test.py, war_test.py, zone_test.py |

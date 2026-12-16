@@ -2025,3 +2025,199 @@ geometría exacta para el A/B visual).
   0x793b4/0x793b8/0x793b0).
 
 Tiempo real: ~12 min. Cola plain "1:1": 25 -> 23.
+
+## §61 u338 — sprites de números: drawImageNumber 0x6084c + loadCutSceneImage 0x470c0
+
+Re-trazado insn a insn (capstone + dynsym + literales). Sin cambios de
+codigo (drawImageNumber vive como hook en kill.h, loadCutSceneImage en
+rayapp.c — territorio COORD; el trazado fija la semantica exacta).
+
+- **drawImageNumber @0x6084d** (332 B, 0x6084c..0x60998): firma de 8 args
+  (number r0, x r1, y r2, align r3, p9 [sp+0x60], p10 u8 [sp+0x64],
+  style [sp+0x68], spacing [sp+0x6c]). scale = GRP_GetScale 0x6926c
+  @0x60866; alpha = GRP_GetAlpha 0x69238 @0x6086c; n =
+  getNumberWidthCount(number) 0x6bc90 @0x60874 (port:
+  uitext_number_width_count, u283). Switch(style) por
+  __gnu_thumb1_case_uqi 0x6e990 con tabla de 9 bytes @0x60888
+  (05 29 29 0b 29 11 17 1d 23; bound cmp #8 bhi @0x6087e):
+  style 0 → w=8, h=9, img = *(baseImg 0x11c7b4 via GOT 0x792bc)+0x3c
+  (bloque @0x60892); style 3 → w=0xe, h=0x11, img =
+  *(gamePlayingImg 0x11c670 via GOT 0x792d4)+4 @0x6089e; style 5 →
+  w=4, h=7, img +0x30 @0x608aa; style 6 → w=0x15, h=0x14, img +8
+  @0x608b6; style 7 → w=5, h=7, img +0x2c @0x608c2; style 8 → w=6,
+  h=7, img +0x28 @0x608ce; styles 1/2/4 y >8 → w=h=img=0 (default
+  @0x608da; la tabla manda 1/2/4 al mismo default). Escalado entero:
+  D = spacing + spacing*scale/10 (blx __aeabi_idiv 0x6e9b8 @0x608e8);
+  wS = w + w*scale/10 @0x608f8; W = n*(wS + D) - D @0x608ee-908
+  (resta el spacing final). GRP_SetAlign(&x, &y, W, h, align) bl
+  0x6ccaa @0x60916 (h SIN escalar); x_der = x + W @0x6091c. Bucle de
+  digitos derecha-a-izquierda (menos significativo primero)
+  @0x60926-86: GRP_SetAlpha(alpha) bl 0x69230 y GRP_SetScale(scale) bl
+  0x69240 en CADA iteracion (DrawSubImageEX resetea alpha/scale al
+  terminar → re-arma por digito); D_i = (i==0) ? 0 : D @0x60932-8;
+  offset += wS + D_i @0x60948-4c; dx = x_der - offset @0x6094e;
+  idivmod(number, 10) blx 0x6ea94 @0x60956 → digito = number%10,
+  number /= 10 (guardado [sp+0x1c] @0x6097c); GRP_DrawSubImageEX(dx,
+  y, w, h, img, srcx = digito*w, srcy = 0, p8 = 0, p9, p10) bl
+  0x69668 @0x60974 (pila: img=r6, digito*w, 0, 0, p9, p10). Sin
+  restauracion final: el reset de la ultima DrawSubImageEX deja
+  alpha=255/scale=1.0. Consumidores coherentes: drawKill (kill.h:
+  (s16)0x11c42e, x-0x28, y, align 2, 0, 0, style 6, spacing 0);
+  contract_inventario (estilo 2, spacing 1); contract_combate 0x4683c.
+  p9/p10 son passthrough sin semantica resuelta aqui (PENDIENTE,
+  fuera de alcance de esta unidad).
+
+- **loadCutSceneImage @0x470c1** (222 B de codigo 0x470c0..0x4719e +
+  pool 0x471a0..0x471d8): t = (s16)hardCutSceneType 0x7cd98 (dynsym,
+  via GOT 0x794fc, ldrsh @0x470cc). t == 0 @0x470d8 → r4 =
+  cutSceneImage 0x110008 (dynsym, 24 B = 6 slots word, GOT 0x79994):
+  para cada slot k de 0..5 con slot[k] == 0 → createImage(&slot[k],
+  path) bl 0x60280 (carga PEREZOSA: no libera nada antes). Paths del
+  pool 0x471ac..0x471c0 (res/img/effect/): effect_244, effect_278,
+  effect_279, effect_33, effect_208, effect_209. t == 1 @0x47142 →
+  effect_191, effect_290, effect_291, effect_292 y QUIRK @0x4718e-98:
+  el 5.o chequeo lee slot[0x10] pero el createImage escribe en
+  r0 = r4+0xc (slot[3], el MISMO del 292) con effect_294 → los slots
+  [0x10]/[0x14] quedan sin cargar en modo 1; si slot[0xc] ya era != 0
+  no se cargan ni 292 ni 294. Otro valor de t → return sin cargar
+  nada (@0x470d4 bne 0x4719c). Divergencias vs el port csh_image_load
+  (rayapp.c, territorio COORD — solo se anotan, no se tocan):
+  (a) el port trata mode != 0 como set B; el binario SOLO con t == 1
+  (otros valores no cargan nada); (b) el port libera todo y recarga;
+  el binario es de carga perezosa por slot nulo sin liberar; (c) el
+  port pone las 5 imgs del modo 1 en slots 0..4; el binario deja el
+  294 en slot[0xc]. Listas y rutas: coinciden 1:1.
+
+Tiempo real: ~11 min. Cola plain "1:1": 23 -> 21.
+
+## §62 u339 — bloque GL: createChangePaletteImage 0x601d4 + GL_DrawSubImageFull 0x6dbe0 + GL_DrawShadowImage 0x6e020
+
+Re-trazado insn a insn (capstone + dynsym + PLT). Sin cambios de codigo.
+
+- **createChangePaletteImage @0x601d5** (172 B, 0x601d4..0x60280):
+  firma (a0, a1, paletteIdx). Si paletteIdx < 0 @0x601e4 → bl
+  JNI_CreateImage 0x1b491 con r0 = r1 = a1 @0x601e8 y return (r4 = 0
+  inicial; devuelve lo que retorne el JNI). Si no: FILE_GetResourceData
+  0x6c20d(a1, &buf1 [sp+8]) → handle [sp+4] @0x601f2; FILE_GetResourceData
+  (a0, &buf2 [sp+0xc]) @0x601fc (retorno ignorado); pltePos = PNG_Get_PLTE_POS
+  0x6bec1(buf1) @0x60202; count = PNG_Get_PLTE_Count 0x6befd(buf1, pltePos)
+  @0x6020c (r5 = pltePos, r7 = count). buf2: n = (s8)buf2[4] (ldrsb
+  @0x60216); bucle de entradas de 5 bytes @0x6021e-3c: r2 = (s8)cur[5];
+  si r2 == paletteIdx → off = UTIL_ByteToInt 0x6bd75(buf2, i*5 + 6)
+  @0x60230 y sale; si no i++ (registro de avance r3 += 5). Sin match →
+  off = 0 @0x6023e. memcpy(buf1 + pltePos + 8, buf2 + off, count*3)
+  blx 0x1ad04 @0x60250 (PLTE data tras header de 8 bytes; 3 bytes por
+  entrada); PNG_Write_CRC 0x6bf3d(buf1, pltePos) @0x60258 (re-CRC del
+  chunk); r4 = JNI_CreateDataImage 0x1b699(buf1, pltePos) bl 0x1b699
+  @0x60260; MC_knlFree 0x6bfc5(buf2) @0x60270 y MC_knlFree(buf1)
+  @0x60276. Devuelve r4.
+
+- **GL_DrawSubImageFull @0x6dbe1** (288 B, 0x6dbe0..0x6dcfe): firma
+  (x r0, y r1, w r2, h r3, img [sp+0x40], f6 [sp+0x44], f7 [sp+0x48],
+  align [sp+0x4c], additive u8 [sp+0x50], arg10 [sp+0x54] sin uso,
+  screenH [sp+0x58]). GRP_SetAlign(&x, &y, w, h, align) bl 0x6ccaa
+  @0x6dbfe; y_gl = screenH - h - y @0x6dc02-0c (conversion origen
+  bottom-left de GL). glPushMatrix blx 0x1af14 @0x6dc0e; glEnable
+  (GL_TEXTURE_2D 0xde1) blx 0x1ae6c @0x6dc14; glEnable(GL_BLEND 0xbe2)
+  @0x6dc1a; glBindTexture(GL_TEXTURE_2D, img[0]) blx 0x1ae24 @0x6dc24
+  (r1 = [img], primer word = id de textura). Mezcla @0x6dc28-4e: alphaG
+  = *(GOT 0x79e74 = 0x1ec1bc); si alphaG >= 1.0f (__aeabi_fcmpge
+  0x6f998) → glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA 0x303); si no →
+  glBlendFunc(GL_SRC_ALPHA 0x302, additive != 0 ? GL_ONE : 0x303) blx
+  0x1adf4 @0x6dc4e. glColor4f(1.0f, 1.0f, 1.0f, alphaG) blx 0x1ae90
+  @0x6dc5a. Coords a float (__aeabi_i2f 0x6f520): x, y_gl, w, h, f6,
+  f7; r4 = 0x3f800000 → [sp+0xc]. GL_DrawTexture(x, y_gl, w, h, pila:
+  img, f6, f7, 1.0f) bl 0x6d178 @0x6dc9a. glDisable(0xbe2)/glDisable
+  (0xde1)/glPopMatrix @0x6dca0-b0. Restauracion @0x6dcae-d2:
+  glColor4f(*0x1ec1b8, *0x1ec1b4, *0x1ec1b0, *0x1ec1bc) (los globals de
+  GL_SetColor, u334) via GOT 0x79e68/0x79e6c/0x79e70/0x79e74;
+  GL_SetAlpha(0xff) bl 0x6cda0 @0x6dcce; glBlendFunc(0x302, 0x303)
+  @0x6dcd6.
+
+- **GL_DrawShadowImage @0x6e021** (352 B, 0x6e020..0x6e158): firma (x,
+  y, w, h, tex [sp+0x38], align [sp+0x3c], colorMode [sp+0x40],
+  additive u8 [sp+0x44]). scaleF = GL_GetScale 0x6ce98 @0x6e032 (r4,
+  float); wS = (int)(w * scaleF) (__mulsf3 0x6f5cc + __fixsfsi 0x6f9c0
+  @0x6e04a); hS = (int)(h * scaleF) @0x6e058. GRP_SetAlign(&x, &y, wS,
+  hS, align) bl 0x6ccaa @0x6e06e; y_gl = *(*(GOT 0x79200) = altura de
+  pantalla 0x1ec18c) - hS - y @0x6e072-80. glPushMatrix; glEnable
+  (TEXTURE_2D); glEnable(BLEND); misma mezcla que DrawSubImageFull
+  @0x6e092-b4 (alphaG = *(GOT 0x79e74); fcmpge 1.0f → (GL_ONE, 0x303);
+  si no (0x302, additive ? GL_ONE : 0x303)). Color por switch(colorMode)
+  jt uqi @0x6e0cc, tabla 8 bytes @0x6e0d0 (0d 04 04 0d 04 04 09 09):
+  case 1/2/4/5 → glColor4f(r, g, b, alphaG) con los globals 0x1ec1b8/
+  b4/b0 (bloque @0x6e0d8); case 0/3 → glColor4f(1.0f, 1.0f, 1.0f,
+  alphaG) @0x6e0ea; case 6/7 → glBlendFunc(0x302, GL_ONE) @0x6e0e2 +
+  glColor4f(1, 1, 1, alphaG); colorMode > 7 → sin glColor. Coords a
+  float; GL_DrawShadowTexture(x, y_gl, w, h, tex) bl 0x6d968 @0x6e112
+  (280 B, dynsym). glDisable x2 + glPopMatrix @0x6e116-22; restauracion
+  glColor4f(r, g, b, alphaG) @0x6e126; GL_SetAlpha(0xff) @0x6e134;
+  resets finales: GL_SetRotate(0) bl 0x6cea8 @0x6e13a, GL_SetScale
+  (0x3f800000 = 1.0f) bl 0x6ce88 @0x6e142, GL_SetFlipType(0) bl 0x6cec8
+  @0x6e148 (el mismo GL_SetFlipType de u333); glBlendFunc(0x302, 0x303)
+  @0x6e150.
+
+Tiempo real: ~10 min. Cola plain "1:1": 21 -> 18.
+
+## §63 u340 — GRP_Init 0x697b4 + GL_DrawMultiString 0x6c4f4 + lote libgcc/PLT "no aplica"
+
+Re-trazado insn a insn. Sin cambios de codigo.
+
+- **GRP_Init @0x697b5** (424 B, 0x697b4..0x6995c): bl
+  isTouchScreenSupport 0x691a1 @0x697b8 (retorno ignorado); bl
+  setTouchPhone 0x691a5 @0x697bc; setViewType(2) bl 0x691c9 @0x697c4.
+  *(GOT 0x79df8 → 0x1d6424) = 0 @0x697d4; memset(*(GOT 0x79df4 →
+  0x1d6434), 0, 0x24) blx 0x1ad10 @0x697da. GRP_SetBufferEffect 0x69789
+  (0,0,0,0; pila 0, 0, -1, -1, -1) bl @0x697f4 ([sp+8/0xc/0x10] =
+  0xffffffff @0x697de-e2). memset(*(GOT 0x79dfc → 0x1d6458), 0, 0x44)
+  @0x69800. bl initUtil_LIB 0x6be79 @0x69804. Generacion de 5 tablas
+  (todas via GOT base 0x79eb4): t1 = *(GOT 0x79e00 → 0x1b640c), t2 =
+  *(GOT 0x79e04 → 0x13640c), t3 = *(GOT 0x79e08 → 0x13540c), t4 =
+  *(GOT 0x79e0c), t5 = *(GOT 0x79e10). Bucles insn-a-insn:
+  @0x69854-846 (t1): 32 pasadas (r5 += 0x20 hasta 0x400), r0
+  decrementa desde 0 (@0x6983e subs #1), 32 filas x 32 words por
+  pasada; valor = r2 + (acc >> 5) con clamp superior 0x1f
+  (@0x69818-1e). @0x698a0-88e (t2, mismo esqueleto): clamp 0x3f
+  (@0x69860-6). @0x69898-904 (t3): constantes 0x3c1 (lit @0x6994c) y
+  limite r2 >= -0x3e0 (lit 0xfffffc20 @0x6992c... @0x698b6), shift #6
+  y clamp r6=0x3f (@0x698dc-e2). @0x698fc-904 (t4): constante 0xf81
+  (lit @0x69954), limite -0xfc0 (lit 0xfffff040 @0x698f0), mismo
+  cuerpo. @0x69912-20 (t5): rampa de 256 words: *(t5++) = (i * 0xff) /
+  0x2000 con i = 0..0x1fe0 paso 0x20 (blx __divsi3 0x6e9b8 @0x69916).
+  Semantica geometrica de t1..t4 (gradientes/sen-cos?) no deducible
+  de la llamada sola — PENDIENTE, anotado sin inventar.
+
+- **GL_DrawMultiString @0x6c4f5** (232 B, 0x6c4f4..0x6c5d4): firma
+  (str r0, x r1, y r2, arg4 r3, arg5 [sp+0x48]). font = GL_GetFontType
+  0x6c288 @0x6c500; tmp = strdup(str) blx 0x1cc74 @0x6c508 (QUIRK: tmp
+  nunca se libera); if (*tmp == 0) → return @0x6c510. Cache por font:
+  base = *(GOT 0x79e5c → 0x1ea140); entry = base + font*2060 + 0xc
+  (r6 = ((font*256+font)*2+font)*4 = font*2060 @0x6c516-24); if
+  strcmp(entry, tmp) != 0 blx 0x1ad1c @0x6c52e → strcpy(entry, tmp)
+  blx 0x1ad28 @0x6c540 + GL_DestroyTexture(*(base + font*2060)) bl
+  0x6cc84 @0x6c546 + GL_CreateMultiTextTexture(entry, tmp,
+  (b?1:2)*entry[+8], arg5*(b!=0), arg4) bl 0x6cb9c @0x6c566 (b = (s8)
+  *(GOT 0x7920c → 0x1ec180), ldrb @0x6c54a; rsbs/adcs = bool @0x6c550-2;
+  factor 1 si b!=0 sino 2 @0x6c556). Despues (siempre): w =
+  GL_GetImageWidth(*(base + font*2060)) bl 0x6cc9a @0x6c576; h =
+  GL_GetImageHeight bl 0x6cc9e @0x6c57e. Si b != 0: GL_SetScale
+  (0x3f000000 = 0.5f) bl 0x6ce88 @0x6c58e y GL_DrawSubImageEX(x, y, w,
+  h; pila: img, 0, 0, arg4, 0, 1) bl 0x6dd00 @0x6c5ae; si no:
+  GL_DrawSubImage(x, y, w, h; pila: img, 0, 0, arg4, 1) bl 0x6da80
+  @0x6c5cc. Sin reset final de escala en la rama b!=0 (queda 0.5 —
+  como el binario).
+
+- **Lote "no aplica" (justificacion por fila, sin cuerpo C propio)**:
+  - glBlendFunc @0x1adf4: stub PLT de la libGL del sistema (rel.plt idx
+    29); el port lo resuelve en el raster GL propio (rayapp.c/gl.c del
+    COORD) — no hay codigo de juego que portear.
+  - __aeabi_fcmpgt 0x6f9ac (20 B), __aeabi_uidivmod 0x718ac, __muldi3
+    0x6fa70: rutinas libgcc del compilador (comparacion float unsigned
+    / division-modulo u64 / mult 64x64); en C99 nativo el compilador
+    las emite solo si hace falta. Verificadas por dynsym + tamaño; no
+    aplican como port.
+  - abort @0x1b034: stub PLT (libc).
+  - _INIT_0 @0x22fd4: init de constructores C++ del NDK (llamada a
+    inicializadores estaticos); sin homologo en el port C99 plano.
+
+Tiempo real: ~14 min. Cola plain "1:1": 18 -> 11.

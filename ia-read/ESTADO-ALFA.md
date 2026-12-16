@@ -4456,3 +4456,27 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   sin cambios de codigo. Golden: keyevt_test.py + capstone — 20 checks
   VERDE. make all 0 warnings. Filas 0x4f75c/0x47274 actualizadas.
   Tiempo real: ~13 min (medido).
+- u338 (contador real ~185): drawImageNumber @0x6084d (332 B) y
+  loadCutSceneImage @0x470c1 re-trazados insn-a-insn (c05 §61). Claves:
+  switch style via __gnu_thumb1_case_uqi (tabla 9 bytes @0x60888; 1/2/4
+  caen al default w=h=img=0), W = n*(wS+D)-D, SetAlpha/SetScale por
+  digito, digitos derecha-a-izquierda con srcx=digito*w;
+  loadCutSceneImage = createImage perezosa sobre cutSceneImage 0x110008
+  segun (s16)hardCutSceneType 0x7cd98 (solo 0 y 1; QUIRK 294→slot[0xc]).
+  3 divergencias del port csh_image_load (rayapp.c, COORD) anotadas en
+  §61, sin tocar territorio. Sin cambios de codigo. Filas 0x6084c y
+  0x470c0 actualizadas. Cola plain "1:1": 23 -> 21.
+- u339 (contador real ~190): bloque GL re-trazado insn-a-insn (c05 §62):
+  createChangePaletteImage @0x601d5 (PLTE swap + re-CRC + JNI_CreateDataImage),
+  GL_DrawSubImageFull @0x6dbe1 (y_gl = screenH-h-y, blend por alphaG
+  0x1ec1bc con flag additive, GL_DrawTexture, restauracion color global),
+  GL_DrawShadowImage @0x6e021 (scale trunc, switch colorMode jt @0x6e0d0,
+  GL_DrawShadowTexture 0x6d968, resets SetRotate/SetScale/SetFlipType).
+  Sin cambios de codigo. 3 filas ASM actualizadas. Cola: 21 -> 18.
+- u340 (contador real ~195): GRP_Init @0x697b5 (4 tablas de gradiente +
+  rampa 256 words, GOT 0x79e00-e10; semantica geometrica t1-t4
+  PENDIENTE) y GL_DrawMultiString @0x6c4f5 (cache de texturas por font
+  con strcmp/strcpy + CreateMultiTextTexture + SetScale 0.5f) +
+  lote "no aplica" (glBlendFunc PLT, __aeabi_fcmpgt/__aeabi_uidivmod/
+  __muldi3 libgcc, abort PLT, _INIT_0 C++). Sin cambios de codigo.
+  8 filas ASM actualizadas. Cola: 18 -> 11.

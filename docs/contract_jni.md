@@ -1705,3 +1705,11 @@ del Bitmap y extrae info/píxeles. Init de 0x791EC sigue pendiente
 (HIPÓTESIS §45 sin cambios).
 
 Oráculo tools/jni_u477_audit.py: TODO CONFORME.
+
+### 45bis. Confirmación: 42/42 lecturas, 0 escrituras (u479)
+
+Ampliada la ventana a ±8 instrucciones alrededor de los 42 sitios:
+TODOS son ldr (lectura del env), NINGUNO str. El init de *(0x791EC)
+está fuera del rango 0x10000-0x74000 o usa otra vía (escritura
+directa / relocations). La HIPÓTESIS de §45 queda reforzada, sin
+forzar.

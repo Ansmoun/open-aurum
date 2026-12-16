@@ -6026,3 +6026,9 @@ Contador: 7612 s.
 
 - origin/agent/alfa == agent/alfa (78060bb), working tree limpio.
   Buzón ALFA sin mensajes nuevos; BRAVO vacío.
+
+## u479 — contract_jni §45bis: 0x791EC solo lecturas
+
+- Ventana ±8 insns en los 42 sitios: 42 ldr, 0 str. Init de 0x791EC
+  fuera del rango escaneado. HIPÓTESIS §45 reforzada.
+- Oráculo tools/jni_u479_audit.py: 2 checks, TODO CONFORME.

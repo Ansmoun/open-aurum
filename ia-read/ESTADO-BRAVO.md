@@ -1324,3 +1324,12 @@ lecturas PT_LOAD):
   texex.c (comment) y doc §36.8.2 paso 3 + §36.8.7 actualizados: la
   hipótesis (b) de U-F0.50 queda RESUELTA (la (a) ya estaba disuelta en
   B-F4.2). Carril sin hipótesis abiertas.
+
+## u-BM5.23 (reloj ~135min) — §16.2: loadAllEffectImages CERRADA (export puro)
+- Triple barrido propio: 0 BL/BLX (censo con blx-ARM incluido), 0 word
+  refs crudos a 0x66ce8/0x66ce9, 0 relocations REL/RELA → ni llamada
+  indirecta ni registro JNI. Export puro sin referencias (categoría
+  showHideObject u369). Bonus: freeAllEffectImages 1 caller 0x22c7e;
+  loadAllParticleImages 1 caller 0x60314.
+- Línea §16 "hipótesis 0x793b4/0x79DD4" marcada resuelta (ya lo estaban
+  en §16.3). Carril EFECTOS: 0 hipótesis abiertas, 0 pendientes.

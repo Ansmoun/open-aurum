@@ -1123,7 +1123,7 @@ Para i en [0,0x638) step 4 (399 words): si textures[i] != 0 →
 | 0x79dd4 | *(ptr) → **m_anParticleImageData[37 × 0x10 = (w,h,mod,flagα)] (.data 0x7f110, NOMBRE REAL dynsym; U-F0.14)** — layout CONFIRMADO con datos estáticos |
 | 0x79468 / 0x7946c | cámara — NOMBRES REALES: g_nCameraX (0x131008) / g_nCameraY (0x131004) |
 
-HIPÓTESIS pendientes de esta unidad: inicializadores de 0x793b4/0x79DD4
+HIPÓTESIS de esta unidad: RESUELTAS — 0x793b4 era error de resta (→ 0x79db4, §16.3) y 0x79dd4 confirmada como m_anParticleImageData (.data 0x7f110, estático)
 (probablemente en initEffectObject §11 o en el init de partículas);
 drawBackScreenEffect 0x679ac sin trazar (candidato U-F0.14).
 
@@ -1187,7 +1187,7 @@ directamente volcables; los .bss se llenan en runtime.
 | §14: 0x79458 "flag de texturas de efecto" | **RETIRADA**: es g_nFreeMemory |
 | §15: tabla de imágenes de partícula | CONFIRMADA con nombre: m_cParticleEffectImage[37] + m_anParticleImageData[37×(w,h,mod,flagα)] |
 | createEffectObject/quota 0x20 | coherente con m_pstEffect[32 ptrs] + m_stEffectObject[32×0x2c] |
-| loadAllEffectImages 0 callers BL | sigue abierta (dynsym exportada; llamada indirecta/JNI) |
+| loadAllEffectImages 0 callers BL | **CERRADA (u-BM5.23)**: export puro SIN referencias — censo BL/BLX propio (incluye blx-ARM) = 0; 0 word refs crudos a 0x66ce8/0x66ce9 en el ELF; 0 relocations (REL/RELA) con addend/word 0x66ce8 → ni llamada indirecta ni registro JNI. Mismo caso que showHideObject 0x45e29 (u369, verificado por ALFA). Bonus del censo: freeAllEffectImages 1 caller (0x22c7e), loadAllParticleImages 1 caller (0x60314) |
 
 ### 16.3 Correcciones aplicadas a secciones previas
 

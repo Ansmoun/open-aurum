@@ -4918,3 +4918,5 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   exp por tramos (<=20 / 21-29 / >=30 +4000), +0xC0/+2 +0xC4/+1,
   resetMyStat 0x5d175 (9984 B), refresh +0x1C/+0x24, global u16←0x12.
   c05 §93.2.
+- u396 (contador real 147): censo setUnitStatus — 78 callers en 42
+  funciones; puerta única del byte +0x96. c05 §93.3.

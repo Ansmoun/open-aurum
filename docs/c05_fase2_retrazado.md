@@ -4541,3 +4541,24 @@ positivos por formato del separador en el comparador; normalizado).
   (actuales = nuevos máximos) @0x5fd30-0x5fd38.
 - Global: `*(u16*)(*(GOT 0x79A88 → 0x10FEE2)) = 0x12` @0x5fd3e-0x5fd40
   (u16 global ← 18; exacto, semántica de display no inferida).
+
+### §93.3 — Añádase (u396, 2026-12-16): censo de callers de setUnitStatus 0x58df1 — 78 sites, única escritora del byte +0x96
+
+- **78 callers** (barrido BL/BLX por patrón) en 42 funciones: combate
+  (normalHitUnit ×6, skillHitUnit ×5, updateEnemyUnitCommon ×5,
+  updateBossUnit ×6, hitSwordAttack, ACTION_ATTACK_commonAct,
+  updateMissile, updateEnemyParty, updateOurUnit ×3, unitWarMove ×3,
+  updateOurLeader ×2, updateCombo, searchSwordUnitAttack, useSkill,
+  setBladeSkillEffect, spawnMyUnit, spawnMonster, destroyMonster,
+  updateGamePlaying, checkMoreFieldSpawn ×2, gamePlayingPaint ×2,
+  getRewardFromTarget), input (fieldKeyPressed, virtualPadTouch,
+  virtualPad4iPadTouch, gamePlayingPressTouch ×2, gemShopTouch,
+  gameMenuPaint ×3), ciclo de escena (runCutScene ×4, runResult ×2,
+  drawCutScene, handleReadData ×2, setGamePlayStatus, freePig/CashDungeon,
+  goBackTownHero ×2, pushFootStep ×2, dropUnit §92.13, resetCardEffect,
+  setBaseWeaponEffect, resetGrenade, handleGameOverUseItem).
+- setUnitStatus es la ÚNICA escritora del byte de estado +0x96 vía esta
+  puerta central (78 sites); ningún caller escribe +0x96 directamente
+  según el contrato §93 (escrituras directas quedan PENDIENTES de censo
+  byte-pattern si el COORD lo pide). Lista completa arriba; reproducible
+  con el decodificador validado target 0x58df0.

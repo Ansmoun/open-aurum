@@ -5055,3 +5055,29 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   colateral del golden: scripted_file_load copiaba 0x4e20 sobre buf
   (0x1000) y aplastaba SaveCtx → ahora copia file_size (1:1 con
   FILE_LoadNSData). c05 §98.7; contract_save.md §u423.
+- u424 (contador real ~65): A3/PENDIENTES de contract_audio §2 cerrados
+  con barrido EXHAUSTIVO de xrefs PC-relativas (pools = offsets, no
+  direcciones: el "pool 0x19084" de u232 era el VALOR del word; regla
+  ldr literal T1 + add Rd,pc mismo registro, k=1..8, resolución
+  w + add_addr + 4): 19 sites exactos en todo .text (oráculo
+  tools/audio_u424_audit.py TODO CONFORME, 74 checks). HALLAZGOS:
+  (1) vibración: los únicos accesos nativos a 0x11c5c0/0x11c5c8/0x106749
+  son stopVib 0x60ca0 y runVib 0x60cbc → SIN escritor nativo del
+  flag/counter/nivel (runVib sale siempre por ldrb==0; HIPÓTESIS: los
+  arma el lado Java vía JNI o el ciclo es muerto). (2) JNI_StopVibrator
+  @0x1c9d9 EXISTE (dynsym 104 B; startVibrator/stopVibrator en .rodata
+  0x742c0) y tiene 0 callers BL — código muerto, como los stubs BGM.
+  (3) La API 0x22dxx-0x23xxx NO es vibración: opera sobre la struct
+  vecina 0x1066d0 (slot 0x7932c, tipo 23): getS1 0x22d60 (byte +0x10>=1,
+  67 callers), setters 0x22d74/0x22db8/0x22dec (callers únicos
+  0x23154/0x231cc/0x2324c), tick 0x22e30 (campo +0x14: 0..9 ++, >9 → -1),
+  handler 0x22e6c (jumptable uqi 1..4), contenedor 0x22ec4 (1 caller
+  0x230e6) que encadena handler+tick+play2 0x58b64 @0x22f66. (4)
+  Subsistema MENSAJES nuevo: struct @0x11c8b4 (slot 0x79d30): init
+  memset 0x2c @0x60e90 (caller 0x22742, init global), 5 ctors
+  0x61670/0x617a4/0x61814(muerto)/0x618ac/0x61964 con jumptables de
+  duraciones (0x1e..0x14a) y colores, render 0x60ea8. MI LECCIÓN del
+  barrido: la versión tolerante inicial (k sin verificar add real) daba
+  falsos positivos — corregido con pairing exacto por registro.
+  contract_audio.md §2 (PENDIENTES resueltos) + §4 nuevo. Sin port
+  (trazado; unit futura si A6 la pide).

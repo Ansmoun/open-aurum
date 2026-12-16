@@ -1348,3 +1348,5 @@ EOF
   GL_TEXTURE_ENV_COLOR = constantes estáticas; sin init runtime.
 - docs/fase0_efectos_particulas.md §36.8.2 paso 1 y §36.8.3
   [CORREGIDO — B-F4.2]. Sin cambios de código.
+
+## Rev. 121 (2026-12-16, B-F5) — B-F5.1: jumptable de updateGamePlaying 0x55718 verificada — doble máquina veneer-switch, st3/4 = return sin acción, carga g2 en 8 fases

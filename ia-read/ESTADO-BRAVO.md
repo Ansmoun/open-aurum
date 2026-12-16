@@ -564,3 +564,14 @@ Verificación del rebase (números):
   COMBINE = constantes estáticas {1,1,1,0.5} (argA=2) y {1,1,1,0.5} +
   {1.2,1.0,0.8,1.0} (argA=3); 0 referencias a 0x11A07C en el texto.
   docs §36.8.2/§36.8.3 [CORREGIDO] + rev. 120. Sin cambios de código.
+
+## B-F5.1 (rev. 121, 2026-12-16) — HECHA
+jumptable de updateGamePlaying 0x55718 (1804 B) trazada y verificada
+insn-a-insn: doble máquina de estados con veneer-switch 0x6e9a4 (tablas
+halfword inline @0x55734 st-g1 ×7 y @0x5575a g2 ×8). Handlers: st1 =
+loop principal, st2 = diálogo, st5 = popup, st6 = cutscene, st3/4 =
+RETURN sin acción (epilogue @0x55df4 confirmado; pools 0x55df8+ NO son
+código). g2 = carga en 8 fases (g2=7 setup de campo con loop dropUnit
+@0x55900-0x55978, g2=8 arranque con canISave/saveData/saveList y
+escritura de 8 en (s8)*(slot 0x79D68) @0x559d2). Sin cambios de código.
+docs: fase0_boot_dungeons_otros.md §5, fase0_INDEX.md rev. 121.

@@ -169,3 +169,54 @@ FUN_0005349c (ELF 0x4349c, default); indirecto
 5. getWeaponStylePointIdx y updateAllPet (u39) terminan en tail-branch
    a helpers fuera de INDEX — probable padding/comun del pool; no
    portar como llamadas.
+
+## 5. B-F5.1 (2026-12-16, BRAVO, rev. 121) — jumptable de updateGamePlaying 0x55718 VERIFICADA insn-a-insn (1804 B, 0x55718..0x55e2c)
+
+Doble máquina de estados con el idioma veneer-switch de B-F3.3
+(bl 0x6e9a4 = veneer de salto computado, tabla halfword inline; NO es
+llamada). Dos globals de estado leídas vía GOT base 0x79eb4:
+
+- **g1 = (s8)\*(slot 0x79D74)** — estatus de pantalla. Guard
+  @0x55726-0x5572e: > 6 → return (epilogue @0x55df4). Tabla inline
+  @0x55734 (7 entradas, crudos {0x0007, 0x020b, 0x02e4, 0x0360,
+  0x0360, 0x025c, 0x0335}).
+- **g2 = (s8)\*(slot 0x79DD8)** — fase de carga, SOLO en st 0.
+  Guard @0x5574c-0x55752 sobre g2-1 ≤ 7; si no → exit 0x55b40.
+  Tabla inline @0x5575a (8 entradas, crudos {0x0008, 0x002a, 0x0037,
+  0x003f, 0x0045, 0x0052, 0x005a, 0x0139}).
+
+### st (g1) → handler
+
+| st | target | contenido (BL verificados) |
+|----|--------|----------------------------|
+| 0 | 0x55742 | switch nivel 2 (g2) |
+| 1 | 0x55b4a | LOOP PRINCIPAL: isAlert, checkHaveEvent, runEvent ×2, updateOurLeader, updateOurUnit, updateKill, updateDrawWar, updateCamera, updateMissile, updateGrenade, updateEnemyParty, checkMoreFieldSpawn, updateDamagePrint, updateCriticalPrint, updateAllSkillObject |
+| 2 | 0x55cfc | DIÁLOGO: nextDialogSetting ×2, putEvent ×2, setGameStatusGamePlaying ×2, updateUnitActionCount |
+| 3 | 0x55df4 | epilogue = RETURN sin acción (0x55df4-0x55df6) |
+| 4 | 0x55df4 | ídem st 3 |
+| 5 | 0x55bec | POPUP: searchItemFromInven, setPopupInfo ×3, setPopupNextStepType, stopVib, resetCutSceneAlphaEffect, clearAllUiEffects, initUnitAllBuffInfo |
+| 6 | 0x55d9e | CUTSCENE: updateUnitActionCount, updateCamera, checkRunCutScene, runCutScene, MC_knlFree, updateAllEffectObject |
+
+### st 0 → fase g2 (carga en 8 pasos)
+
+| g2 | target | contenido |
+|----|--------|-----------|
+| 1 | 0x5576a | COMMON: clearAllUiEffects → getGameReadyStatus: ==0 → setNewUnitAndItem; ==1 → loadData((s8)\*(slot 0x7925C)); luego freeObject, clearDropItem, clearFieldAllUnit, clearMapTile(\*(slot 0x79420)); \*(slot 0x79458) = 0 @0x557aa; → exit |
+| 2 | 0x557ae | loadMap (bl @0x557c2) |
+| 3 | 0x557c8 | loadTile (bl @0x557d2) |
+| 4 | 0x557d8 | loadGamePlayingImgs (bl @0x557de) |
+| 5 | 0x557e4 | loadObject + eventGateCheck (@0x557f2/f8) |
+| 6 | 0x557fe | loadFieldEnemy (bl @0x55808) |
+| 7 | 0x5580e | setup de campo: setAllUnitPosition, setCamera, updateCamera, setCanUseSkillMap, shopItemSet, getRandom, putEvent, checkHaveEvent, runEvent, questEmoticonCheck, createDetailMiniMap ×2, setSimpleInfo, resetKill, resetGrenade, checkMoreFieldSpawn, cPtO ×2, dropUnit (loop por unidad @0x55900-0x55978) → exit |
+| 8 | 0x559cc | ARRANQUE: checkAutoLootItem, setGameStatusGamePlaying ×2, checkNewFreePowerDungeon, putNewAlert, getCashDungeonPlayStruct ×2, setGamePlayStatus, startEventPlayTime ×2, putEvent ×2, addNewUnit, dropUnit, setUnitStatus, canISave, saveData, saveList, play, settingDisplayTxt; escribe 8 en (s8)\*(slot 0x79D68) @0x559d2 |
+| otro | 0x55b40 | exit (epilogue común @0x55b40-0x55b48 + pop @0x55df4) |
+
+Notas:
+- st 3/4 sin acción CONFIRMADO por epilogue: 0x55df4 = add sp,#0x1c +
+  pop {r4-r7,pc} (0x55df8-0x55e22 = literal pool; lo que capstone
+  decodifica como "bl" en 0x55e00+ son words del pool — no code).
+- Los pools entre handlers (0x5597a-0x559cb, 0x55cec-0x55cfa,
+  0x55df8-0x55e22) contienen los offsets GOT de g1/g2/g3/g4/g5 y
+  floats — no instrucciones.
+- g2=7 loop @0x55900-0x55978: r7 = índice, r4 += 4 (stride 4),
+  límite = (s8)\*arg en [sp,0x14], cuerpo con bl dropUnit @0x55966.

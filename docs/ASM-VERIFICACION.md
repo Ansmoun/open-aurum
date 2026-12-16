@@ -648,7 +648,7 @@ Leyenda de verificación:
 | 0x47274 | 0x57274 | `gamePlayingKeyReleased` | keyevt.c, keyevt.h | 1:1 (re-trazado u331, c05 §55) | keyevt_test.py |
 | 0x55f80 | 0x65f80 | `gamePlayingPaint` | hud.c, hud.h, levelup.h … | 1:1+golden | levelup_golden.c |
 | 0x61db4 | 0x71db4 | `getProcessTime` | boot.c, boot.h | 1:1+golden | bootlogo_test.py, combo_test.py |
-| 0x225b0 | 0x325b0 | `initFunction` | mystat.h | 1:1 | - |
+| 0x225b0 | 0x325b0 | `initFunction` | mystat.h | 1:1 (re-trazado u345, c05 §68: memset 0x10675c + ~40 resets de globals via GOT + pool 40 slots stride 0x1e0 con returnUnitToPool 0x46d64 + initPopupInfo/initItemFunction/initEffectObject/initSkillObject/initUIBaseBox/initDropItem/setMapParticleIndex(-1)/NET_InitNetwork1/initNetworkUI/initCashDungeonPlayStruct/setGameServiceType/setRegistExperience) | - |
 | 0x536c8 | 0x636c8 | `initGamePlaying` | boot.c, quest.c, quest.h … | 1:1+golden | bootload_test.py, inven_stash_test.py, quest_golden.c |
 | 0x230e4 | 0x330e4 | `paintGame` | boot.h | 1:1 (re-trazado u336: bl paintGame2 0x22ec4 + flag *(u8*)0x10fedc -> spawnMyUnit 0x5b898 una vez) | - |
 | 0x22ec4 | 0x32ec4 | `paintGame2` | audio.h, boot.c, boot.h … | 1:1 (re-trazado u336: keyPressed2 + switch gameStatus-1 jt @0x22ede {openPaint/gamePlayingPaint/drawLoadStatus/ladder substatus 0x10ea41} + drawFrontScreenEffect 0x67a04 @0x22f2e + fade 0x106701/0x106700 + shotReleased 0x110004=1 + 0x1066f8=0 + drawTouchEffect/initTouchEvent/play2) | - |

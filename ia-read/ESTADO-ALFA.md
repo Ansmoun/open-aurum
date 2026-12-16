@@ -4502,3 +4502,8 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   checkAndDo @0x4ea19 (cPtO + dirTable 0x7d8c0 + bounds board +
   handleLootDropItem + putEvent(2)/runEvent). Sin cambios de codigo.
   2 filas ASM actualizadas. Cola: 7 -> 5.
+- u345 (contador real ~220): initFunction @0x225b1 (656 B) re-trazado
+  insn-a-insn (c05 §68): memset + ~40 resets de globals (GOT
+  0x7922c-0x793cc) + pool 40 slots stride 0x1e0 (returnUnitToPool) +
+  12 inits encadenados. Sin cambios de codigo. Fila ASM actualizada.
+  Cola: 5 -> 4.

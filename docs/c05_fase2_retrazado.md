@@ -2401,3 +2401,59 @@ Re-trazado insn a insn. Sin cambios de codigo.
   @0x4eb1e-20).
 
 Tiempo real: ~13 min. Cola plain "1:1": 7 -> 5.
+
+## §68 u345 — initFunction 0x225b0 (656 B): re-trazado insn a insn
+
+Sin cambios de codigo (inicializador de estado de nueva partida/piso; el
+port ya cubre la mayoria via sus inits propios — el trazado fija el
+orden y los valores exactos).
+
+- **initFunction @0x225b1** (0x225b0..0x22840, args r0-r2 reservados en
+  pila por el push {r0,r1,r2,...}): bl initPopupInfo 0x2cb30 @0x225b4;
+  bl initItemFunction 0x6263c @0x225b8; memset(*(GOT 0x7922c =
+  0x10675c), 0, 0x200) blx 0x1ad10 @0x225c8. Resets @0x225cc-0x22724
+  (todos via GOT base 0x79eb4, valores medidos): *(GOT 0x7932c =
+  0x1066d0): [0x14] = -1, [0x11] = 0; *(GOT 0x79250 = 0x1ea100) (tick)
+  = 0; *(GOT 0x79330 = 0x106749) = 1; *(GOT 0x79334 = 0x7cd7c) = 1;
+  *(GOT 0x79338 = 0x106746) = 5; *(GOT 0x7933c = 0x106744) = 0x00ff
+  (strh); toggles de opciones: *(GOT 0x79340 = 0x10e99a) = 1,
+  *(GOT 0x79344 = 0x10673e) = 1, *(GOT 0x79348 = 0x10673d) = 1,
+  *(GOT 0x7934c = 0x10673c) = 0, *(GOT 0x79350 = 0x106730) = 0,
+  *(GOT 0x79354 = 0x10673a) = 1, *(GOT 0x79358 = 0x106739) = 0.
+  Pool de slots: base = *(GOT 0x7930c = 0x1062e8): por slot (stride
+  0x1e0 = 15*32): [0] = 0xffff (strh -1), [2] = -1, [3] = 0xff,
+  [6..0xc] = -1; segunda mitad (+0x1dd+0xff=0x2dc... desplazamientos
+  acumulados 0x1dd/0xff/0xe1/0xff): [base+0x2dc] = -1 (strh), +0xe1
+  mas: [base+0x3bd]... — bucle @0x22636-6c con r0 acumulando
+  0xe1+0xff+0xe1+0xff... = 0x1e0 por iteracion (40 iteraciones,
+  cmp r0, 0x96<<7 = 0x4b00 @0x2266a); luego bl returnUnitToPool
+  0x46d64(base + i*0x1e0) bl @0x22732 para i = 0..0x27 (jt @0x22736).
+  Mas resets @0x2266e-0x22724: *(GOT 0x79360 = 0x1164fd) = -1 (strb
+  r1 con r1 = -1 de rsbs @0x22664); *(GOT 0x79364 = 0x110f02) = 0;
+  *(GOT 0x79368 = 0x110f05) = 8; *(GOT 0x7936c = 0x110f04) = 8;
+  *(GOT 0x79370 = 0x10fede) = 0; *(GOT 0x79374 = 0x110f01) = 1;
+  *(GOT 0x79378 = 0x110f00) = 1; *(GOT 0x79324 = 0x110efe) = 0xffff
+  (strh -1); *(GOT 0x79328 = 0x110efc) = -1 (strh); *(GOT 0x7937c =
+  0x110af4) = -1 (strh); *(GOT 0x79380 = 0x110aec) = 0; *(GOT 0x79384
+  = 0x110adc) = -1 (str); *(GOT 0x79388 = 0x110ad0): [0] = 0, [4] = 0,
+  [8] = 0; *(GOT 0x7938c = 0x110a39) = 0x1f (str r2 con r2 = 0x1f de
+  movs @0x226a0); *(GOT 0x79390 = 0x110a38) = 0x1f; *(GOT 0x79394 =
+  0x110a34) = 0x1f; *(GOT 0x79398 = 0x110a1f) = -1 (strb r1);
+  *(GOT 0x7939c = 0x110a0e) = 0; *(GOT 0x793a0 = 0x110a0d) = 0;
+  *(GOT 0x793a4 = 0x1109c0) = -1 (strb); *(GOT 0x793a8 = 0x1109bc) =
+  0; *(GOT 0x793ac = 0x110870) = 0; *(GOT 0x793b0 = 0x11086c) = -1
+  (str); *(GOT 0x793b4 = 0x110868) = 0; *(GOT 0x793b8+) = 0 (varios
+  str/strb hasta lit 0xfffff510 = *(0x110... via GOT 0x793c4?) —
+  secuencia de ceros). Inits finales @0x2273a-0x22780: bl
+  initEffectObject 0x67ad0; bl initSkillObject 0x6b838; bl
+  initUIBaseBox 0x60e90; bl initDropItem 0x4eddc; bl
+  setMapParticleIndex(-1) 0x23b1c @0x2274e; bl NET_InitNetwork1 0x6b054
+  @0x22752; bl initNetworkUI 0x1dca8 @0x22756; bl
+  initCashDungeonPlayStruct 0x50d68 @0x2275a; *(GOT 0x793c8? lit
+  0xfffff3c4): [0]/[2]/[4] = -1 (strh x3) @0x22762-6; bl
+  isThisTouchPhone 0x691b4 @0x22768; r0 = (ret != 0) ? 1 : 0; bl
+  setGameServiceType(r0) 0x601b4 @0x22772; *(GOT 0x793cc? lit
+  0xfffff514) = 1 @0x2277e; bl setRegistExperience 0x1d32c @0x22780;
+  pop.
+
+Tiempo real: ~11 min. Cola plain "1:1": 5 -> 4.

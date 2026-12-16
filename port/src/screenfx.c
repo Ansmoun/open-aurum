@@ -32,7 +32,7 @@ void screenfx_update(ScreenFx *m)
     cont = m->st[4] + 1;                 /* 0x67950-4 ldr/adds/str */
     m->st[4] = cont;
 
-    if (tipo == 1) {                     /* 0x67956 beq */
+    if (tipo == 1) {                     /* 0x67956-8 cmp/beq */
         int n = m->st[3];                /* 0x67960 ldr r0,[r3,#0xc] */
 
         if (n > 0xcd)

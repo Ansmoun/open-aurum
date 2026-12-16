@@ -1381,3 +1381,16 @@ lecturas PT_LOAD):
   escribe CX/CY (0x1EC188/0x1EC184) @0x1b2b8/0x1b2c4 + 0x1EC1A0/0x1EC190.
   Nota de método: mi censo BL propio falló en hallar ese caller por
   comparar contra 0x1b1f5 (bit Thumb) en vez del target par 0x1b1f4.
+
+## u-BM5.29 (reloj ~142min) — auto-auditoría screenfx + effectstate (Fase 2 [C05])
+- screenfx.c 17/17 citas verificadas vs dis2: setScreenEffect 0x67904
+  (7/7: 0x6790c/0x6790e-12/0x67914/0x67916/0x67918/0x6791a/0x6791c,
+  retorno 0x67924-2a ✓) + updateScreenEffect (0x6793a/0x67942/0x6794a/
+  0x6794c-e/0x67950-4/0x67960/0x67964-6/0x6796c-e/0x67970-2/0x6795a-c/
+  0x67976/0x6797c-e/0x67982-4/0x67986-8/0x6798c-90/0x67992-6 ✓).
+  1 nit corregido: beq está @0x67958 (cmp @0x67956) → cita ahora
+  "0x67956-8 cmp/beq". Golden 9/9.
+- effectstate.c 8/8 CONFORME: 0x66b5a/0x66b60, 0x23b1c-4/0x23b2c-4,
+  0x66d50-8/0x66d60-8, 0x466ac/0x466b4, skip-tab 0x56aaa..0x56ad0
+  (ldrsh/cmp @0x56aae-b0, bne @0x56ab2, cmp/beq @0x56abc-e, movs
+  @0x56aba, subs/sbcs @0x56ac0-c8, loop @0x56aca-ce) ✓.

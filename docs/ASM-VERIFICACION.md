@@ -561,7 +561,7 @@ Leyenda de verificación:
 | 0x2b2d8 | 0x3b2d8 | `drawBasePopup` | popupdraw.c, popupdraw.h, shop.c … | 1:1+golden | popupdraw_test.py, ptouch_test.py, shop_hforge_test.py, shop_popup_test.py |
 | 0x60bdc | 0x70bdc | `drawCancelButton` | mainmenu.h, optionsmenu.h, selecthero.c … | 1:1+golden | shop_dinchant_test.py, shop_dmelting_test.py, shop_draw_test.py, shop_dsketting_test.py, shop_hforge_test.py |
 | 0x617a4 | 0x717a4 | `drawGameUIActiveBox` | shop.c, shop.h | 1:1+golden | shop_inv_test.py |
-| 0x60ea8 | 0x70ea8 | `drawGameUIBase4EdgeBox` | grp.c, grp.h | 1:1 | - |
+| 0x60ea8 | 0x70ea8 | `drawGameUIBase4EdgeBox` | grp.c, grp.h | 1:1+golden | ebox_test.py |
 | 0x61208 | 0x71208 | `drawGameUIBaseWidthBox` | grp.c, grp.h, mainmenu.c | 1:1+golden | wbox_test.py |
 | 0x61670 | 0x71670 | `drawGameUIBox` | grp.c, grp.h, minimap.c … | 1:1+golden | shop_bmdraw_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py, shop_fcdraw_test.py, shop_okdraw_test.py, shop_seldraw_test.py, ui_test.py |
 | 0x61964 | 0x71964 | `drawGameUIWidthBox` | grp.c, grp.h, mainmenu.h … | 1:1+golden | shop_bmdraw_test.py, shop_dinchant_test.py, shop_dmelting_test.py, shop_dsketting_test.py, shop_okdraw_test.py, shop_seldraw_test.py |

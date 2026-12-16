@@ -1076,3 +1076,45 @@ cada grupo), cfg[0x20]=align. Geometría verificada:
   tests/wbox_test.py — espejo independiente en Python de la geometría:
   3200 px, checksum 6163488, muestras izq/der/medio/resto/fuera
   (2 checks VERDE). Fila 0x61208 -> 1:1+golden | wbox_test.py.
+
+## §36 Bloque 25 — re-trazado drawGameUIBase4EdgeBox 0x60ea8 (u312):
+## confirmación 1:1 del port + golden de geometría; espejo event_test
+## actualizado al scan real del binario
+
+drawGameUIBase4EdgeBox(x, y, w, h, img, cfg) @0x60ea8..0x61206 (0x360 B =
+dynsym 864, capstone insn a insn): 9-slice completo dirigido por cfg
+(r4 = arg6): [0]=srcx, [4]=srcy, [8]=cap_x, [0xc]=cap_y, [0x10]=edge,
+[0x14]=slice_h, [0x18]=htile, [0x1c]=vtile, [0x24]=alpha (GRP_SetAlpha
+0x69230 antes de cada grupo), [0x28]=color de fill (GRP_SetColor 0x69228),
+cfg[0x20]=align/flag de fill (byte).
+- Esquinas: TL (x, y, edge, slice_h, srcx, srcy, align 0) @0x60ee6; TR
+  (x + w, y, ..., srcx + cap_x - edge, srcy, align 2) @0x60f18 — el
+  align 2 del GRP desplaza x -= w (borde derecho efectivo x+w-edge); BL
+  (x, y + h, ..., srcx, srcy + cap_y - slice_h, align 6) @0x60f48; BR
+  (x + w, y + h, ..., align 8) @0x60f78.
+- Fill SOLO si cfg[0x20] == 0 (cmp/bne @0x60f8e): GRP_SetColor([0x28]) +
+  GRP_FillBox(x + edge, y + slice_h, w - 2e, h - 2s, cfg[0x20],
+  cfg[0x20]) @0x69370/bl 0x60fb0.
+- Tiras horizontales (par top/bottom por iteración): n = (w - 2e) /
+  htile (idiv 0x6e9b8); top (x + edge + i*htile, y, htile, slice_h,
+  srcx + edge, srcy, 0) @0x60ff6; bottom (mismo x, y + h - slice_h,
+  srcx + edge, srcy + cap_y - slice_h) @0x61038. Restos 1px (par)
+  @0x61086/610cc.
+- Tiras verticales (par izq/der): nv = (h - 2s) / vtile; izq (x, y +
+  slice_h + k*vtile, edge, vtile, srcx, srcy + slice_h, 0) @0x61116;
+  der (x + w - edge, ..., srcx + cap_x - edge, srcy + slice_h) @0x6115c.
+  Restos 1px alto (par) @0x611aa/611fa.
+- El port grp_ui_box (skin base_1 30x30: edge = slice_h = 10, htile =
+  vtile = 10, cap_x = cap_y = 0x1e, fill por caso) REPRODUCE la
+  geometría y el ORDEN exactos (esquinas -> fill -> tiras H par ->
+  restos H -> tiras V par -> restos V). Divergencias documentadas: fill
+  incondicional en el port vs gate cfg[0x20]==0 del asm; alpha por caso.
+- Golden NUEVO: tests/ebox_golden.c + tests/ebox_test.py — espejo
+  independiente en Python (con los desplazamientos de align 2/6/8 del
+  binario): 2332 px, checksum 2661762, muestras TL/TR/BL/BR/fill/tira
+  (2 checks VERDE). Fila 0x60ea8 -> 1:1+golden | ebox_test.py.
+- CONSECUENCIA de u310: el espejo de referencia de tests/event_test.py
+  (sim_ref) usaba el scan viejo (instrs[j].b) y divergía del port
+  corregido en 169 mapas. Actualizado al scan real del binario
+  (raw[ncond*10-1+10*j] == 0xE, con skip del short -1) -> 556/556
+  mapas iguales. RESULTADO: OK.

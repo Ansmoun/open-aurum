@@ -4133,3 +4133,16 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   Fila 0x61208 -> 1:1+golden | wbox_test.py. Suite10: SUITE-DONE, único
   FALLO unitstat_test = carrera con make (OK individual 8642 checks).
   Suite11 lanzada limpia. Tiempo real: ~8 min.
+
+- u312 (min ~150-160 de jornada): re-trazado drawGameUIBase4EdgeBox
+  @0x60ea8..0x61206 (0x360 B, capstone): 9-slice completo cfg-driven
+  (esquinas con align 0/2/6/8 — 2/6/8 desplazan x-=w / y-=h: bordes
+  efectivos x+w-edge / y+h-edge), fill SOLO con cfg[0x20]==0 (SetColor
+  0x69228 + FillBox 0x69370), tiras H (par top/bottom, idiv 0x6e9b8) y V
+  (par izq/der), restos 1px (idivmod 0x6ea94). Port grp_ui_box
+  CONFIRMADO 1:1 en geometría y orden. Golden nuevo tests/ebox_golden.c
+  + ebox_test.py (espejo Python con aligns: 2332 px / 2661762; primer
+  espejo sin aligns fue corregido — el binario desplaza las esquinas).
+  Fila 0x60ea8 -> 1:1+golden | ebox_test.py. Arreglado event_test.py
+  (FALLO real de suite11): su espejo sim_ref usaba el scan pre-u310;
+  actualizado al scan del binario -> 556/556 OK. Tiempo real: ~10 min.

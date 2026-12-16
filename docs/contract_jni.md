@@ -1810,3 +1810,10 @@ Enigmas abiertos (para la próxima sesión):
 - Los 14 son puntos de entrada **Java→Nativo** de la clase `com/oddyarts/AurumBladeEXNative/Natives` — la misma que JNI_OnLoad registra en FindClass (§40). Coherencia total del catálogo.
 - Lista: nativeStart, ndkCloseSocket, ndkKeyPress, ndkKeyRelease, ndkKeyRepeat, ndkOpenGLDraw, ndkOpenGLInit, ndkResultPurchaseInt, ndkResultPurchaseStr, ndkResumeStatus, ndkSurfaceChanged, ndkTouchDrag, ndkTouchPress, ndkTouchRelease.
 - Dirección contraria (Nativo→Java vía env 0x791EC/struct 0x1062D8) son los wrappers 0x1Cxxx de §29-§49: la superficie JNI queda cerrada por ambos lados.
+
+## 54. CORRECCIÓN: 0x1C81C es nativeStart, no JNI_OnLoad (u492)
+
+- **NINGÚN símbolo de .dynsym contiene "OnLoad"**: la librería **no exporta JNI_OnLoad**. El callback automático del loader no existe aquí.
+- `Java_..._Natives_nativeStart` vale **0x1C81D** (Thumb → función en **0x1C81C**): exactamente la función que u467/u470/§40 etiquetaron como "JNI_OnLoad".
+- La cadena verificada en u467 (llamada vía [r0]+0x36C, FindClass de la clase Natives, ExceptionCheck, jclass → 0x1062DC, llamada a 0x1C778 con la clave recibida) pertenece a **nativeStart**: inicialización EXPLÍCITA invocada desde Java con la clave como argumento, no callback de carga. Las codificaciones de u467 siguen en pie; el nombre de función era semántica inferida y queda corregida.
+- Los 14 exports Java_* (§53) no cambian.

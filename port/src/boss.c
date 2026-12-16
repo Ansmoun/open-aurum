@@ -247,3 +247,88 @@ int boss_move_2_target(unsigned char *u, EnemyAIEnv *env,
     }
     return 1;
 }
+
+/* ---- initEventBoss / createEventBoss (u296) ---- */
+
+/* Tablas de bossArea (16 s16 = 4 zonas {x,y,rx,ry}) por boss, decodificadas
+ * insn a insn del bloque de strh de cada caso del jumptable uqi @0x5bd80:
+ *   0x6f @0x5bd86 (r0=lit 0x13b @0x5beb4, r1=0x78, cola 0x5bdd0 con
+ *        r2=0x46): {315,120,70,70}x4 (el 0x78 de §15.1 = 120 decimal).
+ *   0x70 @0x5bd8e (lit 0x12b @0x5beb8, 0x91<<1=0x122, 0xdc<<1=0x1b8).
+ *   0x71 @0x5bdca (r0=0xf3, r1=0xb4, cae a la cola 0x5bdd0).
+ *   0x72 @0x5bdec (0x96<<1=0x12c, 0xaf<<1=0x15e, cola 0x5be90 con r2=0x28).
+ *   0x73 @0x5be60 (lits 0x109 @0x5bebc y 0x1ef @0x5bec0, 0x8c<<1=0x118,
+ *        0xbe<<1=0x17c, cola 0x5be8e con r1=0xc8).
+ *   0x74 @0x5be22 (0xa0<<1=0x140, 0xaf<<1=0x15e, 0x96<<1=0x12c,
+ *        0xd2<<1=0x1a4, cola 0x5be92 con r2=0x12c).
+ * Refuta la hipotesis de contract_combate.md §15.1 (u165): solo 0x6f y
+ * 0x71 comparten patron, y ningun otro usa {315,120,70,70}. */
+static const short boss_area_6f[16] = {
+    315, 120, 70, 70, 315, 120, 70, 70, 315, 120, 70, 70, 315, 120, 70, 70};
+static const short boss_area_70[16] = {
+    245, 120, 299, 150, 250, 130, 290, 10, 250, 120, 100, 170,
+    440, 120, 100, 170};
+static const short boss_area_71[16] = {
+    243, 180, 70, 70, 243, 180, 70, 70, 243, 180, 70, 70, 243, 180, 70, 70};
+static const short boss_area_72[16] = {
+    300, 100, 120, 20, 250, 150, 20, 220, 250, 200, 300, 20,
+    350, 120, 250, 40};
+static const short boss_area_73[16] = {
+    265, 150, 280, 120, 265, 150, 120, 50, 265, 150, 495, 50,
+    380, 50, 200, 50};
+static const short boss_area_74[16] = {
+    250, 120, 300, 230, 100, 180, 230, 320, 100, 180, 420, 100,
+    350, 100, 300, 300};
+
+static const short *const boss_area_tables[6] = {
+    boss_area_6f, boss_area_70, boss_area_71,
+    boss_area_72, boss_area_73, boss_area_74};
+
+void boss_init_event(int boss_id, short *boss_area,
+                     unsigned char *boss_hit_status, int *boss_area_index,
+                     int *boss_skill_num)
+{
+    boss_hit_status[0] = 0xe; /* @0x5bd60..0x5bd6e (4x strb 0xe) */
+    boss_hit_status[1] = 0xe;
+    boss_hit_status[2] = 0xe;
+    boss_hit_status[3] = 0xe;
+    int idx = boss_id - 0x6f; /* @0x5bd62 */
+    if ((unsigned int)idx <= 5) {
+        const short *t = boss_area_tables[idx];
+        for (int i = 0; i < 16; i++)
+            boss_area[i] = t[i];
+    }
+    *boss_area_index = -1; /* @0x5be96..0x5be9e (movs 1 / rsbs) */
+    *boss_skill_num = -1;  /* @0x5bea0..0x5bea6 */
+}
+
+/* createEventBoss @ELF 0x5bf4c (ver boss.h para el flujo completo). */
+void boss_create_event(const BossEventEnv *env)
+{
+    static const unsigned char boss_event_ids[7] = {
+        0x71, 0x70, 0x72, 0x6f, 0x74, 0x73, 0x74}; /* jt uqi @0x5bf62 */
+    unsigned char *u = 0;
+    int sbn = (signed char)env->special_battle_number[0]; /* @0x5bf58 */
+    if ((unsigned int)sbn <= 6) { /* cmp #6 / bhi @0x5bf5a */
+        u = unitpool_add_new_unit(env->pool, boss_event_ids[sbn], 1);
+        boss_init_event(boss_event_ids[sbn], env->boss_area,
+                        env->boss_hit_status, env->boss_area_index,
+                        env->boss_skill_num);
+    }
+    for (int tx = 0; tx < (signed char)env->board[0x5155]; tx++) {
+        const unsigned char *row = env->board + tx * 0x66 + 0x32d8;
+        for (int ty = 1; ty <= (signed char)env->board[0x5156]; ty++) {
+            if ((short)*(const short *)(row + ty * 2) == 0xb6) {
+                if (u)
+                    unitpool_set_unit_obj_position(u, tx, ty);
+                break;
+            }
+        }
+    }
+    env->set_all_unit_position(env->board);
+    env->set_camera(env->board, 2, -1, (signed char)*env->unit_index[0]);
+    env->update_camera(env->board);
+    if (u)
+        *env->last_hit_target_number = u[0];
+    boss_set_guard_off(env->guard_flag, 0);
+}

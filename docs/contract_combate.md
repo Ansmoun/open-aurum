@@ -1481,16 +1481,34 @@ verificados con capstone.
 (adds @0x5bd64/0x5bd78/0x5be9a/0x5bea2, base 0x5bd68 / 0x5be9e);
 checkPositionMoveBoss (adds @0x23856/0x2389a, base 0x2385a / 0x2389e).
 
-### 15.1 initEventBoss(bossId) — ELF 0x5bd5c / G 0x6bd5c
+### 15.1 initEventBoss(bossId) — ELF 0x5bd5c / G 0x6bd5c — u296 (PORTADO, u165 corregido)
 
 Inicializa el estado del boss de evento. Caller: createEventBoss
 @0x5bfbc. idx = bossId - 0x6f (válidos 0x6f..0x74 → 0..5):
-1. bossHitStatus[0..3] = 0xe.
-2. Si idx <= 5: bossArea (0x11c450) = tabla fija de 16 s16:
-   {315, 0x78, 0x46, 0x46} repetido 4 veces (x/y/w/h de 4 zonas —
-   HIPÓTESIS: mismas coords para los 6 bosses; el jumptable uqi del
-   pdc está mangled, re-verificar si algún boss tiene áreas distintas).
-3. bossAreaIndex = -1; bossSkillNum = -1.
+1. bossHitStatus[0..3] = 0xe (@0x5bd60..0x5bd6e, GOT 0x799a0).
+2. Si (u32)idx <= 5 (@0x5bd70 bls): bossArea (0x11c450, GOT 0x79c74) =
+   tabla fija de 16 s16 (4 zonas {x,y,rx,ry}) del boss. Jumptable uqi
+   @0x5bd80 (helper __gnu_thumb1_case_uqi @0x6e990: target =
+   (lr&~1) + 2*tabla[idx]; tabla = bytes en 0x5bd80 = [03,07,25,36,70,
+   51,4b]) → casos 0x6f..0x74 en 0x5bd86/0x5bd8e/0x5bdca/0x5bdec/
+   0x5be60/0x5be22. Tablas decodificadas insn a insn (u296, golden
+   tests/bossevt_test.py):
+   - 0x6f: {315, 0x78, 0x46, 0x46} ×4 (bloque 0x5bd86 + cola 0x5bdd0).
+   - 0x70: {245,120, 299,150, 250,130, 290,10, 250,120, 100,170, 440,
+     120, 100,170} (bloque 0x5bd8e..0x5bdc8; lits 0x12b @0x5beb4,
+     0x91<<1, 0xdc<<1).
+   - 0x71: {243, 0xb4, 0x46, 0x46} ×4 (bloque 0x5bdca, cae a la cola).
+   - 0x72: {300,100, 120,20, 250,150, 20,220, 250,200, 300,20, 350,120,
+     250,40} (bloque 0x5bdec..0x5be20, cola 0x5be90).
+   - 0x73: {265,150, 280,120, 265,150, 120,50, 265,150, 495,50, 380,50,
+     200,50} (bloque 0x5be60..0x5be92, lits 0x109/0x1ef @0x5bebc/
+     0x5bec0).
+   - 0x74: {250,120, 300,230, 100,180, 230,320, 100,180, 420,100,
+     350,100, 300,300} (bloque 0x5be22..0x5be5e, cola 0x5be92).
+   CORRECCIÓN a la hipótesis de u165: las 6 tablas NO son iguales —
+   solo 0x6f y 0x71 comparten patrón, y el resto tiene zonas propias.
+3. bossAreaIndex = -1; bossSkillNum = -1 (@0x5be94..0x5bea6, cola
+   incondicional — también para idx > 5).
 
 ### 15.2 checkPositionMoveBoss(board, x, y, arg4, dir) — ELF 0x23810 / G 0x33810
 
@@ -1509,6 +1527,38 @@ celda = board + 0x33*x + y + 0x4728, unidad en celda[+4] (u8).
   (0x23882..0x238b2) está mangled en el pdc (sbcs con arg de stack);
   re-verificar con capstone al portear. El caller moveBoss2Target
   (PORTADA) ya consume el resultado.
+
+### 15.3 createEventBoss — ELF 0x5bf4c — u296 (PORTADO)
+
+Crea la unidad del boss de evento y prepara cámara/globals. Deps
+(GOT verificados): specialBattleNumber (slot 0x79398 → 0x110a1f),
+fieldMap (→ 0x116508), unitIndex (slot 0x79318), lastHitTargetNumber
+(slot 0x7938c → 0x110a39), addNewUnit @0x46df8, setUnitObjPosition
+@0x58d94, setAllUnitPosition @0x474a0 (solo usa r0), setCamera @0x23fe4,
+updateCamera @0x24098, setBossGuardOff @0x5bf3c.
+1. sbn = (s8)specialBattleNumber[0] (@0x5bf58 ldrsb); si (u32)sbn <= 6
+   (@0x5bf5a bhi): jumptable uqi @0x5bf62 (tabla = bytes en 0x5bf62 =
+   [04,0b,12,19,27,20,27]) → u = addNewUnit(id, 1) con
+   id = {0x71,0x70,0x72,0x6f,0x74,0x73,0x74}[sbn] (sbn 4 y 6 → 0x74) +
+   initEventBoss(id) (@0x5bfbc).
+2. Escaneo del mapa de objetos (@0x5bfc0..0x5c012): para x < (s8)
+   board[0x5155] (lazo externo, stride 0x66 por fila @0x5bff8), para y
+   en 1..(s8)board[0x5156] (QUIRK @0x5bfcc: `adds r3,#1` antes de
+   usarse → y=0 no se escanea y y=h se lee una vez; el límite del lazo
+   externo es 0x5155 y el del interno 0x5156 — el array de objetos es
+   [x][y]): si (s16)objeto[x*0x66 + y*2 + 0x32d8] == 0xb6 (@0x5bfd8;
+   con y≥1 la primera lectura cae en 0x32da, la base real del array) →
+   setUnitObjPosition(u, x, y) (r1=x → u[0x92] = x*18+9 vía cOtP
+   @0x60d04, r2=y → u[0x94]) y corta el lazo interno; el externo sigue
+   (la ÚLTIMA fila con match gana).
+3. setAllUnitPosition(board) @0x474a0; setCamera(board, 2, -1, (s8)
+   *unitIndex[0]) @0x23fe4 (unitIndex[0] = unidad del jugador, tipo 0);
+   updateCamera(board) @0x24098; lastHitTargetNumber = u[0] (@0x5c03a
+   ldrb [r5]); setBossGuardOff(0) (@0x5c044, r0=0 → *0x11c43f = 0).
+4. El binario con sbn > 6 deja u=0 y crashea en el scan/lastHit:
+   contrato de caller (solo se invoca con sbn 0..6); el port omite el
+   uso de u si no hay unidad. Golden: tests/bossevt_test.py (29
+   escenarios; addNewUnit via el Sim de unitpool_test.py).
 
 ## 16. Clúster drop items — u166 (CERRADO trazado 1:1, sin port)
 
@@ -2035,7 +2085,8 @@ drawInGameBagButton real: ver contract_hud §4 (u228).
     re-verificar con capstone / A/B al portear.
 11. u165: jumptable de initEventBoss (¿áreas distintas por boss?,
     §15.1) y lógica fina de retorno de checkPositionMoveBoss (§15.2) —
-    re-verificar con capstone al portear.
+    RESUELTO en u295 (§15.2) y u296 (§15.1: tablas por boss, no hay
+    "mismas coords"; ver §15.3 createEventBoss).
 12. u166: conflicto de nombre en *slot 0x11c444 (bossSkillNum §10.1 vs
     myGEM §16.0) y *slot exactos de currentMainInvenSize/mainItemInven
     — resolver con relocations al portear.

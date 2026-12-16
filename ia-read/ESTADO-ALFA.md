@@ -3795,3 +3795,21 @@ push (make all 0 warnings + goldens python).
 Pendiente del cluster war/drops: handleLootDropItem 0x4e9b0 (§17,
 ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
 (§4.1, jumptable ambiguo), updateDrawWar ya resuelto (u289).
+
+- u296: initEventBoss 0x5bd5c + createEventBoss 0x5bf4c PORTADOS
+  (boss.c/boss.h: boss_init_event + boss_create_event + BossEventEnv).
+  CORRECCIONES contract_combate: §15.1 refutada (las 6 tablas de
+  bossArea NO son {315,0x78,0x46,0x46}x4 — cada boss tiene la suya;
+  jumptable uqi @0x5bd80 resuelto con helper __gnu_thumb1_case_uqi
+  @0x6e990: target = (lr&~1) + 2*tabla[idx], tabla = bytes en 0x5bd80
+  = [03,07,25,36,70,51,4b]; tablas decodificadas insn a insn) y §15.3
+  nueva (createEventBoss: jt @0x5bf62 → bosses {0x71,0x70,0x72,0x6f,
+  0x74,0x73,0x74}; escaneo de objetos con QUIRK y=1..h (y=0 no se
+  escanea, y=h se lee una vez), límites cruzados 0x5155/0x5156; la
+  ÚLTIMA fila con tile 0xb6 gana; setAllUnitPosition @0x474a0 solo usa
+  r0; sbn>6 → el binario crashea, contrato de caller). Hooks: set_all_
+  unit_position / set_camera / update_camera (setAllUnitPosition aún
+  sin port). Golden tests/bossevt_test.py + bossevt_golden.c (29
+  escenarios, espejo addNewUnit via Sim de unitpool_test.py). Suite
+  153/153; make all + rayapp 0 warnings. C05 fase 2 sigue en cola
+  (re-trazado de portadas).

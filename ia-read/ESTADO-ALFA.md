@@ -5957,3 +5957,12 @@ Contador: 7612 s.
 
 - Ejecutados los 20 oráculos de la jornada (u444-u468 incl.):
   **20/20 TODO CONFORME**. Estado final verificado del bloque JNI.
+
+## u470 — chequeo de integridad documental
+
+- contract_jni.md: §1-§41 presentes y en orden, sin huecos (§1-§5 con
+  formato "## §N" de jornadas previas; §6-§41 con "## N"). ESTADO-ALFA:
+  unidades u419-u469 registradas en secuencia.
+- Escaneo de secretos en los archivos tocados (contract_jni, ESTADO):
+  ninguno. El blob RSA citado es la clave pública embebida en el
+  binario objetivo (dato del juego, no credencial).

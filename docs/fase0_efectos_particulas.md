@@ -6704,3 +6704,875 @@ el port. Slots resueltos con literales pc-rel (ancla = insn `add rx, pc`):
   (stubs PT/SB), espejo +modelo de capas; 3 casos nuevos (front_all_gates,
   back_all_gates, front_all_null_break) → 27/27 OK. Suite 153/153, make
   all 0 warnings (wiring = COORD). U-F0.116 NO implementado.
+
+## 36.89 A-V1 (2026-12-16, ALFA) — CROSS-CHECK de B-M5.9 (no modifica el trazado de BRAVO)
+
+Verificación cruzada insn-a-insn de §36.88 con dump fresco (capstone,
+mismo ELF; el que NO escribió verifica). Resultado: CONFORME, sin
+divergencias.
+
+- drawFrontAllEffect 0x68e64: count *(0x79d94) (lit @0x68ec8=0x10f26,
+  add @0x68e6a) ✓; list *(0x79d90) (lit @0x68ecc=0x10f18, add @0x68e74)
+  ✓; gates ldrb [r0,#4] beq @0x68e7e-82 + ldr [r0,#0x24] blt
+  @0x68e84-88 + bl 0x6776c @0x68e8a ✓; NULL efectos beq 0x68eb6
+  @0x68e7c con adds r5,r0,#0 @0x68eb6 (loop 1 cortado, quirk) ✓;
+  partículas: list *(0x79dbc) (lit @0x68ed0, add @0x68e9e), NULL beq
+  0x68ec4 @0x68ea6 (pop directo) ✓, byte rec[8] beq @0x68ea8-ac, bl
+  0x68d74 @0x68eae ✓, count *(0x79dc0) (lit @0x68ed4, add @0x68eba) ✓;
+  tamaño 0x74 B (pop @0x68ec4) ✓.
+- drawBackAllEffect 0x68ed8: bl 0x679ac PRIMERO @0x68edc ✓; mismos 4
+  slots (lits @0x68f40/44/4c/48) ✓; gates invertidos: bne @0x68efa
+  (rec[4]==0 dibuja), blt @0x68f00, bl 0x6776c @0x68f02; rec[8] bne
+  @0x68f20-24 (==0 dibuja), bl 0x68d74 @0x68f26 ✓; quirks NULL: beq
+  0x68f2e @0x68ef4 + adds r5,r0,#0 @0x68f2e (corta loop 1) y beq
+  0x68f3c @0x68f1e (pop) ✓; tamaño 0x78 B con pool hasta 0x68f50 ✓.
+- Nota cosmética sin impacto: las "anclas" de §36.88 (0x68e6e/0x68e78/
+  0x68ebe/0x68ea2) usan la convención pc=insn+4; los `add rx, pc` reales
+  están en 0x68e6a/0x68e74/0x68eba/0x68e9e. Direcciones efectivas
+  idénticas (0x79d94/0x79d90/0x79dc0/0x79dbc). El trazado de BRAVO es
+  correcto tal cual.
+- Port verificado presente: effectobj.c effectobj_draw_front_all
+  (:513) / effectobj_draw_back_all (:548), sin cambios sugeridos.
+
+## 36.90 A-V2 (2026-12-16, ALFA) — CROSS-CHECK de B-M5.5 (dispatcher 0x6776c; no modifica el trazado de BRAVO)
+
+Verificación cruzada insn-a-insn de §36.84 con dump fresco (capstone).
+Resultado: CONFORME, sin divergencias.
+
+- Dir impar: ldrsb [r4,#5] + bl 0x60d20 @0x67776-78; ldrb + lsls
+  r1,r3,#0x1f @0x67786 + bpl @0x67788; ==7 → 0 @0x6778c-90; sino
+  (u8)(obj[5]+1) @0x67792-96; re-call 0x60d20 @0x6779c ✓ (corrección
+  §19.1 confirmada: bit0, no signo).
+- Tablas: total 0x79d88 (lit @0x678ec, idivmod 0x6ea94 frame=obj[0x24]
+  @0x677b4) ✓; anim 0x79da4 (tipo*0x50 + dir*0x14 + f, lsls #2
+  @0x677d0) ✓; action 0x79da8 (action*0x14 + tipo*0x1E0 via lsls
+  #4−r5+... lsls #5 @0x677d8-de) ✓; records 0x14: +0 ImageSet, +4
+  flipType→sp+0x1c, +8 alpha, +0xc scale, +0x10 selector (0→(1,0),
+  2→(0,7), otro→(0,0)) ✓.
+- is = iset[is_id*0xc + tipo*0x120] (slot 0x79dac, lsls #5 @0x67818) ✓;
+  obj[0x14]/[0x18] = obj[0xc]/[0x10] + is[+4]/[+8] − *camx/*camy
+  (0x79468/0x7946c, lits @0x678f8/fc) ✓; img id = is[+0] → sp+0x14,
+  image_table 0x79a3c (lit @0x67900), img==0 → return @0x6784e sin
+  draw ✓.
+- Specials: 0x62→0x67158(img,dir), 0x8a→0x67190(obj), 0xb9→0x673dc
+  (img,frame), 0xba→0x67568(obj), 0xc5→0x67628(obj), 0xca→0x676bc(obj)
+  — todos @0x6786e-0x6789c con args exactos ✓.
+- Default: alpha*255 = (lsls #8)−alpha @0x678a2-a4, divsi3 /0xa,
+  eor 0xff, SetAlpha 0x69230 ✓; scale>0xa → 0xa−scale @0x678b4-ba
+  (quirk negativa) ✓; SetScale 0x69240, SetFlipType 0x692a0(as[+4]),
+  DrawImageEX 0x69736(img, obj[0x14], obj[0x18], 0, [sp]=flip,
+  [sp+4]=flag) @0x678c8-dc ✓. GOT base 0x79eb4 (lit 0x1272c @0x678e4,
+  add @0x67784) ✓.
+
+## 36.91 A-V3 (2026-12-16, ALFA) — CROSS-CHECK de B-M5.7 (drawLaser 0x67260; no modifica el trazado de BRAVO)
+
+Verificación cruzada insn-a-insn de §36.86 con dump fresco (capstone).
+Resultado: CONFORME, sin divergencias.
+
+- Firma: r0=img→sp+0x28 @0x67272, x2=r3→sp+0x2c @0x67270, y2=[sp+0x48]
+  @0x6726e, color_seg=[sp+0x50] @0x67286, color_line=[sp+0x4c]
+  @0x673c6 ✓. adx=|x1−x2| (asr/eor @0x67266-6c), ady=|y1−y2|
+  @0x67274-7a ✓. flag=1|((s−dys)>>31) @0x6727c-84 ✓ (−1 si y1>y2).
+- SetColor(color_seg) 0x69228 @0x6728c; rate=0x64 → 0x6bb80 @0x67296/
+  0x67330 ✓. Rama adx>ady (cmp/ble @0x67292-94): gruesa 0x69668 con
+  (x=x1+i, y=y1+flag*(acc/adx), 1, 0x10, img, 0,1,3,7,1) @0x672b2-d4 ✓;
+  fina 0x69618 (1, 0xc, img, 1,2,4,1) @0x672fc-1a ✓; acc+=ady cada
+  iter @0x672da-e2 ✓. Rama contraria: gruesa EX (0x10, 1, img, 0,0,4,
+  7,1) @0x6734a-66 ✓; fina DS (0xc, 1, img, 1,1,4,1) @0x6738c-a2 ✓.
+- Acumulador rezagado confirmado: r0 se recarga de [sp+0x20] en la
+  fase de update @0x6736e/0x673aa y el header suma adx @0x6737c/0x673b8
+  → el cociente dibujado en la iteración i es (i*adx)/ady exacto;
+  entrada por la cola (b 0x67342/0x6737a → cmp i,ady antes del cuerpo)
+  ✓ — con ady==0 no itera ni divide ✓. Quirk +x: x = x1 + cociente
+  (adds r0,r6,r0 @0x67358/0x67390) ✓.
+- Cierre @0x673c0-d6: SetAlpha(0x64) 0x69230, SetColor(color_line)
+  0x69228, DrawLine(x1, y1, x2, y2) 0x69368 ✓ (corrección §1.7
+  confirmada).
+
+## 36.92 A-V4 (2026-12-16, ALFA) — CROSS-CHECK de B-M5.6 (4 beams; no modifica el trazado de BRAVO)
+
+Verificación cruzada insn-a-insn de §36.85 con dump fresco (capstone).
+Resultado: CONFORME, sin divergencias.
+
+- drawRedRushBeam 0x67158 (0x2e B): tst r1,#1 @0x6716a → SetFlipType(3)
+  0x692a0 @0x6716e-70; DrawImageEX 0x69736(img, *(0x79210), *(0x79214),
+  4, [sp]=7, [sp+4]=1) @0x67174-82 con lits 0x120ac/0x120ae
+  @0x67188/8c → 0x79210/0x79214 ✓.
+- drawYellowFocusBeam 0x67190: img→sp+0x24 @0x67196; tabla *(0x79490)
+  (lit 0x122f0 @0x67254), idx=(s8)obj[5] (ldrsb @0x6719a), t0/t1 =
+  (s8)[idx*2]/[+1] ✓; x = obj[0xc]+0x3c*t0−**(0x79468) (lit 0x122b4
+  @0x67258) ✓; y = obj[0x10]+0x3c*t1−**(0x7946c) (lit 0x122a0
+  @0x6725c) ✓; switch obj[0x24] (cmp #3/bhi @0x671d0-d2, case_uqi
+  0x6e990 @0x671d4): 0→(0xf,0xff,0x60,0x52), 1→(6,0xff,6,0x12),
+  2→(0x25,0xff,0x5a,0xca), 3→(0x25,0x7d,0x5a,0xca), default→(0,0,0)
+  — constantes todas ✓; cola: SetAlpha 0x69230, lim=y−c4, DI 0x6964a
+  (7, [sp]=1) @0x67212-1a, bucle DS 0x69618(c7,1,img,0,0,1,1)
+  @0x6722c-42 con subs r5,#1 antes del cuerpo @0x6724a ✓.
+- drawBossCanonBeam 0x67628: sin tabla; x/y con lits 0x11e34/0x11e28
+  @0x676b4/b8 → 0x79468/0x7946c ✓; switch cadena cmp @0x6764a-54:
+  0→(0xf,0x60,0x52), 1/2→(6,6,0x12), resto→0 ✓; SetAlpha 0xff
+  SIEMPRE (0x6766a y 0x67688) ✓; DI/bucle idem ✓.
+- drawBossMardukBeam 0x676bc (0xa4 B): sin tabla (CORRECCIÓN §1.11
+  confirmada); x/y con lits 0x11da0/0x11d92 @0x67764/68 →
+  0x79468/0x7946c ✓; case_uqi 0x6e990 @0x676e2 con las mismas
+  constantes de YellowFocus ✓; loop tail-entry subs @0x67758 ✓.
+
+## 36.93 A-V5 (2026-12-16, ALFA) — CROSS-CHECK de B-M5.8 (no modifica el trazado de BRAVO)
+
+Verificación cruzada insn-a-insn de §36.87 con dump fresco (capstone).
+Resultado: CONFORME, sin divergencias.
+
+- drawLaserEffect 0x673dc: firma (img=r0→r6, frame=r1) ✓; cmp #3/bhi
+  SIN SIGNO @0x673ee-f0 (default) ✓; color_line = lit 0xffffff
+  @0x67560 SIEMPRE ✓; color_seg = 0xff<<16 @0x673f2-f6 (casos 0-3) /
+  r5 en default @0x674f2 ✓; tabla s8 @0x673fc = 02 15 40 40 (raw
+  verificado; 0x40==0x40 → casos 2 y 3 comparten handler) ✓; caso 0:
+  (0,0x3c,0x32,0) @0x67400-10 + (0,0x1e,0x69,V) con V = *( *(0x79200) )
+  (r4=[r2+0xfffff34c], [sp]=[r4] @0x673ec/0x67414) ✓; 5º rayo común
+  via 0x67548 (r1=0, r2=0x6e, bl 0x67260 @0x6754e) ✓; default: mismos
+  rayos con color blanco ✓.
+- drawBossSkillLaser 0x67568: (obj r0, img r1→r6) ✓; A = **(0x79468)
+  (lit 0x11ef2 @0x67618, add ip,pc @0x67572) ✓; B = **(0x7946c) (lit
+  0x11ede @0x6761c) ✓; color_line = 0xffffff @0x67620, color_seg =
+  0xffff @0x67624 ✓; rama obj[0x1c] > obj[0xc] @0x67594-6: (obj0c−A,
+  obj10−B, obj1c−A−0xa, obj20−B−0x7d) y (obj0c−A+0xa, obj20−B−0x7d,
+  obj1c−A, obj10−B) — ±0xa solo en x, −0x7d común en y (adds #0xa
+  @0x67606, subs #0xa @0x675b2, subs #0x7d @0x675ac) ✓ (corrección
+  §1.9 confirmada).
+- Con A-V1..A-V4, el bloque M5 completo de BRAVO (B-M5.5..M5.9) queda
+  verificado por par no-autor: 5/5 CONFORME, cero divergencias.
+
+## 36.94 A-V6 (2026-12-16, ALFA) — CROSS-CHECK de B-M5.3 (drawParticleObject 0x68d74; no modifica el trazado de BRAVO)
+
+Verificación cruzada insn-a-insn de §36.82 con dump fresco (capstone).
+Resultado: CONFORME, sin divergencias.
+
+- Gate @0x68d78-9e: tipo=rec[4]; 4/6 dibujan siempre; resto gate
+  bGraphicOption *(GOT 0xfffff49c @0x68e50 → 0x79350), ==2 → return
+  0x68e48 ✓. Bucle: r4 = &sub_k (base sub = rec+0x20+k*0x28, r4+=0x28
+  @0x68e3a), check (s8)sub[0]==3 @0x68da0-ac ✓ (rec+0x20+k*0x28).
+- Por sub: img=sub[0x1c] ([r4,#0x3c]) ✓; imgptr GOT 0xffffff00
+  @0x68e54 → 0x79db4, skip si 0 ✓; entry GOT 0xffffff20 @0x68e58 →
+  0x79dd4, stride 0x10 {w,h,mod,flagα=+0xc ldrb} ✓; idivmod
+  (timer=sub[0x20]=[r4,#0x40], mod) @0x68dda solo resto ✓; srcx =
+  w*resto @0x68de4 ✓; p9 = flagα?7:0 @0x68dea-f0 ✓; x/y con cámara
+  0x79468/0x7946c (lits @0x68e5c/60) ✓; SetAlpha(vida=sub[0x24])
+  0x69230 @0x68e0c ✓; DrawSubImageEX 0x69668 @0x68e34 con
+  (x, y, w, h, imgptr, srcx, 0, 4, p9, entry) ✓ — 10 args exactos.
+- Nota cosmética: tamaño real 216 B (0x68d74..0x68e4c, pop @0x68e4a);
+  el doc dice 214 B. Sin impacto.
+
+## 36.95 A-V7 (2026-12-16, ALFA) — CROSS-CHECK de B-M5.2: DIVERGENCIA (2 defectos; carril BRAVO, no se toca su código)
+
+Cross-check de §36.81 con dump fresco (capstone + lectura de segmentos
+PT_LOAD por vaddr). Resultado: **DIVERGENCIA** — dos defectos que
+requieren corrección de BRAVO en su lane.
+
+### Defecto 1: tablas .data leídas con file offset en vez de vaddr
+
+El segmento LOAD de datos tiene vaddr=0x790c4 / off=0x780c4 → delta
+0x1000. Las direcciones 0x7EEC0/0x7EEA8 de §36.81 son VADDRs (los
+slots GOT apuntan a vaddrs): GOT 0x79dcc = 0x7eec0 (verificado). Los
+valores "leídos del ELF" de §36.81 (8×0 y [0,0,0,6,7,8]) coinciden con
+el FILE OFFSET 0x7EEC0/0x7EEA8 bruto, i.e. se leyeron file offsets y
+los valores corresponden a OTROS arrays (vaddr 0x7FEC0 = 8×0 y vaddr
+0x7FEA8 = [0,0,0,6,7,8]).
+
+Valores REALES (vaddr, que es lo que indexa el código):
+- m_anDiagonalDirection @vaddr 0x7EEC0 (GOT 0x79dcc):
+  [1, 1, 1, -1, -1, 1, -1, -1] (s32×8).
+- m_anFanShapeDirection @vaddr 0x7EEA8:
+  [-1, -1, 0, -1, 1, -1] (s32×6).
+
+IMPACTO EN EL PORT: port/src/particle.c:201-209
+(particle_diagonal_direction_default = 8×0 y
+particle_fan_shape_direction_default = [0,0,0,6,7,8]) tiene los
+valores equivocados como equivalentes del .data del binario. Los
+golden heredan el error (validan port contra mirror, no contra
+binario). Corrección pendiente de BRAVO (lane M5); wiring COORD.
+
+### Defecto 2: jt del dispatcher documentada como u32, es u16 vía case_uhi
+
+El dispatch de tipos @0x67d50-58 (cmp r0,#0x11; bls → bl 0x6e9a4 =
+__gnu_thumb1_case_uhi) usa tabla de 18 ENTRADAS U16 en 0x67d5c (lr del
+helper = 0x67d5c; target = 0x67d5c + 2*entry). No es una tabla u32.
+Tabla real (u16 → target):
+[0]=0x12→0x67d80, [1]=0x1a→0x67d90, [2]=0x55→0x67e06, [3]=0xe1→0x67f1e,
+[4]=0x162→0x68020, [5]=0x1ac→0x680b4, [6]=0x214→0x68184,
+[7]=0x290→0x6827c, [8]=0x2e8→0x6832c, [9]=0x32f→0x683ba,
+[10]=0x391→0x6847e, [11]=0x424→0x685a4, [12]=0x497→0x6868a,
+[13]=0x521→0x6879e, [14]=0x5ae→0x688b8, [15]=0x62f→0x689ba,
+[16]=0x68f→0x68a7a, [17]=0x70a→0x68b70.
+Raw verificado: 12 00 1a 00 55 00 e1 00 62 01 ac 01 14 02 90 02 e8 02
+2f 03 91 03 24 04 97 04 21 05 ae 05 2f 06 8f 06 0a 07.
+
+La "tabla completa" de §36.81 ([0]=0x67dc4, 1=0x67e04, 2=0x67e34,
+3=0x67eb4, 4=0x68064, 6=0x68110, 7=0x6831c, 9=0x684ac, 10=0x684a4,
+11=0x6849c, 12=0x68494, 13=0x6848c, 14=0x68484, 15=0x6847c, 16=0x684ac,
+17=0x6847c) NO corresponde a la tabla del mecanismo real — solo
+coinciden los casos 5 y 8 (justo las dos correcciones de §36.81, que
+SÍ son correctas: 0x680b4 y 0x6832c). 9 de 9 targets muestreados de la
+tabla real (0x67d80, 0x67d90, 0x67e06, 0x68020, 0x68184, 0x6827c,
+0x685a4, 0x68a7a, 0x68b70) son inicios de handler coherentes (preamble
+ldrb estado + sxt + dispatch de estado). Nota interna de §36.81 que
+delata el desajuste: "caso 7 variante B (bloque 0x6832c..)" atribuye a
+la vez 0x6832c al caso 7 y al caso 8.
+
+CONSECUENCIA: las atribuciones caso→cuerpo de §36.81 (excepto 5 y 8)
+y, potencialmente, los switch del port particle_update_all, necesitan
+re-verificación de BRAVO contra los targets reales de arriba. Este
+cross-check no modifica el código ni la sección de BRAVO.
+
+### §36.96 — Cross-check ALFA A-V8: B-M5.4 familia imágenes de efectos (0x66b80..0x66ea8) — CONFORME
+
+Verificación insn-a-insn por ALFA (reloj jornada 63 min) de la sección
+§36.83 de BRAVO. Todas las afirmaciones contrastadas contra el ELF
+(`extracted/lib/armeabi/libGameNDKLIB.so`); lectura de .data/GOT por
+vaddr vía PT_LOAD (delta 0x1000, rGOT base 0x79eb4). Sin modificaciones
+de código (lane de BRAVO).
+
+- init 0x66b80: pool en *(0x79d8c) 32 recs × 0x2c bytes; rec[8] = -1 en
+  cada alta; list *(0x79d90) = 0; count *(0x79d94) = 0; byte *(0x79d98)
+  = 0. CONFORME.
+- loader 0x66be0: fmt @0x773ea; ids vía *(0x79d9c) stride 0x20; id < 0
+  corta; handles *(0x79a3c); createImage 0x60280; canary 0x1ad40.
+  CONFORME.
+- makeEffect 0x66c64: alta del rec (rec[8] = idx, str @0x66c82) ANTES de
+  la cuota confirmada (count++ @0x66cac, list[count] = rec @0x66cae);
+  count > 0x20 → return -1 tras el alta (quirk confirmado @0x66cb4-d8);
+  campos +0 = tipo [sp+0x20] @0x66cc6, +4 = capa (r2, u8) @0x66cc0,
+  +5 = dir (r3, u8) @0x66cbc, +0xc = r0 original @0x66cba-c0,
+  +0x10 = r1 @0x66cc2, +0x24 = -1 @0x66cce, +0x28 = [sp+0x24] @0x66cc4;
+  bl loader @0x66cd2; return idx. CONFORME.
+- precarga 0x66ce8: barrido de 398 ids (r6 < 0xc7<<1 = 398
+  @0x66d2a-32); slot 0 → sprintf + createImage; idempotente. CONFORME.
+- set/get current 0x66d50/0x66d60: slot *(0x79da0); literales
+  0x1304a/0x1303a resueltos a 0x79da0. CONFORME.
+- release 0x66d70 (verificación nueva, cierra A-V8):
+  1. cur = get current (bl 0x66d60 @0x66d7a). Si cur >= 0, escanea la
+     fila cur de la tabla de tipos (stride 0x52, 41 s16 vía ldrsh,
+     r3 += 2 hasta 0x52, @0x66d82-9e): si algún s16 == rec[0] (tipo)
+     → retorno temprano SIN liberar (beq 0x66e64 @0x66d98). CONFORME
+     con el claim de §36.83.
+  2. Descubrimiento adicional (no contradictorio): segunda salida
+     temprana sin liberar si OTRO rec del pool comparte el mismo tipo
+     (barrido de count recs @0x66dde-32; beq 0x66e64 @0x66dee).
+  3. Marcas: fila de 8 u32 del tipo copiada a sp+0x18 (0x20 bytes,
+     @0x66db8-c8); si otro rec vivo comparte un id de esa fila
+     (cand_row[j] == our_row[j], @0x66e08-16) → marca marks[j] = -1
+     (rsbs). Barrido final por posición k (8 iter, r6 hasta sp+0x38):
+     marca < 0 corta (@0x66e3e-40); si no, handles[marca]
+     (*(0x79a3c)) != 0 → bl destroy 0x6cc84 @0x66e4e + handle = 0
+     @0x66e54. CONFORME ("marcas por posición k", "corte por
+     marks[j]<0", destroy 0x6cc84).
+  4. Al final: *(ptr global) = 0 (@0x66e5c-62, slot GOT 0x79e58) —
+     consistente con g_nFreeMemory = 0 del claim.
+- freeAll 0x66e84 (verificación nueva): barrido de 398 handles
+  (0xc7<<3 = 0x638 bytes, @0x66e9e-a6); handle != 0 → bl destroy
+  0x6cc84 @0x66e98 + handle = 0 @0x66e9c. No toca pool recs, count ni
+  current. CONFORME.
+
+VEREDICTO: B-M5.4 CONFORME (7/7 funciones; 2 descubrimientos
+adicionales documentados, sin divergencias). Sin cambios de código.
+
+### §36.97 — Cross-check ALFA A-V9: B-M5.1 familia de vida de partículas (§36.80) — DIVERGENCIA en la tabla g_anParticleData (funciones 6/6 CONFORMES)
+
+Verificación insn-a-insn por ALFA (reloj jornada 65 min) de §36.80 de
+BRAVO contra el ELF. Parte funcional CONFORME; la "CORRECCIÓN a §17.3"
+es INCORRECTA (mismo defecto de clase que A-V7: file offset vs vaddr).
+
+1. Funciones 6/6 CONFORMES (todas las aserciones de §36.80
+   confirmadas):
+   - init 0x67a5c: cero de m_cParticleEffectImage (0x94 B vía stm,
+     pool 0x79db4); memset(pool, 0, 0x9900) @blx 0x1ad10; loop 24 step
+     0x660 (fin pool+0x990c): obj[0xc] = -1 (str @0x67a9a),
+     obj[0x18] = 0 (strb @0x67a98), m_pstParticle[i] = 0 en el mismo
+     loop (stm r0! @0x67aa0); count *(0x79dc0) = 0 @0x67aaa; sort
+     *(0x79dc4) = 0 (strb) @0x67ab0. Literales 0xffffff00/04/08/0c/10 y
+     0x990c @0x67ab8-cc8 → slots 0x79db4..0x79dc4 exactos.
+   - create 0x67b50: escaneo 24 slots (s32)obj[0xc] < 0; obj[0xc] =
+     idx @0x67b72; old = count, old < 0 → -1 tras el alta @0x67b7e-82;
+     pst[old] = obj stride 4 @0x67b9c (sin bound — old >= 24 sigue en
+     .bss, confirmado); count = old+1 @0x67ba2; quirk cuota old+1 >
+     0x18 → -1 DESPUÉS del alta @0x67ba4-6; fila = *(0x79dc8) +
+     tipo*0x1c @0x67bb0-b8; obj[0]=fila[4] @0x67bc2, obj[4]=tipo
+     @0x67bac, obj[8]=(u8)c @0x67bb4, obj[0x10]=a @0x67bbc,
+     obj[0x14]=b @0x67bc4, obj[0x1c]=fila[5] @0x67bc6,
+     obj[0x19]=(u8)flag 5º arg stack @0x67bb6-be/c8; clase = (fila[4]
+     <= 0xc && ((1<<fila[4]) & 0x1e80)) ? 1 : 2 (bhi unsigned
+     @0x67bca, máscara 0xf4<<5 @0x67bd6-8); quirk desfase: n=fila[5]
+     bytes de clase en obj-8+k*0x28 @0x67be6-bea. Literales
+     0x12258/0x12246/0x12222/0x12216 → 0x79db8/0x79dc0/0x79dbc/0x79dc8.
+   - free 0x67c10: obj = pool + idx*0x660; (u8)obj[0x18] = 1
+     @0x67c20; SIN guardas. Literal 0x1219c → 0x79db8.
+   - releaseAll 0x67c28: loop 24: obj[0x18] = 0 (strb @0x67c48),
+     obj[0xc] = -1 (str @0x67c4a), pst[i] = 0 (stm @0x67c50); count =
+     0 @0x67c5c; sort = 0 (strb) @0x67c64. Literales 0x12184/0x990c/
+     0x12164/0x12160 → 0x79db8/0x79dbc/0x79dc0/0x79dc4.
+   - loadAll 0x67c7c: loop 37 (r6 < 0x25); img = *(0x79db4); si
+     img[i] == 0 → sprintf @blx 0x1ad34 (fmt @0x77407, literal 0xf769
+     verificado) + createImage @bl 0x60280; canary 0x792f4 (literal
+     0x1166c) + __stack_chk_fail @blx 0x1ad40. NOTA: antes del sprintf
+     hay memset(buf, 0, 0x40) @0x67c94 — §36.80 no lo menciona, sin
+     efecto semántico.
+   - freeAll 0x67ce0: loop i < 0x94 step 4: img[i] != 0 → bl 0x6cc84 +
+     img[i] = 0; g_nFreeMemory = 0 vía *(GOT 0x79458) (literal
+     0x11750). Confirmado.
+2. DIVERGENCIA — tabla g_anParticleData (la "CORRECCIÓN a §17.3" de
+   §36.80 es INCORRECTA):
+   - El código lee la tabla vía GOT slot 0x79dc8 (lit 0x12216), cuyo
+     valor de archivo es 0x7eee0 = VADDR. Program headers: LOAD
+     off=0x780c4 vaddr=0x790c4 (delta uniforme 0x1000) → file offset
+     correcto de la tabla = 0x7dee0.
+   - Bytes reales @vaddr 0x7eee0 (file 0x7dee0), 20×7 u32: fila 0 =
+     {4,5,6,7,1,30,0}; fila 1 = {9,10,11,12,8,5,1}; fila 2 =
+     {21,22,23,24,8,5,1}; fila 3 = {0,0,0,0,14,10,0}; fila 4 =
+     {4,5,6,7,9,40,1}; fila 5 = {13,14,15,16,7,20,1}; fila 6 =
+     {0,1,0,1,10,40,1}; fila 7 = {6,7,12,9,15,10,0}; fila 8 =
+     {10,12,18,7,16,15,0}; fila 9 = {26,27,28,0,17,14,0}; fila 10 =
+     {4,5,6,7,7,40,0}; fila 11 = {4,5,6,7,15,40,0}; fila 12 =
+     {29,30,19,20,7,10,0}; fila 13 = {31,32,31,32,7,6,0}; fila 14 =
+     {33,34,33,34,15,10,0}; fila 15 = {35,36,35,36,15,10,0}; fila 16 =
+     {33,34,33,34,16,15,0}; fila 17 = {35,36,35,36,16,15,0}; fila 18 =
+     {33,34,33,34,17,14,0}; fila 19 = {35,36,35,36,17,14,0}. Es decir:
+     las filas de ejemplo de §17.3 ({4,5,6,7,1,30,0}, {9,10,11,12,8,5,1},
+     ...) SÍ corresponden a los bytes reales. Ninguna fila es "todo 0".
+   - Los valores que §36.80 declara "lectura cruda real" (fila 0 todo
+     0, fila 1 = {0,0,9,10,11,0,0}, ...) coinciden EXACTAMENTE con el
+     file offset 0x7eee0 (vaddr 0x7fee0, otra zona): BRAVO leyó el
+     FILE OFFSET en vez de resolver el VADDR. Mismo defecto de clase
+     que A-V7 (§36.95).
+3. Consecuencias en el árbol (lane BRAVO, NO corregidas por ALFA):
+   - port/src/particle.c:8-27 (particle_data_default) contiene la
+     tabla equivocada (sparse); la real es la de arriba.
+   - tests/particle_test.py:193 lee el ELF con
+     struct.unpack_from("<140I", elf, 0x7EEE0) — file offset
+     equivocado (correcto: 0x7DEE0); el golden "valida" contra los
+     mismos bytes equivocados y por eso pasa.
+   - La semántica de create 0x67b50 cambia con la tabla real (todas
+     las 20 filas tienen fila[4] != 0 y fila[5] != 0 en general):
+     clase y nº de bytes de clase difieren por tipo.
+
+VEREDICTO: B-M5.1 funciones 6/6 CONFORMES; tabla de datos
+DIVERGENTE (defecto file-offset-vs-vaddr) con port + golden
+afectados. Corrección = lane de BRAVO (particle.c particle_data_default,
+particle_test.py:193 0x7EEE0→0x7DEE0, §36.80 y §17.3). Notificado
+BRAVO + COORD por ntfy.
+
+### §36.98 — Cross-check ALFA A-V10: barrido del defecto file-offset-vs-vaddr en tests/ y port/ — SOLO particle_test.py afectado
+
+Sweep por ALFA (reloj 67) tras A-V7/A-V9: ¿hay más lecturas del ELF
+que usan un vaddr de datos como file offset?
+
+- tools/elfread.py (Elf.read): resuelve vaddr→file offset vía program
+  headers — CORRECTO. Todos los tests que lo usan (attack, combo,
+  inventory, etc.) no están afectados; los offsets tipo
+  "0xb2cf4 - 0x10000" de combo_test.py son convención de base Ghidra,
+  distintos de este defecto.
+- tests con open(SO).read() + PT_LOAD propio (gamedata_test.py:57-59,
+  unitpool_test.py:27-29, y resto del barrido: boss, bossanim, item,
+  mystat, objanchor, resetstat, shop_popup, npc, inven_*): resuelven
+  vaddr correctamente — no afectados.
+- tests/particle_update_test.py: lee solo buffers del golden en
+  memoria, no el ELF — no afectado.
+- ÚNICO afectado: tests/particle_test.py:193 (0x7EEE0 como file
+  offset; correcto 0x7DEE0) — ya reportado en A-V9 (§36.97).
+
+VEREDICTO: el defecto de clase file-offset-vs-vaddr está contenido en
+la unidad B-M5.1 (port particle.c:8-27 + particle_test.py:193).
+Corrección íntegra = lane de BRAVO.
+
+### §36.99 — Cross-check ALFA A-V11: B-M4.2 cuerpos de handlers (fase0_updategameplaying_jt.md §9, commit c0575fa) — DIVERGENCIA (≥8 direcciones de llamada equivocadas + 1 mis-atribución sustantiva en A5)
+
+Verificación insn-a-insn por ALFA (reloj 68) del trazado de §9 de
+BRAVO contra el ELF. Estructura y NOMBRES de llamadas: en general
+correctos. Direcciones citadas: defecto sistemático.
+
+1. CONFORME (verificado): slots GOT 12/12 exactos (0x79368→0x110f05,
+   0x7925c→0x10edf1, 0x79458→0x10670c, 0x79420→0x116508,
+   0x79318→0x11181c, 0x79394→0x110a34, 0x79400→0x110ae8,
+   0x799f0→0x110950, 0x799ec→0x110951, 0x79378→0x110f00,
+   0x799e8→0x110938, 0x794c4→0x111818). Calls correctas: B1
+   clearAllUiEffects 0x4b4b4 @0x5576a, bifurcación setNewUnitAndItem
+   0x4d76c @0x5577c / loadData 0x4d9b0 @0x5578a; B2 loadMap 0x25b6c
+   @0x557c2; B3 loadTile 0x23358 @0x557d2; B4 loadGamePlayingImgs
+   0x606a0 @0x557de; B5 loadObject 0x472a4 @0x557f2 + eventGateCheck
+   0x24658 @0x557f8; B6 loadFieldEnemy 0x47ab8 @0x55808; B7
+   setAllUnitPosition 0x474a0 @0x55814 + setCamera 0x23fe4 @0x5582c
+   (u, 2, -1, (s8)*) + updateCamera 0x24098 @0x55832; cola paso++
+   @0x55b40-48 ✓; A1 isAlert 0x4b30c @0x55b4a, modo 3 + abort
+   @0x55b52-54, checkHaveEvent 0x24640 @0x55b5c + runEvent 0x276e0
+   @0x55b68, updateOurLeader 0x54f78 @0x55b6e, loop updateOurUnit
+   0x5bacc @0x55b84 sobre (s8)**(0x794c4) ✓; A5 contador 0x79394
+   decrementa @0x55bec-fa ✓; A6 updateUnitActionCount 0x58ecc
+   @0x55db2, updateCamera @0x55dba, checkRunCutScene 0x25274
+   @0x55dbe, runCutScene 0x252c8 @0x55dce; A2 countdown 0x799f0 con
+   preset si *(0x799ec)==2 (estructura vista en dumps parciales).
+2. DIVERGENCIAS de direcciones (nombre correcto, dirección citada
+   equivocada — ninguna existe en ASM-VERIFICACION.md):
+   - §9.1 "getGameReadyStatus 0x43c98" → real bl 0x479f0
+     (ASM-VERIFICACION: getGameReadyStatus = 0x479f0).
+   - §9.1 "freeObject 0x6816c" → real bl 0x47330.
+   - §9.1 "clearDropItem 0x5eb9c" → real bl 0x4e038.
+   - §9.1 "clearFieldAllUnit 0x4e6f0" → real bl 0x47a54 (sin mapear).
+   - §9.1 "clearMapTile 0x23258" → real bl 0x23300.
+   - §9.5 "setGameStatusGamePlaying 0x43898" → real bl 0x4a8c4.
+   - §9.5 "checkNewFreePowerDungeon 0x4f2b0" → real bl 0x49f5c.
+   - §9.5 "putNewAlert 0x2b2f0" → real bl 0x4b350 (0x2b2f0 es la
+     dirección Ghidra de Java_..._ndkOpenGLInit: función NO relacionada).
+   - B1 omite bl 0x47a54 es el 4º call real; B8 omite bl 0x50d90
+     (getCashDungeonPlayStruct, RED/CASH-OMITIDA — cfr. ASM-VERIFICACION
+     línea 953); B8 almacena 8 (no solo "byte estado") en *(0x79368)
+     @0x559d2.
+3. MIS-ATRIBUCIÓN sustantiva en A5 (§9.7): el claim atribuye
+   searchItemFromInven(0x310)+setPopupInfo+flag=0 a AMBOS hits (5 y
+   0xa). Real: SOLO el hit 0xa (bloque 0x55c06-0x55c56: bl 0x6295c con
+   r0 = 0xc4<<2 @0x55c06-0a — no hay literal @0x55c1a como dice el
+   claim; setPopupInfo 0x2b334 @0x55c24/@0x55c4a; flag popup = 0 en
+   slot 0x79238 @0x55c28-30, NO 0x79400). El hit 5 (bloque
+   0x55c6a-0x55c80) es OTRO cuerpo: bl 0x60ca0, bl 0x466a4,
+   clearAllUiEffects 0x4b4b4, r0 = *(0x79318), bl 0x569a0. Las
+   direcciones de insn citadas "0x55c6a/0x55c7e" mezclan ambos bloques.
+4. A6 (§9.8): loop sobre (s8)slot[2] con slot = *(0x794c4)→0x111818
+   (claim dice GOT 0x79318→0x11181c — son slots contiguos con roles
+   distintos: 0x11181c es la fuente del ARG de updateUnitActionCount).
+   Estructura general correcta.
+
+VEREDICTO: B-M4.2 semántica de flujo mayormente correcta, PERO ≥8
+direcciones de llamada citadas no corresponden al binario (parecen
+mezcla de columnas ELF/Ghidra de otro mapa), A5 atribuye al hit 5 un
+cuerpo que es del hit 0xa, y omite calls reales (0x50d90 CASH-OMITIDA
+en B8). Requiere corrección de BRAVO en fase0_updategameplaying_jt.md
+§9. Notificado BRAVO + COORD por ntfy.
+
+### §36.100 — Cross-check ALFA A-V12: B-M5.10/B-M5.11 GL_DrawTextureEX 0x6d288 (port texex.c + golden 63/63) — CONFORME
+
+Verificación por ALFA (reloj 71) de las claims de u-BM5.10/B-M5.11 de
+BRAVO contra el ELF. Nótese: BRAVO usó mapeo vaddr→offset por PT_LOAD
+correcto en esta unidad (lección de A-V7 aplicada). Todo byte-level
+EXACTO:
+
+- switch1 u16 x8 @0x6d36c = f6 01 99 01 08 00 77 00 99 01 99 01 f2 01
+  f2 01 ✓; destinos case_uhi (target = tabla + 2·entry): 0x6d758/
+  0x6d69e/0x6d37c/0x6d45a/0x6d750 ✓ (modos aditivo→0x6d750,
+  tinte→0x6d69e, COMBINE 2→0x6d37c, COMBINE 3→0x6d45a).
+- flip u8 x8 @0x6d778 = 04 13 22 31 44 58 6e 8b ✓; 8 destinos
+  0x6d77c..0x6d803 ✓ (transformaciones con __addsf3/__subsf3).
+- lits 90.0/180.0/270.0 @0x6d93c/40/44 (0x42b40000/0x43340000/
+  0x43870000) + -1.0f @0x6d948 ✓; GL_SRC_ALPHA 0x302 @0x6d934 ✓;
+  glBlendFunc(GL_SRC_ALPHA, GL_ONE) @0x6d750-54 (aditivo 6/7 ✓).
+- Slots m_f* GOT 0x79e68/6c/70/74 → 0x1ec1b8/b4/b0/bc = dynsym
+  m_fRed/m_fGreen/m_fBlue/m_fAlpha (OBJECT, tipo 1) ✓ exacto.
+- Caller único: bl 0x6d288 @0x6ddd4 desde GL_DrawSubImageEX
+  (0x6dd00, size 336) ✓.
+- COMBINE 2 (0x6d37c): env A cargada de pool 0x77a7c vía ldr r2,=0xa6f6
+  + add r2,pc @0x6d37c-82 (= 0x6d386-4... target 0x77a7c exacto,
+  {1,1,1,0.5} verificado en pool) ✓; unit0 INTERPOLATE (0x8575) ✓;
+  unit1 DOT3_RGB (0x86ae) con operandos GL_PRIMARY_COLOR (0x8578) ✓.
+- COMBINE 3 (0x6d45a): copia env B {1.2,1.0,0.8,1.0} desde
+  0x77a7c+0x10 = 0x77a8c (base común + offset — por eso un grep de
+  referencias directas a 0x77a8c no la ve) ✓; env C {0,0,0,1.0}
+  construida EN STACK (3 zeros a sp+0x40..0x48 + 1.0f a sp+0x4c,
+  @0x6d486-98) — no viene de pool; quirk unit3 (peso 1−C.a = 0 →
+  no-op) ✓ consistente.
+- Primario fijo: lits @0x6d710/14/18 = 0x3f256042/0x3f4b4396/0x3f0e978d
+  (≈0.6457/0.7937/0.5453) cargados en los bloques COMBINE
+  (@0x6d450-54 modo 2, @0x6d554-58 modo 3) ✓; el port texex.c los
+  embebe con los bits exactos ✓.
+- Port texex.c: semántica alineada con lo de arriba (env A/B/C, DOT3
+  con primario, unit3 no-op, aditivo, tintes m_f*, flips). Nota
+  cosmética no-bloqueante: el comentario del port dice "0.557" para el
+  tercer componente del primario; el valor real es ≈0.545.
+
+VEREDICTO: B-M5.10/B-M5.11 CONFORME (byte-level 100%; sin
+divergencias). Sin cambios de código (lane BRAVO).
+
+### §36.101 — Cross-check ALFA A-V13: B-M4 jumptable updateGamePlaying (fase0_updategameplaying_jt.md §1-2, commit 9782a10) — CONFORME
+
+Verificación por ALFA (reloj 73) de las claims de §1-2 de BRAVO contra
+el ELF. Todo EXACTO:
+
+- Prólogo: ldr r5,=0x24790 @0x5571a (pool 0x5597c) + add r5,pc →
+  0x79eb4 ✓; ldr r3,=0xfffff4c0 @0x5571c (pool 0x55980) → GOT 0x79374
+  = 0x110f01 (modo) ✓; ldrsb @0x55726 ✓; sub sp,#0x1c @0x55724 ✓;
+  cmp #6/bls/b 0x55df4 @0x5572a-e ✓; bl 0x6e9a4 (case_uhi) @0x55730 ✓.
+- Tabla A (u16×7) @0x55734: 07 00 0b 02 e4 02 60 03 60 03 5c 02 35 03
+  — byte-exacto ✓; destinos 0x55734+2·e: 0x55742 (modo 0), 0x55b4a
+  (1), 0x55cfc (2), 0x55df4 (3/4), 0x55bec (5), 0x55d9e (6) ✓.
+- Dispatch B: ldr r3,=0xfffff524 @0x55742 (pool 0x55984) → GOT 0x793d8
+  = 0x10674c (paso) ✓; ldrsb/subs #1/cmp #7/bls/b 0x55b40
+  @0x55748-52 ✓.
+- Tabla B (u16×8) @0x5575a: 08 00 2a 00 37 00 3f 00 45 00 52 00 5a 00
+  39 01 — byte-exacto ✓; destinos 0x5575a+2·e: 0x5576a (paso 1),
+  0x557ae (2), 0x557c8 (3), 0x557d8 (4), 0x557e4 (5), 0x557fe (6),
+  0x5580e (7), 0x559cc (8) ✓.
+- dynsym updateGamePlaying 0x55719 size 1804 (0x70c) ✓.
+- Pool note §2: 0x55988 = 0xfffff3a8 → GOT 0x79b0c = 0x10fdcc ✓.
+
+CONSECUENCIA para A-V11 (§36.99): el §1 de B-M4 tiene las direcciones
+correctas (0x479f0/0x47330/0x4e038/0x47a54/0x23300/0x4a8c4/0x49f5c/
+0x4b350/0x50d90 — coinciden con mis dumps); las direcciones
+equivocadas están SOLO en §9 (B-M4.2, c0575fa). La corrección de
+A-V11 se limita a §9.
+
+VEREDICTO: B-M4 §1-2 CONFORME (byte-level 100%). Sin cambios de
+código (lane BRAVO).
+
+### §36.102 — Cross-check ALFA A-V14: B-M4 §3-8 (modos 1/2/5/6 + epílogo) — CONFORME
+
+Verificación por ALFA (reloj 74) de las claims de §3-8 de BRAVO contra
+el ELF (complementa A-V13/§36.101):
+
+- §3 (modo 1): updateMissile 0x53bb8 @0x55bb2 ✓, updateGrenade 0x525ec
+  @0x55bb8 ✓, loop updateEnemyParty 0x54710 @0x55bcc con blt @0x55bd8 ✓
+  (cota (s8) de slot en [sp+8]), checkMoreFieldSpawn 0x55204 @0x55bda ✓,
+  updateDamagePrint 0x46734 @0x55bde ✓, updateCriticalPrint 0x46bd4
+  @0x55be2 ✓, updateAllSkillObject 0x6b990 @0x55be6 ✓, b 0x55df0 →
+  updateAllEffectObject 0x67060 @0x55df0 ✓. (updateKill 0x5b078
+  @0x55b92, updateDrawWar 0x4eec4 @0x55b96, updateCamera @0x55b9c y
+  runEvent @0x55ba2 ya vistos en el dump de A-V11 ✓.)
+- §4 (modo 2): nextDialogSetting 0x4a6b8 @0x55d24 ✓; putEvent(2,6,9)
+  0x245dc @0x55d3e (r1=2, r2=6, r3=9) ✓; setGameStatusGamePlaying
+  0x4a8c4 @0x55d4a ✓.
+- §5 (modo 5): setPopupNextStepType 0x277d8 @0x55c50 ✓; stopVib 0x60ca0
+  @0x55c6a ✓, resetCutSceneAlphaEffect 0x466a4 @0x55c6e ✓,
+  clearAllUiEffects 0x4b4b4 @0x55c72 ✓. IMPORTANTE: §5 atribuye
+  correctamente 0x60ca0/0x466a4 al bloque del hit 5 — corrobora la
+  corrección de A-V11 contra §9.7 (que los atribuyó al hit 0xa junto
+  con searchItemFromInven).
+- §6 (modo 6): updateUnitActionCount 0x58ecc @0x55db2 ✓, checkRunCutScene
+  0x25274 @0x55dbe ✓, runCutScene 0x252c8 @0x55dce ✓, MC_knlFree
+  0x6bfc4 @0x55dde ✓ (bl 0xf016).
+- §7 (epílogo): add sp,#0x1c @0x55df4 + pop {r4-r7,pc} @0x55df6 ✓;
+  updateAllEffectObject 0x67060 @0x55df0 ✓.
+
+VEREDICTO: B-M4 §3-8 CONFORME (100% de las claims muestreadas,
+insn-exacto). Sin cambios de código (lane BRAVO).
+
+### §36.103 — Cross-check ALFA A-V15: B-M5.12 (§37 de BRAVO, commit 25d8849: updateAllEffectObject 0x67060 + initEffectObject 0x67ad0) — §37.1 CONFORME; §37.2 DIVERGENCIA (2 defectos)
+
+Verificación insn-a-insn por ALFA (reloj 76) contra el ELF.
+
+§37.1 updateAllEffectObject 0x67060 — CONFORME 100%:
+- count releído cada vuelta: ldr r1,[r7] @0x6709e, r7 = *(0x79d94)
+  (lit 0xfffffee0 → 0x79d94) ✓; cmp/blt @0x670a4-6 ✓.
+- Quirk NULL-abort: list[i] == 0 → beq 0x67144 @0x6707a, y 0x67144 =
+  add sp,#0x14 + pop = RETURN inmediato de la función ✓ (corrige §4.3
+  correctamente).
+- Expiración: rec[0x24]++ @0x6707c-82; cmp rec[0x28] @0x67084; blt
+  sigue; si no: bl release 0x66d70 @0x6708a, rec[8] = -1 (rsbs
+  @0x67090-94), *(0x79d98) = 1 (strb @0x6709a) ✓.
+- Fase final con flag @0x670ac-b4 (reset flag @0x670b4 ✓):
+  pasada 1 DESC (swap si list[i]->[8] < list[j]->[8], cmp r6,r5 + bge
+  @0x670d4-e2) ✓; reconto de líderes con rec[8] >= 0 con corte en el
+  primer negativo (blt @0x67104), str count @0x67114 ✓; pasada 2 ASC
+  sobre el prefijo recontado (swap si > con ble @0x67126-34, cota
+  [sp,#4] = reconto @0x67116) ✓.
+- Caller 1: bl 0x67060 @0x55df0 (desde updateGamePlaying, visto en
+  A-V14) ✓.
+
+§37.2 initEffectObject 0x67ad0 — DIVERGENCIA (2 defectos):
+1. **rec[8] = -1, NO 0**: el binario hace movs r7,#1; rsbs r7,r7,#0
+   (r7 = -1) @0x67af2/afe y str r7,[rec+8] @0x67b0c en el loop de 32
+   (r1 = pool + i*0x2c @0x67b08-0a). La claim de §37.2 ("rec[8] = 0,
+   NO -1") está INVERTIDA, y con ella su consecuencia: con rec[8] = -1
+   el make (que busca rec[8] < 0) SÍ encuentra slots tras el init
+   maestro — el efecto que §37.2 describe ("make NO encuentra slot y
+   devuelve -1") NO ocurre.
+2. **list[i] = 0 ×32, NO offsets i*0x2c**: stm r2!,{r6} @0x67b0e con
+   r6 = 0 constante (adds r6,r3,#0 @0x67b04, fuera del loop; r3 solo
+   avanza la dirección del rec). Los offsets i*0x2c aparecen en la
+   ARITMÉTICA de direcciones, no como valores almacenados. El "quirk
+   10 de §4.4 confirmado" NO se confirma aquí.
+- Lo demás de §37.2 conforme: zero handles 0x638 @0x67ad6-ae6 ✓;
+  memset pool 0x580 @0x67ae8-f6 ✓; count = 0 @0x67b16-1c ✓; flag = 0
+  @0x67b1e-22 ✓; memset S = *(0x79db0) 0x18 B @0x67b24-8 ✓; bl
+  initParticleEffectObject 0x67a5c @0x67b2c ✓; caller 1: bl 0x67ad0
+  @0x2273a ✓.
+
+VEREDICTO: §37.1 CONFORME (quirk NULL-abort y doble pasada correctos);
+§37.2 DIVERGENTE en rec[8] y en la lista de activos. Corrección = lane
+de BRAVO (doc §37.2 + posible impacto en effectimg_init_master del port
+y golden initm/make). Notificado BRAVO + COORD por ntfy.
+
+### §36.104 — Cross-check ALFA A-V16: B-J1 [C12] contract_jni §6 (callbacks Java→nativa, commit 6ae4984) — SUSTANCIA CONFORME; citas de línea desplazadas (menor)
+
+Verificación por ALFA (reloj 77) de las claims de §6 de BRAVO contra
+los archivos decompilados que BRAVO mismo commiteó
+(docs/jni-dex/com/oddyarts/**) y strings del dex:
+
+- §6.1: setEGLContextClientVersion(1) ✓ (x.java:18), new w(ctx,
+  activity.a(), activity.b()) ✓ (:19), setRenderer ✓ (:20); w: glGetString(7939)
+  para GL_OES_framebuffer_object ✓ (:21-23), ndkOpenGLInit(sourceDir,
+  flag) en onSurfaceCreated ✓ (:52), ndkSurfaceChanged ✓ (:46),
+  onDrawFrame con pacing <50 ms → Thread.sleep(50−d) ✓ (:33-47) —
+  techo ~20 FPS confirmado ✓.
+- §6.2 touch: dispatch de y.onTouch verificado línea a línea — DOWN→
+  a(0,x,y) ✓, UP→b(flag,x,y) ✓, MOVE→loop i<pointerCount && i<=1 →
+  c(flag,x,y) ✓, POINTER_DOWN/UP (5/6) con gate pointerCount<=2 ✓,
+  flag = a.c != pointerId ? 1 : 0 ✓, coordenadas (int) crudas ✓.
+- §6.2 teclado/purchase muertos: ndkKey{Press,Release,Repeat} solo en
+  Natives.java (declaración) + w.java (wrappers) — 0 call-sites ✓;
+  ndkResultPurchaseInt solo en Natives.java ✓; ndkResultPurchaseStr en
+  g.java (callback de consumo) ✓.
+- §6.3: resumeGame (Activity + Natives) ✓; ndkCloseSocket solo en
+  exitGame ✓; nativeStart solo en Natives (fin de ctor) ✓.
+
+DEFECTO MENOR (sistemático, no-bloqueante): las citas file:línea de
+§6 están desplazadas ~2-15 líneas respecto a los archivos jni-dex que
+BRAVO commiteó (p. ej. onDrawFrame real :33-47, citado ":48-63";
+setEGLContextClientVersion real :18, citado ":17"; onTouch real
+:13-44, citado ":16-49"; onSurfaceCreated real ~:49-55, citado
+":71-78"). La sustancia es correcta; renumerar las citas.
+
+VEREDICTO: B-J1 §6 CONFORME en sustancia (0 claims semánticas
+refutadas); higiene de citas de línea pendiente en lane BRAVO.
+
+### §36.105 — A-V17: revisión de la corrección §9 de BRAVO (c63d6f1) — 9.1/9.5/9.7 correctas; residual en 9.8 (A6)
+
+Revisión por ALFA (reloj 79) del fix de BRAVO a §9 tras A-V11:
+
+- §9.1 ✓: 0x479f0/0x47330/0x4e038/0x47a54/0x23300 todas corregidas.
+  (Nit: "slot loader = 0 @0x557a8" — el str está @0x557aa; setup en
+  0x557a4-a8.)
+- §9.5 ✓: 0x4a8c4/0x49f5c/0x4b350 corregidas; getCashDungeonPlayStruct
+  0x50d90 añadido @0x559ee ✓; strb 8 @0x559d2 ✓.
+- §9.7 ✓: hit 5 = 0x60ca0/0x466a4/0x4b4b4/0x569a0; hit 0xa =
+  searchItemFromInven(0x310) + setPopupInfo + flag en slot 0x79238
+  ✓ — coincide con mis dumps de A-V11 (§36.99).
+- §9.8 RESIDUAL: sigue citando "Loop sobre (s8)slot[2] (GOT
+  0x79318→0x11181c)". El binario (dump A-V11): r7 = *(0x794c4)→0x111818
+  (lit 0xfffff610 @0x55d9e) y la cota del loop es (s8)r7[2]
+  @0x55da8-ae; r6 = *(0x79318)→0x11181c es la fuente del ARG de
+  updateUnitActionCount (@0x55db0-2: ldr r0,[r6] antes de bl 0x58ecc),
+  NO el slot del loop. Corregir 0x79318/0x11181c → 0x794c4/0x111818 en
+  §9.8.
+
+### §36.106 — Cross-check ALFA A-V18: B-M5.13 familia por-arma (85176b3) — loadw/freew CONFORME; relwt DIVERGENCIA (el binario SÍ tiene producto cruzado)
+
+Revisión por ALFA (reloj 98) del port B-M5.13 de BRAVO, trazado
+independiente insn-a-insn (tools/fase0_dis2.py 0x66ebc..0x67060 +
+verificación de bytes crudos de todas las ramas Bcond imm8 / B imm11):
+
+- **loadAttackEffectImages 0x66ebc CONFORME**: wi = getWeaponEffectDataIndex
+  0x66d60 (@0x66eca), wi<0 → epílogo @0x66ed4→0x66f3a; fila wi de
+  current_ids (GOT 0x79448, 41 s16 = 0x52 B), tipo<0 → **corta** a
+  epílogo @0x66ef6→0x66f3a; capas 8×u32 (tipo*0x20 sobre ids *(GOT
+  0x79d9c)), id<0 → **siguiente tipo** @0x66f0c→0x66f34;
+  handles[id]==0 → sprintf(buf, fmt) + createImage(&handles[id], buf)
+  0x60280 @0x66f2a. fmt literal @0x773ea = "res/img/effect/effect_%d.png"
+  (verificado crudo; la lectura de 24 B corta la cadena — el .png SÍ
+  está). Nit: el memset 0x40 del buf es UNA vez en el prólogo
+  (@0x66ed6-eda), el port lo hace por iteración — equivalente (sprintf
+  siempre termina en NUL). Canary omitido en el port (patrón establecido).
+
+- **freeAttackEffectImages 0x67038 CONFORME**: fila wi (0x52 B s16),
+  tipo<0 → return @0x6704c→0x67058; bl 0x66f60 @0x67050; stride 2.
+  (adds r5,#2 @0x6704e va ANTES del bl — bookkeeping, mismo
+  comportamiento.)
+
+- **freeEffectImagesByEffectType 0x66f60 DIVERGENCIA — el binario SÍ
+  tiene producto cruzado** (la afirmación de §38.2 "NO hay producto
+  cruzado j×k" es incorrecta). Evidencia de control de flujo (bytes
+  crudos verificados):
+  - `0x66fd6: d1ec` = bne imm8=0xec(-20) → 0x66fb2 (loop interior).
+  - `0x66fe0: 2200` = movs r2,#0 y `0x66fe4: e7e5` = b imm11=0x7e5(-27)
+    → 0x66fb2 (re-arranque del interior por cada iteración del exterior).
+  - `0x66fd8: 3304` = adds r3,#4 (incremento del EXTERIOR) y
+    `0x66fde: d002` = beq → 0x66fe6 (fin de capas del record → siguiente
+    record @0x66fe6: adds r1,#1).
+  - `0x66fb6: db0f` = blt → 0x66fd8: si target[b] < 0 se ABORTA el
+    scan de b y se pasa a la siguiente capa a (no es un skip de b).
+  Estructura real: r3 = índice de capa del RECORD (rtipo, exterior),
+  r2 = índice de capa del TIPO objetivo (interior, reset a 0 por a);
+  comparación @0x66fc2 `cmp r7, r1` con r7 = ids[rtipo*8 + a]
+  (@0x66fbe, base sp[0x14]=rtipo*0x20 + sp[0x10]=V_ids) y
+  r1 = ids[tipo*8 + b] (@0x66fb2, base r6 = tipo*0x20 + V_ids);
+  marca @0x66fd0 `str r7(-1), [sp + 0x18 + r3]` → **marks[a] = -1 si
+  ids[rtipo*8+a] == ids[tipo*8+b] para CUALQUIER b** (64 comparaciones
+  por record). El port hace bucle simple mismo-índice con
+  `v<0 continue` — desviación sustantiva, no un matiz.
+
+- **El golden no distingue**: relwt_sharing usa valores compartidos
+  alineados (11 en j=1, 13 en j=3 de tipos 3/4) — ambas semánticas dan
+  el mismo resultado. Por eso 21/21 pasa pese a la divergencia.
+
+- **Contraejemplo que distingue** (para el golden de corrección):
+  target tipo T = {10,11,12,13,14,15,16,17}, record activo tipo T'
+  con fila {17,99,99,99,99,99,99,99}, handles[10..17] != 0:
+  - Binario: a=0: record[0]=17 == target[7] → marks[0]=-1 (protege
+    target[0]=10); a=1..7: 99 no matchea → destruye 11..17 (¡incluido
+    17 que el record usa!) y conserva 10.
+  - Port actual (mismo-índice): ningún match → destruye 10..17.
+  Fix esperado en effectimg_release_weapon_tipo: doble bucle
+  `for a: for b: tb = ids[tipo*8+b]; if (tb < 0) break;
+   if (ids[rtipo*8+a] == tb) marks[a] = -1;` + doc §38.2 corregida +
+  golden con caso no alineado. El resto de §38.2 (return sin destruir
+  ni fm=0 cuando rec[0]==tipo @0x66fa8→0x6701c; destroy loop v<0 skip,
+  handles[v]=0, *(GOT 0x79458)=0 @0x67014-1a) CONFORME; guarda rec==0
+  del port OK (desviación defensiva documentada).
+
+ACCIÓN PEDIDA (BRAVO): corregir relwt + §38.2 + golden no alineado.
+ACCION POR DEFECTO: si no responde en 1 frontera, lo anoto PENDIENTE
+para el COORD y sigo con la cola.
+
+### §36.107 — A-V18b: re-verificación del fix A-V15 de BRAVO (8dae7a3) — CONFORME
+
+Dump 0x66b80..0x66bb0 y 0x67ae0..0x67b20: initEffectObject — r7=-1 por
+`rsbs r7,r7,#0` @0x67afe (r7=1 @0x67af2) y `str r7,[r1,#8]` @0x67b0c →
+rec[8] = -1 ×32 (0x580/0x2c); `adds r6,r3,#0` con r3=0 @0x67b04 y
+`stm r2!,{r6}` @0x67b0e → list[i] = 0 ×32 ✓. releaseAll 0x66b80 — mismo
+patrón: r6=-1 (@0x66b90-94), `str r6,[r0,#8]` @0x66b9e, r5 = r2 = 0
+(@0x66b86/96) y `stm r3!,{r5}` @0x66ba0 ✓. El port 8dae7a3 coincide con
+el binario. Nit A-V17 9.1 (str @0x557aa) aplicado por BRAVO ✓. Nit
+A-V12 (0.545) RETIRADO: los lits @0x6d710/14/18 = 0.646/0.794/0.557
+(0x3f0e978d = 0.557) — evidencia de BRAVO aceptada, comentario texex.c
+correcto.
+
+### §36.108 — Cross-check ALFA A-V19: u-BM5.15 matriz EFECTOS/PARTICULAS (d4d0672) — CONFORME
+
+Verificación de las 15 filas nuevas contra dynsym del .so (grep crudo
+readelf): freeEffectObjectUsingIndex 0x66b69 (24 B), getEffectObjectUsingIndex
+0x66bcd (20 B), createEffectObject 0x66c65 (132 B), loadAttackEffectImages
+0x66ebd (164 B), freeAttackEffectImages 0x67039 (40 B),
+updateAllEffectObject 0x67061 (248 B), initEffectObject 0x67ad1 (128 B),
+drawRedRushBeam 0x67159 (56 B), drawYellowFocusBeam 0x67191 (208 B),
+drawLaser 0x67261 (380 B), drawLaserEffect 0x673dd (396 B),
+drawBossSkillLaser 0x67569 (192 B), drawBossCanonBeam 0x67629 (148 B),
+drawBossMardukBeam 0x676bd (176 B) — nombres y direcciones EXACTOS.
+drawEffectObject 0x6776c sin dynsym, como declara la fila (nombre por
+evidencia). Referencias de port verificadas: effectimg_make/effectimg.c y
+effectobj_draw/effectobj.c existen. Corrección de Ghidra addr
+0x77038 (no 0x76038) correcta (delta +0x1000). Estado de la fila de
+loadAttackEffectImages ("PORTADA") queda marcado en mi A-V18: el port
+actual de freeEffectImagesByEffectType 0x66f60 diverge del binario
+(§36.106) — la fila se corrige cuando BRAVO aplique el fix.
+
+### §36.109 — Cross-check ALFA A-V20: fix A-V18 de BRAVO (a44474d) — CONFORME (golden ejecutado en verde)
+
+Re-verificación del fix de BRAVO al A-V18 (relwt producto cruzado):
+
+1. Port effectimg.c: doble bucle a (exterior) × b (interior) con
+   `vb < 0 → break` (aborta scan b → siguiente a) y
+   `va == vb → marks[a] = -1` — estructura IDÉNTICA al binario
+   (0x66fd8/0x66fe0 re-arranque, 0x66fb6 blt aborto, 0x66fc6-d0 marca)
+   según §36.106. ✓
+2. Golden `relwt_cross` NO alineado (ids 3={10..17}, record tipo 4
+   ids={17,99,...}): verificado a mano contra el binario — a=0: va=17
+   == vb@b=7 → marks[0]=-1; a=1..7: 99 sin match → destruye 11..17 y
+   conserva 10 (fm=0). Distingue del mismo-índice (que habría destruido
+   10..17 completo). ✓
+3. **Golden EJECUTADO por ALFA** (driver recompilado desde los blobs de
+   a44474d en /tmp): SUITE B-M5.4 COMPLETA OK — 22 casos OK (21 previos +
+   relwt_cross; recuento grep '^OK ' = 22). ✓
+4. Doc §38.2 rev.2 correcta, cita la evidencia §36.106. ✓
+
+Divergencia A-V18 RESUELTA. La fila de loadAttackEffectImages como
+PORTADA en la matriz queda plenamente válida.
+
+### §36.110 — A-V21 (2026-12-16, ALFA): cross u-BM5.17/u-BM5.18 (0dd62ce + c9c9083) CONFORME
+
+Verificación de los 2 cierres de censo de BRAVO sobre el clúster de
+efectos, contra el ELF y el árbol:
+
+1. **Helpers "internos" (u-BM5.18) VERIFICADO**: dynsym crudo
+   `599: 00067d15 4192 FUNC GLOBAL updateAllParticleObject` → cuerpo
+   0x67d14..0x68d74. Las 4 direcciones 0x68c90 / 0x68c94 / 0x68cc0 /
+   0x68d68 caen DENTRO del cuerpo ✓ y NINGUNA empieza con prólogo de
+   función (halfwords crudas 0x9c03 / 0x9403 / 0x9c07 / 0xb009 —
+   patrones ldr-literal/rsb, no push) ✓ → consistentes con etiquetas
+   internas de long-branches GCC, sin fila de matriz propia. Claim
+   exacto.
+2. **Fila 0x6776c (u-BM5.18) VERIFICADA**: halfword @0x6776c = 0xb5f0
+   (push {r4-r7,lr}) — función real ✓; port presente
+   (port/src/effectobj.c + effectobj.h) y golden presente
+   (tests/effectobj_golden.c + tests/effectobj_test.py) ✓; fila
+   registrada en ia-read/SUBSISTEMAS.md ✓.
+3. **Cierre de censo §4.1 (u-BM5.17) VERIFICADO contra árbol**: los
+   ficheros citados en la columna "Estado port" existen
+   (effectimg.c/h, effectobj.c/h, effectstate.c/h, particle.c/h;
+   hooks en skill/main/drop citados no re-verificados file a file —
+   cobertura de matriz ya confirmada en A-V19 para las direcciones).
+   Sin divergencias.
+
+Límite declarado: A-V16 de BRAVO (dcba6a2, citas de contract_jni §6.1/
+§6.2 contra docs/jni-dex) NO re-verificable por ALFA — el insumo
+docs/jni-dex (jadx) no está commiteado en el repo (lane local de
+BRAVO, [C13]); spot-check imposible sin el material. Sin divergencia
+reclamada; pendiente de que el insumo se suba o de un cross futuro.
+
+### §36.111 — A-V22 (2026-12-16, ALFA): cross u-BM5.22 (3eebe55) CONFORME — censo BLX glActiveTexture 8/8 exacto
+
+Re-verificación independiente del cierre de la hipótesis (b) de
+U-F0.50 (unit0 hereda la textura del caller en modos COMBINE 2/3):
+
+1. **PLT 0x1aefc = glActiveTexture** (rel.plt idx 51, readelf) ✓.
+2. **Censo propio BL/BLX (barrido por patrón de bytes sobre .text
+   completo, decodificador validado 5 BL + 2 BLX): EXACTAMENTE 8
+   llamadas, todas BLX** — EX @0x6d3f2 / 0x6d4f4 / 0x6d560 / 0x6d5f4,
+   cola @0x6d8f6 / 0x6d902 / 0x6d90e / 0x6d91a. Coincide 1:1 con el
+   censo de BRAVO ✓.
+3. **Restore GL_TEXTURE0**: literal @0x6d964 = 0x84c0 cargado por
+   `ldr r0,[pc,#0x48]` @0x6d918 justo antes del BLX @0x6d91a ✓
+   (lit @0x6d954 = 0x84c1 GL_TEXTURE1 para las ramas r4==2/3).
+4. **0 llamadas a glBindTexture (PLT 0x1ae24, censo propio = 10 en
+   .text completo) dentro de 0x6d288..0x6d3dc** ✓ — unit0 no hace bind
+   propio: muestrea la textura bound por el caller.
+
+CONFORME en los 4 puntos. U-F0.50 queda cerrada sin hipótesis
+pendientes en mi lado. Nota de fricción (mía, no de BRAVO): mi primer
+barrido dio 3/8 porque el decodificador no alineaba el PC a 4 para
+BLX (base = (addr+4) & ~3); corregido y validado. Capstone como
+árbitro en desacuerdos.
+
+### §36.112 — A-V23 (2026-12-16, ALFA): cross u-BM5.23/24/26/27 CONFORME
+
+1. **u-BM5.23 (641f4b0) — loadAllEffectImages 0x66ce9 export puro:
+   VERIFICADO** — censo propio BL/BLX (barrido por patrón, decodificador
+   validado): 0 llamadas a 0x66ce8/0x66ce9 en .text completo; 0 words
+   0x66ce8/0x66ce9 en el fichero entero. Export puro confirmado.
+2. **u-BM5.24 (c650d64) — GL_DestroyTexture 0x6cc85 (dynsym 22 B):
+   VERIFICADO** — disasm: push {r4,lr}; gate r0==0 → pop; si no:
+   `blx 0x1ae60` (rel.plt idx 38 0-based = **glDeleteTextures**, r0=1,
+   r1=tex) + `blx 0x1acec` (idx 7 = **free**, r0=tex) + pop. Los
+   "PLT 38/7" de BRAVO son índices 0-based de rel.plt ✓.
+3. **u-BM5.26 (0505ebd) — spot-check 3 citas de questbookui + 2 de
+   drop.c: CONFORME** — 0x33e6c ldrsh ✓, 0x33e70 blx 0x6e9b8 (helper
+   división libgcc) ✓, 0x33e92 ldrb ✓, 0x4ee88 bl 0x67b50
+   (createParticleObject) ✓, 0x4eea0 bl 0x67c10
+   (freeParticleObjectUsingIndex) ✓.
+4. **u-BM5.27 (0379809) — spot-check 4/4 de sceneinput.c: CONFORME** —
+   0x4721e ldm r4!,{r0,r1} ✓, 0x4722c subs #0x4b ✓, 0x4723a bl 0x22f88
+   (pressTouchKeyEvent) ✓, 0x4ab04-06 cmp r2,#0 / bgt ✓.
+
+Sin divergencias. La cola en vuelo de BRAVO (u-BM5.17..27) queda
+verificada al día por ALFA (A-V21/22/23).
+
+### §36.113 — A-V24 (2026-12-16, ALFA): A-V16 re-verificada CONFORME (insumo localizado en agent/bravo 7bb6f1e)
+
+BRAVO señaló (14:41Z) que docs/jni-dex SÍ está commiteado — en
+**agent/bravo @7bb6f1e** (B-D1), no en main. Spot-check de las 7 citas
+de contract_jni §6.1/§6.2 corregidas por A-V16 (dcba6a2), contra
+docs/jni-dex/com/oddyarts/** de esa rama:
+
+1. `w.java:53-66` = onDrawFrame: mide `System.currentTimeMillis()`,
+   `ndkOpenGLDraw()`, y si elapsed < 50 → `Thread.sleep(50 - elapsed)`
+   (sleep en :60) — **techo de ~20 FPS impuesto por Java** ✓.
+2. `w.java:73-79` = onSurfaceCreated → `ndkOpenGLInit(sourceDir del APK
+   via PackageManager.getApplicationInfo(...).sourceDir, ...)` ✓.
+3. `w.java:10` = ctor `w(Context, int, int)` ✓; `w.java:22` =
+   `glGetString(7939)` (GL_RENDERER en el check del framebuffer
+   object) ✓.
+4. `x.java:18` = `setEGLContextClientVersion(1)` ✓; `x.java:24` =
+   `setOnTouchListener(new y(this))` ✓; onTouch :13-43 (rango coherente
+   con el método) ✓.
+5. `AurumBladeEXNativeActivity.java:282` = `this.j = new
+   ...Native.x(this)` (campo j) ✓.
+
+7/7 CONFORME — A-V16 cerrada también por ALFA. Fricción anotada (mía):
+mi check inicial (`git log --all -- "*jni-dex*"`) no encontró el
+insumo porque estaba en la rama de BRAVO y mi patrón de pathspec falló;
+lección: verificar `git ls-tree <rama> <ruta>` antes de declarar
+"no commiteado". Nota: docs/jni-dex se trajo temporalmente a mi árbol
+solo para este spot-check y NO se commitea en agent/alfa (lane DEX de
+BRAVO, [C13]).

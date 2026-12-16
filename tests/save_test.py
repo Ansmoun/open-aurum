@@ -105,10 +105,15 @@ class Model:
         self.file_blob = b""
         self.file_size = 0
         self.share2 = 1
-        self.opt_cells = bytearray(13)
-        self.opt_getter = 0
+        # celdas de opciones en ORDEN DE FICHERO (u423):
+        # 0=vol 1=0x11c418 2=0x106749 3=0x106746 4=0x10e99a 5=0x10673e
+        # 6=0x10673d 7=0x10673c 8=0x106730 9=0x10673b 10=0x10673a
+        # 11=regist 12=0x11bbac 13=0x106739 14=0x106731
+        self.opt_cells = bytearray(15)
         self.opt_vol = 0
         self.opt_ready = False
+        self.opt_exist = 0
+        self.opt_blob = b""
 
     def reset(self):
         self.buf = bytearray(0x1000)
@@ -838,45 +843,42 @@ def run_script(m, script):
             for k in ("cnt70", "cnt20", "cnt30", "cnt8", "cnt22"):
                 expected.append(hexs(m.lx[k], 1))
         elif cmd == "optinit":
-            m.opt_cells = bytearray(13)
-            m.opt_getter = 0
+            m.opt_cells = bytearray(15)
             m.opt_vol = 0
             m.opt_ready = True
+        elif cmd == "optexist":
+            m.opt_exist = int(parts[1])
         elif cmd == "optset":
             cell = int(parts[1])
             raw = int(parts[2])
-            if cell == 13:
+            if cell == 0:
                 v = raw & 0xFFFFFFFF
                 m.opt_vol = v - 0x100000000 if v >= 0x80000000 else v
-            elif cell == 12:
-                m.opt_getter = raw & 0xFF
             else:
                 m.opt_cells[cell] = raw & 0xFF
+        elif cmd == "optfile":
+            m.opt_blob = bytes(m.buf)
         elif cmd == "opt":
             if not m.opt_ready:
                 raise ValueError("opt sin optinit")
-            out = bytearray()
-            v = m.opt_vol
-            out.append(v & 0xFF)
-            out.append((v >> 8) & 0xFF)          # asrs #8 @0x4948a
-            out.append((v >> 16) & 0xFF)         # asrs #0x10 @0x49494
-            out.append((v >> 24) & 0xFF)         # lsrs #0x18 @0x4949c
-            # 8 writeDataBoolean @0x4993e-4a0 (quirk == 1)
-            for cell in (0, 4, 5, 6, 7, 8, 9, 10):
-                out.append(1 if m.opt_cells[cell] == 1 else 0)
-            # 5 writeDataByte @0x4994c-8/0x499c2-8 (el 4o via getter)
-            for cell in (1, 2, 3, 12, 11):
-                v = (m.opt_getter if cell == 12
-                     else m.opt_cells[cell]) & 0xFF
-                out.append(v)
-            m.trace = []
-            start = m.pos
-            for i, b in enumerate(out):
-                m.buf[start + i] = b & 0xFF
-            m.pos = start + len(out)
-            m.trace.append("S option 17")  # FILE_SaveNSData: r2 = 17
-            expected.extend(m.trace)
+            expected.extend(mirror_opt_save(m))
             expected.append("P %d" % m.pos)
+        elif cmd == "optload":
+            if not m.opt_ready:
+                raise ValueError("opt sin optinit")
+            if m.opt_exist:
+                expected.extend(mirror_opt_load_exist(m))
+            else:
+                # rama no-existe (fsIsExist != 0): bl saveOption
+                # @0x4f1b6 con los defaults ya instalados
+                expected.extend(mirror_opt_save(m))
+            expected.append("P %d" % m.pos)
+        elif cmd == "optget":
+            cell = int(parts[1])
+            if cell == 0:
+                expected.append("V %d" % m.opt_vol)
+            else:
+                expected.append("V %d" % m.opt_cells[cell])
         elif cmd == "optdump":
             expected.append("D " + "".join("%02x" % b for b in m.buf[:int(parts[1])]))
         else:
@@ -905,6 +907,77 @@ def scenario(name, script):
         return False
     checks += len(exp)
     return True
+
+
+def mirror_opt_save(m):
+    """saveOption @0x49914: orden REAL intercalado (u423), 18 bytes.
+
+    c: 1=0x11c418 2=0x106749 3=0x106746 4=0x10e99a 5=0x10673e
+    6=0x10673d 7=0x10673c 8=0x106730 9=0x10673b 10=0x10673a
+    11=regist(getter) 12=0x11bbac 13=0x106739 14=0x106731.
+    wrBool quirk ==1; wrByte guarda el byte bajo del (s8)."""
+    c = m.opt_cells
+    v = m.opt_vol & 0xFFFFFFFF
+    out = bytearray()
+    out.append(v & 0xFF)
+    out.append((v >> 8) & 0xFF)          # asrs #8 @0x4948a
+    out.append((v >> 16) & 0xFF)         # asrs #0x10 @0x49494
+    out.append((v >> 24) & 0xFF)         # lsrs #0x18 @0x4949c
+    out.append(1 if c[1] == 1 else 0)    # wrBool @0x49940
+    out.append(c[2] & 0xFF)              # wrByte @0x4994c
+    out.append(c[3] & 0xFF)              # wrByte @0x49958
+    out.append(c[4] & 0xFF)              # wrByte @0x49964
+    out.append(1 if c[5] == 1 else 0)    # wrBool @0x4996e
+    out.append(1 if c[6] == 1 else 0)    # wrBool @0x49978
+    out.append(1 if c[7] == 1 else 0)    # wrBool @0x49982
+    out.append(c[8] & 0xFF)              # wrByte @0x4998e
+    out.append(1 if c[9] == 1 else 0)    # wrBool @0x49998
+    out.append(1 if c[10] == 1 else 0)   # wrBool @0x499a2
+    out.append(1 if c[11] == 1 else 0)   # wrBool(getter) @0x499a6+aa
+    out.append(1 if c[12] == 1 else 0)   # wrBool @0x499b4
+    out.append(1 if c[13] == 1 else 0)   # wrBool @0x499be
+    out.append(c[14] & 0xFF)             # wrByte @0x499ca
+    start = m.pos
+    m.buf[start:start + len(out)] = out
+    m.pos = start + len(out)
+    return ["S option %d" % m.pos]
+
+
+def mirror_opt_load_exist(m):
+    """loadOption @0x4f0d4 rama existe: lectura en el orden de
+    saveOption; hooks sound/speed/regist scripteados como el golden."""
+    # scripted_file_load copia file_size bytes (FILE_LoadNSData 1:1);
+    # el resto de buf se conserva
+    m.buf[0:len(m.opt_blob)] = m.opt_blob
+    m.pos = 0
+    exp = ["O option"]
+    v = (s8(m.buf[3]) << 24) | m.buf[0] | (m.buf[1] << 8) | (m.buf[2] << 16)
+    v &= 0xFFFFFFFF
+    m.opt_vol = v - 0x100000000 if v >= 0x80000000 else v
+    m.pos = 4
+    exp.append("N sound")                # soundSetting @0x4f122
+    c = m.opt_cells
+    c[1] = 1 if m.buf[4] == 1 else 0     # @0x4f118
+    c[2] = m.buf[5]                      # @0x4f126
+    c[3] = m.buf[6]                      # @0x4f130
+    sp = s8(m.buf[6])                    # 0x106746 (mismo byte)
+    c[4] = m.buf[7]                      # 0x10e99a @0x4f142
+    if sp > 0:
+        exp.append("G %d" % sp)          # setGameSpeed @0x4f13e
+    c[5] = 1 if m.buf[8] == 1 else 0     # @0x4f14c
+    c[6] = 1 if m.buf[9] == 1 else 0     # @0x4f156
+    c[7] = 1 if m.buf[10] == 1 else 0    # @0x4f160
+    c[8] = m.buf[11]                     # @0x4f16a
+    c[9] = 1 if m.buf[12] == 1 else 0    # @0x4f174
+    c[10] = 1 if m.buf[13] == 1 else 0   # @0x4f17e
+    rv = 1 if m.buf[14] == 1 else 0      # @0x4f188
+    c[11] = rv
+    exp.append("R %d" % rv)              # setRegistExperience @0x4f18c
+    c[12] = 1 if m.buf[15] == 1 else 0   # @0x4f190
+    c[13] = 1 if m.buf[16] == 1 else 0   # @0x4f19a
+    c[14] = m.buf[17]                    # @0x4f1a4
+    m.pos = 18
+    return exp
 
 
 def main():
@@ -1271,62 +1344,147 @@ def main():
         ["adump"],
     ])
 
-    # S25: saveOption patron (vol=7, todos 1, bytes impares) ->
-    # 07 00 00 00 + 8x01 + 01 01 01 01 01 = 17 bytes; S option 17
+    # S25: saveOption patron (vol=7, bools=1, bytes impares) con el
+    # orden REAL u423 (intercalado, 18 bytes): 07 00 00 00 | 01 |
+    # 01 03 05 | 01 01 01 | 07 | 01 01 | 01 | 01 01 | 09
     ok &= scenario("S25 saveOption patron", [
         ["init"],
         ["optinit"],
-        ["optset", "13", "7"],
-        ["optset", "0", "1"], ["optset", "4", "1"], ["optset", "5", "1"],
-        ["optset", "6", "1"], ["optset", "7", "1"], ["optset", "8", "1"],
+        ["optset", "0", "7"],
+        ["optset", "1", "1"],
+        ["optset", "2", "1"], ["optset", "3", "3"], ["optset", "4", "5"],
+        ["optset", "5", "1"], ["optset", "6", "1"], ["optset", "7", "1"],
+        ["optset", "8", "7"],
         ["optset", "9", "1"], ["optset", "10", "1"],
-        ["optset", "1", "1"], ["optset", "2", "3"], ["optset", "3", "5"],
-        ["optset", "11", "7"], ["optset", "12", "9"],
+        ["optset", "11", "1"],
+        ["optset", "12", "1"], ["optset", "13", "1"],
+        ["optset", "14", "9"],
         ["opt"],
-        ["optdump", "17"],
+        ["optdump", "18"],
     ])
 
-    # S26: quirk boolean (2 -> 0; solo 1 escribe 1) + getter = celda 12
+    # S26: quirk boolean (solo 1 escribe 1; 2/255/100 -> 0) + byte crudo
     ok &= scenario("S26 saveOption quirk bool", [
         ["init"],
         ["optinit"],
-        ["optset", "0", "2"], ["optset", "4", "255"], ["optset", "5", "0"],
-        ["optset", "6", "1"], ["optset", "7", "2"], ["optset", "8", "100"],
-        ["optset", "9", "1"], ["optset", "10", "0"],
+        ["optset", "1", "2"], ["optset", "5", "255"], ["optset", "6", "0"],
+        ["optset", "7", "1"], ["optset", "9", "2"], ["optset", "10", "100"],
+        ["optset", "11", "2"],
+        ["optset", "2", "200"], ["optset", "3", "128"],
+        ["optset", "8", "70"], ["optset", "14", "42"],
         ["opt"],
-        ["optdump", "17"],
+        ["optdump", "18"],
     ])
 
     # S27: volumen negativo (s32): bytes LE de -1 = ff ff ff ff
     ok &= scenario("S27 saveOption vol negativo", [
         ["init"],
         ["optinit"],
-        ["optset", "13", "-1"],
+        ["optset", "0", "-1"],
         ["opt"],
-        ["optdump", "17"],
+        ["optdump", "18"],
     ])
 
-    # S28: 4 writes seguidos (buf/pos compartidos NO se resetean entre
+    # S28: 2 saves seguidos (buf/pos compartidos NO se resetean entre
     # llamadas 1:1 con el binario: cada saveOption escribe desde pos)
     ok &= scenario("S28 saveOption encadenado", [
         ["init"],
         ["optinit"],
-        ["optset", "13", "1"], ["optset", "6", "1"],
+        ["optset", "0", "1"], ["optset", "7", "1"],
         ["opt"],
-        ["optset", "13", "258"],
+        ["optset", "0", "258"],
         ["opt"],
-        ["optdump", "34"],
+        ["optdump", "36"],
     ])
 
-    # S29: volumen negativo y quirk boolean combinados: vol=-1 -> ff ff ff
-    # ff (LE de 0xffffffff); bool 2 -> 0
+    # S29: volumen negativo y quirk boolean combinados
     ok &= scenario("S29 vol -1 + bool quirk", [
         ["init"],
         ["optinit"],
-        ["optset", "13", "-1"],
-        ["optset", "6", "2"],
+        ["optset", "0", "-1"],
+        ["optset", "7", "2"],
         ["opt"],
-        ["optdump", "17"],
+        ["optdump", "18"],
+    ])
+
+    # S30: loadOption @0x4f0d4 rama existe: lectura en el orden de
+    # saveOption; soundSetting SIEMPRE (N), setGameSpeed solo si el
+    # byte 0x106746 > 0 (G 4), setRegistExperience (R) con el bool.
+    ok &= scenario("S30 loadOption existe", [
+        ["init"],
+        ["optinit"],
+        ["setb", "0", "7"], ["setb", "1", "0"], ["setb", "2", "0"],
+        ["setb", "3", "0"],
+        ["setb", "4", "1"],
+        ["setb", "5", "200"],
+        ["setb", "6", "4"],
+        ["setb", "7", "128"],
+        ["setb", "8", "1"], ["setb", "9", "0"], ["setb", "10", "1"],
+        ["setb", "11", "70"],
+        ["setb", "12", "1"], ["setb", "13", "0"],
+        ["setb", "14", "1"],
+        ["setb", "15", "0"], ["setb", "16", "1"],
+        ["setb", "17", "42"],
+        ["optexist", "1"],
+        ["optload"],
+        ["optget", "0"], ["optget", "1"], ["optget", "2"],
+        ["optget", "3"], ["optget", "4"], ["optget", "5"],
+        ["optget", "6"], ["optget", "7"], ["optget", "8"],
+        ["optget", "9"], ["optget", "10"], ["optget", "11"],
+        ["optget", "12"], ["optget", "13"], ["optget", "14"],
+    ])
+
+    # S31: loadOption con 0x106746 == 0: SIN setGameSpeed
+    ok &= scenario("S31 loadOption speed 0", [
+        ["init"],
+        ["optinit"],
+        ["setb", "6", "0"],
+        ["optexist", "1"],
+        ["optload"],
+    ])
+
+    # S32: loadOption con 0x106746 == 0xff (s8 = -1): SIN setGameSpeed
+    ok &= scenario("S32 loadOption speed negativo", [
+        ["init"],
+        ["optinit"],
+        ["setb", "6", "255"],
+        ["optexist", "1"],
+        ["optload"],
+    ])
+
+    # S33: loadOption rama NO existe (fsIsExist != 0) -> saveOption con
+    # los defaults ya instalados (bl 0x49914 @0x4f1b6)
+    ok &= scenario("S33 loadOption defaults", [
+        ["init"],
+        ["optinit"],
+        ["optexist", "0"],
+        ["optload"],
+        ["optdump", "18"],
+    ])
+
+    # S34: round-trip completo save -> optfile -> load -> optget
+    ok &= scenario("S34 options round-trip", [
+        ["init"],
+        ["optinit"],
+        ["optset", "0", "7"],
+        ["optset", "1", "1"],
+        ["optset", "2", "1"], ["optset", "3", "3"], ["optset", "4", "5"],
+        ["optset", "5", "1"], ["optset", "6", "1"], ["optset", "7", "1"],
+        ["optset", "8", "7"],
+        ["optset", "9", "1"], ["optset", "10", "1"],
+        ["optset", "11", "1"],
+        ["optset", "12", "1"], ["optset", "13", "1"],
+        ["optset", "14", "9"],
+        ["opt"],
+        ["optfile"],
+        ["pos", "0"],
+        ["optexist", "1"],
+        ["optload"],
+        ["optget", "0"], ["optget", "1"], ["optget", "2"],
+        ["optget", "3"], ["optget", "4"], ["optget", "5"],
+        ["optget", "6"], ["optget", "7"], ["optget", "8"],
+        ["optget", "9"], ["optget", "10"], ["optget", "11"],
+        ["optget", "12"], ["optget", "13"], ["optget", "14"],
     ])
 
     print("save_test: %d checks %s" % (checks, "OK" if ok else "FALLO"))

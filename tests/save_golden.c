@@ -42,6 +42,11 @@
  *   sdfile <path>         vuelca buf[0..pos) a un archivo -> "W <n>"
  *   metadump              5 lineas "E <hex>" con la metadata del slot
  *   share <v>             retorno scripteado de shareSaveData
+ *   optexist <0|1>        flag de MC_fsIsExist("option") para optload
+ *   optload               loadOption @0x4f0d4 -> "N/G/R/P" via hooks
+ *   optfile               copia buf -> file_blob (FILE_SaveNSData
+ *                         ficticio) para el siguiente optload
+ *   optget <cell>         valor actual de la celda -> "V <v>"
  * Unidad 4 (loadData):
  *   ld <slot>             loadData(slot) -> "A/O/U/L/E/Q/M/F/J/H/S/T/V/P"
  *   ldfile <path>         carga el blob de archivo para FILE_LoadNSData
@@ -97,17 +102,32 @@ static unsigned char gem_dummy[4];
 
 /* statics u298 (saveOption @0x49914): celdas de opciones y volumen */
 static unsigned char a_opt418[1], a_opt73e[1], a_opt73d[1], a_opt73c[1];
-static unsigned char a_opt730[1], a_opt73b[1], a_optbbac[1], a_opt739[1];
+static unsigned char a_opt730[1], a_opt73b[1], a_opt73a[1], a_optbbac[1];
+static unsigned char a_opt739[1];
 static unsigned char a_opt749[1], a_opt746[1], a_opte99a[1], a_opt731[1];
 static unsigned char a_optget[1];
-static const unsigned char *optget_ptr;
-static uint8_t optget_getter(const SaveCtx *s)
+static const unsigned char *regist_ptr;
+static int regist_getter(const SaveCtx *s)
 {
     (void)s;
-    return *optget_ptr;
+    return (int)*regist_ptr;
+}
+static void hook_sound_setting(void)
+{
+    printf("N sound\n");
+}
+static void hook_set_game_speed(int v)
+{
+    printf("G %d\n", v);
+}
+static void hook_regist_set(int v)
+{
+    a_optget[0] = (unsigned char)v;
+    printf("R %d\n", v);
 }
 static int32_t vol_11c408;
 static int opt_initialized;
+static int opt_exist;
 
 /* statics de loadData (misma memoria que los refs de save: roundtrip) */
 static unsigned char file_blob[0x4e20];
@@ -178,7 +198,9 @@ static int scripted_share(void)
 static int scripted_file_load(const char *name, unsigned char *b)
 {
     printf("O %s\n", name);
-    memcpy(b, file_blob, sizeof file_blob);
+    memcpy(b, file_blob, file_size);   /* FILE_LoadNSData carga el
+                                        * tamano del fichero, no el
+                                        * buffer entero */
     return 1;
 }
 
@@ -325,6 +347,8 @@ static int scripted_file_exist(const char *name)
         return fexist_flags[1];
     if (!strcmp(name, "save2"))
         return fexist_flags[2];
+    if (!strcmp(name, "option"))
+        return opt_exist;
     return 0;
 }
 
@@ -434,19 +458,23 @@ int main(void)
     C.file_save_ns = scripted_file_save;
     C.save_gem_data = scripted_gem;
     C.opt_11c418 = a_opt418;
-    C.opt_106749 = (const int8_t *)a_opt749;
-    C.opt_106746 = (const int8_t *)a_opt746;
-    C.opt_10e99a = (const int8_t *)a_opte99a;
+    C.opt_106749 = (int8_t *)a_opt749;
+    C.opt_106746 = (int8_t *)a_opt746;
+    C.opt_10e99a = (int8_t *)a_opte99a;
     C.opt_10673e = a_opt73e;
     C.opt_10673d = a_opt73d;
     C.opt_10673c = a_opt73c;
-    C.opt_106730 = a_opt730;
+    C.opt_106730 = (int8_t *)a_opt730;
     C.opt_10673b = a_opt73b;
+    C.opt_10673a = a_opt73a;
     C.opt_11bbac = a_optbbac;
     C.opt_106739 = a_opt739;
-    C.opt_106731 = (const int8_t *)a_opt731;
-    optget_ptr = a_optget;
-    C.get_opt_byte = optget_getter;
+    C.opt_106731 = (int8_t *)a_opt731;
+    regist_ptr = a_optget;
+    C.regist_experience_get = regist_getter;
+    C.sound_setting = hook_sound_setting;
+    C.set_game_speed = hook_set_game_speed;
+    C.regist_experience_set = hook_regist_set;
     C.vol_11c408 = &vol_11c408;
     C.share_save_data = scripted_share;
     C.file_load_ns = scripted_file_load;
@@ -478,31 +506,41 @@ int main(void)
             memset(a_opt73c, 0, sizeof a_opt73c);
             memset(a_opt730, 0, sizeof a_opt730);
             memset(a_opt73b, 0, sizeof a_opt73b);
+            memset(a_opt73a, 0, sizeof a_opt73a);
             memset(a_optbbac, 0, sizeof a_optbbac);
             memset(a_opt739, 0, sizeof a_opt739);
             memset(a_opt731, 0, sizeof a_opt731);
             memset(a_optget, 0, sizeof a_optget);
             vol_11c408 = 0;
             opt_initialized = 1;
+        } else if (!strcmp(cmd, "optexist")) {
+            if (scanf("%d", &opt_exist) != 1)
+                return 1;
         } else if (!strcmp(cmd, "optset")) {
+            /* celdas en ORDEN DE FICHERO: 0=vol(0x11c408, int),
+             * 1=0x11c418, 2=0x106749, 3=0x106746, 4=0x10e99a,
+             * 5=0x10673e, 6=0x10673d, 7=0x10673c, 8=0x106730,
+             * 9=0x10673b, 10=0x10673a, 11=regist(0x1066ae),
+             * 12=0x11bbac, 13=0x106739, 14=0x106731. */
             int cell, v;
             if (scanf("%d %d", &cell, &v) != 2)
                 return 1;
             switch (cell) {
-            case 0: a_opt418[0] = (unsigned char)v; break;
-            case 1: a_opt749[0] = (unsigned char)v; break;
-            case 2: a_opt746[0] = (unsigned char)v; break;
-            case 3: a_opte99a[0] = (unsigned char)v; break;
-            case 4: a_opt73e[0] = (unsigned char)v; break;
-            case 5: a_opt73d[0] = (unsigned char)v; break;
-            case 6: a_opt73c[0] = (unsigned char)v; break;
-            case 7: a_opt730[0] = (unsigned char)v; break;
-            case 8: a_opt73b[0] = (unsigned char)v; break;
-            case 9: a_optbbac[0] = (unsigned char)v; break;
-            case 10: a_opt739[0] = (unsigned char)v; break;
-            case 11: a_opt731[0] = (unsigned char)v; break;
-            case 12: a_optget[0] = (unsigned char)v; break;
-            case 13: vol_11c408 = v; break;
+            case 0: vol_11c408 = (int32_t)v; break;
+            case 1: a_opt418[0] = (unsigned char)v; break;
+            case 2: a_opt749[0] = (unsigned char)v; break;
+            case 3: a_opt746[0] = (unsigned char)v; break;
+            case 4: a_opte99a[0] = (unsigned char)v; break;
+            case 5: a_opt73e[0] = (unsigned char)v; break;
+            case 6: a_opt73d[0] = (unsigned char)v; break;
+            case 7: a_opt73c[0] = (unsigned char)v; break;
+            case 8: a_opt730[0] = (unsigned char)v; break;
+            case 9: a_opt73b[0] = (unsigned char)v; break;
+            case 10: a_opt73a[0] = (unsigned char)v; break;
+            case 11: a_optget[0] = (unsigned char)v; break;
+            case 12: a_optbbac[0] = (unsigned char)v; break;
+            case 13: a_opt739[0] = (unsigned char)v; break;
+            case 14: a_opt731[0] = (unsigned char)v; break;
             default: return 1;
             }
         } else if (!strcmp(cmd, "opt")) {
@@ -510,6 +548,38 @@ int main(void)
                 return 1;
             save_save_option(&C);
             printf("P %d\n", C.pos);
+        } else if (!strcmp(cmd, "optload")) {
+            if (!opt_initialized)
+                return 1;
+            save_load_option(&C);
+            printf("P %d\n", C.pos);
+        } else if (!strcmp(cmd, "optfile")) {
+            /* copia buf -> file_blob (FILE_SaveNSData ficticio) para
+             * que el siguiente optload lea lo guardado. */
+            memcpy(file_blob, buf, sizeof buf);
+            file_size = C.pos;
+        } else if (!strcmp(cmd, "optget")) {
+            int cell;
+            if (scanf("%d", &cell) != 1)
+                return 1;
+            switch (cell) {
+            case 0: printf("V %d\n", (int)vol_11c408); break;
+            case 1: printf("V %d\n", a_opt418[0]); break;
+            case 2: printf("V %d\n", a_opt749[0]); break;
+            case 3: printf("V %d\n", a_opt746[0]); break;
+            case 4: printf("V %d\n", a_opte99a[0]); break;
+            case 5: printf("V %d\n", a_opt73e[0]); break;
+            case 6: printf("V %d\n", a_opt73d[0]); break;
+            case 7: printf("V %d\n", a_opt73c[0]); break;
+            case 8: printf("V %d\n", a_opt730[0]); break;
+            case 9: printf("V %d\n", a_opt73b[0]); break;
+            case 10: printf("V %d\n", a_opt73a[0]); break;
+            case 11: printf("V %d\n", a_optget[0]); break;
+            case 12: printf("V %d\n", a_optbbac[0]); break;
+            case 13: printf("V %d\n", a_opt739[0]); break;
+            case 14: printf("V %d\n", a_opt731[0]); break;
+            default: return 1;
+            }
         } else if (!strcmp(cmd, "optdump")) {
             int i, n;
             if (scanf("%d", &n) != 1)

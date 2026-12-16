@@ -2430,3 +2430,43 @@ y check_equip≠0; ids 22..31 tienen b1=4 → tapado; dst[0x04] usa
 rng_get real y no se compara).
 
 Estado: PORTADO 1:1 + golden 36 checks verde.
+
+## 33. setItem @ELF 0x64230..0x642c4 + setItemLevel @0x63bb0 — [C07] (u332, 2026-12-16)
+
+La versión previa de este contrato (citada por el espejo
+tests/shop_mvitem_test.py) decía "rama weapon NO escribe"; el binario
+manda: la rama weapon SÍ escribe vía setItemLevel (fix de COORD en
+5d72b62; re-verificado insn-a-insn aquí, capstone sobre el ELF):
+
+- **setItem @0x64231** (dynsym, 148 B, 0x64230..0x642c4): firma
+  `setItem(rec, id, level)`.
+  1. r6 = getWeaponItemType(id) bl 0x63894 @0x6423a.
+  2. r6 == -1 (`adds r0,r6,#1; beq` @0x64240-2) → camino genérico
+     @0x64260-c2: rec[0] = id (strh @0x64268), rec[2] = 1 (strh
+     @0x64260-2), rec[0x10] = 0 (@0x64276), strcpy(rec+0x2a,
+     POOL_0x2d + 0x2d*id) @0x64278-7a (PLT strcpy 0x1ad28, pool via GOT
+     0x792fc = 0xf69ad, "KEY_STR_753"-zone), rec[0x04] =
+     *(u8*)(sp+4) nivel entrante (@0x6427e-88), rec[0x12] = ITEM_DATA
+     [9*id+1] (tabla 0xeeaf0 via GOT 0x792e0, ldrb @0x642a2-8), y
+     puesta a 0 de 0x06/0x08/0x0a/0x0c/0x0e/0x14-0x28 (strh/strb r6=0
+     / r5=0, @0x64296-be).
+  3. r6 != -1 (weapon) @0x64244-5a: wbase = *(GOT 0x795f0) (word
+     @0x642c4, eff 0x795f0) + 0x1a*id (muls @0x64248, stride 26 de los
+     records de arma); wtype = (s16)wbase[6] (ldrsh @0x64252-4);
+     **setItemLevel(rec, id, level, wtype) bl 0x63bb0 @0x6425a** —
+     la rama weapon ESCRIBE el record completo vía el sub-contrato
+     setItemLevel; luego `b` al epílogo @0x6425e (sin tocar rec en
+     setItem mismo).
+- **setItemLevel @0x63bb1** (dynsym, 0x63bb0.., ≥0x300 B): rec[0] = id
+  (strh @0x63bc4), rec[2] = 1 (@0x63bc6), rec[0x10] = wtype (@0x63bc0),
+  strcpy(rec+0x2a, POOL_0x2d + 0x2d*id) @0x63bd8 (PLT strcpy 0x1ad28,
+  pool via GOT base 0x79eb4 - 0xbb8 = 0x792fc) — y continúa con la
+  lógica de nivel/estadísticas del arma (lee id de nuevo @0x63be2,
+  tablas vía slots 0x79778/0x79a88...). El nivel entrante (r2) queda
+  en [sp+8] @0x63bb8.
+
+Conclusión [C07]: el espejo shop_mvitem_test k_weapon (15/15 desde
+5d72b62) está ALINEADO con el binario: en la rama weapon el record se
+escribe vía setItemLevel (nivel observable en rec[0x12] según ITEM_DATA),
+y "NO escribe" solo valía para la via memcpy del caller (u106), no para
+setItem. Este §33 cierra la revisión pedida; sin cambios de código.

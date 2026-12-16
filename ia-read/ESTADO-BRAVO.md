@@ -1078,3 +1078,42 @@ Reloj: 31 min. Rama agent/bravo.
   completa 174/174 verde (173 previos + el golden nuevo del M4). Territorio:
   docs/fase0_updategameplaying_jt.md (nuevo), tests/updategameplaying_jt_test.py
   (nuevo), ia-read/ESTADO-BRAVO.md. Próxima: M5 partículas (createParticleObject).
+
+## u-BM5.10+B-M5.11 — GL_DrawTextureEX 0x6d288 port software: tintes y COMBINE (M5, reloj 55 min) — HECHA
+- Partículas (createParticleObject @0x67b50): YA PORTADAS (B-M5.1/B-M5.2/B-M5.3,
+  mergeadas a main; goldens particle_test 7 casos OK + particle_update_test OK
+  re-ejecutados hoy). Sin trabajo nuevo: la orden las listaba, el estado real
+  manda (re-medido).
+- **B-M5.10** — port/src/texex.c/.texex.h NUEVOS: GL_DrawTextureEX @0x6d288
+  (dynsym nombre+size 1760, re-verificado hoy) como capa software 1:1.
+  Re-verificación fresca del ELF (todo con mapeo vaddr->offset por PT_LOAD —
+  OJO: .got/.data llevan off = addr - 0x1000, las lecturas crudas leían
+  .data desplazada; con elfread.Elf los slots GOT dan exacto lo del doc):
+  switch1 u16 x8 @0x6d36c = f6 01 99 01 08 00 77 00 99 01 99 01 f2 01 f2 01
+  (destinos 0x6d758/0x6d69e/0x6d37c/0x6d45a/0x6d750), flip u8 x8 @0x6d778 =
+  04 13 22 31 44 58 6e 8b (8 destinos), lits 90/180/270/-1.0 @0x6d93c..48,
+  GL_SRC_ALPHA 0x302 @0x6d934, slots m_f* GOT 0x79e68/6c/70/74 ->
+  0x1ec1b8/b4/b0/bc (dynsym m_fRed/Green/Blue/Alpha, tipo 1), caller único
+  bl @0x6ddd4 desde GL_DrawSubImageEX (decodificado con S/I1/I2 correctos).
+  Porteado: quad centrado dx=w·escala·0.5 (§33.1/33.2), UVs TL/TR/BL/BR
+  (§36.8.6), 8 transforms de flip con inversa exacta (§36.8.5), blend por
+  argA: 0=blanco×m_fAlpha over, 1/4/5=tinte color GL m_f*, 6/7=aditivo
+  (GL_SRC_ALPHA,GL_ONE) + blanco×α, >7=sin config.
+- **B-M5.11** — modos COMBINE 2/3 (§36.8.2/36.8.3): unit0 INTERPOLATE con
+  env A {1,1,1,0.5} (pool 0x77a7c), unit1 DOT3_RGB(prev, primario fijo
+  lits @0x6d710/14/18 + 0.5), mode 3 añade unit2 MODULATE env B
+  {1.2,1.0,0.8,1.0} (pool 0x77a8c) y unit3 INTERPOLATE env C {0,0,0,1}
+  con peso 1-C.a=0 (quirk: unit3 no-op, documentado); alpha final =
+  textura; blend heredado (over) como el ELF (sin glBlendFunc en 2/3).
+  HIPÓTESIS del doc respetada: misma imagen en todas las unidades.
+- Golden: tests/texex_golden.c (driver stdin) + tests/texex_test.py
+  (63/63 OK): capa ELF (dynsym, ambas tablas, literales, slots, pools,
+  caller) + espejo Python independiente del pipeline completo; 18 casos
+  de píxeles (modos x flips, sub-rect, recortes de borde). El espejo
+  destapó y corregó un bug propio del test (sombra de `sb`), no del port.
+- Wiring de texex.c en Makefile/rayapp.c: PENDIENTE del COORD (territorio
+  suyo; el golden compila texex.c directamente).
+- Verificación DOO: make all + make rayapp al día 0 warnings; suite
+  completa 175/175 verde. Territorio: port/src/texex.{c,h},
+  tests/texex_{golden.c,test.py}, ia-read/ESTADO-BRAVO.md. Próxima:
+  verificación cruzada de unidades ALFA en vuelo / más retrazado [C05].

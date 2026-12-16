@@ -5099,3 +5099,38 @@ PENDIENTES de §98.1 cerrados en su totalidad.**
   Matización documental: el parámetro de setGameStatusGameMenu es un id
   de pantalla del menú (rango 1..23 diseñado sobre la tabla de locales),
   no el enum de idioma salvo en el arranque.
+
+### §98.6 — u418/A-V30: CORRECCIÓN del censo §98 — decodificador BL con sign-extension bug; re-censo exacto: 39 bl en 32 fns
+
+- BUG (u412): el decodificador BL de esta mañana sign-extendía mal el
+  offset de 25 bits (restaba 1<<24 en vez de 1<<25) → los bl hacia ATRÁS
+  producían targets corruptos y se perdían. El censo §98 (11 bl) solo
+  capturó callers hacia adelante.
+- RE-CENSO con decodificador corregido (validado contra §95/§97):
+  **setGameStatusGameMenu 0x29EAD = 39 bl en 32 funciones.** Los 11 sites
+  de §98/§98.1 (y sus locales r0) siguen correctos como subconjunto;
+  añadir: rankingInfoTouch+0x52 (0x2A18A), mainMenuHelpKey+0x64
+  (0x2A210), mainMenuHelpTouch+0xBC (0x2A2F4), mainMenuKey+0x90
+  (0x2A3B4), mainMenuTouch+0x62/0x92 (0x2A432/0x2A462), gameTitleKey+0x18
+  (0x2A4C4), gameTitleTouch+0x12 (0x2A4E2), drawPublishLogo+0x2D6
+  (0x2A7BE), drawViolence+0x5A (0x2A84A), loadGameTouch+0xB4 (0x2B450),
+  newGameTouch+0x5E/0xB2 (0x2B4EE/0x2B542), loadGameKey+0xAE (0x2B62E),
+  newGameKey+0x88/0xB4 (0x2B6F0/0x2B71C), changeInGameMenu+0x84A
+  (0x2D3FA), optionDataKey+0x12A (0x2D78A),
+  inGameMenuQuestBookTouch+0x124 (0x33D78), selectHeroTouch+0x15C
+  (0x3A90C), selectWeaponKey+0x106 (0x3AA3E), openPaint+0xE4/0x2DE
+  (0x40DB0/0x40FAA), loadList+0x102 (0x49BCE), loadTempGemFile+0x5C
+  (0x4D634), shareLoadData+0x62 (0x4D6CA), loadData+0x1EA/0x216
+  (0x4DB9A/0x4DBC6). PENDIENTE fino: r0 de cada site nuevo.
+- Cadenas de llamada cerradas: updateGame2+0x2A → updateLoad (tick del
+  engine); getLoadType SOLO desde updateLoad+0x2; setLocaleType y
+  getLocaleType SOLO desde startGameInit+0x2/+0x6; getLanguageCode SOLO
+  desde setLocaleType+0x2. (El claim §98 de "updateLoad/getLoadType sin
+  bl directos" queda RETIRADO: los había, hacia atrás.)
+- Verificación de censos previos de la jornada (re-medidos HOY con el
+  decodificador corregido — todos EXACTOS, no estaban afectados porque
+  usaron otro método): setGamePlayStatus 110 ✓ (2 fwd/108 back),
+  setLoadType 6 ✓, runEvent 4 ✓, setUnitStatus 78 ✓ (67/11), cPtO 182 ✓
+  (182/0), removeUnitPosition 13 ✓, deleteGroupUnit 2 ✓. NUEVOS censos
+  exactos: setUnitMapObjPosition 10, checkPositionMoveO 43, dropUnit 13,
+  deleteUnit 13.

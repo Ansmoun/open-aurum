@@ -4994,3 +4994,9 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   0x1CC61 trazados — enum {0 otros,1 ko,2 ja} en *(u8*)0x202628 (GOT
   0x7921C, corregido de 0x791EC); el arg de setGameStatusGameMenu es id
   de pantalla (1..23), no enum de idioma salvo arranque. c05 §98.5.
+- u418/A-V30 (contador real 211): CORRECCIÓN — bug de sign-extension en
+  mi decodificador BL de hoy; re-censo setGameStatusGameMenu = 39 bl en
+  32 fns (§98 "11 exacto" retirado; los 11 sites+locales siguen válidos).
+  updateGame2→updateLoad→getLoadType; censos previos de la jornada
+  re-medidos y CONFIRMADOS (110/6/4/78/182/13/2). Nuevos: 10/43/13/13.
+  c05 §98.6.

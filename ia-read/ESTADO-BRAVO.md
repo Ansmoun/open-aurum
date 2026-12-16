@@ -640,3 +640,13 @@ updateUnitActionCount sobre *(GOT 0x79318)+0x140 stride 4 count
 MC_knlFree sobre array *(GOT 0x794d4) count (s16)**(GOT 0x794cc);
 updateAllEffectObject al final. Sin cambios de código. docs:
 fase0_boot_dungeons_otros.md §10, fase0_INDEX.md rev. 126.
+
+## B-F5.7 (rev. 127, 2026-12-16) — HECHA
+st5 (popup 0x55bec) de updateGamePlaying verificado insn-a-insn:
+contador *(GOT 0x79394) con cuenta atrás; v==5 → limpieza (stopVib,
+resetCutSceneAlphaEffect, clearAllUiEffects, initUnitAllBuffInfo(**GOT
+0x79318)); v==10 → searchItemFromInven(0x310): !=0 → setPopupInfo +
+*(GOT 0x79238)=0 + setPopupNextStepType(17); ==0 → **(GOT 0x79400)>1 ?
+setPopupInfo + tipo 18 : tipo 19. Literals 0xfff9d7/0xf03300 pasan
+directos como arg 4 de setPopupInfo. Sin cambios de código. docs:
+fase0_boot_dungeons_otros.md §11, fase0_INDEX.md rev. 127.

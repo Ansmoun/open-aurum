@@ -461,3 +461,33 @@ diálogo), 0x79420 (struct de mapa — tercera aparición), 0x793a4,
 
 Coherencia: GOT 0x79318 = mismo slot que initUnitAllBuffInfo en la
 rama ==3 de updateLoad (§6); GOT 0x79420 = struct de mapa (§6 y §5).
+
+## 11. B-F5.7 (2026-12-16, BRAVO, rev. 127) — st5 (popup) de updateGamePlaying verificado insn-a-insn (0x55bec-0x55c80)
+
+- Contador popup: p = *(GOT 0x79394); v = *p; si v ≤ 0 → exit 0x55df4;
+  v--, store @0x55bfa.
+- v == 5 (@0x55bfe → 0x55c6a) — LIMPIEZA del popup:
+  stopVib (0x60ca0); resetCutSceneAlphaEffect (0x466a4);
+  clearAllUiEffects (0x4b4b4); initUnitAllBuffInfo(**(GOT 0x79318))
+  @0x55c7c. Exit.
+- v == 10 (@0x55c00 → 0x55c06) — CONTENIDO del popup:
+  r0 = searchItemFromInven(0x310) @0x55c0a (0xc4<<2);
+  r1 = -1.
+  - searchItemFromInven != 0 (@0x55c14): setPopupInfo(0, str@pc-rel,
+    r3 = literal @0x55ce4 = 0xfff9d7, [sp] = -1, [sp,4] = 4)
+    @0x2b334/0x55c24; *(u8*)*(GOT 0x79238) = 0 @0x55c30;
+    setPopupNextStepType(0x11 = 17) @0x55c50. Exit.
+  - == 0 (@0x55c34): v2 = **(GOT 0x79400);
+    - v2 > 1: setPopupInfo(0, str2, r3 = literal @0x55cf4 = 0xf03300,
+      [sp] = -1, [sp,4] = 4) @0x55c4a; setPopupNextStepType(0x12 = 18).
+    - v2 ≤ 1: setPopupInfo(0, str3, r3 = literal @0x55cf4 = 0xf03300,
+      [sp] = -1, [sp,4] = 4) @0x55c62; setPopupNextStepType(0x13 = 19).
+  - Exit.
+- otro v → exit 0x55df4.
+
+Los 3 literals raros (0xfff9d7, 0xf03300) pasan DIRECTOS como 4º arg
+de setPopupInfo (no son offsets GOT — no hay add rX,pc posterior ni
+ldr [r5,rX]). Nombres verificados vía dynsym: searchItemFromInven
+(0x6295c), setPopupInfo (0x2b334), setPopupNextStepType (0x277d8),
+stopVib (0x60ca0), clearAllUiEffects (0x4b4b4), initUnitAllBuffInfo
+(0x569a0).

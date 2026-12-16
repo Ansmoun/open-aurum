@@ -1360,3 +1360,5 @@ EOF
 ## Rev. 125 (2026-12-16, B-F5) — B-F5.5: superficie JNI raíz verificada — ndkOpenGLDraw 0x1b398 (glClear 0x4100 + glClearColor(0,0,0,1) + frame_update/paint), ndkSurfaceChanged 0x1b338 (log INFO + GL_Init + GL_SetClip), touch JNI ×3; PLT resuelto vía .rel.plt
 
 ## Rev. 126 (2026-12-16, B-F5) — B-F5.6: st2 diálogo + st6 cutscene de updateGamePlaying verificados — doble temporizador (byte 20 / int) con avance putEvent(map,2,6,9)+setGameStatusGamePlaying, cutscene con MC_knlFree de array GOT 0x794d4
+
+## Rev. 127 (2026-12-16, B-F5) — B-F5.7: st5 popup de updateGamePlaying verificado — contador *(GOT 0x79394) con pasos 5 (limpieza stopVib/clearAllUiEffects/initUnitAllBuffInfo) y 10 (searchItemFromInven(0x310) → setPopupInfo ×3 → setPopupNextStepType 17/18/19)

@@ -4692,3 +4692,8 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   ret*20+2]. Callers: initGamePlaying @0x53994, wearItemWithData
   @0x66678. OUT init 0x11c4f2 (.bss, base IMPAR — PENDIENTE runtime).
   Detalle en c05 §81.
+- u361 (contador real 89): re-trazado insn-a-insn de
+  getBodyCostumeImgIdx 0x5993d (64 B, cierra cadena de u360). Búsqueda
+  lineal de 172 records {s16,s16} en tabla fija 0x7c912 (0x2b0 B);
+  devuelve índice o -1 (0xffff). Caller único: setHeroCharSetNumber.
+  Detalle en c05 §82.

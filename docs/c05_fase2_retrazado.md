@@ -3420,3 +3420,47 @@ Construye 15 records de 8 B en OUT = *(0x79974) (init 0x11c4f2, .bss — **base 
 
 - Dump 0x46cf4..0x46d68 (disann); slots y tablas leídos crudos de .data: 0x7d101 = 000102030405060708090a0b0c0d0eff, T6 @0x7a00c primer u16 de cada record = 0..7 (para los 8 primeros), T5 @0x7b8f8 records de 20 B.
 - dynsym: setHeroCharSetNumber (1373), getBodyCostumeImgIdx (1374); contenedores de callers vía tabla dynsym.
+
+## §82 u361 — getBodyCostumeImgIdx 0x5993d (64 B, 0x5993c..0x5997c): re-trazado insn a insn
+
+dynsym: `0005993d 64 FUNC GLOBAL getBodyCostumeImgIdx` (1374). Cierra la cadena de u360.
+
+### Trazado (r0 = arg0, r1 = arg1)
+
+```
+0x5993c  push {r4,r5,r6,r7,lr}
+0x5993e  ldr r2,[pc,#0x34] ; lit@0x59974=0x1ffac
+0x59944  add r2,pc                     ; eff=0x798f4 (.got) → 0x7c912 (.data)
+0x59946  ldr r2,[r2]                   ; T = 0x7c912 (tabla de records 4 B)
+0x59940  movs r6,#0xac
+0x59948  lsls r6,r6,#2                 ; LIM = 0x2b0 (688 B = 172 records)
+0x59942  movs r4,#0                    ; off = 0
+0x5994a  adds r3,r4,#0                 ; idx = off/4 (default)
+; --- bucle de búsqueda ---
+0x5994e  adds r5,r4,r2
+0x59950  movs r6,#0
+0x59952  ldrsh r7,[r5,r6]              ; a = (s16)T[i].a
+0x59954  cmp r7,r0
+0x59956  bne 0x59960
+0x59958  movs r6,#2
+0x5995a  ldrsh r5,[r5,r6]              ; b = (s16)T[i].b
+0x5995c  cmp r5,r1
+0x5995e  beq 0x5996e                   ; match (r3 = idx actual)
+0x59960  adds r3,#1 ; uxtb16
+0x59964  adds r4,#4
+0x59968  cmp r4,ip                     ; ip = 0x2b0
+0x5996a  bne 0x5994e
+0x5996c  ldr r3,[pc,#8] ; lit@0x59978 = 0xffff   ; NO match → r3 = 0xffff
+0x5996e  (s16)r3
+0x59972  pop {r4,r5,r6,r7,pc}
+; pool 0x59974..0x5997c: 0x1ffac (ADR), 0xffff
+```
+
+### Semántica (byte-level)
+
+`getBodyCostumeImgIdx(a, b)`: búsqueda LINEAL en la tabla fija 0x7c912 (.data, file 0x7b912) de **172 records {s16 a, s16 b}** (0x2b0 = 688 B); devuelve el índice i del primer record con `a == arg0 && b == arg1`, o **-1 (0xffff)** si no hay match. Verificado: primeros records = {0,-1},{1,-1},...,{7,-1} (b=-1 = "sin variante"). Caller único (bl): 0x46d34 = setHeroCharSetNumber (u360) — allí arg0 = (s16)T5[v*20+4] y arg1 = (s8)T6rec[+6]; el índice retornado se re-usa como índice de record en T5 (ret*20) → es un índice de "body/costume" compartido por ambas tablas.
+
+### Verificación
+
+- Dump 0x5993c..0x59980 (disann); tabla y slot leídos crudos (0x798f4→0x7c912).
+- dynsym: getBodyCostumeImgIdx (1374, 64); caller único por barrido BL.

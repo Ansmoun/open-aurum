@@ -3129,3 +3129,60 @@ dynsym: `00023205 132 FUNC GLOBAL dragTouchEvent` (40), `00022db9 52 FUNC GLOBAL
 
 - Dump 0x23204..0x23290 + 0x22db8..0x22dec (disann); slots .got iguales a u355 (verificados allí en .data).
 - dynsym de los 5 símbolos citados; caller único 0x1b3d8 (ndkTouchDrag) por barrido BL.
+
+## §78 u357 — checkReturnKey 0x60b89 (84 B, 0x60b88..0x60bdc): re-trazado insn a insn
+
+dynsym: `00060b89 84 FUNC GLOBAL checkReturnKey` (567), `000277c9 16 FUNC GLOBAL getPopupType` (775). Cierra el PENDIENTE de u356.
+
+### Trazado
+
+```
+0x60b88  push {r3,r4,r5,lr}
+0x60b8a  ldr r4,[pc,#0x44] ; lit@0x60bd0=0x1883e
+0x60b8e  add r4,pc                     ; eff=0x793d0 (.got) → 0x106758 (.bss)
+0x60b90  ldr r4,[r4]                   ; PT = *(0x793d0) = 0x106758
+0x60b8c  movs r5,#1                    ; retorno por defecto = 1
+0x60b92  ldr r3,[r4]                   ; *(u32*)0x106758
+0x60b94  cmp r3,#3
+0x60b96  beq 0x60bca                   ; == 3 → return 1
+0x60b98  bl 0x277c8                    ; getPopupType()
+0x60b9c  cmp r0,#0x14
+0x60b9e  beq 0x60bca                   ; == 20 → return 1
+0x60ba0  ldr r3,[r4]
+0x60ba2  movs r5,#0                    ; retorno por defecto ahora 0
+0x60ba4  cmp r3,#2
+0x60ba6  bne 0x60bca                   ; != 2 → return 0
+0x60ba8  ldr r3,[pc,#0x28] ; lit@0x60bd4=0x187c6
+0x60baa  add r3,pc                     ; eff=0x79374 (.got) → 0x110f01 (.bss)
+0x60bac  ldr r3,[r3]
+0x60bae  ldrb r3,[r3]
+0x60bb0  lsls r3,r3,#24
+0x60bb2  asrs r3,r3,#24                ; (s8)
+0x60bb4  cmp r3,#1
+0x60bb6  bne 0x60bca                   ; != 1 → return 0
+0x60bb8  ldr r3,[pc,#0x1c] ; lit@0x60bd8=0x18758
+0x60bba  movs r5,#0x96
+0x60bbc  add r3,pc                     ; eff=0x79318 (.got) → 0x11181c  ← MISMO slot que clearFieldAllUnit (u351)
+0x60bbe  ldr r3,[r3]                   ; P_base (registro de campo)
+0x60bc0  ldr r3,[r3]                   ; *P_base = primer puntero del grupo 0
+0x60bc2  ldrsb r5,[r3,r5]              ; r5 = (s8)(*P_base)[0x96]
+0x60bc4  subs r5,#0xb
+0x60bc6  rsbs r3,r5,#0
+0x60bc8  adcs r5,r3                    ; r5 = (r5 == 0) ? 1 : 0  (idioma rsbs/adcs)
+0x60bca  adds r0,r5,#0
+0x60bcc  pop {r3,r4,r5,pc}
+```
+
+### Semántica (byte-level)
+
+`checkReturnKey()` devuelve 1 si: (a) *(u32*)0x106758 == 3, o (b) getPopupType() == 0x14, o (c) *(u32*)0x106758 == 2 AND (s8)*(u8*)(*(0x79374→0x110f01)) == 1 AND (s8)(*(*(0x79318→0x11181c)))[0x96] == 0xb. En cualquier otro caso 0.
+
+- Enlace con u351: usa el slot 0x79318 → 0x11181c (P_base del registro de campo de 3 grupos stride 0xa0) y lee el byte con signo @0x96 del PRIMER puntero del grupo 0, comparándolo con 0xb (11). Es decir, el drag táctil (u356) se ignora cuando la primera unidad del grupo 0 está en estado 11 con el flag de 0x110f01 activo y popup-type 2.
+- 0x106758 y 0x110f01 están en .bss (sin bytes en fichero; runtime). 0x277c9 = getPopupType (16 B).
+- Consumidor: guard de dragTouchEvent (u356, early return si checkReturnKey != 0).
+
+### Verificación
+
+- Dump 0x60b88..0x60be0 (disann); slots .got en .data: 0x783d0=58671000 (→0x106758), 0x78374=010f1100 (→0x110f01), 0x78318=1c181100 (→0x11181c).
+- Idioma rsbs/adcs verificado por tabla de flags (r5==0 → 1; r5!=0 → 0).
+- dynsym: checkReturnKey (567), getPopupType (775).

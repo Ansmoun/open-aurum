@@ -4665,3 +4665,9 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   escalado coords idéntico a u355; actualiza solo S[0x00]/S[0x04] del
   estado 0x1066d0; dispatch a gamePlayingPressTouch(4iPad) con r2=1.
   Trío press/release/drag sobre S completo. Detalle en c05 §77.
+- u357 (contador real 85): re-trazado insn-a-insn de checkReturnKey
+  0x60b89 (84 B, cierra PENDIENTE de u356). Devuelve 1 si *(0x106758)==3
+  o getPopupType()==0x14, o si *(0x106758)==2 && (s8)*(0x110f01)==1 &&
+  (s8)(*(*(0x79318→0x11181c)))[0x96]==0xb. Enlace con u351: lee el byte
+  0x96 de la PRIMERA unidad del grupo 0 del registro de campo. Detalle
+  en c05 §78.

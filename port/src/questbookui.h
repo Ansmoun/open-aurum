@@ -128,10 +128,10 @@ struct QuestBookUI {
     void (*play)(int id, int flag);                     /* @0x68a20 */
     void (*change_in_game_menu)(int state, int init);   /* @0x3cbb0 */
     void (*set_game_status_game_menu)(int v);           /* @0x39eac */
-    void (*check_show_quest)(int id);                   /* @0x33dbc */
+    void (*check_show_quest)(int id);                   /* @0x33db0 (dynsym checkShowQuest 0x33db1; errata Fase 2 B-F2.1: decía 0x33dbc) */
     void (*set_popup_info)(uintptr_t a, uint32_t b, const char *str,
                            uint32_t c, int d, int e);   /* @0x3b334 */
-    const char *(*get_localized_string)(const char *key); /* @0x2cc74 */
+    const char *(*get_localized_string)(const char *key); /* @0x1cc74 (dynsym getLocalizedString 0x1cc75; errata Fase 2 B-F2.1: decía 0x2cc74) */
 
     /* hooks de dibujo (solo draw) */
     void (*draw_game_ui_box)(int x, int y, int w, int h, int a4, int a5);
@@ -142,8 +142,8 @@ struct QuestBookUI {
     void (*gl_set_font_type)(int t);                    /* @0x6932c */
     void (*draw_thick_string)(const char *key, int x, int y, int a3);
                                                         /* @0x69172 */
-    void (*grp_fill_box)(int x, int y, int w, int h, uint32_t c, int a5);
-                                                        /* @0x69676 */
+    void (*grp_fill_box)(int x, int y, int w, int h, uint32_t align, int a5);
+                                                        /* @0x69676 (5º arg = align/inset de 0x6ccaa, NO color; el color va por grp_set_color previo — Fase 2 B-F2.1) */
     void (*gl_draw_string)(const char *str, int x, int y, int a3);
                                                         /* @0x6c414 familia */
     void (*draw_simple_text)(const char *text, int x, int y, int w, int a4,

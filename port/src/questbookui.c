@@ -309,9 +309,9 @@ void questbookui_draw(QuestBookUI *m)
         int a = m->screen_a;
 
         m->grp_fill_box(a + 10, 0x28, (m->scrwidth >> 1) - 0x14,
-                        m->scrheight - 0x41, 0x313958u, 2);
+                        m->scrheight - 0x41, 0, 2);
     }
-    qbui_log(m, "F %d 40 %d %d 313958 2", m->screen_a + 10,
+    qbui_log(m, "F %d 40 %d %d 0 2", m->screen_a + 10,
              (m->scrwidth >> 1) - 0x14, m->scrheight - 0x41);
 
     base = page * 6;                           /* cVar3*6 @0x44210 */
@@ -320,14 +320,14 @@ void questbookui_draw(QuestBookUI *m)
         if (m->grp_set_color)
             m->grp_set_color(0x233145u);       /* 0x44220 */
         if (m->grp_fill_box)
-            m->grp_fill_box(0x14, y, 0xdc, 0x15, 0x233145u, 2); /* @0x4422c */
-        qbui_log(m, "F 20 %d 220 21 233145 2", y);
+            m->grp_fill_box(0x14, y, 0xdc, 0x15, 0, 2); /* @0x4422c */
+        qbui_log(m, "F 20 %d 220 21 0 2", y);
         if ((int16_t)i == (int16_t)page_rem) { /* @0x44234 */
             if (m->grp_set_color)
                 m->grp_set_color(0x4263a6u);   /* 0x4423c */
             if (m->grp_fill_box)
-                m->grp_fill_box(0x14, y, 0xdc, 0x15, 0x4263a6u, 2);
-            qbui_log(m, "F 20 %d 220 21 4263a6 2", y);
+                m->grp_fill_box(0x14, y, 0xdc, 0x15, 0, 2);
+            qbui_log(m, "F 20 %d 220 21 0 2", y);
         }
         if (i + base < count && *cursor >= 0) { /* @0x44246..4e */
             int rid = *cursor;
@@ -423,7 +423,8 @@ void questbookui_draw(QuestBookUI *m)
         for (k = 0; k < npages; k++) {
             int active = (cur == k);
             int px = active ? dx + k * 10 : cx;
-            int off = active ? 6 : 0;
+            int off = active ? 0 : 6;  /* activo off=0 @0x44526, inactivo 6
+                                        * @0x4454c (Fase 2 B-F2.1) */
 
             if (m->grp_draw_sub_image)         /* bl @0x44450 */
                 m->grp_draw_sub_image(px, 0x11b, 6, 6, dots_tex, off, 0,

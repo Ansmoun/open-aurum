@@ -490,3 +490,17 @@ Verificación del rebase (números):
 - **U-F0.117**: errata §36.74 (§36.76 + rev. 108): drawFrontScreenEffect 0x67a04 SÍ se usa — paintGame2 @0x22f2e (verificado insn-a-insn); mi frase "no existe en el render" era falsa; el port ya lo hace correcto (rayapp.c screenfx_draw_front). Verificación cruzada doc↔port del sistema de efectos (effectstate.c, skill.c, records 0x2c): CONFORME sin divergencias.
 - **U-F0.118**: verificación grp.c vs §36.67/§36.68 (§36.77 + rev. 109): mode 1 de FillBox exacto ✓; modes 2/3 sin implementar (caen a fill entero — impactará questbook/shop reales); grp_draw_box sin jt de modos y con esquinas doble-pintadas (binario: inset, esquinas vacías); flaggado a ALFA por el canal, no toco su zona.
 - **U-F0.119**: verificación rng.c (§36.78 + rev. 110): 2 erratas a §36.61 — semilla de getRandom son 16 WORDS (0x20,0x10,0x1,0xc1,0x15d,0xc8,0x324,0x929,0xcaf,0x11ec,0xd5c,0x16a9,0x926,0xb43,0xe00,0x573) y decideRunByRandomRate llama getRandom(10000) (literal 0x2710 @0x6bbd0), no 16; el port rng.c estaba BIEN en ambos (semilla words, rng_get(10000), quirks, urand 27 bits, srand48(time+word)) — conforme, sin cambios de código.
+
+## Jornada B-F2 (2026-12-16, Fase 2 [C05] — re-trazado de PORTADAS)
+
+- Arranque 02:05 UTC, rama agent/bravo rebased sobre main 5d72b62 (no-op).
+  Setup: x11root OK, raylib 6.2+rlsw OK, shim OK (pasos a mano: el script
+  del cuartel busca ia-read/ legacy). Suite/build en curso al inicio.
+- **B-F2.1** (en curso): Fase 2 [C05] questbookui (u64-u66) — 2 correcciones
+  (FillBox 5º arg = 0 no color; dots de paginación off invertido) + 2
+  erratas de citación (checkShowQuest 0x33db1, getLocalizedString 0x1cc75).
+  Detalle en docs/fase0_INDEX.md rev. 111.
+- Siguiente: questionpopup (u77-u78), sceneinput (u74-u76), touchevent
+  (u67-u73), uibox (u79-u81) — mismo estándar.
+- Cola del día: Fase 2 en mis carriles; verificación cruzada grp.c cuando
+  ALFA la suba; U-F0.116 NO implementar ([C06]).

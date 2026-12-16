@@ -230,16 +230,16 @@ class Mirror:
         self.out.append("T KEY_STR_94 39 14 4")
         self.out.append("FT 1")
         self.out.append("C 313958")
-        self.out.append("F %d 40 %d %d 313958 2" % (
+        self.out.append("F %d 40 %d %d 0 2" % (
             self.screa + 10, (self.scrw >> 1) - 0x14, self.scrh - 0x41))
         base = page * 6
         for i in range(6):
             y = 0x37 + i * 0x25
             self.out.append("C 233145")
-            self.out.append("F 20 %d 220 21 233145 2" % y)
+            self.out.append("F 20 %d 220 21 0 2" % y)
             if i == rem:
                 self.out.append("C 4263a6")
-                self.out.append("F 20 %d 220 21 4263a6 2" % y)
+                self.out.append("F 20 %d 220 21 0 2" % y)
             if base + i < count:
                 rid = s16(self.src[base + i])
                 if rid >= 0:
@@ -290,7 +290,7 @@ class Mirror:
         for k in range(npages):
             active = cur == k
             px = dx + k * 10 if active else cx
-            off = 6 if active else 0
+            off = 0 if active else 6
             self.out.append("SI %d 283 6 6 %x %d 0 0 1" % (px, dots, off))
             cx += 10
         self.out.append("I %x 30 286 4 1" % self.imgs[0x26])

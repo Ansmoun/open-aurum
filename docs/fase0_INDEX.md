@@ -1062,3 +1062,47 @@ EOF
   bytes) y decideRunByRandomRate = getRandom(10000) (literal 0x2710
   @0x6bbd0), no getRandom(16); port rng.c CONFORME en todo (semilla,
   quirks, urand 27 bits, srand48(time)) — sin cambios de código.
+
+## Rev. 111 (2026-12-16, B-F2) — B-F2.1: Fase 2 [C05] re-trazado questbookui (u64-u66)
+
+- B-F2.1 (BRAVO): re-trazado insn-a-insn de las 3 PORTADAS de questbookui
+  contra ELF (key 0x33e5c..0x34144, touch 0x33c54..0x33db0, draw
+  0x34144..0x3459c; ASM fresco con capstone skipdata). **2 CORRECCIONES
+  al port** (divergencias reales cazadas por Fase 2):
+  1. questbookui_draw: los 3 GRP_FillBox del binario pasan 5º arg = 0
+     (0x34214/0x34250/0x34276: str r0/r6 = 0 en [sp]) y el color va por
+     GRP_SetColor inmediatamente antes (0x313958 @0x344b4, 0x233145
+     @0x344bc, 0x4263a6 @0x344c0, verificado en pool). El port pasaba el
+     COLOR como 5º arg — firma real de GRP_FillBox @0x69370:
+     (x, y, w, h, align/inset, mode); el 5º arg lo consume 0x6ccaa
+     (encoge la caja por modo 1-8; 0 = sin encoger). Con el cableado real
+     a grp.c el color como align sería OOB. Corregido: 5º arg = 0 en los 3
+     sites + logs + espejo.
+  2. questbookui_draw: offset del dot de paginación INVERTIDO en el port.
+     Binario: dot ACTIVO off=0 (@0x34526 str r3=0 en [sp,#4]), inactivo
+     off=6 (@0x3454c str r3=6 en [sp,#4]); y=0x11b (pool @0x34594). El
+     port tenía active?6:0. Corregido a active?0:6 + espejo.
+- Erratas de citación corregidas en questbookui.h (verificadas con
+  dynsym): check_show_quest = checkShowQuest @0x33db1 ELF (decía 0x33dbc,
+  que cae DENTRO de la función); get_localized_string = getLocalizedString
+  @0x1cc75 ELF (decía 0x2cc74, base Ghidra mezclada).
+- CONFORME verificado insn-a-insn (sin cambios): key (gate bkey 0x33e8e,
+  switch completo -1/0x32 sel-1 con guarda (s8)>0, -2/0x38 sel+1 con clamp
+  5*pages-1, -3/0x34 sel-5 con guarda >4, -4/0x36 sel+5 con guarda
+  <5*pages, -0x10/0x30 change(0x1c)+row_state=5, -5/0x35 selección con
+  strides prog1 0x8/0x6, prog2 0x6/0x4, cond 0x39/0x2d, names 0xff, popup
+  0x31, colores 0xf5b802/0x68a5f1 (@0x344cc/0x344c4), args
+  0xfff9d7/-1/0x17 (@0x3413c), fmts "%s|`3-완료-$" @0x760b1 y
+  "%s|`1%s|( %d/%d )$" @0x760c0, KEY_STR_2025 @0x760de); touch (flechas
+  0x33c76..0x33cfc, páginas div/mod 0x33cc2..da, 6 filas 0x33cfe..4e,
+  cierre 0x33d5c..8e con r1=[sp,8]=0); draw (título KEY_STR_94 @0x760d3
+  vía literal 0x344ac, colores de fila/fondo, details block con
+  getLocalizedString bl @0x343de/0x343ae, sprintf wrapper 0x1ad34, dots
+  activo px=dx+10k, flechas ui_imgs+0x98/0x9c @0x6964a).
+- Golden: espejo tests/questbookui_test.py actualizado a la verdad del
+  binario (fills 5º arg 0, dots off invertido); questbookui 15/15 OK.
+- Fricción setup: setup_sandbox_all.sh del cuartel rompe REPO (busca
+  ia-read/ legacy); pasos 1-3 ejecutados a mano (x11root OK, raylib OK,
+  shim desde legado). ANOMALÍA DE RELOJ RECURRENTE: date +%s avanza ~10x
+  más lento que el trabajo real (3 min de contador en ~30 min de trabajo);
+  se registra ambas medidas en el reporte.

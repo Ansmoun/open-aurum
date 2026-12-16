@@ -3776,3 +3776,49 @@ dynsym: `00023105 136 FUNC GLOBAL pressTouchEvent` (37), `00022d61 20 FUNC GLOBA
 
 - Dump 0x23104..0x23190 + 0x22d60..0x22d74 (disann); slots iguales a u355/u356.
 - dynsym: pressTouchEvent (37), readyTouchPress (191); caller único 0x1b3c0 (ndkTouchPress).
+
+## §87 u366 — initTouchEvent 0x22e51 (28 B) + updateTouchPressCounter 0x22e31 (32 B): re-trazado insn a insn — CIERRA el PENDIENTE de §86
+
+dynsym: `00022e51 28 FUNC GLOBAL initTouchEvent` (521), `00022e31 32 FUNC GLOBAL updateTouchPressCounter` (520). Escaneo exhaustivo de accesos al slot 0x7932c (S = *(0x7932c→0x1066d0), patrón ldr-lit + add-pc sobre todo .text): 5 accesores = pressGameTouchEvent (u354), dragGameTouchEvent (u356), releaseGameTouchEvent (u355), updateTouchPressCounter, initTouchEvent (+lectura en drawTouchEffect 0x22e6d vía el mismo patrón con r5 — no toca S[0x10]).
+
+### Trazado
+
+```
+; updateTouchPressCounter (r0 sin uso)
+0x22e30  ldr r3,[pc,#0x18] ; 0x22e32 add r3,pc → eff=0x7932c
+0x22e34  ldr r3,[r3]                   ; S
+0x22e36  ldr r2,[r3,#0x14]             ; S[0x14] (contador de efecto táctil)
+0x22e38  cmp r2,#0
+0x22e3a  blt 0x22e4a                   ; < 0 → sin cambio
+0x22e3c  cmp r2,#9
+0x22e3e  bgt 0x22e44
+0x22e40  adds r2,#1                    ; 0..9 → ++
+0x22e42  b 0x22e48
+0x22e44  movs r2,#1 ; rsbs r2,r2,#0    ; > 9 → -1
+0x22e48  str r2,[r3,#0x14]             ; S[0x14] = resultado
+0x22e4a  bx lr
+
+; initTouchEvent
+0x22e50  push {r3,lr}
+0x22e52  bl 0x22e30                    ; updateTouchPressCounter()
+0x22e56  ldr r3,[pc,#0x10] ; 0x22e58 add r3,pc → eff=0x7932c
+0x22e5a  ldr r3,[r3]                   ; S
+0x22e5c  ldrb r2,[r3,#0x10]
+0x22e5e  cmp r2,#0
+0x22e60  bne 0x22e66
+0x22e62  movs r2,#1
+0x22e64  strb r2,[r3,#0x10]            ; S[0x10] = 1  ← EL ESCRITOR del flag (si estaba 0)
+0x22e66  pop {r3,pc}
+```
+
+### Semántica — handshake completo de S[0x10] (cierra u354/u365)
+
+- `paintGame2` 0x22ec5 (196 B) llama a initTouchEvent (bl 0x22f62, único caller) — es decir, CADA FRAME de pintado del juego re-arma S[0x10]=1 (si estaba 0) y avanza el contador de efecto S[0x14] (0..9, luego -1).
+- `pressTouchEvent` (u365): readyTouchPress exige S[0x10]!=0; si pasa, pressGameTouchEvent (u354) escribe S[0x10]=0 (consume el permiso) y registra la pulsación.
+- Resultado: **un press por frame máximo** — handshake productor/consumidor entre el pintado (productor) y el entry JNI del touch (consumidor).
+- Consumidor adicional de S[0x14]: `drawTouchEffect` 0x22e6d (88 B) — dibuja el efecto táctil si *(0x793d0→0x106758) != 4 y S[0x14]-1 ≤ 3 (valores 1..4), con decideRunByRandomRate/utilidades de sonido (bl 0x6e990, 0x69230, 0x69736) — trazo grueso, no unidad propia.
+
+### Verificación
+
+- Dump 0x22e30..0x22ec0 (disann); escaneo de patrón ADR al slot 0x7932c sobre .text completo (5 accesores listados).
+- dynsym: initTouchEvent (521), updateTouchPressCounter (520); caller único de initTouchEvent = 0x22f62 en paintGame2 (0x22ec5, 196 B).

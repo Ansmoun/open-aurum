@@ -4722,3 +4722,10 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   escalado coords igual a u355/u356, gate S[0x10]!=0 (el flag que
   pressGameTouchEvent u354 limpia), dispatch con r2=0. Familia táctil
   completa. Detalle en c05 §86.
+- u366 (contador real 101): re-trazado insn-a-insn de initTouchEvent
+  0x22e51 (28 B) + updateTouchPressCounter 0x22e31 (32 B) — CIERRA el
+  PENDIENTE de §86: el escritor de S[0x10]=1 es initTouchEvent, llamado
+  cada frame desde paintGame2 0x22ec5. Handshake completo: un press por
+  frame (paintGame2 produce, ndkTouchPress consume via readyTouchPress/
+  pressGameTouchEvent). Escaneo exhaustivo del slot 0x7932c: 5
+  accesores. Detalle en c05 §87.

@@ -7217,3 +7217,34 @@ A-V11 se limita a §9.
 
 VEREDICTO: B-M4 §1-2 CONFORME (byte-level 100%). Sin cambios de
 código (lane BRAVO).
+
+### §36.102 — Cross-check ALFA A-V14: B-M4 §3-8 (modos 1/2/5/6 + epílogo) — CONFORME
+
+Verificación por ALFA (reloj 74) de las claims de §3-8 de BRAVO contra
+el ELF (complementa A-V13/§36.101):
+
+- §3 (modo 1): updateMissile 0x53bb8 @0x55bb2 ✓, updateGrenade 0x525ec
+  @0x55bb8 ✓, loop updateEnemyParty 0x54710 @0x55bcc con blt @0x55bd8 ✓
+  (cota (s8) de slot en [sp+8]), checkMoreFieldSpawn 0x55204 @0x55bda ✓,
+  updateDamagePrint 0x46734 @0x55bde ✓, updateCriticalPrint 0x46bd4
+  @0x55be2 ✓, updateAllSkillObject 0x6b990 @0x55be6 ✓, b 0x55df0 →
+  updateAllEffectObject 0x67060 @0x55df0 ✓. (updateKill 0x5b078
+  @0x55b92, updateDrawWar 0x4eec4 @0x55b96, updateCamera @0x55b9c y
+  runEvent @0x55ba2 ya vistos en el dump de A-V11 ✓.)
+- §4 (modo 2): nextDialogSetting 0x4a6b8 @0x55d24 ✓; putEvent(2,6,9)
+  0x245dc @0x55d3e (r1=2, r2=6, r3=9) ✓; setGameStatusGamePlaying
+  0x4a8c4 @0x55d4a ✓.
+- §5 (modo 5): setPopupNextStepType 0x277d8 @0x55c50 ✓; stopVib 0x60ca0
+  @0x55c6a ✓, resetCutSceneAlphaEffect 0x466a4 @0x55c6e ✓,
+  clearAllUiEffects 0x4b4b4 @0x55c72 ✓. IMPORTANTE: §5 atribuye
+  correctamente 0x60ca0/0x466a4 al bloque del hit 5 — corrobora la
+  corrección de A-V11 contra §9.7 (que los atribuyó al hit 0xa junto
+  con searchItemFromInven).
+- §6 (modo 6): updateUnitActionCount 0x58ecc @0x55db2 ✓, checkRunCutScene
+  0x25274 @0x55dbe ✓, runCutScene 0x252c8 @0x55dce ✓, MC_knlFree
+  0x6bfc4 @0x55dde ✓ (bl 0xf016).
+- §7 (epílogo): add sp,#0x1c @0x55df4 + pop {r4-r7,pc} @0x55df6 ✓;
+  updateAllEffectObject 0x67060 @0x55df0 ✓.
+
+VEREDICTO: B-M4 §3-8 CONFORME (100% de las claims muestreadas,
+insn-exacto). Sin cambios de código (lane BRAVO).

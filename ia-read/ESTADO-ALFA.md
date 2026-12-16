@@ -4601,3 +4601,7 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   destinos correctos, prólogo insn-exacto, dynsym 1804. Corrobora
   A-V11: las direcciones equivocadas están solo en §9 de BRAVO, no en
   §1. Evidencia en fase0 §36.101.
+- A-V14 (contador real 74): cross-check de B-M4 §3-8 — CONFORME
+  (modos 1/2/5/6 + epílogo, calls/args insn-exactos). §5 de BRAVO
+  atribuye 0x60ca0/0x466a4 al hit 5 correctamente, corroborando la
+  corrección de A-V11 contra §9.7. Evidencia en fase0 §36.102.

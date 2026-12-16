@@ -1359,3 +1359,16 @@ efectos Java (r, §19) se manejan con loadEffectSound/playEffectSound/
 stopAllEffectSound.
 
 Oráculo tools/jni_u449_audit.py: 35 checks, TODO CONFORME.
+
+## 28. Corrección: wrapper 0x6C240 = getFileSize, no removeData
+
+La HIPÓTESIS removeData de §26 queda REFUTADA. 0x6C240 es un wrapper
+trivial de getFileSize: push {r3,lr} (0xB508) @0x6C240, bl 0x1C304
+(Natives.getFileSize "(Ljava/lang/String;)I", u439) @0x6C242, pop
+{r3,pc} (0xBD08) @0x6C246; los argumentos pasan intactos (r0). Los 4
+llamadores tras loadData (0x4D55A/0x4D61C/0x4D6B2/0x4D9F4) validan el
+tamaño del registro recién cargado; 0x6BE36/0x6BFE0 son internos de
+la capa adaptadora. removeData "(Ljava/lang/String;)Z" (dex) queda
+sin wrapper identificado en el censo bl de la familia.
+
+Oráculo tools/jni_u450_audit.py: 6 checks, TODO CONFORME.

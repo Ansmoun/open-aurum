@@ -5736,3 +5736,11 @@ honesto: 0 referencias directas de código a las 32 strings
 (resolución en carga/aritmética ofuscada). El play nativo 0x58A20 es
 el mezclador sfx local, no JNI. Oráculo tools/jni_u449_audit.py:
 35 checks, TODO CONFORME. Contador: 7558 s.
+
+## u450 — corrección wrapper 0x6C240 = getFileSize (contract_jni §28)
+
+HIPÓTESIS removeData de §26 REFUTADA: 0x6C240 es wrapper trivial de
+getFileSize (push {r3,lr}; bl 0x1C304 @0x6C242; pop) — los 4 sitios
+tras loadData validan tamaño del registro cargado. removeData queda
+sin wrapper en el censo. Oráculo tools/jni_u450_audit.py: 6 checks,
+TODO CONFORME. Contador: 7595 s.

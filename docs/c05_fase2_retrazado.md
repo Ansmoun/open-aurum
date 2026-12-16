@@ -1575,3 +1575,49 @@ justificada de u276 (st2/st4/st5 no aplican a compañeros permanentes;
 invocación sin portar, pendiente M2b). Sin cambios de código, sin
 golden nuevo. Fila 0x5bacc AÑADIDA a ASM-VERIFICACION. Bloque 1 [C05]
 queda solo con checkDialogHeadAndEmoticon 0x4a100 sin fila.
+
+## §48 u324 — checkDialogHeadAndEmoticon 0x4a100: re-trazado completo (§4/u277 confirmado)
+
+Dump 0x4a100..0x4a68c (0x58c B = 1420 B, dynsym
+`checkDialogHeadAndEmoticon` 0x4a101) cotejado insn a insn contra
+contract_paperdoll §9 (u151) y §4 (u277). Confirmado sin divergencias
+de conducta; refinamientos:
+
+- **Switch de cabeza** @0x4a124-0x4a16a EXACTO: speaker =
+  (s16)dialogHeadNumber 0x110954[arg] (GOT 0x79A00); 0x11→4, 0xf→3,
+  0x12→5, 0x14→6, 0x15→7, 0→*(u8*)heroID 0x11c5a1 (GOT 0x794A4),
+  resto→0xff; escrito en dialogImgNumber 0x7d110 (GOT 0x796B0); si
+  head <= 0x7f → loadDialogHeadImg 0x4a0b8 (0x4a318 y 0x4a578). Igual
+  que §9.1/§4.
+- **Bifurcación @0x4a184 es por LOCALE, no por clase de línea**:
+  class byte = *(u8*)game_locale 0x106978 (GOT 0x793E8, nombre dynsym
+  `game_locale`); locale == 2 → rama de marcadores ASCII (0x4a18a:
+  'EMOT_ATTE' 0x76EDF n9, '이티_눈물' 0x76EE9 n10, 'EMOT_GOOD' 0x76EF7
+  n9, 'EMOT_DOTO' 0x76F01 n10, 'EMOT_HATE' 0x76F0B n10, '이티_뚜뚜'
+  0x76F15 n6, 'EMOT_CLEA' 0x76F23 n10 — strncmp 0x6c02a); locale != 2 →
+  rama EUC-KR (0x4a378: '이티_주의' 0x76F37, '이티_눈물', '이티_좋아'
+  0x76F45, '이티_점점' 0x76F53, '이티_싫어' 0x76F61, '이티_뚜뚜',
+  '이티_해제' 0x76F6F). §4 hablaba de "líneas de clase 2": la lógica
+  observable es la misma, pero el discriminante es game_locale.
+- **Tipos de emoticon confirmados**: 주의/ATTE→2, 눈물→3, 좋아/GOOD→4,
+  점점/DOTO→5, 싫어/HATE→6, 뚜뚜→8; en TODOS los matches
+  dialogueCounter 0x110938 (GOT 0x799E8) = 0xa (§9.2 ✓).
+- **Target del emoticon** (0x4a5a8..0x4a642 y espejo 0x4a348..0x4a390):
+  strncpy(temp, línea+0xa, 4); '화자'/'SPEA' → searchUnit 0x491e4
+  ((s16)dialogHeadNumber[arg]); '좌표'/'COOR' → searchUnitByPos 0x49220
+  (atoi(línea+0xf), atoi(línea+0x12)); hallado → setEmoticionType
+  0x5aeac(unit, tipo). CLEA/해제 → [unit+0xc8] = 0xff directo. Temp
+  actual = tempDialogLine 0x1109b8 (GOT 0x79A08); líneas =
+  dialogBlockDPTR 0x110874 (GOT 0x79A04).
+- **Retornos**: marcador-emoticon aplicado → return 0 SIN renderizar;
+  CLEA o tipo 0xff → return 1; línea normal → calculTextImage 0x623c4
+  (línea, dialogWidth 0x11093c, 0x2d) @0x4a64e + return 0. Coincide con
+  §9/u277 (marcador jamás se renderiza).
+- **Pendiente se MANTIENE** (u277): efectos de marcador sin portar
+  (dialogueCounter = 0xa, setEmoticionType, searchUnit/searchUnitByPos,
+  [unit+0xc8] = 0xff) hasta la capa visual de emoticones (dex/post-A/B).
+  Sin cambios de código, sin golden nuevo.
+
+Fila 0x4a100 AÑADIDA a ASM-VERIFICACION. Con esto el BLOQUE 1 [C05]
+queda CERRADO: las 622 portadas del re-trazado tienen fila (u321 añadió
+las front-end; u322-u324 las tres que faltaban).

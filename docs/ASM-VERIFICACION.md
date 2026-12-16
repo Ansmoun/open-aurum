@@ -467,6 +467,7 @@ Leyenda de verificación:
 |---|---|---|---|---|---|
 | 0x24890 | 0x34890 | `checkEvent` | event.c, event.h, main.c … | 1:1+golden | event_test.py, questemoti_golden.c, questemoti_test.py |
 | 0x24640 | 0x34640 | `checkHaveEvent` | event.c, event.h, questmenu.c … | 1:1+golden | questmenu_test.py |
+| 0x4a100 | 0x5a100 | `checkDialogHeadAndEmoticon` | rayapp.c, dialog.c, dialog.h | 1:1 (re-trazado completo insn a insn u324, c05 §48; efectos de marcador sin portar según u277) | dialog_test.py, dlgkey_test.py |
 | 0x63634 | 0x73634 | `checkQuestItemNum` | inventory.c, inventory.h, main.c | 1:1+golden | inven_cqin_test.py |
 | 0x25274 | 0x35274 | `checkRunCutScene` | cutscene.c, cutscene.h, rayapp.c | 1:1+golden | cutscene_run_test.py |
 | 0x33db0 | 0x43db0 | `checkShowQuest` | questbook.c, questbook.h | 1:1+golden | questbook_golden.c, questbook_test.py |

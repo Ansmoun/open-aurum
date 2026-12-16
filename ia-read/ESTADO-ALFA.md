@@ -4298,3 +4298,18 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   justificada se mantiene. Sin cambios de código. Fila 0x5bacc AÑADIDA.
   Queda del bloque 1: checkDialogHeadAndEmoticon 0x4a100. Tiempo real:
   ~10 min.
+- u324 (contador real ~172): checkDialogHeadAndEmoticon @0x4a100
+  (0x58c B) — re-trazado COMPLETO insn a insn (u277 solo audito contra
+  §9 sin re-trazar). Confirmado: switch de cabeza exacto (0x11→4,
+  0→*(u8*)heroID, 0xf→3, 0x12→5, 0x14→6, 0x15→7, resto 0xff →
+  dialogImgNumber 0x7d110 + loadDialogHeadImg si <=0x7f); REFINAMIENTO:
+  la bifurcacion de marcadores es por game_locale 0x106978 (dynsym) == 2
+  (ASCII EMOT_*) vs EUC-KR (이티_*), no por "clase de linea" como decia
+  §4; tipos 2/3/4/5/6/8 y dialogueCounter 0x110938 = 0xa en todos los
+  matches; SPEA/화자 → searchUnit 0x491e4(speaker), COOR/좌표 →
+  searchUnitByPos 0x49220(atoi+0xf, atoi+0x12); setEmoticionType
+  0x5aeac / [unit+0xc8] = 0xff (CLEA/해제); línea normal →
+  calculTextImage 0x623c4(línea, dialogWidth 0x11093c, 0x2d) + ret 0;
+  marcador → ret 0/1 sin render. Pendiente u277 se mantiene (efectos de
+  marcador sin portar). Sin cambios de código. Fila 0x4a100 AÑADIDA —
+  BLOQUE 1 [C05] CERRADO. Tiempo real: ~14 min.

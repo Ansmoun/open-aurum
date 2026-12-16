@@ -1929,3 +1929,32 @@ lecturas PT_LOAD):
   con modos 4/5/6 (requiere trazado de dichos callers, M4 jumptable
   updateGamePlaying); texenv EX styles 2/3 (0x6d37c/0x6d45a) ahora
   localizados y semi-trazados.
+
+## u-BM5.49 (reloj ~234min) — censo callers de drawUnitImg: 14 BL, todos en drawNormalSizeUnit @0x44d50-0x45d4a; patrón wiring tinte confirmado; cross-validación texex B-M5.10/11
+- Censo BL a 0x60730 con decodificador propio VALIDADO contra 4 bls
+  conocidos (0x6ddd4→0x6d288, 0x6d368→0x6e9a4, 0x6075e→0x6e990,
+  0x6dd14→0x6ce98; S:I1:I2:imm10:imm11, I1=NOT(S^J1), off = imm25<<1,
+  base = addr+4): 14 callers, todos en 0x450ec..0x45d1c, dentro de UNA
+  función con prólogo push @0x44d50 = drawNormalSizeUnit (ya portada
+  1:1+golden en paperdoll.c). Rango real 0x44d50-0x45d4a EXTENDERÁ el
+  documentado (Aurum.md dice 0x44d50-0x454b8; los callers llegan hasta
+  0x45d1c) — próximo toque de Aurum.md.
+- Patrón de wiring verificado en 2 call sites: mode = (s8)(u8)u[0xC9]
+  (ldrsb @0x450da, ldrb+sxt @0x45c7e) y COLOR = u[0xCC] como 5º arg por
+  stack (ldr r0,[r4+0xcc] → [sp] @0x450de-0x450e6). Coincide con la
+  semántica portada en canvas_blit_tinted (u-BM5.48).
+- CROSS-VALIDACIÓN texex B-M5.10/11: mi switch-1 independiente del quad
+  0x6d288 (tabla case_uhi @0x6d36c, lr=0x6d36c) coincide EXACTO con
+  texex.h: 0→0x6d758, 1/4/5→0x6d69e, 2→0x6d37c, 3→0x6d45a, 6/7→0x6d750,
+  >7→0x6d76a; el aditivo transitorio 6/7 (glBlendFunc 0x302/1 + cae al
+  caso 0) también coincide. Los slots del color son 0x79E68/6C/70/74 →
+  m_fRed/Green/Blue/Alpha (0x1EC1B8/B4/B0/BC) — mi cadena drawUnitImg →
+  GRP_SetColor(0x69228)/SetAlpha(0x69230) escribe esas mismas globals que
+  consume el caso 0x6d69e y restaura el wrapper 0x6dd00 (glColor4f @
+  0x6ddfe, lits -0x4C/-0x48/-0x44 + ptr -0x40). Cadena y port texex son
+  consistentes por dos vías independientes.
+- Estado de cola: M4 CERRADO (jt §9), M5 AGOTADO (tintes porteados hoy
+  u-BM5.48; texenv EX ya B-M5.10/11 re-verificado; partículas 1:1).
+  Siguiente: wiring de canvas_blit_tinted dentro de drawNormalSizeUnit del
+  port (paperdoll.c es mío) cuando el retrazado de sus 14 call sites lo
+  justifique unidad a unidad, o bloques [C05] / cross en vuelo.

@@ -80,3 +80,71 @@ con sus texturas reales (logo, botones) y navegación por entrada simulada.
   pantalla.
 - Empujar el estado hacia `gameStatus=3` (`updateLoad`) o dejar que el intro
   temporizado (`drawPublishLogo`, `getProcessTime > 1000ms`) avance solo.
+
+---
+
+## Iteración 2 — MENÚ PRINCIPAL ALCANZADO (17-dic)
+
+**Resultado:** el arnés arranca el binario original hasta el menú principal.
+Secuencia completa observada: logo → carga (`TIP_TEXT_0`) → título
+(`ver 1.0.2`) → **menú principal** (`KEY_STR_0..3`, los 4 botones). Captura:
+`menu_principal.png` (480×320, resolución nativa 1:1 del layout original).
+Comparación visual contra referencia reconstruida desde el código del port:
+`comparacion_menu_480.png` (captura original arriba, referencia port abajo).
+
+### Fixes críticos del dispatcher JNI (causa raíz del popup anterior)
+
+1. **Índices de la tabla JNI corregidos.** El arnés tenía
+   `CallStaticIntMethod` en el índice 126 y nada en 97/49. La tabla estándar
+   (confirmada con los offsets literales del binario: `0x1c4/4=113`
+   GetStaticMethodID, `0x29c/4=167` NewStringUTF, `0x5c/4=23`
+   DeleteLocalRef) da: `CallIntMethod` = **49** (método de instancia) y
+   `CallStaticIntMethod` = **129**. `getFileSize` llega por 129; antes caía en
+   un thunk que devolvía 0.
+2. **Semántica de `MC_fsIsExist` (0 = existe).** `FILE_FileExist =
+   ~JNI_GetDataSize() >> 31`: devuelve 1 si `getFileSize >= 0`. Con 0 el juego
+   creía que el save existía, intentaba leerlo, `decapData` fallía con datos
+   vacíos y mostraba el popup `KEY_STR_2037` ("SAVE DATA has been changed
+   abnormally"). `getFileSize` debe devolver **-1** si el archivo no existe.
+3. **Mini-VFS en memoria** (`jni_fake.c`): `saveData(path,bytes,len)`
+   persiste en una tabla estática, `getFileSize` devuelve el tamaño real o -1,
+   `loadData` devuelve los bytes guardados. Con esto el juego ejecuta su
+   **primer arranque real**: detecta que no hay save → `saveGemData(0)` escribe
+   `bladex.png` (24 B, save camuflado), `shareGData` (8 B), `tempdata`
+   (256 B) y `option` (18 B) → `loadTempGemFile` relee lo recién escrito →
+   valores consistentes → **popup eliminado** (0 apariciones de KEY_STR_2037).
+4. **`createBitmapBuffer(I,I)`** añadido al dispatcher (devuelve
+   `jbitmap_new(w,h)`); sin él, `AndroidBitmap_getInfo` fallaba y moría el
+   proceso al entrar a la pantalla de carga.
+5. **Resolución configurable**: variables de entorno `GLSW_W`/`GLSW_H`
+   (el framebuffer software estaba fijo a 800×480; a 480×320 el layout es
+   1:1 con el original).
+
+### Cómo se avanza de pantalla
+
+- `gameTitleTouch`/`gameTitleKey` (@0003a4d0/@0003a4ac): cualquier tecla tras
+  el flag de teclado → `play(0x1c)` + `setGameStatusGameMenu(7)`.
+- El arnés pulsa `pressTouchKeyEvent(-3)` en frames 10/14 (durante la carga)
+  y **120/124** (con el título ya activo) → el título cede al menú.
+- Los taps por `ndkTouchPress` no avanzaron el título; la vía de tecla
+  sintética es la que funciona (pendiente depurar `readyTouchPress`).
+
+### Comparación con el port (qué coincide y qué no)
+
+Coincide estructuralmente: fondo negro + `open_0`/`open_1` centrados (escala
+GRP 1.3 — `GRP_SetScale(3)` = factor `3*0.1+1.0`, NO 3x), los 4 botones
+9-slice de `base_0` en `w-0xe2`, y el icono de Facebook (`open_6`) en
+`(0x28, h-0x28)` que el port omitió como desviación documentada. Difiere un
+21.6% de píxeles (umbral >60) por causas conocidas y no investigadas a fondo:
+el arnés pinta bloques blancos donde va el texto (getLocalizedStr devuelve
+"abc" falso y el bitmap de texto es sólido), la referencia PIL aproxima el
+tile del 9-slice, y el fade/alpha de entrada del menú no está replicado.
+
+### Pendiente (iteración 3)
+
+- `getLocalizedStr` real (parsear resources.arsc o inyectar strtable del port)
+  para texto legible en la captura.
+- Depurar por qué el tap (`ndkTouchPress`) no avanza el título (¿
+  `readyTouchPress`? ¿`checkReturnKey`?).
+- Entrar a "NUEVA PARTIDA" (`mainMenuTouch` → status de selección de héroe)
+  para seguir comparando pantallas contra el port.

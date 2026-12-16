@@ -4951,3 +4951,5 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
 - u405 (contador real 160): censos de flujo — runEvent 4 callers,
   setGamePlayStatus 110 (puerta única del estado global), setLoadType 6
   (arranque de partida). c05 §94.8.
+- u406/A-V26 (contador real 161): auto-auditoría §93-§94 15/15
+  CONFORME (0 divergencias reales). c05 §94.9.

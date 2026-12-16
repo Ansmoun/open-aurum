@@ -4752,3 +4752,12 @@ positivos por formato del separador en el comparador; normalizado).
   loadGameTouch+0x82, loadGameKey+0xa4, selectHeroTouch+0x11c,
   selectWeaponKey+0xda, gameMenuPaint+0x2bc. La partida SOLO arranca por
   estos 6 sites (logo, carga de partida, selección de héroe/arma, menú).
+
+### §94.9 — Añádase (u406/A-V26, 2026-12-16): auto-auditoría §93-§94 — 15/15 CONFORME
+
+Re-lectura capstone de 15 citas de §93/§94 (stores de §93, bls
+isHeroUnit/decideRunByRandomRate/resetMyStat/setUnitStatus, stores de
+§94, loop del anillo §94.6, checkEvent §94.7): 14 verbatim CONFORME +
+1 con expectativa mal formada en el comparador (`str r3,[r4,#0?]` vs real
+`str r3,[r4,r1]` — coincide con lo documentado, mapa[0x5374]++ con
+r1=0x5374). **0 divergencias reales.**

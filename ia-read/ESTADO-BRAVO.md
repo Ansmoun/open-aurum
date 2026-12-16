@@ -1355,3 +1355,11 @@ lecturas PT_LOAD):
   @0x4ee88 ✓, bl freeParticleObjectUsingIndex 0x67c10 @0x4eea0 ✓,
   getDropItem 0x4e7f8 @0x4ee72 ✓ — coincide con censo §18.2 (caller
   0x4ee88 de los 11).
+
+## u-BM5.27 (reloj ~132min) — auto-auditoría sceneinput.c (muestreo 4/4)
+- cutSceneTouch 0x4720c: ldm r4!,{r0,r1} @0x4721e ✓, subs #0x4b
+  @0x4722c ✓, adds r0,r4(0x23) @0x47238 → bl pressTouchKeyEvent
+  0x22f88 @0x4723a ✓. dialogTouch 0x4aae8: cmp/bgt gate @0x4ab04-06 ✓.
+- Nota: caché u367 (0x11c948←0x11c93c, .bss) confirmada como trazada
+  insn-a-insn por ALFA (u367 68db89a); no la re-verifico (barrera
+  elfread: .bss fuera de PT_LOAD filesz).

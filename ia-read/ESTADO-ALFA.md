@@ -4944,3 +4944,7 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
 - u403 (contador real 156): runEvent 0x276e1 trazado — cursor lectura
   @mapa+0x536C vs escritura @+0x5370, wrap 40, handler
   runEventOneLine 0x275b9 (296 B). Ciclo de eventos cerrado. c05 §94.6.
+- u404 (contador real 159): runEventOneLine 0x275b9 trazo de flujo —
+  registro manejadores stride 0x100 base 0x106A36 count @mapa+0x5368,
+  match 6 campos exacto, checkEvent 0x24891 (1200 B), limpia u16
+  @mapa+(cnt+0x29BC)*2. c05 §94.7.

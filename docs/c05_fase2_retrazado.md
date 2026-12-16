@@ -4711,3 +4711,24 @@ positivos por formato del separador en el comparador; normalizado).
   putEvent (escritor @0x5370, slots 40×0xC @0x5470) → runEvent (lector
   @0x536C) → runEventOneLine 0x275b9 por slot (PENDIENTE fino: su
   insn-a-insn, 296 B).
+
+### §94.7 — Añádase (u404, 2026-12-16): runEventOneLine 0x275b9 (296 B, dynsym 766) trazado a nivel de flujo con matching exacto
+
+- Firma `(mapa, idx)`. `*(u32)(mapa+0x5374) = 0` (contador de limpiados
+  @0x275c0). Slot de evento = mapa + idx*0xC + 0x5470.
+- Registro de manejadores: base = *(GOT 0x79494 → **0x106A36**), entries
+  stride **0x100 B**, count u32 @**mapa+0x5368**; cada entry tiene 6 s16
+  que se comparan EXACTOS con los 6 campos del evento (mismos offsets que
+  §92.10): entry[0]==ev(+0x5476), entry[2]==a2(+0x5478),
+  entry[4]==a2>>8(+0x547A), entry[6]==x(+0x547C), entry[8]==y(+0x547E),
+  entry[0xA]==y>>8(+0x5480). Cualquier mismatch → siguiente entry.
+- Match total → `bl checkEvent 0x24891(mapa, i, 1)` (**1200 B**,
+  dynsym 633) @0x2765e; si retorna != 0: `*(u16*)(mapa +
+  (mapa[0x5374] + 0x29BC)*2) = 0` @0x27672 (limpia u16 en array
+  @mapa+0x5378.., índice acumulado) y `mapa[0x5374]++` @0x27674.
+- Retorno implícito: r7=1 solo se usa en runEvent (§94.6) vía su propio
+  bl; runEventOneLine retorna por pop con r0 sin asignar en el path
+  visto — el valor útil es el efecto lateral (limpieza + checkEvent).
+- Cadena completa: putEvent (6 campos) ↔ registro de manejadores
+  (6 campos, stride 0x100, base 0x106A36) ↔ checkEvent 0x24891 (1200 B —
+  PENDIENTE fino: su insn-a-insn).

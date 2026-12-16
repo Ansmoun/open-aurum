@@ -2125,3 +2125,14 @@ lecturas PT_LOAD):
   evidencia directa del tinte celeste.
 - Lección (repite): al trazar DTU, confirmar el predecesor exacto de cada
   cmp antes de nombrar la fuente del registro.
+
+## u-BM5.59 (reloj ~244min) — [C05] verificación de los 7 call sites de drawNormalSizeUnit: 6/6 leen modo+color en ventana, 0x4523a lo trae por puntero hoisted
+- Ventana de 80 bytes antes de cada bl a 0x60730, patrones movs/adds
+  #0xc9 y #0xcc: 6 de 7 sites leen AMBOS campos directamente (0x450ec,
+  0x451d2, 0x452ae, 0x4536a, 0x45430, 0x4549e). 0x4523a no tiene el
+  patrón inline: su 5º arg viene de ldr r0,[r0] con r0=[sp,#0x68]
+  (0x45232-0x45236) — puntero a u[0xcc] computado antes del loop de
+  slots (hoisted); la premisa de wiring (modo y color desde estado del
+  unit) se mantiene en los 7 sites.
+- El wiring del port (paperdoll_draw_frame_tinted) queda respaldado
+  sitio a sitio. Cola [C05] de mi carril: agotada.

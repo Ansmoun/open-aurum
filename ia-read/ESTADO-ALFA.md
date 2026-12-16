@@ -6083,3 +6083,4 @@ Contador: 7612 s.
 - u492: CORRECCIÓN mayor — no existe JNI_OnLoad (0 símbolos con "OnLoad" en .dynsym); 0x1C81C = nativeStart (símbolo 0x1C81D). La cadena init de u467/§40 pertenece a nativeStart (init explícita desde Java con clave). Codificaciones intactas. 4 checks TODO CONFORME (contract_jni §54).
 - u493: bateria total 51/51 oraculos TODO CONFORME (u491 y u492 incluidos).
 - u494: imports .dynsym — 81 imports: 29 GL*, 9 del motor (¡otra librería!), 4 soporte (decode/encodeDataWithKey, getLocalizedString), 8 red, resto libc/aeabi. 8 checks TODO CONFORME (contract_jni §55).
+- u495: bateria total 52/52 oraculos TODO CONFORME (u494 incluido). Cierre verificado.

@@ -714,3 +714,20 @@ marcador de hablante FillBox 0x17/0x14, loops de bordes con blx
 __divsi3 @0x61458 y __aeabi_idivmod @0x614a6. CONFORME 1:1, sin
 correcciones. docs: fase0_boot_dungeons_otros.md §17, fase0_INDEX.md
 rev. 133.
+
+## B-F2.5 (rev. 134, 2026-12-16, Fase 2 [C05]) — HECHA
+Portada questbookui.c (u64-u66: touch 0x33c54, key 0x33e5c, draw
+0x34144) re-verificada contra ASM fresco — CONFORME 1:1 en
+comportamiento. 7 erratas de citación de hooks del header corregidas
+(solo comentarios; el port ya llamaba a los hooks correctos): los
+bl reales del draw son drawGameUIBox 0x61670, drawGameUIWidthBox
+0x61964, GRP_SetColor 0x69228, GL_SetFontType 0x6c278,
+drawThickString 0x61e82, GRP_FillBox 0x69370, drawSimpleText 0x622ac.
+Pools verificados con struct: touch 6 literales (ancla 0x4624e),
+key 23 (ancla 0x4604c), draw 27 (ancla 0x45d64) — todos contra base
+GOT ELF 0x79eb4 (slots del header son espacio Ghidra 0x89eb4).
+sprintf via PLT 0x1ad34 (dynsym #252, GOT 0x79ef4) vs snprintf(0xff)
+del port: desviación de seguridad documentada, sin corregir. Sin
+golden nuevo (sin corrección funcional). FASE 2 [C05] carril B2
+COMPLETA (touchevent ✓, sceneinput ✓, questionpopup ✓, uibox ✓,
+questbookui ✓). docs: fase0_boot_dungeons_otros.md §18, INDEX rev.134.

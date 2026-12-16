@@ -683,3 +683,104 @@ Re-verificación estructural de drawGameUIBaseDialogueBox @0x6131c
 
 CONCLUSIÓN FASE 2 uibox: CONFORME 1:1, sin correcciones, sin golden
 nuevo (uibox_test.py + uibox_golden.c ya cubren).
+
+## B-F2.5 (rev. 134, 2026-12-16, Fase 2 [C05]) — HECHA
+Portada questbookui.c (u64-u66) re-verificada contra el binario, ASM
+fresco (tools/fase0_dis.py; dumps /tmp/bf2/qb_touch.asm, qb_key.asm,
+qb_draw.asm):
+
+- inGameMenuQuestBookTouch 0x33c54 (0x15c B): rects verificados insn a
+  insn — flecha prev (10, 0x10a, 0x28, 0x28) @0x33c76..9e con gate
+  (s8)sel > 5; flecha next (0xd7, 0x10a, 0x28, 0x28) @0x33ca0..fc con
+  pages = ceil(count/6) (__divsi3 0x6e9b8 + __aeabi_idivmod 0x6ea94,
+  rem>0 → +1) y gate (s8)sel+6 < pages*6; 6 filas (0x14, 0x36+i*0x25,
+  0xdc, 0x21) @0x33cfe..4e con list_src[i] (ldrsh @0x33d28), gate
+  id < 0 → exit, row_state(0x10ea3e)=i y sel_cursor = i +
+  (s8)sel/6*6; cierre (scrwidth-0x28, 0, 0x28, 0x28) @0x33d5c..8e →
+  setGameStatusGameMenu(4) @bl 0x29eac + changeInGameMenu(0x1c,0) @bl
+  0x2cbb0 + row_state=6 + play(0x1c,0) @bl 0x58a20. Pool 0x33d98..dac
+  verificado con struct: ancla 0x4624e → 0x33c66+0x4624e = 0x79eb4
+  (GOT base ELF); offsets sel_cursor 0xfffff848, list_total
+  0xfffff570, list_src 0xfffff7bc, row_state 0xfffff83c, scrwidth
+  0xfffff344 — los 6 exactos (slots Ghidra − 0x89eb4, complemento a 2).
+- inGameMenuQuestBookKey 0x33e5c (0x2e8 B): dispatch verificado
+  (adds+beq): -1/0x32 → sel-1 con test (b<<24)>0 SIGNED lsls sin asrs
+  @0x33ef4-f8; -2/0x38 → sel+1 con store INCONDICIONAL @0x33f0c y
+  clamp a pages*5-1 si (s8)b >= pages*5 @0x33f18-24; -3/0x34 → sel-5
+  con gate (s8)sel > 4 @0x33f34 (confirma el HALLAZGO del header: -3
+  va a la rama sel-5, igual que 0x34); -4/0x36 → sel+5 con gate
+  (s8)sel+5 < pages*5 @0x33f4e; -0x10/0x30 → back: changeInGameMenu
+  (0x1c,0) + row_state=5 @0x340dc + play(0x1c,0); -5/0x35 →
+  selección: gate (s8)sel < count @0x33f66, checkShowQuest(id) @bl
+  0x33db0, flag==1 → prog1[idx*8+6] (ldrh @0x33fb0) / else
+  prog2[idx*6+4] (@0x33fc2), value<required → sprintf fmt
+  "%s|`1%s|( %d/%d )$" / else "%s|`3-완료-$" (blx 0x1ad34 = PLT de
+  sprintf, dynsym #252 UND — verificado vía .rel.plt idx 13, GOT
+  0x79ef4), popup_31+id*0x31, color 0xf5b802 si completed==0 /
+  0x68a5f1 si no, args 4-6 = 0xfff9d7 / -1 / 0x17 @0x3408a-90,
+  play(0x1b) @0x340c8. Pool 0x340e8..34140: 23 literales verificados
+  con struct — ancla 0x4604c → 0x33e68+0x4604c = 0x79eb4; 17 offsets
+  GOT exactos; fmt_done ptr 0x420c9 (→ 0x760b1), fmt_prog 0x4205e
+  (→ 0x760c0); colores 0xf5b802 @0x34134 / 0x68a5f1 @0x34138 /
+  0xfff9d7 @0x3413c exactos. Strings rodata re-leídas: "%s|`3-완료-$",
+  "%s|`1%s|( %d/%d )$", "KEY_STR_94", "KEY_STR_2025", "%s\n%s",
+  "%s\n%s\n ( %d/%d )" — exactas.
+- drawInGameMenuQuestBook 0x34144 (0x458 B): los 13 bl verificados en
+  orden — drawGameUIBox(0,0,w,h,0,2) @bl 0x61670, drawGameUIWidthBox
+  (4,4,0x46,0,0x11) @bl 0x61964, GRP_SetColor @bl 0x69228,
+  GL_SetFontType @bl 0x6c278, drawThickString("KEY_STR_94",0x27,0xe,4)
+  @bl 0x61e82, GRP_FillBox panel @bl 0x69370, loop 6 filas (fill
+  0x14,y,0xdc,0x15 + recolor 0x4263a6 si i==page_rem + nombre
+  GL_DrawString @bl 0x6c414 si i+base<count y rid>=0, color según
+  completed), detalle si (s8)sel<count: x2=screen_a+screen_a/2, w2=
+  scrwidth/2-0x50, checkShowQuest, drawSimpleText @bl 0x622ac (title
+  y=0x3c, body y=0x64), flag/sprintf como el Key pero vía
+  getLocalizedString @bl 0x1cc74 (s1 = names_ff+id*0xff; s2 = cond o
+  "KEY_STR_2025"), paginación: dx = 0x82 - pages*4 @0x34476-80,
+  npages = pages?:1, cur = (s8)sel/6, dots GRP_DrawSubImage @bl
+  0x69618 (y=0x11b literal @0x34594, 6,6, off=0 activo / 6 inactivo,
+  px = dx+k*10 activo / cx con cx+=10), flechas GRP_DrawImage @bl
+  0x6964a ×2 (imgs+0x98 @x=0x1e, imgs+0x9c @x=0xeb, y=0x11e, 4, 1).
+  Pool 0x34494..34598: 27 literales verificados con struct (ancla
+  0x45d64 → 0x34150+0x45d64 = 0x79eb4; colores 0x94a6c4, 0x313958,
+  0x233145, 0x4263a6, 0x68a5f1, 0xf5b802, 0xfff9d7; fmt2/fmt4/
+  KEY_STR_2025 ptrs exactos).
+
+HALLAZGOS B-F2.5 (sin cambio de comportamiento):
+1. ERRATAS de citación en port/src/questbookui.h — 7 hooks citaban
+   direcciones equivocadas (el port llama a los hooks correctos en
+   orden correcto; solo los comentarios estaban mal):
+   draw_game_ui_box: real 0x61670 ELF = drawGameUIBox (dynsym
+   0x61671, 308 B); citaba 0x71964 (= drawGameUIWidthBox, la del
+   hook siguiente). draw_game_ui_width_box: real 0x61964 ELF =
+   drawGameUIWidthBox (dynsym 0x61965); citaba 0x71208 =
+   drawGameUIBaseWidthBox (dynsym 0x61209). grp_set_color: real
+   0x69228 = GRP_SetColor; citaba 0x6928c = GRP_getScaleType.
+   gl_set_font_type: real 0x6c278 = GL_SetFontType; citaba 0x6932c
+   (sin símbolo). draw_thick_string: real 0x61e82 = drawThickString
+   (dynsym 0x61e83); citaba 0x69172 (sin símbolo). grp_fill_box:
+   real 0x69370 = GRP_FillBox; citaba 0x69676 (sin símbolo).
+   draw_simple_text: real 0x622ac = drawSimpleText (dynsym 0x622ad);
+   citaba 0x69764 (sin símbolo; 0x69769 = GRP_DrawFontImage).
+   CORREGIDAS en el header (solo comentarios, marcadas "errata Fase
+   2 B-F2.5"). Las citas de play/change/setstatus/popup (0x68a20,
+   0x3cbb0, 0x39eac, 0x3b334) son espacio Ghidra (= ELF 0x58a20,
+   0x2cbb0, 0x29eac, 0x2b334) y son correctas; las de
+   check_show_quest 0x33db0 y get_localized_string 0x1cc74 son ELF y
+   correctas — espacio mixto documentado.
+2. DEVIACIÓN DOCUMENTADA (sin corregir, decisión conservadora): el
+   ASM formatea el texto del detalle con sprintf SIN límite (blx PLT
+   0x1ad34 → sprintf, dynsym #252); el port usa snprintf(buf, 0xff,
+   ...). Difiere solo si el formateo supera 254 chars (posible en
+   teoría: names_ff stride 0xff + cond 0x39 + "( %d/%d )" ≈ 330). El
+   tamaño real del buffer 0x10675c no se determinó del binario (no
+   leído); snprintf con 0xff es el límite seguro coherente con el
+   stride de names_ff. Se mantiene el snprintf y se documenta.
+   questbook_test.py/questbookui_test.py ya cubren el comportamiento
+   observable; sin golden nuevo (no hay corrección funcional).
+
+CONCLUSIÓN FASE 2 questbookui: CONFORME 1:1 en comportamiento, 7
+erratas de citación corregidas en comentarios, 1 desviación de
+seguridad documentada. FASE 2 [C05] del carril B2 (5 módulos:
+touchevent, sceneinput, questionpopup, uibox, questbookui) COMPLETA.
+fase0_boot_dungeons_otros.md §18, fase0_INDEX.md rev. 134.

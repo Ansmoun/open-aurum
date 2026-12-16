@@ -1374,3 +1374,5 @@ EOF
 ## Rev. 132 (2026-12-16, B-F2/Fase 2 [C05]) — B-F2.3: portada questionpopup.c re-verificada contra ASM — CONFORME 1:1 (draw con color 0xcccccc + cursor izq/der según flag 0x10ede0; touch con wearItem mode 3/4 y play(0x1c) tras setPopupType(0))
 
 ## Rev. 133 (2026-12-16, B-F2/Fase 2 [C05]) — B-F2.4: portada uibox.c re-verificada contra ASM — CONFORME 1:1 (literal 0x2d2e59 @0x6166c, 4 corners + fill + marcador 0x17/0x14, loops __divsi3/__aeabi_idivmod)
+
+## Rev. 134 (2026-12-16, B-F2/Fase 2 [C05]) — B-F2.5: portada questbookui.c re-verificada contra ASM — CONFORME 1:1 (touch rects/pages ceil, key dispatch -1/-2/-3/-4/-0x10/-5 con clamps pages*5, draw 13 bl en orden con pool 27 literales); 7 erratas de citación de hooks corregidas en header (drawGameUIBox 0x61670, drawGameUIWidthBox 0x61964, GRP_SetColor 0x69228, GL_SetFontType 0x6c278, drawThickString 0x61e82, GRP_FillBox 0x69370, drawSimpleText 0x622ac); sprintf PLT 0x1ad34 vs snprintf(0xff) documentado. FASE 2 carril B2 COMPLETA

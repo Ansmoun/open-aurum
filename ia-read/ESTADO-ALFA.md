@@ -4480,3 +4480,8 @@ ENTENDIDO sin port). Sin portear sin re-analisis: checkWearItem 0x2b888
   lote "no aplica" (glBlendFunc PLT, __aeabi_fcmpgt/__aeabi_uidivmod/
   __muldi3 libgcc, abort PLT, _INIT_0 C++). Sin cambios de codigo.
   8 filas ASM actualizadas. Cola: 18 -> 11.
+- u341 (contador real ~200): checkNewFreePowerDungeon @0x49f5d (flag
+  m_stFreeTicket 0x11bbb0 + save/loadJoypad) y caseD_4 (caso 4 del
+  jumptable de unitWarMove 0x54809 via case_uhi @0x54820 → epilogo
+  directo, confirma contract_move:93). Sin cambios de codigo. 2 filas
+  ASM actualizadas. Cola: 11 -> 9.

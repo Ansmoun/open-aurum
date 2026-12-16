@@ -635,7 +635,7 @@ Leyenda de verificación:
 | ELF | Ghidra | Función | C (referencia en port) | Verificación | Golden(es) |
 |---|---|---|---|---|---|
 | 0x23098 | 0x33098 | `GameMainInit` | boot.h | 1:1 (re-trazado u314, c05 §38) | - |
-| 0x54f6a | 0x64f6a | `caseD_4` | move.c | 1:1 | - |
+| 0x54f6a | 0x64f6a | `caseD_4` | move.c | 1:1 (re-trazado u341, c05 §64: caso 4 del jumptable de unitWarMove 0x54809 (case_uhi tabla @0x54820) → salta DIRECTO al epilogo 0x54f6a, no-op; colas moveMap/putEvent/setUnitStatus documentadas) | - |
 | 0x4ea18 | 0x5ea18 | `checkAndDo` | rayapp.c | 1:1 | - |
 | 0x53bb4 | 0x63bb4 | `checkDefenseMode` | combat.c | 1:1 (re-trazado u333: bx lr, NO-OP puro) | - |
 | 0x39d50 | 0x49d50 | `drawGage` | hud.h | 1:1+golden | hudgage_golden.c, hudgage_test.py |
@@ -726,7 +726,7 @@ Leyenda de verificación:
 | ELF | Ghidra | Función | C (referencia en port) | Verificación | Golden(es) |
 |---|---|---|---|---|---|
 | 0x49fbc | 0x59fbc | `checkFreePowerDungeon` | ingamemenu.h | 1:1+golden | ingamemenu_golden.c |
-| 0x49f5c | 0x59f5c | `checkNewFreePowerDungeon` | zone.h | 1:1 | - |
+| 0x49f5c | 0x59f5c | `checkNewFreePowerDungeon` | zone.h | 1:1 (re-trazado u341, c05 §64: getCurrentTime 0x10fff0 + loadJoypadFromFile + m_stFreeTicket 0x11bbb0 {y,m,d,flag}: flag>0 → return; triple mayor → update + saveJoypad2File + return 1) | - |
 
 ### CARGA/GESTION IMAGENES
 

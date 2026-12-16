@@ -2221,3 +2221,44 @@ Re-trazado insn a insn. Sin cambios de codigo.
     inicializadores estaticos); sin homologo en el port C99 plano.
 
 Tiempo real: ~14 min. Cola plain "1:1": 18 -> 11.
+
+## §64 u341 — checkNewFreePowerDungeon 0x49f5c + caseD_4 (unitWarMove 0x54808, caso 4)
+
+Re-trazado insn a insn. Sin cambios de codigo.
+
+- **checkNewFreePowerDungeon @0x49f5d** (96 B, 0x49f5c..0x49fb2): bl
+  getCurrentTime 0x47d28 @0x49f5e (llena *(GOT 0x794a0) = 0x10fff0 =
+  {y+1900, m, d, h, min}, ver contract_map:1061); ldm r3!, {r4,r5,r6}
+  @0x49f68 → (y', m, d); bl loadJoypadFromFile 0x49e30 @0x49f6a
+  (retorno queda en r0); st = *(GOT 0x799e4 → 0x11bbb0) = m_stFreeTicket
+  {anio, mes, dia, flag+0xc} (contract_map:1064): si st.flag > 0 →
+  return r0 (de loadJoypadFromFile) @0x49f7a. Comparacion
+  lexicografica por el primer campo que difiere @0x49f7c-9e: st.anio ==
+  y' → st.mes == m → st.dia == d → ya guardado → return; si el campo
+  nuevo es MAYOR (bgt) → update @0x49fa0: st.{anio,mes,dia} = (y', m,
+  d), st.flag = 1, bl saveJoypad2File 0x49d3c @0x49faa, return 1
+  (@0x49fae adds r0,r4,#0 con r4 = 1); si menor → return r0 sin nada.
+
+- **caseD_4 @0x54f6a** (fila move.c): NO es funcion propia — es el caso
+  4 del jumptable de unitWarMove @0x54809 (1904 B, dynsym 0x54808) que
+  salta DIRECTO al epilogo compartido. Switch sobre (s8)u[0x96]
+  (ldrsb @0x54814) via __gnu_thumb1_case_uhi 0x6e9a4 @0x5481c, tabla
+  de 5 entries u16 @0x54820 (0a 00 | 0a 00 | 05 00 | 28 00 | a5 03):
+  case 0/1 → 0x54834 (byte de ataque pendiente: getCurrentWeaponType
+  0x5b338 == 2 → *(GOT 0x7935c... lit 0xfffffd00) timer <= 0 → 8 sino
+  flag=0; sino searchSwordUnitAttack 0x4bef0 + flag=0); case 2 →
+  0x5482a: bl ACTION_ATTACK_commonAct 0x54070 @0x5482c + bl 0x54f6a;
+  case 3 → 0x54870: setUnitStatus(u, 0) bl 0x58df0 @0x54874 + cae al
+  default 0x54878; case 4 → 0x54f6a (RETORNO INMEDIATO — la animacion
+  del tick la gestiona el caller; confirma contract_move:93); default
+  (>4) → 0x54878 (setUnitDirection 0x58de8 + bloque de estado). Epilogo
+  compartido 0x54f6a: add sp,#0x4c; pop {r4-r7,pc}. Ramas que caen al
+  epilogo por la cola 0x54f18-0x54f66: (a) bl moveMap 0x59cc8(r5,
+  (s8)u[0x83], 0, 0, [sp]=0) @0x54f2a; si == 0 → return; (b) x =
+  cPtO((s16)u[0x92]) bl 0x60d10 @0x54f3a, y = cPtO((s16)u[0x94])
+  @0x54f46, putEvent 0x245dc([sp+0x18], 2, 0, y, x) bl @0x54f54
+  (putEvent tipo 2); (c) rama 0x54f5a (tambien alcanzada desde
+  0x54898): if ((s8)*r4 == 0xb) → return; sino setUnitStatus(u, 0) bl
+  0x58df0 @0x54f66.
+
+Tiempo real: ~9 min. Cola plain "1:1": 11 -> 9.

@@ -497,3 +497,89 @@ void effectobj_draw_boss_skill_laser(const EffectObjDraw *d, void *obj,
                              color_seg);     /* @0x67610 */
     }
 }
+
+/* Wrappers de capa (B-M5.9): drawFrontAllEffect 0x68e64 y
+ * drawBackAllEffect 0x68ed8. Ver effectobj.h (slots, gates y quirks
+ * de flujo con sus insns). */
+
+static int32_t layer_frame(const uint8_t *e)
+{
+    int32_t frame;
+
+    memcpy(&frame, e + 0x24, 4);
+    return frame;
+}
+
+void effectobj_draw_front_all(const EffectObjDraw *d, void *const *fx_list,
+                              const int32_t *fx_count, void *const *pt_list,
+                              const int32_t *pt_count, void *particle_pool,
+                              EffectObjParticleDrawFn particle_draw)
+{
+    int32_t i;
+    int32_t n = *fx_count;               /* ldr r3,[r4] @0x68e90 (0x79d94) */
+
+    /* Loop 1 (efectos) 0x68e70-0x68e94: gate rec[4]!=0 (beq @0x68e82)
+     * y rec[0x24]>=0 (blt @0x68e88); draw 0x6776c @0x68e8a. */
+    for (i = 0; i < n; i++) {
+        uint8_t *e = (uint8_t *)fx_list[i];
+
+        if (e == NULL)
+            break;                       /* beq 0x68eb6 -> loop 2 (r5=0) */
+        if (e[4] == 0)
+            continue;                    /* beq 0x68e8e */
+        if (layer_frame(e) < 0)
+            continue;                    /* blt 0x68e8e */
+        effectobj_draw(d, e);            /* bl 0x6776c @0x68e8a */
+    }
+
+    /* Loop 2 (partículas) 0x68e9a-0x68ec2: gate rec[8]!=0 (beq
+     * @0x68eac); draw 0x68d74 @0x68eae. */
+    n = *pt_count;                       /* ldr r4,[pc] @0x68eb8 (0x79dc0) */
+    for (i = 0; i < n; i++) {
+        uint8_t *p = (uint8_t *)pt_list[i];
+
+        if (p == NULL)
+            return;                      /* beq 0x68ec4: pop */
+        if (p[8] != 0)
+            particle_draw(particle_pool, p);   /* bl 0x68d74 @0x68eae */
+    }
+}
+
+void effectobj_draw_back_all(const EffectObjDraw *d, void *const *fx_list,
+                             const int32_t *fx_count, void *const *pt_list,
+                             const int32_t *pt_count, void *particle_pool,
+                             EffectObjParticleDrawFn particle_draw,
+                             void *screenfx, EffectObjScreenDrawFn screen_draw)
+{
+    int32_t i;
+    int32_t n;
+
+    screen_draw(screenfx);               /* bl 0x679ac @0x68edc */
+
+    /* Loop 1 (efectos) 0x68ee8-0x68f0c: gate rec[4]==0 (bne @0x68efa)
+     * y rec[0x24]>=0 (blt @0x68f00); draw 0x6776c @0x68f02. */
+    n = *fx_count;                       /* ldr r4,[r4] @0x68f08 (0x79d94) */
+    for (i = 0; i < n; i++) {
+        uint8_t *e = (uint8_t *)fx_list[i];
+
+        if (e == NULL)
+            break;                       /* beq 0x68f2e -> loop 2 (r5=0) */
+        if (e[4] != 0)
+            continue;                    /* bne 0x68f06 */
+        if (layer_frame(e) < 0)
+            continue;                    /* blt 0x68f06 */
+        effectobj_draw(d, e);            /* bl 0x6776c @0x68f02 */
+    }
+
+    /* Loop 2 (partículas) 0x68f12-0x68f3a: gate rec[8]==0 (bne
+     * @0x68f24); draw 0x68d74 @0x68f26. */
+    n = *pt_count;                       /* ldr r4,[pc] @0x68f30 (0x79dc0) */
+    for (i = 0; i < n; i++) {
+        uint8_t *p = (uint8_t *)pt_list[i];
+
+        if (p == NULL)
+            return;                      /* beq 0x68f3c: pop */
+        if (p[8] == 0)
+            particle_draw(particle_pool, p);   /* bl 0x68d74 @0x68f26 */
+    }
+}

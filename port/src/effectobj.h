@@ -109,6 +109,41 @@ void effectobj_draw_boss_canon_beam(const EffectObjDraw *d,
 void effectobj_draw_boss_marduk_beam(const EffectObjDraw *d,
                                      void *obj, int img);     /* 0x676bc */
 
+/* Wrappers de capa (B-M5.9): drawFrontAllEffect @0x68e64 (0x74 B) y
+ * drawBackAllEffect @0x68ed8 (0x78 B; el "0x2c8 B" de §1 era Ghidra
+ * fundiendo el cuerpo con los helpers 0x68f50+, corregido en §6.1).
+ * Recorren el pool de efectos (list *(0x79d90) / count *(0x79d94)) y el
+ * de partículas (*(0x79dbc) / *(0x79dc0)) — literales resueltos con
+ * ancla pc-rel: FR 0x68ec8/0x68ecc/0x68ed4/0x68ed0, BK
+ * 0x68f40/0x68f44/0x68f4c/0x68f48. Gates 1:1: efectos byte rec[4]
+ * (front: !=0; back: ==0) + s32 rec[0x24] >= 0; partículas byte
+ * rec[8] (front: !=0; back: ==0). Quirks de flujo reproducidos: NULL
+ * en la lista de efectos CORTA el loop 1 (beq 0x68eb6/0x68f2e ->
+ * adds r5,r0,#0 con r0=0 y caída al header del loop 2); NULL en la
+ * lista de partículas TERMINA la función entera (beq 0x68ec4/0x68f3c
+ * -> pop). drawBackAllEffect llama PRIMERO a drawBackScreenEffect
+ * 0x679ac (bl @0x68edc). El port toma los pools como arrays de
+ * punteros + punteros a contador (equivalente de los slots GOT) y
+ * los draws de partícula/pantalla como hooks (particle_draw_object
+ * 0x68d74, B-M5.3; screenfx_draw_back 0x679ac, u83). */
+typedef void (*EffectObjParticleDrawFn)(void *pool, uint8_t *rec);
+typedef void (*EffectObjScreenDrawFn)(void *m);
+
+/* drawFrontAllEffect @0x68e64: capa DELANTE. */
+void effectobj_draw_front_all(const EffectObjDraw *d,
+                              void *const *fx_list, const int32_t *fx_count,
+                              void *const *pt_list, const int32_t *pt_count,
+                              void *particle_pool,
+                              EffectObjParticleDrawFn particle_draw);
+
+/* drawBackAllEffect @0x68ed8: fundido de pantalla + capa DETRAS. */
+void effectobj_draw_back_all(const EffectObjDraw *d,
+                             void *const *fx_list, const int32_t *fx_count,
+                             void *const *pt_list, const int32_t *pt_count,
+                             void *particle_pool,
+                             EffectObjParticleDrawFn particle_draw,
+                             void *screenfx, EffectObjScreenDrawFn screen_draw);
+
 /* drawLaser 0x67260 (B-M5.7): rayo Bresenham de (x1,y1) a (x2,y2) con
  * img; color_seg -> SetColor inicial, color_line -> SetColor previo a
  * DrawLine. Ambos ejes iterados con __divsi3; decideRunByRandomRate(100)

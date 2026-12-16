@@ -65,6 +65,43 @@ static void lput(const char *s)
         snprintf(log_buf[log_n++], sizeof log_buf[0], "%s", s);
 }
 
+/* Estado B-M5.9: wrappers de capa. Los records que PASAN el gate y se
+ * dibujan deben ser obj0 (el hook DX loguea POS desde obj0); los
+ * dummies solo prueban gates y nunca se dibujan. */
+static uint8_t fx_dummy1[EFFECTOBJ_REC_SIZE];   /* capa 1, frame -1 */
+static uint8_t fx_dummy2[EFFECTOBJ_REC_SIZE];   /* capa 0, frame -1 */
+static uint8_t pt_dummy1[EFFECTOBJ_REC_SIZE];   /* clase 1 */
+static uint8_t pt_dummy0[EFFECTOBJ_REC_SIZE];   /* clase 0 */
+static void *fx_list[8];
+static void *pt_list[8];
+static int32_t fx_count, pt_count;
+
+static void h_pt_draw(void *ud, uint8_t *rec)
+{
+    char b[32];
+
+    (void)ud;
+    snprintf(b, sizeof b, "PT %d", rec[8]);
+    lput(b);
+}
+
+static void h_sb_draw(void *m)
+{
+    (void)m;
+    lput("SB");
+}
+
+static void *layer_pick(int which)
+{
+    switch (which) {
+    case 0: return obj0;
+    case 1: return fx_dummy1;
+    case 2: return fx_dummy2;
+    default: return NULL;
+    }
+}
+
+
 static int md(int dir)
 {
     static char b[32];
@@ -308,6 +345,47 @@ int main(void)
 
             reset_hooks();
             effectobj_draw_boss_skill_laser(d, obj0, img);
+        } else if (!strcmp(c, "wdummies")) {
+            int32_t f = -1;
+
+            memset(fx_dummy1, 0, sizeof fx_dummy1);
+            memset(fx_dummy2, 0, sizeof fx_dummy2);
+            memset(pt_dummy1, 0, sizeof pt_dummy1);
+            memset(pt_dummy0, 0, sizeof pt_dummy0);
+            fx_dummy1[4] = 1;
+            fx_dummy2[4] = 0;
+            memcpy(fx_dummy1 + 0x24, &f, 4);
+            memcpy(fx_dummy2 + 0x24, &f, 4);
+            pt_dummy1[8] = 1;
+            pt_dummy0[8] = 0;
+        } else if (!strcmp(c, "fxset")) {
+            int slot = (int)strtol(strtok(NULL, " "), NULL, 0);
+            int which = (int)strtol(strtok(NULL, " "), NULL, 0);
+
+            fx_list[slot] = layer_pick(which);
+        } else if (!strcmp(c, "ptset")) {
+            int slot = (int)strtol(strtok(NULL, " "), NULL, 0);
+            int which = (int)strtol(strtok(NULL, " "), NULL, 0);
+
+            switch (which) {
+            case 0: pt_list[slot] = obj0; break;
+            case 1: pt_list[slot] = pt_dummy1; break;
+            case 2: pt_list[slot] = pt_dummy0; break;
+            default: pt_list[slot] = NULL; break;
+            }
+        } else if (!strcmp(c, "fxcnt")) {
+            fx_count = (int32_t)strtol(strtok(NULL, " "), NULL, 0);
+        } else if (!strcmp(c, "ptcnt")) {
+            pt_count = (int32_t)strtol(strtok(NULL, " "), NULL, 0);
+        } else if (!strcmp(c, "frall")) {
+            reset_hooks();
+            effectobj_draw_front_all(d, fx_list, &fx_count, pt_list,
+                                     &pt_count, NULL, h_pt_draw);
+        } else if (!strcmp(c, "bkall")) {
+            reset_hooks();
+            effectobj_draw_back_all(d, fx_list, &fx_count, pt_list,
+                                    &pt_count, NULL, h_pt_draw, NULL,
+                                    h_sb_draw);
         } else if (!strcmp(c, "log")) {
             int k;
 

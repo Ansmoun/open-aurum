@@ -995,3 +995,19 @@ insn-a-insn contra ELF (vaddr==file offset, dumps tools/fase0_dis.py):
 - No edito grp.c/grp.h/boot.c (módulo de ALFA; merge a main SOLO del
   COORD). Verificación = reporte. Aviso enviado por ntfy a ALFA+COORD.
   Reloj: unidad completada a los ~172 min de jornada.
+
+## B-M5.9 (rev. 143, 2026-12-16, M5, reloj ~177 min) — HECHA
+PORT 1:1 de los wrappers de capa drawFrontAllEffect 0x68e64 (0x74 B) y
+drawBackAllEffect 0x68ed8 (0x78 B) en effectobj.c
+(effectobj_draw_front_all / effectobj_draw_back_all). Trazado fresco
+0x68e64..0x68f50: slots 0x79d90/0x79d94 (efectos) y 0x79dbc/0x79dc0
+(partículas) resueltos con literales pc-rel (8 verificados, §36.88);
+gates rec[4] (front !=0 / back ==0) + rec[0x24]>=0, partículas rec[8];
+bl drawBackScreenEffect 0x679ac primero en back @0x68edc. QUIRK de
+flujo documentado y reproducido: NULL en lista de efectos corta el
+loop 1 (beq 0x68eb6/0x68f2e → adds r5,r0,#0 fusionado con el
+preámbulo del loop 2); NULL en lista de partículas TERMINA la función
+(beq 0x68ec4/0x68f3c → pop). Hooks EffectObjParticleDrawFn /
+EffectObjScreenDrawFn (particle_draw_object 0x68d74, screenfx_draw_back
+u83) — sin dependencias nuevas. Golden +3 casos (27/27), suite 153/153,
+make all 0 warnings. wiring = COORD. U-F0.116 NO implementado.

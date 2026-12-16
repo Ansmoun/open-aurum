@@ -36,6 +36,15 @@ class Mirror:
         self.dr_ret = 1
         self.laser_y = 0
         self.laser_x = 0
+        # B-M5.9: wrappers de capa
+        self.fxd1 = bytearray(0x2c)
+        self.fxd2 = bytearray(0x2c)
+        self.ptd1 = bytearray(0x2c)
+        self.ptd0 = bytearray(0x2c)
+        self.fx_list = [None] * 8
+        self.pt_list = [None] * 8
+        self.fx_count = 0
+        self.pt_count = 0
 
     def md(self, dirn):
         self.log.append('MD %d' % dirn)
@@ -277,6 +286,43 @@ class Mirror:
         self.set_flip(flip_type)
         self.draw_ex(img, x, y, 0, flip_arg, flag)
 
+    # B-M5.9: wrappers de capa (drawFrontAllEffect 0x68e64 /
+    # drawBackAllEffect 0x68ed8), gates y quirks de flujo 1:1.
+    def draw_effect(self, e):
+        self.obj = e
+        self.draw()
+
+    def frall(self):
+        for i in range(self.fx_count):
+            e = self.fx_list[i]
+            if e is None:
+                break
+            fr = struct.unpack_from('<i', bytes(e), 0x24)[0]
+            if e[4] != 0 and fr >= 0:
+                self.draw_effect(e)
+        for i in range(self.pt_count):
+            p = self.pt_list[i]
+            if p is None:
+                return
+            if p[8] != 0:
+                self.log.append('PT %d' % p[8])
+
+    def bkall(self):
+        self.log.append('SB')
+        for i in range(self.fx_count):
+            e = self.fx_list[i]
+            if e is None:
+                break
+            fr = struct.unpack_from('<i', bytes(e), 0x24)[0]
+            if e[4] == 0 and fr >= 0:
+                self.draw_effect(e)
+        for i in range(self.pt_count):
+            p = self.pt_list[i]
+            if p is None:
+                return
+            if p[8] == 0:
+                self.log.append('PT %d' % p[8])
+
 
 def run_case(name, script):
     m = Mirror()
@@ -331,6 +377,31 @@ def run_case(name, script):
             struct.pack_into('<i', m.obj, 0x20, v[1])
         elif c == 'bsl':
             m.draw_boss_skill_laser(m.obj, v[0])
+        elif c == 'wdummies':
+            m.fxd1 = bytearray(0x2c)
+            m.fxd2 = bytearray(0x2c)
+            m.ptd1 = bytearray(0x2c)
+            m.ptd0 = bytearray(0x2c)
+            m.fxd1[4] = 1
+            m.fxd2[4] = 0
+            struct.pack_into('<i', m.fxd1, 0x24, -1)
+            struct.pack_into('<i', m.fxd2, 0x24, -1)
+            m.ptd1[8] = 1
+            m.ptd0[8] = 0
+        elif c == 'fxset':
+            pick = {0: m.obj, 1: m.fxd1, 2: m.fxd2}
+            m.fx_list[v[0]] = None if v[1] < 0 else pick[v[1]]
+        elif c == 'ptset':
+            pick = {0: m.obj, 1: m.ptd1, 2: m.ptd0}
+            m.pt_list[v[0]] = None if v[1] < 0 else pick[v[1]]
+        elif c == 'fxcnt':
+            m.fx_count = v[0]
+        elif c == 'ptcnt':
+            m.pt_count = v[0]
+        elif c == 'frall':
+            m.frall()
+        elif c == 'bkall':
+            m.bkall()
         elif c == 'scr':
             expect.append('POS %d %d' % struct.unpack('<ii',
                                                       bytes(m.obj[0x14:0x1c])))
@@ -657,7 +728,52 @@ def main():
         'draw', 'log',
     ])
 
-    print('SUITE B-M5.5+5.7+5.8: %s' % ('OK' if ok else 'FALLOS'))
+    # W1: drawFrontAllEffect 0x68e64 — gates (capa rec[4]!=0,
+    # frame rec[0x24]>=0), NULL de efectos corta el loop 1, NULL de
+    # partículas termina la función (PT posterior NO aparece)
+    ok &= run_case('front_all_gates', [
+        'total 1', 'anim 0 0 0 0', 'animbase 0',
+        'action 0 0 0 0 0', 'iset 0 0 0', 'img 0x5b0001',
+        'camx 0', 'camy 0',
+        'wdummies',
+        'obj 0 1 0 5 5 0',
+        'fxset 0 1', 'fxset 1 0', 'fxset 2 2', 'fxset 3 -1',
+        'fxcnt 4',
+        'ptset 0 2', 'ptset 1 1', 'ptset 2 -1', 'ptset 3 1',
+        'ptcnt 4',
+        'frall', 'log',
+    ])
+
+    # W2: drawBackAllEffect 0x68ed8 — SB primero, gates invertidos
+    # (capa rec[4]==0, clase rec[8]==0), salida normal sin NULL
+    ok &= run_case('back_all_gates', [
+        'total 1', 'anim 0 0 0 0', 'animbase 0',
+        'action 0 0 0 0 0', 'iset 0 0 0', 'img 0x5b0002',
+        'camx 7', 'camy 9',
+        'wdummies',
+        'obj 0 0 0 30 40 2',
+        'fxset 0 1', 'fxset 1 0', 'fxset 2 -1',
+        'fxcnt 3',
+        'ptset 0 0', 'ptset 1 2', 'ptset 2 1',
+        'ptcnt 3',
+        'bkall', 'log',
+    ])
+
+    # W3: NULL en la lista de efectos corta TODO el loop 1 (el objeto
+    # dibujable después del NULL NO aparece) y el loop 2 corre
+    ok &= run_case('front_all_null_break', [
+        'total 1', 'anim 0 0 0 0', 'animbase 0',
+        'action 0 0 0 0 0', 'iset 0 0 0', 'img 0x5b0001',
+        'wdummies',
+        'obj 0 1 0 5 5 0',
+        'fxset 0 0', 'fxset 1 -1', 'fxset 2 0',
+        'fxcnt 3',
+        'ptset 0 1',
+        'ptcnt 1',
+        'frall', 'log',
+    ])
+
+    print('SUITE B-M5.5+5.7+5.8+5.9: %s' % ('OK' if ok else 'FALLOS'))
     return 0 if ok else 1
 
 

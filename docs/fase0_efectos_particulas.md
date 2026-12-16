@@ -6671,3 +6671,36 @@ a byte con elfread.
   → DL 0 60 50 0 + DL 0 30 105 40 con 165 segmentos DX2. Suite
   153/153, make all 0 warnings (wiring = COORD). U-F0.116 NO
   implementado.
+
+## 36.88 B-M5.9 [M5] (2026-12-16, BRAVO, rev. 143) — PORT 1:1 de los wrappers de capa drawFrontAllEffect 0x68e64 y drawBackAllEffect 0x68ed8
+
+Trazado insn-a-insn con dump fresco (tools/fase0_dis.py 0x68e64..0x68f50;
+vaddr==file offset). Cierra la partición de capas de §6.1 (ya trazada) con
+el port. Slots resueltos con literales pc-rel (ancla = insn `add rx, pc`):
+
+- drawFrontAllEffect 0x68e64 (0x74 B): count efectos *(0x79d94) (lit
+  @0x68ec8=0x10f26 + ancla 0x68e6e), list *(0x79d90) (@0x68ecc=0x10f18 +
+  0x68e78); partículas count *(0x79dc0) (@0x68ed4=0x10f02 + 0x68ebe),
+  list *(0x79dbc) (@0x68ed0=0x10f1a + 0x68ea2).
+- drawBackAllEffect 0x68ed8 (0x78 B): mismos 4 slots (lits @0x68f40/
+  0x68f44/0x68f4c/0x68f48 → 0x79d94/0x79d90/0x79dc0/0x79dbc) + bl
+  drawBackScreenEffect 0x679ac PRIMERO (@0x68edc).
+- Gates 1:1: efectos byte rec[4] (front !=0: bne-capable beq @0x68e82/
+  invertido bne @0x68efa) + s32 rec[0x24] >= 0 (blt @0x68e88/@0x68f00);
+  partículas byte rec[8] (front !=0 @0x68eaa; back ==0 @0x68f22). Draws:
+  bl 0x6776c @0x68e8a/@0x68f02; bl 0x68d74 @0x68eae/@0x68f26.
+- QUIRK de flujo (reproducido en el port): NULL en la lista de efectos
+  CORTA el loop 1 (beq 0x68eb6/0x68f2e → `adds r5,r0,#0` con r0=0 — el
+  compilador funde el preámbulo del loop 2 con el caso NULL — y cae al
+  header 0x68eb8/0x68f30); NULL en la lista de partículas TERMINA la
+  función entera (beq 0x68ec4/0x68f3c → pop directo).
+- Port en effectobj.c: effectobj_draw_front_all / effectobj_draw_back_all
+  (pools como arrays de punteros + ptr a contador, equivalente de los
+  slots GOT; draws de partícula/pantalla como hooks
+  EffectObjParticleDrawFn/EffectObjScreenDrawFn → particle_draw_object
+  B-M5.3 / screenfx_draw_back u83). Sin dependencias nuevas
+  (effectobj.c sigue compilando solo).
+- Golden extendido: driver +wdummies/fxset/ptset/fxcnt/ptcnt/frall/bkall
+  (stubs PT/SB), espejo +modelo de capas; 3 casos nuevos (front_all_gates,
+  back_all_gates, front_all_null_break) → 27/27 OK. Suite 153/153, make
+  all 0 warnings (wiring = COORD). U-F0.116 NO implementado.

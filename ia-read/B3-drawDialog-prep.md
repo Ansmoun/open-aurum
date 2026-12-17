@@ -196,17 +196,15 @@ Erratas de §1-2 de esta prep corregidas por el trazado fresco:
 11. GRP_SetColor(0xf9c408); SetFontType(2); x = sp+0x14 + (sp+0x20 >> 1),
     y = sp+0x18 + (sp+0x24 >> 1); GL_DrawString 0x6c414(q, x, y, 0x39 *
     ldrsh q[idx*2] + *(0x797e0), stack 4).
-12. r3 = tab[idx*4] -> store en *(0x79430) (str r3,[r1] con
-    r1 = [sp+0x14] = &(0x79430) @0x4aed2-c); GRP_SetColor(0xefdcb0);
-    drawTextImage 0x622cc(r0 = *(0x79430), r1 = *(0x79434), r2 =
-    *(0x79434)? NO — r0 = *(0x79430) tras el store, r1 = *(0x79434),
-    r2 = *(0x79434)... FRESCO: r0 = *(slot 0x79430), r1 = *(slot
-    0x79434), r2 = *(slot 0x79434) - 6? Ver @0x4aee2-f8: r2 = [sp+0x14]
-    -> *(0x79430); r0 = *r2; r1 = *(slot 0x79434 -> 0x110940? no: r3 =
-    0x4AF84 -> r3 = *(r5+..) = ptr 0x79430... REVISAR en el port: el
-    trio r0/r1/r2 sale de los slots 0x79430/0x79434 con r2 -= 6;
-    stack 0x2d). SetFontType(1). Cola comun @0x4af06: GRP_DrawImage
-    (r7[0x78], *r6 - 0x3c, 2, 0, stack 0).
+12. RE-VERIFICADO insn a insn (@0x4aec6-f8): r2 = *r4 (idx); el slot
+    de 0x4aec6 es 0x79a08 (lit 0x4AF48) y sp+0x14 = *(0x79a08) =
+    0x1109b8 (PUNTERO al store slot); r3 = *(tab + idx*4) con tab =
+    *(0x79a04) = 0x110874; str r3,[r1] -> *(0x1109b8) = tab[idx];
+    GRP_SetColor(0xefdcb0); drawTextImage 0x622cc(r0 = *(0x1109b8) =
+    tab[idx], r1 = *(0x79430 -> 0x110944), r2 = *(0x79434 -> 0x110940)
+    - 6, r3 = *(0x79438 -> 0x11093c), stack 0x2d); SetFontType(1).
+    Cola comun @0x4af06: GRP_DrawImage(r7[0x78], *r6 - 0x3c, 2, 0,
+    stack 0).
 13. NOTA sobre 0x794f0 (modo DrawImageEX): su imagen 0x106994 cae en
     .text — byte de estado compartido/reusado (la referencia de
     u-BM5.86 anclaba otro valor al mismo slot). Verificar con pdc

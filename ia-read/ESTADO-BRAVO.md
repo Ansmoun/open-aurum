@@ -3047,3 +3047,70 @@ lecturas PT_LOAD):
   skhit_frame; effectstate_total_frame 0x66b58 queda disponible para
   cuando COORD decida cablearla (la tabla 0x7f360 slot 0x79d88 es el
   mismo modelo de datos).
+
+## u-BM5.81 (2026-12-17) — cluster HUD de combate (contract_combate §5 + §6.4, 5 fns)
+
+- Port 1:1 (trazado capstone fresco insn a insn, fase0_dis) de las 5
+  funciones FALTANTES del sub-bloque "draws de gamePlayingPaint":
+  drawDamagePrint 0x467c8, drawCriticalPrint 0x48c50, drawGrenade
+  0x4b5a8 y drawMissile 0x4b620 en port/src/hud.{h,c} (hud_draw_
+  damage_print / hud_draw_critical_print / hud_draw_grenade /
+  hud_draw_missile + HudCombatDrawEnv con hooks GRP_SetScale 0x69240,
+  GRP_SetAlpha 0x69230, GRP_SetColor 0x69228, setShake 0x48124,
+  createParticleObject 0x67b50, drawImageNumber 0x6084c,
+  GRP_DrawSubImage 0x69618, GRP_DrawSubImageEX 0x69668, GRP_DrawImage
+  0x6964a, GRP_DrawImageEX 0x69736) y getElementDamageType 0x47698 en
+  port/src/combat.{h,c} (combat_get_element_damage_type). Bloque
+  COMBATE/SKILLS: 76/100 portadas (SUBSISTEMAS.md actualizado, TOTAL
+  680).
+- ERRATAS contract_combate.md (9 + 1, verificadas con capstone fresco
+  y literales GOT resueltos con pyelftools crudo + globals.md):
+  §5.0 (1) pool de damagePrint = *(0x7996c) = 0x11009c (no 0x79eb0);
+  (2) grenadeSlot = *(0x799ac) = 0x10feec (no 0x79eac; globals.md 1722
+  confirma); (3) pool de missile = *(0x79a38) (no 0x79a34, que es el
+  toast timer quest 0x110afe); (4) directPoint = *(0x7935c) = 0x1119fc
+  (no 0x79358, que es un gate u8 0x106739; globals.md 1751 confirma);
+  (5) 0x69240 es GRP_SetScale, no "SetAlphaTable". §5.1 (6) los casos
+  12/13 del switch uhi @0x46812 son SetColor(0xe8bb00/0x12c709) +
+  bloque comun (tabla -> 0x468e6/0x468ea), NO el bloque numero +
+  recorte; ese bloque son los casos 14/15; (7) los casos 2 y 4 son
+  IDENTICOS (mismos args, no "args sp distintos"); (8) caso 0: la
+  mutacion rec[4] -= 6 es PERSISTENTE (strh) pero el draw usa la y
+  ORIGINAL leida antes (verificado con doble call en el golden); (9)
+  caso 9: la cruz es DIAGONAL (4 sub-imagenes en (x±ox, y±ox) con
+  srcx 0/0xc/0x18/0x25), no ortogonal. §5.2 (10) drawCriticalPrint:
+  el -0x2d y el -6*scale van sobre la Y (no la X), el icono es
+  *(combat_imgs) SIN indice (no *(img+scale*2)) y SOLO dibuja records
+  con tipo == 0 (bne @0x48c7e). §6.4 (11) getElementDamageType: el
+  signo esta INVERTIDO respecto al contrato — el asm prueba dX > 0
+  estricto (d1>0->3, d3>0->1, d2>0->4, d4>0->2; d==0->0), no dX < 0.
+- Nota de modelado: las tablas de handles de imagen del ARM son slots
+  de 4 B (ldr [base, off]); en el port HudCombatDrawEnv las modela
+  como arrays de punteros con stride natural (const void *const *,
+  slot = off/4), convencion ya usada en popupdraw.h. Evita loads
+  misaligned que UBSan rechaza y solapa de slots de 4 B con punteros
+  de 8 B.
+- Golden: tests/hudcombat_golden.c (driver stdin: dm/cm/gr/ms/cell/
+  scroll/gcnt/pi/ci/ei/ed/call d|c|g|m; hooks emiten SC/A/C/SH/P/N/SI/
+  SX/I/X/ED; stubs de enlazado openimgs/audio) + tests/hudcombat_
+  test.py (espejo Python INDEPENDIENTE insn a insn): 10 casos —
+  colores (tipos 1/5/6/10-13 + skip 3/fuera de rango), caso 0 (escala
+  por rec[6], alpha, mutacion persistente con doble call), casos
+  2/4/7, caso 8 (idx 7->1..4->4, >3 y <=3), caso 9 (cruz diagonal con
+  skip impar, ox negativo), casos 14/15 (numero x-0xf + recorte SX),
+  critical (sub 9 shake+particula con coords crudas, scale>6 alpha
+  0x96 repetida tras SetScale(5), tipo!=0 skip), grenade (gates,
+  frame = gcnt%3 con contador negativo modulo C, scroll ldrsh), missile
+  (skip id==-0x64, celda via tile, srcx por ctype, y-0x12) y elemento
+  (signo > 0 estricto con d==0, mapeo cruzado, gates elem 0/5/-128/
+  0x101). OK en 2 configs (cc -O2 base + ASAN+UBSan sin diagnosticos;
+  los pokes del driver usan stores alineados). Suite completa 194/194;
+  make -C port all 0 warnings. pycodestyle OK.
+- Leccion de la iteracion del golden: atoi() en el driver trunca
+  literales "0xff"/"0x38" (parse base 10) y hacia que el espejo y el
+  binario divergieran solo en casos con literales hex; TODOS los
+  campos numericos del driver se parsean con strtol(tok(), 0, 0) en
+  locales (ademas el orden de evaluacion de argumentos de C no es
+  especificado: tok() inline en la llamada consume tokens en orden
+  indefinido).
+- Deuda A5 (getEffectTotalFrame): SIN CAMBIO.

@@ -25,7 +25,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | TIENDA/ALQUIMIA/CRAFT | 36 | 34 | 2 | 0 | 0 |
 | MENU IN-GAME | 16 | 12 | 0 | 4 | 0 |
 | SAVE/LOAD/DATOS | 55 | 48 | 1 | 1 | 2 |
-| COMBATE/SKILLS | 100 | 71 | 0 | 0 | 0 |
+| COMBATE/SKILLS | 100 | 76 | 0 | 0 | 0 |
 | BOSS | 13 | 11 | 0 | 0 | 0 |
 | BUFFS | 27 | 27 | 0 | 0 | 0 |
 | EFECTOS/PARTICULAS | 45 | 45 | 0 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 0 | 2 | 0 |
-| **TOTAL** | **1507** | **675** | **0** | **327** | **167** |
+| **TOTAL** | **1507** | **680** | **0** | **327** | **167** |
 
 > REV. u-BM5.80: el total pasa de 1492 a 1507 (los 1492 del INDEX.txt + las
 > 15 funciones del cluster 0x66b58..0x67ad0 que la REV. BRAVO 2026-12-15
@@ -207,7 +207,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x496b8 | 0x596b8 | `writeDataLong` | PORTADA | save.c `save_write_data_long` (u116) |
 | 0x49428 | 0x59428 | `writeDataShort` | PORTADA | save.c `save_write_data_short` (entrada STALE: ya estaba portada, verificado u116) |
 
-### COMBATE/SKILLS — 100 funciones (portadas 71, faltantes 0, entendidas sin port 29)
+### COMBATE/SKILLS — 100 funciones (portadas 76, faltantes 0, entendidas sin port 24)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -232,13 +232,13 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x67628 | 0x77628 | `drawBossCanonBeam` | ENTENDIDO | docs/contract_combate.md §1.10 (u152, sin port) |
 | 0x676bc | 0x776bc | `drawBossMardukBeam` | ENTENDIDO | docs/contract_combate.md §1.11 (u152, sin port) |
 | 0x67568 | 0x77568 | `drawBossSkillLaser` | ENTENDIDO | docs/contract_combate.md §1.9 (u152, sin port) |
-| 0x48c50 | 0x58c50 | `drawCriticalPrint` | ENTENDIDO | docs/contract_combate.md §5.2 (u156, sin port) |
-| 0x467c8 | 0x567c8 | `drawDamagePrint` | ENTENDIDO | docs/contract_combate.md §5.1 (u156, sin port) |
-| 0x4b5a8 | 0x5b5a8 | `drawGrenade` | ENTENDIDO | docs/contract_combate.md §5.3 (u156, sin port) |
+| 0x48c50 | 0x58c50 | `drawCriticalPrint` | PORTADA | hud.c (hud_draw_critical_print, u-BM5.81; golden tests/hudcombat_test.py; erratas §5.2: solo dibuja tipo==0; y-0x2d y -6*scale van sobre la Y; icono = *(combat_imgs) SIN indice) |
+| 0x467c8 | 0x567c8 | `drawDamagePrint` | PORTADA | hud.c (hud_draw_damage_print, u-BM5.81; golden tests/hudcombat_test.py; erratas §5.0/§5.1: pool *(0x7996c); 0x69240 = GRP_SetScale; casos 12/13 = SetColor+comun (no bloque numero+recorte, que son 14/15); casos 2/4 identicos; caso 0 muta rec[4] -6 persistente y dibuja con la y ORIGINAL; caso 9 cruz DIAGONAL) |
+| 0x4b5a8 | 0x5b5a8 | `drawGrenade` | PORTADA | hud.c (hud_draw_grenade, u-BM5.81; golden tests/hudcombat_test.py; errata §5.0/§5.3: grenadeSlot = *(0x799ac), no 0x79eac) |
 | 0x333f8 | 0x433f8 | `drawInGameMenuSkillTree` | ENTENDIDO | docs/contract_combate.md §4 (u155, sin port) |
 | 0x67260 | 0x77260 | `drawLaser` | ENTENDIDO | docs/contract_combate.md §1.7 (u152, sin port) |
 | 0x673dc | 0x773dc | `drawLaserEffect` | ENTENDIDO | docs/contract_combate.md §1.8 (u152, sin port) |
-| 0x4b620 | 0x5b620 | `drawMissile` | ENTENDIDO | docs/contract_combate.md §5.4 (u156, sin port) |
+| 0x4b620 | 0x5b620 | `drawMissile` | PORTADA | hud.c (hud_draw_missile, u-BM5.81; golden tests/hudcombat_test.py; erratas §5.0/§5.4: pool en *(0x79a38) (no 0x79a34 = toast timer quest); directPoint = *(0x7935c) (no 0x79358 = gate u8); srcx 0x10 si ctype==0, si no 0, con [sp+0x10]=1 en ambas ramas) |
 | 0x67158 | 0x77158 | `drawRedRushBeam` | ENTENDIDO | docs/contract_combate.md §1.5 (u152, sin port) |
 | 0x32da4 | 0x42da4 | `drawSkillSimpleInfo` | ENTENDIDO | docs/contract_combate.md §3 (u154, sin port) |
 | 0x67190 | 0x77190 | `drawYellowFocusBeam` | ENTENDIDO | docs/contract_combate.md §1.6 (u152, sin port) |
@@ -255,7 +255,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5c184 | 0x6c184 | `getBossSkillMotionAnimNumber` | PORTADA | bossanim.h, bossanim_tables.h, main.c |
 | 0x5c0bc | 0x6c0bc | `getBossSkillReadyMotionAnimNumber` | PORTADA | bossanim.h, bossanim_tables.h, main.c |
 | 0x6b974 | 0x7b974 | `getCurrentSkillCount` | PORTADA | skill.c, skill.h |
-| 0x47698 | 0x57698 | `getElementDamageType` | ENTENDIDO | docs/contract_combate.md §6.4 (u157, sin port) |
+| 0x47698 | 0x57698 | `getElementDamageType` | PORTADA | combat.c (combat_get_element_damage_type, u-BM5.81; golden tests/hudcombat_test.py; ERRATA §6.4: signo INVERTIDO, el asm prueba dX > 0 estricto (d1>0→3, d3>0→1, d2>0→4, d4>0→2; d==0→0), no dX < 0) |
 | 0x58d68 | 0x68d68 | `getHeroSkillMotionAnimNumber` | PORTADA | bossanim.h, bossanim_tables.h, main.c … |
 | 0x56a04 | 0x66a04 | `getMovingSkillIndex` | PORTADA | skill.c, skill.h, blade.c |
 | 0x4b6f0 | 0x5b6f0 | `getNextComboType` | PORTADA | combat.c, combat.h |

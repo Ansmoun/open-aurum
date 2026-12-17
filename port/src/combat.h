@@ -550,3 +550,19 @@ void combat_set_summon_buff(CombatEnv *env, const struct BladeEnv *benv,
                             int total);
 
 #endif
+
+/* getElementDamageType @0x47698 (ELF, dynsym; 0x46 B) — u-BM5.81, 1:1
+ * con trazado capstone fresco (fase0_dis 0x47698..0x476de). d1..d4
+ * (r0..r3, int); elem = (s8)arg5 ([sp+0xc] tras push {r4,r5,lr});
+ * gate (unsigned)(elem-1) > 3 -> 0 (@0x476a6-aa); switch uqi 0x6e990
+ * tabla @0x476b0 = 02 08 0c 11:
+ *   elem 1 -> 3 si d1 > 0, si no 0 (idioma (d1>>31)-d1 con asrs+ands
+ *     @0x476b4-bc; ERRATA §6.4: el contrato decia "3 si d1 < 0" — el
+ *     signo es INVERTIDO, el asm prueba d1 > 0 estricto, d1==0 -> 0);
+ *   elem 2 -> 1 si d3 > 0 (@0x476c0-c4, lsrs);
+ *   elem 3 -> 4 si d2 > 0 (@0x476c8-ce, lsls 2);
+ *   elem 4 -> 2 si d4 > 0 (@0x476d2-d8, lsls 1);
+ *   resto  -> 0 (@0x476da). Caller: logica de golpe fcn.00051d30 bl
+ *   @0x51fa4. */
+int combat_get_element_damage_type(int d1, int d2, int d3, int d4,
+                                   int elem);

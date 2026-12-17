@@ -103,3 +103,112 @@ void hud_set_critical_print(const HudPrintEnv *env, int type, short x,
                             short y, unsigned int v);
 void hud_update_damage_print(const HudPrintEnv *env);
 void hud_update_critical_print(const HudPrintEnv *env);
+
+/* Cluster HUD de combate — u-BM5.81, port 1:1 de 4 draws de
+ * gamePlayingPaint (contract_combate §5) con trazado capstone fresco:
+ *   drawDamagePrint   @0x467c8 (0x398 B) — hud_draw_damage_print
+ *   drawCriticalPrint @0x48c50 (0xd4 B) — hud_draw_critical_print
+ *   drawGrenade       @0x4b5a8 (0x78 B) — hud_draw_grenade
+ *   drawMissile       @0x4b620 (0xc4 B) — hud_draw_missile
+ *
+ * ERRATAS del contrato §5 corregidas con el trazado (detalle en
+ * ESTADO-BRAVO §u-BM5.81):
+ *   (1) §5.0/§5.1: el pool damagePrint sale de *(GOT 0x7996c), no de
+ *       0x79eb0 (el anchor 0x79eb4 con offset 0xfffffab8 resuelve a
+ *       0x7996c; hud.h ya lo modelaba asi). criticalPrint SI es
+ *       *(0x79970) (anchor @0x48c5a + lit 0x30d16 = 0x79970).
+ *   (2) §5.0: "GRP_SetAlphaTable 0x69240" — ERRATA: 0x69240 es
+ *       GRP_SetScale (ASM-VERIFICACION.md y grp.c; los casos lo usan
+ *       como escala, no como tabla de alpha).
+ *   (3) §5.1 casos 12/13: la tabla uhi @0x46812 da 0x468e6/0x468ea ->
+ *       SetColor(0xe8bb00)/SetColor(0x12c709) + draw comun; el
+ *       contrato los mandaba al bloque 0x46880 (numero + recorte).
+ *       Los casos con numero + recorte son el 14 y el 15.
+ *   (4) §5.1 caso 9 (cruz): los 4 DrawSubImage son DIAGONALES
+ *       (x-ox,y-ox / x-ox,y+ox / x+ox,y-ox / x+ox,y+ox) con srcx
+ *       0/0xc/0x18/0x25 y w 0xc/0xc/0xd/0xa; el contrato los daba
+ *       orthogonales y sin srcx.
+ *   (5) §5.1 casos 2/4: argumentos IDENTICOS (el contrato decia "args
+ *       sp distintos"); img = *(gamePlayingImg+0x10), draw (x, y,
+ *       0x2f, 0x15, img, 0, 0, 0, 0) via 0x69618.
+ *   (6) §5.1 caso 0: la mutacion rec[4] -= 6 es persistente (strh al
+ *       pool) pero el draw usa la y ORIGINAL (r5 se calculo antes).
+ *   (7) §5.2: el icono del critico es *(combatEffectImg) SIN indice
+ *       (el contrato decia *(img + scale*2)); el -0x2d y el -6*scale
+ *       van sobre la Y tras scroll (x2 del contrato es en realidad
+ *       y'); el numero va en (x', y'-0x2d) y el icono en
+ *       (x', y'-0x2d-6*scale).
+ *   (8) §5.3: grenadeSlot = *(GOT 0x799ac) (globals.md 0x10feec), no
+ *       0x79eac como decia §5.0.
+ *   (9) §5.4: missileData = *(GOT 0x79a38), no 0x79a34 (ese slot es
+ *       el toast timer de quest 0x110afe, globals.md 282); la base
+ *       0x1106d0 queda como hipotesis (slot GLOB_DAT sin addend).
+ *       directPoint = *(GOT 0x7935c) (globals.md 1751), no 0x79358
+ *       (que es el gate u8 0x106739). Ambas ramas dibujan
+ *       DrawSubImage(x, y-0x12, 0x10, 0x10, img, srcx, 0, 1, 1) con
+ *       srcx 0x10 (celda[+2]==0) o 0 (resto); [sp+0x10] = 1 en ambas
+ *       (el contrato decia 0 en la rama A).
+ *
+ * Los casos del damage print (tabla uhi @0x46812, 16 entradas):
+ *   0  escala por rec[6] (8->5, 7->0xf, 6->0xa, 5->8, 4->5, resto 0)
+ *      + rec[6]<=2: rec[4]-=6 y SetAlpha((rec[6]+1)*0x28); 3..4:
+ *      SetAlpha(0xc8); draw (val, x, y, 4, 0, 0, 3, 0)
+ *   1  SetColor(0xff0000) + comun;  5  SetColor(0xff00) + comun
+ *   6  SetColor(0xff) + comun;     10  SetColor(0x499aff) + comun
+ *   11  SetColor(0xf03845) + comun; 12  SetColor(0xe8bb00) + comun
+ *   13  SetColor(0x12c709) + comun
+ *   comun = drawImageNumber(val, x, y, 4, 4, 0, 3, 0) bl 0x6084c
+ *   2/4   alpha 0x32*rec[6]+0x37 si rec[6]<=2; DrawSubImage(gameImg
+ *         +0x10) 0x2f x 0x15;  3  skip;  7  DrawImage(gameImg+0x14)
+ *   8     icono critico: idx 7->1, 6->2, 5->3, 4->4 (SetAlpha 0xc8),
+ *         <=3 -> idx 5 con SetAlpha(0x32*rec[6]), resto idx 5 +
+ *         SetAlpha(0xc8); DrawImageEX(*(combatImg+idx*4), x, y, 4,7,1)
+ *   9     cruz diagonal (skip si rec[6]<=4 && rec[6]&1); ox = 2*(0xa-
+ *         (s8)rec[6]); 4 DrawSubImage de *(combatImg+0x38)
+ *   14    SetColor(0x499aff) + numero (val, x-0xf, y, 3, 4, 0, 3, 0)
+ *         + recorte DrawSubImageEX 0x69668(x-0x1e, y, 0xb, 0xb, img,
+ *         0x8b, 0, 3, 4, 0) con img = **(0x792d4)
+ *   15    igual con SetColor(0xf03845) */
+typedef struct HudCombatDrawEnv {
+    const unsigned char *dmg_pool;     /* *(0x7996c) = 0x11009c, 20x0xc */
+    const unsigned char *crit_pool;    /* *(0x79970) = 0x110024, 10x0xc */
+    const unsigned char *grenades;     /* *(0x799ac) = 0x10feec, 2x0x24 */
+    const unsigned char *missiles;     /* *(0x79a38), 10x0x14 */
+    const unsigned char *field_map;    /* *(0x79420) = 0x116508; scroll
+                                        * u16 +0x519e x, +0x51a0 y */
+    const int *game_counter;           /* *(0x79250) = 0x1ea100 */
+    /* Tablas de handles de imagen: en el ARM son slots de 4 B
+     * (ldr [base, off]); aqui son arrays de punteros con stride
+     * natural, indexadas por slot = off / 4. */
+    const void *const *effect_imgs;    /* *(0x79a3c) = 0x1303c4 */
+    const void *const *combat_imgs;    /* *(0x79968) = 0x11c62c */
+    const void *const *playing_imgs;   /* *(0x792d4) = 0x11c670 */
+    const unsigned char *direct_point; /* *(0x7935c) = 0x1119fc */
+
+    void (*set_scale)(int s);          /* GRP_SetScale bl 0x69240 */
+    void (*set_alpha)(int a);          /* GRP_SetAlpha bl 0x69230 */
+    void (*set_color)(unsigned int c); /* GRP_SetColor bl 0x69228 */
+    void (*set_shake)(int a, int b);   /* setShake bl 0x48124 */
+    void (*create_particle)(int x, int y, int a2, int a3, int a4);
+                                       /* createParticleObject bl 0x67b50 */
+    void (*draw_image_number)(unsigned int v, int x, int y, int a3,
+                              int s4, int s5, int s6, int s7);
+                                       /* drawImageNumber bl 0x6084c */
+    void (*draw_sub_image)(int x, int y, int a2, int a3,
+                           const void *img, int s4, int s5, int s6,
+                           int s7);    /* GRP_DrawSubImage bl 0x69618 */
+    void (*draw_sub_image_ex)(int x, int y, int a2, int a3,
+                              const void *img, int s4, int s5, int s6,
+                              int s7, int s8);
+                                       /* GRP_DrawSubImageEX bl 0x69668 */
+    void (*draw_image)(const void *img, int x, int y, int a3, int s4);
+                                       /* GRP_DrawImage bl 0x6964a */
+    void (*draw_image_ex)(const void *img, int x, int y, int a3,
+                          int s4, int s5);
+                                       /* GRP_DrawImageEX bl 0x69736 */
+} HudCombatDrawEnv;
+
+void hud_draw_damage_print(const HudCombatDrawEnv *env);
+void hud_draw_critical_print(const HudCombatDrawEnv *env);
+void hud_draw_grenade(const HudCombatDrawEnv *env);
+void hud_draw_missile(const HudCombatDrawEnv *env);

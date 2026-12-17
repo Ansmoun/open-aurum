@@ -470,3 +470,291 @@ void hud_draw_touch_effect(const HudTouchEnv *env)
                            *((const int *)env->touch + 1),      /* ldm r5! r2 */
                            4, 7, 1);         /* r3=4 @0x22eb0, [sp]=7, [sp+4]=1 */
 }
+
+/* ===== Cluster HUD de combate (u-BM5.81) — draws de gamePlayingPaint
+ * (contract_combate §5), 1:1 con trazado capstone fresco. ===== */
+
+static int hcd_x(const HudCombatDrawEnv *env, const unsigned char *rec)
+{
+    return (short)(*(const unsigned short *)(rec + 2) -
+                   *(const unsigned short *)(env->field_map + 0x519e));
+}
+
+static int hcd_y(const HudCombatDrawEnv *env, const unsigned char *rec)
+{
+    return (short)(*(const unsigned short *)(rec + 4) -
+                   *(const unsigned short *)(env->field_map + 0x51a0));
+}
+
+/* drawDamagePrint @0x467c8: bucle de 20 records de 0xc sobre
+ * *(0x7996c) (fin en +0xf0 @0x46b42-4c); skip si (s8)rec[0] < 0
+ * (bpl/b @0x467e0-8) o tipo > 0xf (@0x46808-c); switch uhi 0x6e9a4
+ * tabla @0x46812. */
+void hud_draw_damage_print(const HudCombatDrawEnv *env)
+{
+    const unsigned char *rec = env->dmg_pool;
+    const unsigned char *end = env->dmg_pool + 0xf0;
+
+    if (!env->dmg_pool || !env->field_map)
+        return;
+    while (rec != end) {
+        int tipo = (signed char)rec[0];
+        int x = hcd_x(env, rec);
+        int y = hcd_y(env, rec);
+        int sub = (signed char)rec[6];
+        unsigned int val = *(const unsigned int *)(rec + 8);
+
+        if (tipo < 0 || tipo > 0xf)
+            goto next;                   /* b 0x46b42 @0x467e8/0x4608c */
+        switch (tipo) {
+        case 0: {                        /* 0x468ee */
+            int sc;
+
+            if ((unsigned char)sub == 8)
+                sc = 5;
+            else if (sub == 7)
+                sc = 0xf;
+            else if (sub == 6)
+                sc = 0xa;
+            else if (sub == 5)
+                sc = 8;
+            else if (sub == 4)
+                sc = 5;
+            else
+                sc = 0;
+            env->set_scale(sc);          /* bl 0x69240 @0x46914 */
+            if (sub <= 2) {
+                unsigned short sy = *(const unsigned short *)(rec + 4);
+
+                sy = (unsigned short)(sy - 6);
+                *(unsigned short *)(rec + 4) = sy;   /* strh persistente */
+                env->set_alpha((sub + 1) * 0x28);    /* @0x4692e-32 */
+            } else if (sub <= 4) {
+                env->set_alpha(0xc8);            /* @0x46938-a */
+            }
+            env->draw_image_number(val, x, y, 4, 0, 0, 3, 0);
+            break;                           /* via 0x46956 -> 0x46858 */
+        }
+        case 1:
+            env->set_color(0xff0000);        /* @0x46832-6 */
+            env->draw_image_number(val, x, y, 4, 4, 0, 3, 0);
+            break;
+        case 2:
+        case 4: {                            /* 0x46958 / 0x46994 */
+            const void *img = env->playing_imgs[4];
+
+            if (sub <= 2)
+                env->set_alpha(sub * 0x32 + 0x37);   /* @0x46972-a */
+            env->draw_sub_image(x, y, 0x2f, 0x15, img, 0, 0, 0, 0);
+            break;                           /* via 0x46b3e */
+        }
+        case 3:
+            break;                           /* skip @0x46b42 */
+        case 5:
+            env->set_color(0xff00);          /* @0x46838-a */
+            env->draw_image_number(val, x, y, 4, 4, 0, 3, 0);
+            break;
+        case 6:
+            env->set_color(0xff);            /* @0x4685e */
+            env->draw_image_number(val, x, y, 4, 4, 0, 3, 0);
+            break;
+        case 7: {                            /* 0x469d2 */
+            const void *img = env->playing_imgs[5];
+
+            if (sub <= 2)
+                env->set_alpha(sub * 0x32 + 0x37);
+            env->draw_image(img, x, y, 0, 0);    /* bl 0x6964a @0x46a02 */
+            break;
+        }
+        case 8: {                            /* 0x46a08 */
+            int idx;
+            const void *img;
+
+            if (sub == 7) {
+                idx = 1;
+                env->set_alpha(0xc8);        /* via 0x46b5a -> 0x46a3e */
+            } else if (sub == 6) {
+                idx = 2;
+                env->set_alpha(0xc8);
+            } else if (sub == 5) {
+                idx = 3;
+                env->set_alpha(0xc8);
+            } else if (sub == 4) {
+                idx = 4;
+                env->set_alpha(0xc8);
+            } else if (sub > 3) {
+                idx = 5;
+                env->set_alpha(0xc8);        /* @0x46a3a-40 */
+            } else {
+                idx = 5;
+                env->set_alpha(sub * 0x32);  /* @0x46a28-c */
+            }
+            img = env->combat_imgs[idx];
+            env->draw_image_ex(img, x, y, 4, 7, 1);  /* @0x46a62 */
+            break;
+        }
+        case 9: {                            /* 0x46a94 */
+            int ox;
+            const void *img;
+
+            if (sub <= 4 && (rec[6] & 1))
+                goto next;                   /* bmi 0x46b42 @0x46aa0 */
+            ox = (0xa - sub) * 2;            /* @0x46aa2-a6 */
+            img = env->combat_imgs[14];
+            env->draw_sub_image(x - ox, y - ox, 0xc, 0xc, img,
+                                0, 0, 4, 0); /* @0x46adc */
+            env->draw_sub_image(x - ox, y + ox, 0xc, 0xc, img,
+                                0xc, 0, 4, 0);       /* @0x46afe */
+            env->draw_sub_image(x + ox, y - ox, 0xd, 0xc, img,
+                                0x18, 0, 4, 0);      /* @0x46b22 */
+            env->draw_sub_image(x + ox, y + ox, 0xa, 0xc, img,
+                                0x25, 0, 4, 0);      /* @0x46b3e */
+            break;
+        }
+        case 10:
+            env->set_color(0x499aff);        /* lit @0x46a7c */
+            env->draw_image_number(val, x, y, 4, 4, 0, 3, 0);
+            break;
+        case 11:
+            env->set_color(0xf03845);        /* lit @0x46a80 */
+            env->draw_image_number(val, x, y, 4, 4, 0, 3, 0);
+            break;
+        case 12:
+            env->set_color(0xe8bb00);        /* lit @0x46a88 */
+            env->draw_image_number(val, x, y, 4, 4, 0, 3, 0);
+            break;
+        case 13:
+            env->set_color(0x12c709);        /* lit @0x46a8c */
+            env->draw_image_number(val, x, y, 4, 4, 0, 3, 0);
+            break;
+        case 14:
+        case 15: {                           /* 0x4686a / 0x46894 */
+            const void *img = env->playing_imgs[0];
+
+            env->set_color((tipo == 14) ? 0x499aff : 0xf03845);
+            env->draw_image_number(val, x - 0xf, y, 3, 4, 0, 3, 0);
+            env->draw_sub_image_ex(x - 0x1e, y, 0xb, 0xb, img,
+                                   0x8b, 0, 3, 4, 0);  /* bl @0x468e0 */
+            break;
+        }
+        }
+    next:
+        rec += 0xc;                      /* @0x46b44-6 */
+    }
+}
+
+/* drawCriticalPrint @0x48c50: bucle de 10 records de 0xc sobre
+ * *(0x79970) (fin en +0x78 @0x48d16-1c); SOLO dibuja con (s8)rec[0]
+ * == 0 (bne 0x48d16 @0x48c7e-80). */
+void hud_draw_critical_print(const HudCombatDrawEnv *env)
+{
+    const unsigned char *rec = env->crit_pool;
+    const unsigned char *end = env->crit_pool + 0x78;
+
+    if (!env->crit_pool || !env->field_map)
+        return;
+    while (rec != end) {
+        int tipo = (signed char)rec[0];
+        int sub = (signed char)rec[6];
+        int scale;
+        int x;
+        int y2;
+        const void *icon;
+
+        if (tipo != 0)
+            goto next;                   /* bne 0x48d16 @0x48c7e-80 */
+        if (tipo == 0 && sub == 9) {
+            env->set_shake(7, 5);        /* bl 0x48124 @0x48c8e */
+            env->create_particle((short)*(const short *)(rec + 2),
+                                 (short)*(const short *)(rec + 4),
+                                 1, 0, 0);  /* bl 0x67b50 @0x48ca0 */
+        }
+        scale = 0xa - sub;               /* @0x48ca8-aa */
+        env->set_scale(scale);           /* bl 0x69240 @0x48cae */
+        if (scale > 6)
+            env->set_alpha(0x96);        /* @0x48cb6-8 */
+        x = hcd_x(env, rec);
+        y2 = hcd_y(env, rec) - 0x2d;     /* @0x48cc4-cca */
+        icon = env->combat_imgs[0];      /* SIN indice */
+        env->draw_image_ex(icon, x, y2 - scale * 6, 4, 0, 0);
+        env->set_scale(5);               /* @0x48cf0-2 */
+        if (scale > 6)
+            env->set_alpha(0x96);        /* @0x48cfa-c */
+        env->draw_image_number(*(const unsigned int *)(rec + 8),
+                               x, y2, 4, 0, 0, 3, 0);   /* @0x48d12 */
+    next:
+        rec += 0xc;                      /* @0x48d18 */
+    }
+}
+
+/* drawGrenade @0x4b5a8: 2 records de 0x24 en *(0x799ac); gates
+ * rec[0] != 0 (@0x4b5b4-8) y (s8)rec[1] > 2 (@0x4b5ba-c0). */
+void hud_draw_grenade(const HudCombatDrawEnv *env)
+{
+    const unsigned char *rec = env->grenades;
+    int i;
+
+    if (!env->grenades || !env->field_map || !env->effect_imgs ||
+        !env->game_counter)
+        return;
+    for (i = 0; i < 2; i++, rec += 0x24) {
+        int frame;
+        int x;
+        int y;
+        const void *img;
+
+        if (rec[0] == 0)
+            continue;                    /* beq 0x4b600 @0x4b5b8 */
+        if ((signed char)rec[1] <= 2)
+            continue;                    /* ble 0x4b600 @0x4b5c0 */
+        frame = *env->game_counter % 3;  /* idivmod 0x6ea94 @0x4b5d2 */
+        img = env->effect_imgs[frame + 0x37];
+        x = (short)(*(const short *)(rec + 6) -
+                    *(const short *)(env->field_map + 0x519e));
+        y = (short)(*(const short *)(rec + 8) -
+                    *(const short *)(env->field_map + 0x51a0));
+        env->draw_image(img, x, y, 4, 1);    /* bl 0x6964a @0x4b5fc */
+    }
+}
+
+/* drawMissile @0x4b620: SetColor(0xff0000) @0x4b62c; 10 records de
+ * 0x14 en *(0x79a38); skip si (s16)rec[0] == -0x64 (@0x4b63c-40);
+ * celda = *(0x7935c) + tile*0x1e0 + 0xa4 (tile = (s16)rec[0xa]);
+ * srcx 0x10 si (s16)celda[+2] == 0, si no 0. */
+void hud_draw_missile(const HudCombatDrawEnv *env)
+{
+    const unsigned char *rec = env->missiles;
+    int i;
+
+    if (!env->missiles || !env->field_map || !env->playing_imgs ||
+        !env->direct_point)
+        return;
+    env->set_color(0xff0000);            /* @0x4b624-2c */
+    for (i = 0; i < 10; i++, rec += 0x14) {
+        int id = (short)*(const short *)(rec + 0);
+        int tile;
+        const unsigned char *celda;
+        int ctype;
+        int x;
+        int y;
+        const void *img;
+
+        if (id == -0x64)
+            continue;                    /* beq 0x4b6c8 @0x4b640 */
+        tile = (short)*(const short *)(rec + 0xa);
+        celda = env->direct_point + tile * 0x1e0 + 0xa4;
+        ctype = (short)*(const short *)(celda + 2);
+        x = (short)(*(const short *)(rec + 2) -
+                    *(const short *)(env->field_map + 0x519e));
+        y = (short)(*(const short *)(rec + 4) -
+                    *(const short *)(env->field_map + 0x51a0));
+        img = env->playing_imgs[58];
+
+        if (ctype == 0)
+            env->draw_sub_image(x, y - 0x12, 0x10, 0x10, img,
+                                0x10, 0, 1, 1);      /* @0x4b698-c4 */
+        else
+            env->draw_sub_image(x, y - 0x12, 0x10, 0x10, img,
+                                0, 0, 1, 1);         /* @0x4b6c2-c4 */
+    }
+}

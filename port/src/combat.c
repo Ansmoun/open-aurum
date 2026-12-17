@@ -2228,3 +2228,24 @@ void combat_set_summon_buff(CombatEnv *env, const struct BladeEnv *benv,
         }
     }
 }
+
+/* getElementDamageType @0x47698 (u-BM5.81): 1:1 con el trazado
+ * capstone fresco (ver combat.h; errata §6.4 del contrato: el asm
+ * prueba dX > 0 estricto, no < 0). */
+int combat_get_element_damage_type(int d1, int d2, int d3, int d4,
+                                   int elem)
+{
+    elem = (signed char)elem;
+    if ((unsigned)(elem - 1) > 3)
+        return 0;                        /* bhi 0x476da @0x476aa */
+    switch (elem - 1) {                  /* uqi 0x6e990, tabla @0x476b0 */
+    case 0:
+        return (d1 > 0) ? 3 : 0;         /* asrs/ands @0x476b4-bc */
+    case 1:
+        return (d3 > 0) ? 1 : 0;         /* lsrs @0x476c0-c4 */
+    case 2:
+        return (d2 > 0) ? 4 : 0;         /* lsrs/lsls @0x476c8-ce */
+    default:
+        return (d4 > 0) ? 2 : 0;         /* lsrs/lsls @0x476d2-d8 */
+    }
+}

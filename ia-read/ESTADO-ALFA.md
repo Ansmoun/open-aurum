@@ -6863,3 +6863,14 @@ tests/skillbuff_golden.c + skillbuff_test.py: 7 casos (idx -1, no
 hero lvl 1, hero suma niveles, quirk 0x37, quirk 0x38, skill sin
 visual, niveles que envuelven a s8 + total negativo). Suite 228
 corridas, 0 fallos. Verificacion: make all 0 warnings.
+## u552 (2026-12-17) — writeDataBuff + readDataBuff §10.3/§10.4 portados 1:1 + golden 6 casos
+
+combat_write_data_buff (0x577bc) y combat_read_data_buff (0x577d4) en
+combat.c/h con DataBuffWriteEnv/DataBuffReadEnv: write serializa el
+registro de buff {u8 activo, s32 +4, s32 +8} via writeDataBoolean
+0x498ec + writeDataInt 0x49470 x2 (PORTADA en save.c); read reconstruye
+via readDataBoolean 0x49c38 + readDataInt 0x49a94 x2 (PORTADA). Hooks
+crudos (el caller cierra sobre su SaveCtx). Golden tests/databuff_golden.c
++ databuff_test.py: 6 casos (write basico/cero/extremos int, read con
+colas, read sin colas, boolean 256 envuelto a 1). Suite 234 corridas,
+0 fallos. Verificacion: make all 0 warnings.

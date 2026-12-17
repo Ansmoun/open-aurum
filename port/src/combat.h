@@ -686,4 +686,23 @@ void combat_set_skill_affected_buff(const unsigned char *arg0,
                                     unsigned char *target, int skill,
                                     const SkillAffectedBuffEnv *env);
 
+/* writeDataBuff @0x577bc + readDataBuff @0x577d4 (u552, §10.2): serial
+ * del registro de buff {u8 activo, s32 +4, s32 +8}. Write: boolean
+ * (u8)rec[0] (0x498ec), int rec[+4] y rec[+8] (0x49470). Read: rec[0] =
+ * (u8)readBoolean (0x49c38), rec[+4] = rec[+8] = readInt (0x49a94). */
+typedef struct DataBuffWriteEnv {
+    void (*write_boolean)(int v);        /* 0x498ec */
+    void (*write_int)(int v);            /* 0x49470 */
+} DataBuffWriteEnv;
+
+typedef struct DataBuffReadEnv {
+    int (*read_boolean)(void);           /* 0x49c38 */
+    int (*read_int)(void);               /* 0x49a94 */
+} DataBuffReadEnv;
+
+void combat_write_data_buff(const unsigned char *rec,
+                            const DataBuffWriteEnv *env);
+void combat_read_data_buff(unsigned char *rec,
+                           const DataBuffReadEnv *env);
+
 #endif

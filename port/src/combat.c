@@ -2548,3 +2548,19 @@ void combat_set_skill_affected_buff(const unsigned char *arg0,
                                                            0xb5 : 0xb6));
                                                              /* 0x5793e-48 */
 }
+
+void combat_write_data_buff(const unsigned char *rec,
+                            const DataBuffWriteEnv *env)
+{
+    env->write_boolean((int)rec[0]);                     /* bl 0x498ec */
+    env->write_int(*(const int *)(rec + 4));             /* bl 0x49470 */
+    env->write_int(*(const int *)(rec + 8));             /* bl 0x49470 */
+}
+
+void combat_read_data_buff(unsigned char *rec,
+                           const DataBuffReadEnv *env)
+{
+    rec[0] = (unsigned char)env->read_boolean();         /* bl 0x49c38 */
+    *(int *)(rec + 4) = env->read_int();                 /* bl 0x49a94 */
+    *(int *)(rec + 8) = env->read_int();                 /* bl 0x49a94 */
+}

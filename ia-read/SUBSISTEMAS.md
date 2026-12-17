@@ -347,7 +347,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4a77c | 0x5a77c | `loadDialogBuffer` | PORTADA | dialog.c, dialog.h, main.c … |
 | 0x6b24c | 0x7b24c | `makeTempDataBuffer` | PORTADA | save.c (save_make_temp_data_buffer, u124), save.h |
 | 0x6b200 | 0x7b200 | `makeWriteDataBuffer` | PORTADA (u123: save.c/save.h save_make_write_data_buffer; cur = *(int*)(net+0x12414) @0x6b210; dst = net+cur+0xc14 @0x6b212-1e; n = off-cur @0x6b216; si n>0x3eb @0x6b220-2: memcpy(net+0x24,dst,0x3ec) + cursor+=0x3ec @0x6b22c-3a; si no: memcpy(net+0x24,dst,n) + cursor=off @0x6b224-8; retorna dst (memcpy); caller bl 0x20ab8/0x20b1e (makeDataPacket u123)) | save.c, save.h |
-| 0x577d4 | 0x677d4 | `readDataBuff` | ENTENDIDO | docs/contract_combate.md §10.4 (u160, sin port) |
+| 0x577d4 | 0x677d4 | `readDataBuff` | PORTADO | docs/contract_combate.md §10.4 (u160, port/src/combat.c combat_write_data_buff + combat_read_data_buff (u552) + golden tests/databuff_test.py) |
 | 0x57838 | 0x67838 | `setSkillAffectedBuff` | PORTADO | port/src/combat.c combat_set_skill_affected_buff (u551) + docs/contract_combate.md §7.3 + golden tests/skillbuff_test.py |
 | 0x57958 | 0x67958 | `setSkillAllAffectedBuff` | ENTENDIDO | docs/contract_combate.md §7.4 (u158, sin port) |
 | 0x57b18 | 0x67b18 | `setSkillBuff` | ENTENDIDO | docs/contract_combate.md §7.5 (u158, sin port) |
@@ -355,7 +355,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x586b8 | 0x686b8 | `setSummonBuff` | ENTENDIDO | docs/contract_combate.md §11.1 (u161, sin port) |
 | 0x6ba7a | 0x7ba7a | `updateBuffStruct` | PORTADA | skill.c, skill.h |
 | 0x57dd8 | 0x67dd8 | `updateSkillBuff` | PORTADA | skill.c, skill.h |
-| 0x577bc | 0x677bc | `writeDataBuff` | ENTENDIDO | docs/contract_combate.md §10.3 (u160, sin port) |
+| 0x577bc | 0x677bc | `writeDataBuff` | PORTADO | docs/contract_combate.md §10.3 (u160, port/src/combat.c combat_write_data_buff + combat_read_data_buff (u552) + golden tests/databuff_test.py) |
 
 ### EFECTOS/PARTICULAS — 45 funciones (portadas 13, faltantes 0, entendidas sin port 32)
 > REV. BRAVO 2026-12-15 ([C04]): el trazado del clúster 0x66b58..0x67158

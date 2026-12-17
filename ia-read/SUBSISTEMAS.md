@@ -29,7 +29,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | BOSS | 13 | 13 | 0 | 0 | 0 |
 | BUFFS | 27 | 27 | 0 | 0 | 0 |
 | EFECTOS/PARTICULAS | 45 | 45 | 0 | 0 | 0 |
-| UNIDADES/PROGRESION | 117 | 73 | 0 | 1 | 0 |
+| UNIDADES/PROGRESION | 117 | 75 | 0 | 1 | 0 |
 | ITEMS (DB/INTERFAZ) | 54 | 28 | 1 | 0 | 0 |
 | INVENTARIO/EQUIPO | 67 | 28 | 0 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 8 | 2 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 0 | 2 | 0 |
-| **TOTAL** | **1507** | **694** | **0** | **327** | **167** |
+| **TOTAL** | **1507** | **696** | **0** | **327** | **167** |
 
 > REV. u-BM5.80: el total pasa de 1492 a 1507 (los 1492 del INDEX.txt + las
 > 15 funciones del cluster 0x66b58..0x67ad0 que la REV. BRAVO 2026-12-15
@@ -433,7 +433,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x676bc | 0x776bc | `drawBossMardukBeam` | PORTADA | effectobj.c (B-M5.6; errata §1.11 — sin tabla de tipos) |
 | 0x6776c | 0x7776c | `drawEffectObject` | PORTADA | effectobj.c (effectobj_draw; SIN dynsym — nombre por evidencia; 1:1 contract_combate §19.1 + fase0_efectos_particulas §8; golden tests/effectobj_test.py) |
 
-### UNIDADES/PROGRESION — 117 funciones (portadas 73, faltantes 0, entendidas sin port 44)
+### UNIDADES/PROGRESION — 117 funciones (portadas 75, faltantes 0, entendidas sin port 42)
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x5af28 | 0x6af28 | `addKill` | PORTADA | combat.c, combat.h, kill.c … |
@@ -455,7 +455,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x49088 | 0x59088 | `deleteGroupUnit` | PORTADA | cutscene.c, cutscene.h, enemyai.h … |
 | 0x4911c | 0x5911c | `deleteUnit` | PORTADA | boss.c, combat.h, enemyai.h … |
 | 0x49338 | 0x59338 | `destroyMonster` | PORTADA | unitpool.c (unitpool_destroy_monster, u-BM5.85; golden tests/fieldunits_test.py; arg1 sin uso CONFIRMADO; entradas 1..n-1 de la lista tipo 1 con setUnitStatus(u,4) port real) |
-| 0x5ca54 | 0x6ca54 | `drawAlphaUnit` | ENTENDIDO | docs/contract_combate.md §13.3 (u163, sin port) |
+| 0x5ca54 | 0x6ca54 | `drawAlphaUnit` | PORTADA | combat.c (combat_draw_alpha_unit, u-BM5.86; golden tests/unitdraw_test.py; u[0xc9]=3, *(int*)(u+0xcc)=0x64, drawUnit(u, u[0x92]-scrollX, u[0x94]-scrollY, -1) 4 args (CONFIRMADO u-BM5.53), u[0xc9]=0 al final) |
 | 0x4eb48 | 0x5eb48 | `drawDropItem` | ENTENDIDO | contract_unidades §7 |
 | 0x3b07c | 0x4b07c | `drawHeroInfo` | ENTENDIDO | contract_unidades §10 (u188: trazado 1:1 completo, 3 tarjetas por heroInfo[0], slots GOT verificados, sin callers estáticos) |
 | 0x5b11c | 0x6b11c | `drawKill` | PORTADA | kill.c, kill.h |
@@ -466,7 +466,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x40adc | 0x50adc | `drawSelectHero` | ENTENDIDO | contract_unidades §12 (u188: trazado 1:1 completo, coordina con selectHeroTouch §11, strings/arrays verificados) |
 | 0x30990 | 0x40990 | `drawStatUpgrade` | ENTENDIDO | contract_ingamemenu §9 (u187: trazado 1:1 completo, strings verificados) |
 | 0x5c83c | 0x6c83c | `drawUnit` | PORTADA | camera.h, main.c, paperdoll.c … |
-| 0x46eb8 | 0x56eb8 | `drawUnitHalo` | ENTENDIDO | docs/contract_combate.md §13.2 (u163, sin port) |
+| 0x46eb8 | 0x56eb8 | `drawUnitHalo` | PORTADA | combat.c (combat_draw_unit_halo, u-BM5.86; golden tests/unitdraw_test.py; tabla halos ELF 0x77840 = {0,4,2,3,-1,2,0,2,0,2,0,2,0,2,0,2,0,2,0,2,4,0}; ERRATAS §13.2: img = combat_imgs[tipo+6] no idx+6; SetAlpha de 1 arg, no (alpha,200); DrawImageEX (img,x,y,4,7,1) no (x,y,img); tipo 0x68 SÍ dibuja — tabla[0x15]=0) |
 | 0x60730 | 0x70730 | `drawUnitImg` | PORTADA | boss.h, paperdoll.c, paperdoll.h |
 | 0x4bfd4 | 0x5bfd4 | `drawWarStat` | PORTADA | hud.c, hud.h, levelup.c … |
 | 0x238cc | 0x338cc | `dropUnit` | PORTADA | cutscene.c, cutscene.h, event.c … |

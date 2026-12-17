@@ -2462,3 +2462,60 @@ int combat_get_current_weapon_type(const CombatWTypeEnv *env)
     }
     return r4;
 }
+
+/* ===== u-BM5.86: halo y unidad alpha (contract_combate §13.2/§13.3) ===== */
+
+/* Tabla de halos @ELF 0x77840 (rodata; pool: 0x46ed4 + 0x3096c): u8 por
+ * tipo - 0x53 (tipos 0x53..0x68), 0xff = sin halo. */
+static const unsigned char UNIT_HALO_TABLE[0x16] = {
+    0x00, 0x04, 0x02, 0x03, 0xff, 0x02, 0x00, 0x02, 0x00, 0x02,
+    0x00, 0x02, 0x00, 0x02, 0x00, 0x02, 0x00, 0x02, 0x00, 0x02,
+    0x04, 0x00
+};
+
+void combat_draw_unit_halo(const CombatUnitDrawEnv *env,
+                           const unsigned char *unit, int x, int y)
+{
+    unsigned int idx;
+    int htype;
+    int t;
+    int alpha;
+
+    if (!unit || !env->game_counter || !env->combat_imgs)
+        return;                     /* neutro: slots sin cablear */
+    idx = (rd_u16(unit, 2) - 0x53u) & 0xffffu;          /* @0x46ec2-ca */
+    if (idx > 0x15)
+        return;                                             /* bhi 0x46f2c */
+    htype = (signed char)UNIT_HALO_TABLE[idx];              /* ldrsb @0x46ed2 */
+    if (htype == -1)
+        return;                                     /* adds #1; beq 0x46ed6 */
+    t = ((int)(signed char)unit[0] + *env->game_counter) % 0x14;
+                                                        /* blx 0x6ea94 */
+    if (t <= 9)                                         /* bgt 0x46f02 */
+        alpha = 0xa * t + 0x64;                         /* @0x46efa-fe */
+    else
+        alpha = 0x12c - 0xa * t;                        /* rsbs/muls @0x46f02 */
+    if (env->set_alpha)
+        env->set_alpha(env->ud, alpha);                 /* bl 0x69230 */
+    if (env->draw_image_ex)
+        env->draw_image_ex(env->ud, env->combat_imgs[htype + 6],
+                           x, y, 4, 7, 1);              /* bl 0x69736 */
+}
+
+void combat_draw_alpha_unit(const CombatUnitDrawEnv *env, unsigned char *unit)
+{
+    int x;
+    int y;
+
+    if (!unit)
+        return;
+    unit[0xc9] = 3;                                     /* strb @0x5ca5c */
+    *(int *)(unit + 0xcc) = 0x64;                       /* str @0x5ca64 */
+    x = rd_s16(unit, 0x92) - (env->scroll_x ? *env->scroll_x : 0);
+                                                        /* subs @0x5ca78 */
+    y = rd_s16(unit, 0x94) - (env->scroll_y ? *env->scroll_y : 0);
+                                                        /* subs @0x5ca84 */
+    if (env->draw_unit)
+        env->draw_unit(env->ud, unit, x, y, -1);        /* bl 0x5c83c */
+    unit[0xc9] = 0;                                     /* strb @0x5ca90 */
+}

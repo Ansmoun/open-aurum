@@ -3178,6 +3178,57 @@ lecturas PT_LOAD):
   mas de una lectura.
 - Deuda A5 (getEffectTotalFrame): SIN CAMBIO.
 
+## u-BM5.86 (2026-12-17) — clúster shake/halo/alpha de unidad (contract_combate §13, 2 fns)
+
+- Hallazgo de alcance: de las 4 funciones del §13, updateShake 0x48fa8
+  y resetCutSceneAlphaEffect 0x466a4 YA estaban portadas (screenfx.c
+  u83 CONFORME tras auditoría u-BM5.29; effectstate.c u84 con slots
+  0x794f0/0x79480 — la duda "0x795F0??" del contrato §13.4 queda
+  resuelta: 0x466ac + 0x32e44 = 0x794f0 y 0x466b4 + 0x32dcc = 0x79480,
+  sin tocar el port). La unidad porta las 2 restantes en
+  port/src/combat.{h,c}: drawUnitHalo 0x46eb8
+  (combat_draw_unit_halo) y drawAlphaUnit 0x5ca54
+  (combat_draw_alpha_unit), con env nuevo CombatUnitDrawEnv
+  (game_counter doble deref **(0x79250)→0x1ea100, combat_imgs
+  *(0x79968)→0x11c62c, scroll board+0x519e/0x51a0, hooks SetAlpha
+  0x69230 / DrawImageEX 0x69736 / drawUnit 0x5c83c — portado en
+  main.c, llega como hook). Bloque UNIDADES/PROGRESION: 75/117
+  portadas; TOTAL 696 (SUBSISTEMAS.md actualizado).
+- Anchors verificados con words crudos (la pool de updateShake está en
+  0x48fec, tras el bx lr): 0x48fae + 0x30a12 = 0x799c0 (shakeDelay),
+  0x48fbc + 0x303e0 = 0x7939c (shakeFlag), 0x48fd4 + 0x309e8 = 0x799bc
+  (shakeTime); drawUnitHalo: 0x46ed4 + 0x3096c = 0x77840 (tabla de
+  halos), 0x46ee2 + 0x3236e = 0x79250, 0x46f1a + 0x32a4e = 0x79968;
+  drawAlphaUnit: 0x5ca74 + 0x1c9ac = 0x79420 (fieldMap), offsets
+  0x519e/0x51a0 (scrollX/scrollY). QUIRK §13.1 RESUELTO: la condición
+  de fin de updateShake es (s8)(shakeTime - 1) < 0 (lsls 0x18 + bpl
+  sobre el valor YA decrementado, @0x48fde-0x48fe0).
+- Erratas de trazado sobre §13.2 (5): (1) img =
+  combat_imgs[tipo + 6], NO "(idx+6)" — el +6 suma sobre el VALOR de
+  la tabla (adds r4,#6 @0x46ee8), no sobre el índice del tipo;
+  (2) GRP_SetAlpha es de 1 arg (el contrato decía "(alpha, 200)": r1
+  en el bl es el 10*t residual, el prototipo real grp.h es
+  grp_set_alpha(int)); (3) DrawImageEX es (img, x, y, 4, 7, 1), no
+  "(x, y, img, ...)"; (4) el tipo 0x68 (idx 0x15) SÍ dibuja —
+  tabla[0x15] = 0x00, img = combat_imgs[6]; el contrato decía "no
+  dibuja" (el -1 real de la tabla está en idx 4 = tipo 0x57);
+  (5) el pulso usa comparación CON signo (bgt): t < 0 cae en la rama
+  alpha = 10*t + 0x64 (puede dar alpha negativo, fiel al binario).
+  Tabla de halos ELF 0x77840 (22 bytes): {0,4,2,3,-1,2,0,2,0,2,0,2,
+  0,2,0,2,0,2,0,2,4,0}. drawAlphaUnit §13.3 conforme al contrato ya
+  corregido en u-BM5.53b (drawUnit de 4 args, r3 = -1).
+- Golden: tests/unitdraw_golden.c (driver stdin: gc/img/sx/sy/ub/uw/
+  call halo|alpha/dump; hooks SA/DIEX/DU — DU emite u[0xc9] para
+  verificar el orden 3-dentro/0-fuera) + tests/unitdraw_test.py
+  (espejo Python INDEPENDIENTE con % estilo C trunc): 6 casos —
+  halo-pulso-bajo (t<=9, dos tipos), halo-pulso-alto (t>9 y t
+  negativo -128%20=-8), halo-sin (tipo 0x57 y fuera de rango
+  0x52/0x69), halo-tipo-0x68 (SÍ dibuja), alpha-unit (scroll s16) y
+  alpha-unit-neg (scroll negativo). OK en 2 configs (cc -O2 base +
+  ASAN+UBSan sin diagnósticos). Suite completa 198/198; make -C port
+  all 0 warnings. pycodestyle OK.
+- Deuda A5 (getEffectTotalFrame): SIN CAMBIO.
+
 ## u-BM5.85 (2026-12-17) — clúster unidades en campo (contract_combate §12, 5 fns)
 
 - Port 1:1 (trazado capstone fresco insn a insn) de las 5 funciones

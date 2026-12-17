@@ -644,6 +644,50 @@ typedef struct CombatWTypeEnv {
     void *ud;
 } CombatWTypeEnv;
 
+/* ===== Clúster shake/halo/alpha de unidad (u-BM5.86, contract_combate
+ * §13.2/§13.3) — 1:1 con trazado capstone fresco (fase0_dis 0x46eb8..0x46f2c
+ * y 0x5ca54..0x5ca92). updateShake @0x48fa8 y resetCutSceneAlphaEffect
+ * @0x466a4 ya portadas (screenfx.c u83 / effectstate.c u84). ===== */
+
+/* drawUnitHalo @0x46eb8 (caller drawUnit @0x5c8ca, main.c) y drawAlphaUnit
+ * @0x5ca54 (caller drawMap @0x23d80). GRP_SetAlpha @0x69230,
+ * GRP_DrawImageEX @0x69736 y drawUnit @0x5c83c (portado en main.c) llegan
+ * como hooks (NULL = no se emite la llamada). */
+typedef struct CombatUnitDrawEnv {
+    const int *game_counter;           /* **(GOT 0x79250) -> g_nGameCounter
+                                        * 0x1ea100 (doble deref) */
+    const void *const *combat_imgs;    /* *(GOT 0x79968) = 0x11c62c:
+                                        * handles u32 por efecto */
+    const short *scroll_x;             /* board+0x519e (ldrsh) */
+    const short *scroll_y;             /* board+0x51a0 (ldrsh) */
+
+    void *ud;
+    void (*set_alpha)(void *ud, int a);               /* GRP_SetAlpha */
+    void (*draw_image_ex)(void *ud, const void *img, int x, int y,
+                          int a3, int a4, int a5);    /* GRP_DrawImageEX */
+    void (*draw_unit)(void *ud, unsigned char *u, int x, int y, int mode);
+} CombatUnitDrawEnv;
+
+/* drawUnitHalo @0x46eb8 (0x74 B): halo bajo la unidad. Si unit != 0 y
+ * (u16)unit[+2] - 0x53 <= 0x15 (tipos 0x53..0x68): tipo = (s8)halo_tbl[idx]
+ * (tabla rodata ELF 0x77840, -1 = sin halo); si tipo != -1:
+ *   t = ((s8)unit[0] + *game_counter) % 0x14 (idivmod 0x6ea94; C trunc);
+ *   alpha = 10*t + 0x64 si t <= 9 (bgt con signo: incluye t < 0), si no
+ *   0x12c - 10*t; SetAlpha(alpha) — ERRATA §13.2: el contrato decía
+ *   "(alpha, 200)", r1 en el bl es 10*t residual, SetAlpha es de 1 arg;
+ *   img = combat_imgs[tipo + 6] — ERRATA: el contrato decía "(idx+6)";
+ *   DrawImageEX(img, x, y, 4, 7, 1) — ERRATA: el contrato decía
+ *   "(x, y, img, ...)". ERRATA extra: el tipo 0x68 (idx 0x15) SÍ dibuja
+ *   (tabla 0x00, img = combat_imgs[6]); el contrato decía que no. */
+void combat_draw_unit_halo(const CombatUnitDrawEnv *env,
+                           const unsigned char *unit, int x, int y);
+
+/* drawAlphaUnit @0x5ca54 (0x3e B): unidad semitransparente. unit[0xc9] = 3;
+ * *(int*)(unit+0xcc) = 0x64; x = (s16)unit[0x92] - *scroll_x,
+ * y = (s16)unit[0x94] - *scroll_y; drawUnit(unit, x, y, -1) (4 args,
+ * r3 = -1 — CONFIRMADO u-BM5.53); al final unit[0xc9] = 0. */
+void combat_draw_alpha_unit(const CombatUnitDrawEnv *env, unsigned char *unit);
+
 /* getCurrentWeaponType @0x5b338 (0xfe B): estilo combinado de las dos
  * armas equipadas. t1/t2 = (s16)equip[+0x13e]/[+0x1a8]; aX = tX >= 0 ?
  * ITEM_DATA[tX*9] : 0xff. s1 = weaponStyle((s8)a1):

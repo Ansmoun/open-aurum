@@ -749,3 +749,30 @@ void unitpool_clear_field_all_unit(int mode, const UnitPoolEnv *pool,
     }
     *(unsigned int *)pool->spawn_unit_out = 0;      /* str @0x47aa8 */
 }
+
+/* removeUnitFromGroup @0x47d78 (contract_unidades §2, u533): verificado
+ * insn a insn contra tools/fase0_dis.py 0x47d78 0x47dd4. */
+void unitpool_remove_unit_from_group(const UnitPoolEnv *pool, int group,
+                                     int slot, int do_return_unit,
+                                     void (*return_unit_to_pool)(
+                                         unsigned char *rec))
+{
+    unsigned int *list = (unsigned int *)pool->unit_index;
+    unsigned int count;
+    int j;
+
+    if (do_return_unit != 0) {                      /* cmp/beq @0x47d82-4 */
+        unsigned char *rec = pool->units +
+            (size_t)list[group * 0x28 + slot] * 0x1e0;
+
+        return_unit_to_pool(rec);                   /* bl 0x46d64 @0x47d94 */
+    }
+    count = pool->unit_counts[group];               /* ldrb @0x47da4 */
+    for (j = slot + 1; j < (signed char)count; j++) {
+                                                    /* 0x47dc0-c8 */
+        list[group * 0x28 + j - 1] = list[group * 0x28 + j];
+                                                    /* str @0x47dbe */
+    }
+    pool->unit_counts[group] = (unsigned char)(count - 1);
+                                                    /* strb ip-1 @0x47dce */
+}

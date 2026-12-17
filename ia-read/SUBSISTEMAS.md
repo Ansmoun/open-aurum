@@ -488,7 +488,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4b3f0 | 0x5b3f0 | `nextAlert` | PORTADA | alert.c, alert.h, popup.c … |
 | 0x4b350 | 0x5b350 | `putNewAlert` | PORTADA | alert.c, alert.h, event.c … |
 | 0x5aace | 0x6aace | `readDataUnit` | ENTENDIDO | contract_unidades §5 |
-| 0x47d78 | 0x57d78 | `removeUnitFromGroup` | ENTENDIDO | contract_unidades §2 |
+| 0x47d78 | 0x57d78 | `removeUnitFromGroup` | PORTADA (u533: unitpool_remove_unit_from_group en unitpool.c/h — arg3!=0 -> returnUnitToPool(unitIndex[g*0x28+slot]) hook (bl 0x46d64 @0x47d94); count = (u8)unitIndexCount[g] ldrb; compactación j = slot+1 .. (s8)count-1 desplazando u32 hacia la izquierda; store (u8)(count-1) — QUIRK: bound del bucle usa count CON signo, el store SIN signo: count=0 -> 0xff, count=0xff -> 0xfe; anchors GOT base 0x79eb4 (lit 0x32130 @0x47dd4), 0x79318 (0xfffff464), 0x794c4 (0xfffff610) verificados; golden removeunitfromgroup_test.py 10 casos) | unitpool.c, unitpool.h, tests/removeunitfromgroup_golden.c, tests/removeunitfromgroup_test.py |
 | 0x23598 | 0x33598 | `removeUnitPosition` | PORTADA | camera.c, camera.h, combat.c … |
 | 0x4fa8c | 0x5fa8c | `resetJoyPad4iPad` | ENTENDIDO | contract_unidades §4 |
 | 0x4fb5c | 0x5fb5c | `resetJoyPadTouchdata4iPad` | ENTENDIDO | contract_unidades §4 |

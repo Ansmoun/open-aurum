@@ -316,4 +316,23 @@ void unitpool_clear_field_all_unit(int mode, const UnitPoolEnv *pool,
                                    void (*return_unit_to_pool)(
                                        unsigned char *rec));
 
+/* removeUnitFromGroup @0x47d78 (Thumb, fin 0x47dd0, pool 0x47dd4-0x47ddc;
+ * caller deleteGroupUnit @0x490ea, contract_unidades §2, u533):
+ *   - Si arg3 != 0 (@0x47d82-4): returnUnitToPool(
+ *     unitIndex[group*0x28 + slot]) (bl 0x46d64 @0x47d94, hook).
+ *   - Compactacion: count = (u8)unitIndexCount[group] (ldrb @0x47da4);
+ *     bucle j = slot+1 .. (s8)count-1 (@0x47dc0-c8: bound leido como
+ *     (s8) de [sp+4], r6 incrementado ANTES del cmp) desplaza
+ *     unitIndex[group*0x28 + j-1] = unitIndex[group*0x28 + j] (u32).
+ *   - unitIndexCount[group] = (u8)(count - 1) (strb ip-1 @0x47dca-ce;
+ *     QUIRK: count = 0 -> 0xff, count = 0xff -> 0xfe, el store usa el
+ *     count SIN signo menos 1 mientras el bound del bucle usa el CON
+ *     signo). Anchors: GOT base 0x79eb4 (lit 0x32130 @0x47dd4, base
+ *     0x47d84); unitIndex 0xfffff464 -> 0x79318; unitIndexCount
+ *     0xfffff610 -> 0x794c4 (verificados). */
+void unitpool_remove_unit_from_group(const UnitPoolEnv *pool, int group,
+                                     int slot, int do_return_unit,
+                                     void (*return_unit_to_pool)(
+                                         unsigned char *rec));
+
 #endif

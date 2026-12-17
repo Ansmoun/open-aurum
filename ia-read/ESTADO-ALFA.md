@@ -323,6 +323,28 @@ tests/clearfieldallunit_golden.c + clearfieldallunit_test.py (counts/
 indices LCG, modes 0/1/2, dump R/COUNTS/INDEX/SPAWN): 9 casos OK.
 Verificacion: suite 196 corridas verde, make all 0 warnings.
 
+## u533 (2026-12-17) — removeUnitFromGroup portado 1:1 + golden
+
+unitpool_remove_unit_from_group (0x47d78, fin 0x47dd0, pool
+0x47dd4-0x47ddc) en unitpool.c/unitpool.h; asm re-verificado insn a
+insn contra contract_unidades §2 SIN erratas: arg3 != 0 ->
+returnUnitToPool(unitIndex[group*0x28 + slot]) (hook, bl 0x46d64
+@0x47d94 — la cadena de 12 freeMy sigue sin port); count =
+(u8)unitIndexCount[group] (ldrb @0x47da4); compactacion j = slot+1 ..
+(s8)count-1 desplazando entradas u32 hacia la izquierda (bound leido
+como (s8) de [sp+4] en cada iteracion, r6 incrementado ANTES del cmp
+@0x47dc2-c6); store final (u8)(count - 1) (strb ip-1 @0x47dce) —
+QUIRK documentado: el bound del bucle usa el count CON signo y el
+store el SIN signo, asi que count=0 deja 0xff y count=0xff deja 0xfe.
+Anchors mecanicos: GOT base 0x79eb4 (lit 0x32130 @0x47dd4, base
+0x47d84); unitIndex offset 0xfffff464 -> 0x79318; unitIndexCount
+0xfffff610 -> 0x794c4. Caller deleteGroupUnit @0x490ea (ya portada en
+u65 con compactacion inline propia, sin cambios). Golden
+tests/removeunitfromgroup_golden.c + removeunitfromgroup_test.py
+(grupos 0/1/2, slot final, sin return, count=0 con/sin return): 10
+casos OK. Verificacion: suite 197 corridas verde, make all 0
+warnings.
+
 
 JORNADA 2026-12-16 (2a sesion, arranque UTC; reloj por /tmp/jornada_inicio)
 — U-F0.116 [C11] + Fase 2 [C05] + [C07]. Rama `agent/alfa` = main `7e286bb`

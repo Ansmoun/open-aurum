@@ -734,54 +734,60 @@ Primitivos nuevos: drawImageNumber 0x6084c, GRP_SetAlphaTable 0x69240,
 setShake, createParticleObject, __aeabi_idivmod 0x6ea94,
 __gnu_thumb1_case_uhi 0x6e9a4.
 
-### 5.1 drawDamagePrint() — ELF 0x467c8 / G 0x567c8
+### 5.1 drawDamagePrint() — ELF 0x467c8 / G 0x567c8 — u545 (PORTADA, 6 correcciones)
 
-ASM 0x467c8..0x46b60. Anchor 0x79eb4 (add r1,pc @0x467d0, base
-0x467d4 + 0x336e0). Bucle de 20 records de 0xc sobre damagePrint
-(0x11009c): fin en r7 == damagePrint+0xf0 (0x46b42..0x46b4c).
+ASM 0x467c8..0x46b60. Bucle de 20 records de 0xc sobre damagePrint
+(0x11009c): fin en r7 == damagePrint+0xf0 (0x46b42..0x46b4c). PORTADA
+u545 en combat.c/h como `combat_draw_damage_print(DamagePrintEnv*)`
+(hooks de handles crudos); golden tests/dmgprint_test.py (70 casos).
+Anchor verificado: r1 = 0x79eb4 (lit 0x336e0 @0x46a68, add @0x467d0);
+damagePrint = *(0x79eb4 + 0x78) (lit 0xfffffab8 @0x46a6c); fieldMap =
+*(0x79eb4 - 0xa94 = 0x79420); gamePlayingImg = *(0x79eb4 - 0xbe0 =
+0x792d4) (lit 0xfffff420 @0x46a84); combatEffectImg = *(0x79eb4 - 0x54c
+= 0x79968) (lit 0xfffffab4 @0x46a90/0x46b64). Cámara u16 con resta
+truncada a u16 y sxth en cada uso. Jumptable uhi @0x46812 verificada
+word a word (los 16 targets del contrato son correctos).
 
-Record: +0 u8 tipo (<0 = fin/skip), +2 s16 x, +4 s16 y, +6 u8 subtipo,
-+8 u32 valor/param.
+Record: +0 u8 tipo (<0 o >0xf = skip; A DIFERENCIA de §5.2 aquí
+tipo == 0 SÍ dibuja), +2 s16 x, +4 s16 y, +6 u8 subtipo, +8 u32 valor.
 
-Común: `x = (s16)rec[2] - *(s16*)(fieldMap+0x519e)`;
-`y = (s16)rec[4] - *(s16*)(fieldMap+0x51a0)` (0x467ec..0x46806).
+CORRECCIONES u545 (re-traza capstone insn a insn):
+a. **Tipos 12/13 NO llevan bloque extra**: son SetColor(0xe8bb00 /
+   0x12c709) + draw común (0x468e6-ec; el contrato los enviaba al
+   bloque 0x468bc). El bloque extra es EXCLUSIVO de los casos 14 y 15.
+b. **Bloque extra** (0x468bc..0x468e4): GRP_DrawSubImageEX(x - 0x1e, y,
+   0xb, 0xb, gamePlayingImg[0], 0x8b, 0, 3, 4, 0) — r3 = 0xb (h), no
+   0x8b; el img es gamePlayingImg[0] (ldr r3,[r3] @0x468ca, no el slot
+   directo) y la firma real es (x, y, w, h, img, srcx, srcy, p8, p9,
+   p10). El número previo: drawImageNumber(valor, x-0xf, y, 3, sp0=4,
+   0, 3, 0) — r3 = 3, sp0 = 4 (el contrato no especificaba).
+c. **Caso 0**: la tabla del bl 0x69240 es GRP_SetScale (no "alpha"):
+   {8→5, 7→0xf, 6→0xa, 5→8, 4→5, resto→0}. Con sub <= 2 el
+   `strh rec[4] -= 6` MUTA el record persistente (0x11009c) pero el
+   draw usa el y YA cargado (r5 @0x467f4): efecto diferido al
+   siguiente frame — el port replica la escritura. SetAlpha(0x28*
+   (sub+1)) para sub <= 2 (incluye sub < 0) y SetAlpha(0xc8) para
+   sub 3..4. El draw final tiene sp0 = 0 (no el 4 del común: el
+   `b 0x46956` @0x46956 salta el `str r3,[sp]` @0x46850).
+d. **Caso 8**: GRP_DrawImageEX(img, x, y, 4, 7, 1) — r3 = 4 y el 7 va
+   en sp0 (el contrato decía "r3=7/sp: 4,1"). idx = {7:1, 6:2, 5:3,
+   4:4, resto:5} sobre combatEffectImg; SetAlpha(0xc8) para sub > 3
+   (alcanzado por 4/5/6/7 vía 0x46a3e) y SetAlpha(0x32*sub) para
+   sub <= 3 (muls SIGNED: sub < 0 da alpha negativa).
+e. **Caso 9**: la cruz usa SIEMPRE y ± ox (la 1ª rama es (x-ox, y-ox),
+   no (x-ox, y)) y las 4 ramas traen srcy propio (0, 0xc, 0x18, 0x25)
+   con tamaños (0xc,0xc)x2, (0xd,0xc), (0xa,0xc) y spc=4; img =
+   combatEffectImg[0xe] ([r5,#0x38]). Skip si (s8)sub <= 4 y sub
+   impar (bit0 del byte).
+f. **Casos 2/4**: GRP_DrawSubImage(x, y, 0x2f, 0x15,
+   gamePlayingImg[4], sp4 = 0x2f en el caso 2 y 0 en el 4) — el
+   contrato no distinguía el sp4.
 
-Switch tipo (0..0xf, tabla uhi @0x46812, targets = 0x46812 + 2*off,
-verificado word a word):
-
-| tipo | target | efecto |
-|---|---|---|
-| 0 | 0x468EE | alpha table por rec[6] (5/0xf/0xa/8/0/5 para 8/7/6/5/otros/4, bl 0x69240 @0x46914); si rec[6]<=2: rec[4]-=6 y SetAlpha((rec[6]+1)*0x28) (0x69230); si rec[6]==3..4: SetAlpha(0xc8); luego draw común |
-| 1 | 0x46832 | SetColor(0xff0000) → draw común |
-| 2 | 0x46958 | icono: img = *(gamePlayingImg?? — no: *(combatEffectImg?? ver abajo)) ... |
-| 3 | 0x46B42 | SKIP (sin draw) |
-| 4 | 0x46994 | como 2 con args sp distintos |
-| 5 | 0x46838 | SetColor(0xff00) → draw común |
-| 6 | 0x4685E | SetColor(0xff) → draw común |
-| 7 | 0x469D2 | GRP_DrawImage(x, y, ?, 0, sp0 = *(combatEffectImg+0x14)) |
-| 8 | 0x46A08 | efecto crítico: switch rec[6] (7→idx1, 6→idx2, 5→idx3, 4→idx4, <=3→alpha 0x32*rec[6] idx5, >3→alpha 0xc8 idx5); img = *(combatEffectImg_base + idx*4) con base = *(0x79968) (via anchor-0x54c, lit 0xfffffab4 @0x46a90); GRP_DrawImageEX(img, x, y, 7, sp: 4, 1) @0x46a62 |
-| 9 | 0x46A94 | cruz 4 DrawSubImage alrededor: ox = 2*(0xa - rec[6]); (x-ox,y,0xc,0xc), (x-ox,y+ox,0xc,0xc), (x+ox,y-ox,0xd,0xc), (x+ox,y+ox,0xa,0xc); img = *(*(0x79968)+0x38); skips si rec[6]<=4 && rec[6]&1 |
-| 10 | 0x46862 | SetColor(lit@0x46a7c = 0x499aff) → draw común |
-| 11 | 0x46866 | SetColor(lit@0x46a80 = 0xf03845) → draw común |
-| 12 | 0x4687C | draw número + bloque extra común (ver abajo) |
-| 13 | 0x4687E | ídem (cae al mismo bloque 0x46880) |
-| 14 | 0x4686A | SetColor(0x499aff) + bloque extra |
-| 15 | 0x46894 | SetColor(0xf03845) + variante propia 0x46896..0x468b8 |
-
-Draw común (0x4683c..0x46858): `drawImageNumber(*(u32*)(rec+8), x, y, 4,
-sp: 4, 0, 3, 0)` (bl 0x6084c).
-
-Bloque extra de casos 12/13/14 (0x468bc..0x468e0): tras el número,
-`r0 = x - 0x1e`; `GRP_DrawSubImageEX(x-0x1e, y, 0xb, 0x8b, sp0 =
-*(gamePlayingImg), sp4 = 4, ...)` (bl 0x69668) — recorte fijo de la
-imagen de juego (nombre del tipo de daño).
-
-Casos 2/4 (0x46958..0x469ce): `base = *(gamePlayingImg slot?? — ldr
-[sp+0x20]+lit 0xfffff420 → 0x792d4 gamePlayingImg)`; alpha
-0x32*rec[6]+0x37 si rec[6]<=2 (0x69230); `img = *(base+0x10)`;
-`GRP_DrawSubImage(x, y, 0x2f, 0x15, img, 0, 0, 0, 0)` vía 0x46b3e
-(bl 0x69618). Caso 7 usa `img = *(base+0x14)` y GRP_DrawImage
-(bl 0x6964a @0x46a02).
+Sin cambios: draw común de 1/5/6/10/11/12/13 = drawImageNumber(valor,
+x, y, 4, sp0=4, sp4=0, sp8=3, spc=0) tras el SetColor del caso;
+SetAlpha(0x32*sub + 0x37) si sub <= 2 en los casos 2/4/7 (muls
+signed); caso 7 usa gamePlayingImg[5] ([r5,#0x14]) y GRP_DrawImage
+(bl 0x6964a) con r3=0, sp0=0.
 
 QUIRK: los casos 2/4/7 leen gamePlayingImg (0x792d4), NO
 combatEffectImg — el "icono" viene de la imagen de juego en +0x10/0x14.

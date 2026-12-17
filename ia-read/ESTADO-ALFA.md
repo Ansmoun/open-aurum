@@ -595,6 +595,33 @@ val max, 10 records mixtos; el espejo modela el buffer a cero — los
 records no escritos son tipo 0 y dibujan, como el .bss). Verificacion:
 make all 0 warnings.
 
+## u545 (2026-12-17) — drawDamagePrint §5.1 portado 1:1 + golden 70 casos (6 correcciones)
+
+combat_draw_damage_print (0x467c8) en combat.c/h con DamagePrintEnv
+(hooks de handles crudos): damagePrint (*(0x79eb4 + 0x78) = 0x11009c,
+20 records de 0xc), fieldMap (*(0x79eb4 - 0xa94)), gamePlayingImg
+(*(0x79eb4 - 0xbe0 = 0x792d4)) y combatEffectImg (*(0x79eb4 - 0x54c =
+0x79968)); hooks GRP_SetColor 0x69228 / SetScale 0x69240 / SetAlpha
+0x69230 / drawImageNumber 0x6084c / DrawSubImageEX 0x69668 /
+DrawSubImage 0x69618 / DrawImage 0x6964a / DrawImageEX 0x69736.
+Verificacion: ASM 0x467c8..0x46b60 insn a insn + jumptable uhi @0x46812
+word a word (16 targets correctos) + todos los literales del pool
+crudos. CORRECCIONES a §5.1 (anotadas in situ): (a) tipos 12/13 NO
+llevan bloque extra (SetColor 0xe8bb00/0x12c709 + comun; el bloque
+0x468bc es exclusivo de 14/15); (b) bloque extra = DrawSubImageEX(x-
+0x1e, y, 0xb, 0xb, gamePlayingImg[0], 0x8b, 0, 3, 4, 0) — r3 = h = 0xb,
+no 0x8b, y el img es gpi[0]; (c) caso 0: la tabla 0x69240 es SetScale
+{8:5,7:f,6:a,5:8,4:5,resto:0}; el strh rec[4]-=6 muta el record
+persistente pero el draw usa el y ya cargado (efecto diferido, replicado);
+draw con sp0=0; (d) caso 8: DrawImageEX(img, x, y, 4, 7, 1) — r3=4, sp0=7
+(el contrato: "r3=7/sp: 4,1"); (e) caso 9: la cruz siempre y+-ox (d1 era
+(x-ox,y)) y srcy propio por rama (0/0xc/0x18/0x25); (f) casos 2/4: sp4
+0x2f vs 0. Camara u16 con resta truncada y sxth por uso. Golden
+tests/dmgprint_golden.c + dmgprint_test.py: 70 casos (16 tipos, sub
+variantes 0..9/0xff/0x83, skip de 9 con sub impar <= 4, mutacion de
+records verificada via dump R, wrap de camara, 20 records mixtos).
+Verificacion: make all 0 warnings.
+
 
 JORNADA 2026-12-16 (2a sesion, arranque UTC; reloj por /tmp/jornada_inicio)
 — U-F0.116 [C11] + Fase 2 [C05] + [C07]. Rama `agent/alfa` = main `7e286bb`

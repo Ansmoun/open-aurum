@@ -2025,3 +2025,189 @@ void combat_draw_critical_print(const CombatPrintEnv *env)
                                4, 0, 0, 3, 0);
     }
 }
+
+/* drawDamagePrint @0x467c8 (Thumb 0x467c8..0x46b60, verificado
+ * insn-a-insn con capstone en u545; contract_combate §5.1). Bucle de 20
+ * records de 0xc sobre damagePrint (*(0x79eb4 + 0x78) = 0x11009c; lit
+ * 0x336e0 @0x46a68 + 0xfffffab8 @0x46a6c verificados), fin base + 0xf0.
+ * Camara: u16 de fieldMap (slot 0x79eb4 - 0xa94 = 0x79420) +0x519e/
+ * +0x51a0, resta truncada a u16 y sxth en cada uso. Switch tipo 0..0xf
+ * (jumptable uhi @0x46812 verificada word a word; tipo < 0 o > 0xf ->
+ * siguiente record; NO hay skip de tipo != 0 como en criticalPrint).
+ * Draw comun (casos 1,5,6,10,11,12,13): drawImageNumber(valor, x, y, 4,
+ * sp0=4, sp4=0, sp8=3, spc=0) tras el SetColor del caso.
+ * CORRECCIONES a §5.1 (u545):
+ *   (a) tipos 12/13 NO llevan bloque extra: son SetColor(0xe8bb00 /
+ *       0x12c709) + draw comun (0x468e6-ec; el contrato los mandaba al
+ *       bloque 0x468bc). El bloque extra (0x468bc..0x468e4) es
+ *       exclusivo de los casos 14 y 15.
+ *   (b) bloque extra: GRP_DrawSubImageEX(x - 0x1e, y, 0xb, 0xb,
+ *       gamePlayingImg[0], 0x8b, 0, 3, 4, 0) — r3 = 0xb (h), no 0x8b;
+ *       el img es gamePlayingImg[0] (ldr r3,[r3] @0x468ca) y la firma
+ *       real es (x, y, w, h, img, srcx, srcy, p8, p9, p10).
+ *   (c) caso 0: la tabla 0x69240 es GRP_SetScale (no "alpha"):
+ *       {8->5, 7->0xf, 6->0xa, 5->8, 4->5, resto->0}; con sub <= 2 el
+ *       strh rec[4] -= 6 MUTA el record persistente (0x11009c) pero el
+ *       draw usa el y ya cargado (r5 @0x467f4): efecto diferido al
+ *       proximo frame, replicado con la misma escritura; SetAlpha(
+ *       0x28*(sub+1)) para sub <= 2 y SetAlpha(0xc8) para sub 3..4;
+ *       draw con sp0 = 0 (no el 4 del comun: el b 0x46956 salta el
+ *       str r3,[sp] @0x46850).
+ *   (d) caso 8: GRP_DrawImageEX(img, x, y, 4, 7, 1) — r3 = 4 y el 7 va
+ *       en sp0 (el contrato decia "r3=7/sp: 4,1"). idx = {7:1, 6:2,
+ *       5:3, 4:4, resto:5} sobre combatEffectImg; SetAlpha(0x32*sub)
+ *       con sub <= 3 (muls signed: sub < 0 da alpha negativa) y
+ *       SetAlpha(0xc8) en los demas (0x46a3e, alcanzado por 4/5/6/7 y
+ *       sub > 3).
+ *   (e) caso 9: la cruz usa SIEMPRE y +-ox (d1: (x-ox, y-ox); el
+ *       contrato decia (x-ox, y)) y las 4 ramas traen srcy propio
+ *       (0, 0xc, 0x18, 0x25) con tamanos (0xc,0xc)x2, (0xd,0xc),
+ *       (0xa,0xc) y spc=4; img = combatEffectImg[0xe].
+ *   (f) casos 2/4: GRP_DrawSubImage(x, y, 0x2f, 0x15,
+ *       gamePlayingImg[4], sp4 = 0x2f en el caso 2 y 0 en el 4) —
+ *       el contrato no distinguia el sp4.
+ */
+void combat_draw_damage_print(DamagePrintEnv *env)
+{
+    unsigned char *rec = env->damage_print;
+    unsigned char *end = rec + 0xf0;
+    int camx = *(const unsigned short *)(env->field_map + 0x519e);
+    int camy = *(const unsigned short *)(env->field_map + 0x51a0);
+
+    for (; rec != end; rec += 0xc) {         /* @0x46b42..0x46b4c */
+        int tipo = (signed char)rec[0];      /* @0x467e0-4 */
+
+        if (tipo < 0 || (unsigned int)tipo > 0xf)
+            continue;                        /* bpl/b @0x467e6-8, bls */
+        int x = (short)(((rec[2] | (rec[3] << 8)) - camx) & 0xffff);
+        int y = (short)(((rec[4] | (rec[5] << 8)) - camy) & 0xffff);
+        int sub_u = rec[6];
+        int sub = (signed char)sub_u;
+        unsigned int val = *(const unsigned int *)(rec + 8);
+        void *const *gpi = env->game_playing_img;
+        void *const *cei = env->combat_effect_img;
+
+        switch (tipo) {                      /* jt uhi @0x46812 */
+        case 0: {                            /* 0x468ee */
+            int sc = 5;
+            if (sub_u != 8) {
+                if (sub == 7)
+                    sc = 0xf;
+                else if (sub == 6)
+                    sc = 0xa;
+                else if (sub == 5)
+                    sc = 8;
+                else if (sub == 4)
+                    sc = 5;
+                else
+                    sc = 0;
+            }
+            env->grp_set_scale(sc);          /* bl 0x69240 @0x46914 */
+            if (sub <= 2) {                  /* cmp #2 / bgt @0x4691e-20 */
+                unsigned yv = (unsigned)(rec[4] | (rec[5] << 8));
+                yv = (yv - 6) & 0xffff;      /* strh @0x46928 */
+                rec[4] = (unsigned char)yv;
+                rec[5] = (unsigned char)(yv >> 8);
+                env->grp_set_alpha(0x28 * (sub + 1));
+            } else if (sub <= 4) {           /* cmp #4 / bgt @0x46934-6 */
+                env->grp_set_alpha(0xc8);
+            }
+            env->draw_image_number(val, x, y, 4, 0, 0, 3, 0);
+            break;                           /* b 0x46956 -> bl 0x46858 */
+        }
+        case 1:                              /* 0x46832 */
+            env->grp_set_color(0xff0000);
+            env->draw_image_number(val, x, y, 4, 4, 0, 3, 0);
+            break;
+        case 2: {                            /* 0x46958 */
+            if (sub <= 2)
+                env->grp_set_alpha(0x32 * sub + 0x37);
+            env->grp_draw_subimage(x, y, 0x2f, 0x15, gpi[4], 0x2f, 0,
+                                   0, 0);
+            break;
+        }
+        case 4: {                            /* 0x46994 */
+            if (sub <= 2)
+                env->grp_set_alpha(0x32 * sub + 0x37);
+            env->grp_draw_subimage(x, y, 0x2f, 0x15, gpi[4], 0, 0, 0, 0);
+            break;
+        }
+        case 5:                              /* 0x46838 */
+            env->grp_set_color(0xff00);
+            env->draw_image_number(val, x, y, 4, 4, 0, 3, 0);
+            break;
+        case 6:                              /* 0x4685e */
+            env->grp_set_color(0xff);
+            env->draw_image_number(val, x, y, 4, 4, 0, 3, 0);
+            break;
+        case 7: {                            /* 0x469d2 */
+            if (sub <= 2)
+                env->grp_set_alpha(0x32 * sub + 0x37);
+            env->grp_draw_image(gpi[5], x, y, 0, 0);
+            break;
+        }
+        case 8: {                            /* 0x46a08 */
+            int idx = 5;
+            if (sub_u == 7)
+                idx = 1;
+            else if (sub == 6)
+                idx = 2;
+            else if (sub == 5)
+                idx = 3;
+            else if (sub == 4)
+                idx = 4;
+            if (sub > 3)
+                env->grp_set_alpha(0xc8);    /* 0x46a3e (4/5/6/7 y >3) */
+            else
+                env->grp_set_alpha(0x32 * sub);
+            env->grp_draw_image_ex(cei[idx], x, y, 4, 7, 1);
+            break;
+        }
+        case 9: {                            /* 0x46a94 */
+            if (sub <= 4 && (sub_u & 1))
+                break;                       /* lsls #0x1f / bmi @0x46a9e */
+            int ox = (0xa - sub) * 2;        /* @0x46aa2-6 */
+            void *img = cei[0xe];            /* [r5,#0x38] @0x46acc */
+            env->grp_draw_subimage(x - ox, y - ox, 0xc, 0xc, img, 0,
+                                   0, 4, 0);
+            env->grp_draw_subimage(x - ox, y + ox, 0xc, 0xc, img, 0xc,
+                                   0, 4, 0);
+            env->grp_draw_subimage(x + ox, y - ox, 0xd, 0xc, img, 0x18,
+                                   0, 4, 0);
+            env->grp_draw_subimage(x + ox, y + ox, 0xa, 0xc, img, 0x25,
+                                   0, 4, 0);
+            break;
+        }
+        case 10:                             /* 0x46862 */
+            env->grp_set_color(0x499aff);
+            env->draw_image_number(val, x, y, 4, 4, 0, 3, 0);
+            break;
+        case 11:                             /* 0x46866 */
+            env->grp_set_color(0xf03845);
+            env->draw_image_number(val, x, y, 4, 4, 0, 3, 0);
+            break;
+        case 12:                             /* 0x468e6 */
+            env->grp_set_color(0xe8bb00);
+            env->draw_image_number(val, x, y, 4, 4, 0, 3, 0);
+            break;
+        case 13:                             /* 0x468ea */
+            env->grp_set_color(0x12c709);
+            env->draw_image_number(val, x, y, 4, 4, 0, 3, 0);
+            break;
+        case 14:                             /* 0x4686a */
+            env->grp_set_color(0x499aff);
+            env->draw_image_number(val, x - 0xf, y, 3, 4, 0, 3, 0);
+            env->grp_draw_sub_image_ex(x - 0x1e, y, 0xb, 0xb, gpi[0],
+                                       0x8b, 0, 3, 4, 0);
+            break;
+        case 15:                             /* 0x46894 */
+            env->grp_set_color(0xf03845);
+            env->draw_image_number(val, x - 0xf, y, 3, 4, 0, 3, 0);
+            env->grp_draw_sub_image_ex(x - 0x1e, y, 0xb, 0xb, gpi[0],
+                                       0x8b, 0, 3, 4, 0);
+            break;
+        default:
+            break;                           /* tipo 3: skip @0x46b42 */
+        }
+    }
+}

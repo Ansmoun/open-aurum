@@ -491,4 +491,33 @@ typedef struct CombatPrintEnv {
 
 void combat_draw_critical_print(const CombatPrintEnv *env);
 
+/* drawDamagePrint @0x467c8 (u545, contract_combate §5.1): switch de 16
+ * casos (jumptable uhi @0x46812) sobre 20 records de 0xc de damagePrint
+ * (*(0x79eb4 + 0x78) = 0x11009c). Hooks de handles crudos. */
+typedef struct DamagePrintEnv {
+    unsigned char *damage_print;         /* records 0x11009c, 20 x 0xc */
+    const unsigned char *field_map;      /* *(0x79eb4 - 0xa94 = 0x79420) */
+    void *const *game_playing_img;       /* *(0x79eb4 - 0xbe0 = 0x792d4) */
+    void *const *combat_effect_img;      /* *(0x79eb4 - 0x54c = 0x79968) */
+
+    void (*grp_set_color)(int c);                       /* 0x69228 */
+    void (*grp_set_scale)(int n);                       /* 0x69240 */
+    void (*grp_set_alpha)(int a);                       /* 0x69230 */
+    void (*draw_image_number)(unsigned int v, int x, int y, int a4,
+                              int a5, int a6, int a7, int a8);
+                                                        /* 0x6084c */
+    void (*grp_draw_sub_image_ex)(int x, int y, int w, int h, void *img,
+                                  int srcx, int srcy, int p8, int p9,
+                                  int p10);             /* 0x69668 */
+    void (*grp_draw_subimage)(int x, int y, int w, int h, void *img,
+                              int srcy, int a7, int a8, int a9);
+                                                        /* 0x69618 */
+    void (*grp_draw_image)(void *img, int x, int y, int a4, int a5);
+                                                        /* 0x6964a */
+    void (*grp_draw_image_ex)(void *img, int x, int y, int a4, int a5,
+                              int a6);                  /* 0x69736 */
+} DamagePrintEnv;
+
+void combat_draw_damage_print(DamagePrintEnv *env);
+
 #endif

@@ -484,7 +484,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5fca4 | 0x6fca4 | `levelUp` | PORTADA | levelup.c, levelup.h |
 | 0x47ab8 | 0x57ab8 | `loadFieldEnemy` | ENTENDIDO | contract_unidades §3 |
 | 0x5a2b4 | 0x6a2b4 | `moveFieldUnitToTarget` | PORTADA | enemyai.c, enemyai.h |
-| 0x58c80 | 0x68c80 | `newGameUnit` | ENTENDIDO | contract_unidades §3 |
+| 0x58c80 | 0x68c80 | `newGameUnit` | PORTADA (u529: unitpool_new_game_unit en unitpool.c; 6 words +0x14..+0x28=1, +0x11=0, +0x2c=1, +0x2d=1, +0x2e=0, +0x83=9, word +0x88=0, WORD +0x8c=0xa — CORRECCION u529: el contrato decía byte, el str limpia también +0x8d..+0x8f —, +0x96/0x97=0, +0xc8=0xff, u[0]=type, +0x90=1, +0xc0/+0xc4=0, comboCount 0x11c48c=0 via slot 0x79c2c doble indirección (lit 0x20f70 @0x58cd4, base 0x58cbc, verificado); caller updateLoad +0xba; golden tests/newgameunit_test.py 16 checks) | unitpool.c, unitpool.h, tests/newgameunit_test.py |
 | 0x4b3f0 | 0x5b3f0 | `nextAlert` | PORTADA | alert.c, alert.h, popup.c … |
 | 0x4b350 | 0x5b350 | `putNewAlert` | PORTADA | alert.c, alert.h, event.c … |
 | 0x5aace | 0x6aace | `readDataUnit` | ENTENDIDO | contract_unidades §5 |

@@ -235,6 +235,24 @@ touch2): 1536 checks OK (+509). Verificacion: suite 193 corridas
 verde, make all (rebuild completo) 0 warnings.
 
 
+## u529 (2026-12-17) — newGameUnit portado 1:1 + golden
+
+unitpool_new_game_unit (0x58c80, fin 0x58cd2) en unitpool.c/
+unitpool.h; asm re-verificado insn a insn contra contract_unidades
+§3. UNA correccion anotada in situ: +0x8c es un store de WORD
+(str r5,[r4,#4] @0x58caa, valor 0xa), no "byte +0x8c" como decia el
+contrato — el word tambien deja a 0 +0x8d/+0x8e/+0x8f. Resto
+confirmado tal cual: 6 words +0x14..+0x28 = 1, +0x11 = 0, +0x2c = 1,
++0x2d = 1, +0x2e = 0, +0x83 = 9, word +0x88 = 0, +0x96/+0x97 = 0,
++0xc8 = 0xff, u[0] = type, +0x90 = 1, +0xc0/+0xc4 = 0; comboCount
+(0x11c48c) = 0 con DOBLE indireccion verificada mecanicamente (lit
+0x20f70 @0x58cd4, base add pc 0x58cbc -> slot 0x79c2c -> 0x11c48c).
+Caller updateLoad +0xba. Golden tests/newgameunit_test.py +
+newgameunit_golden.c (fills 0/0x11/0xff/0xa5 x types 0/1/0xa/0xff):
+16 checks OK. Verificacion: suite 194 corridas verde, make all 0
+warnings.
+
+
 JORNADA 2026-12-16 (2a sesion, arranque UTC; reloj por /tmp/jornada_inicio)
 — U-F0.116 [C11] + Fase 2 [C05] + [C07]. Rama `agent/alfa` = main `7e286bb`
 (fast-forward). Corroboracion de arranque: make all + make rayapp 0

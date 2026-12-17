@@ -217,4 +217,23 @@ typedef struct SetNewUnitAndItemEnv {
 
 void unitpool_set_new_unit_and_item(const SetNewUnitAndItemEnv *env);
 
+/* newGameUnit @0x58c80 (Thumb, fin 0x58cd2; pool 0x58cd4-0x58cd8;
+ * caller updateLoad +0xba, contract_unidades §3, u529): inicializa un
+ * record de unidad nuevo.
+ *   - words +0x14/+0x18/+0x1c/+0x20/+0x24/+0x28 = 1 (seis flags de
+ *     capa/estado activos) @0x58c8a-94; byte +0x11 = 0 @0x58c96.
+ *   - bytes +0x2c = 1, +0x2d = 1, +0x2e = 0 @0x58c9a-9e; byte +0x83 =
+ *     9 @0x58ca2; word +0x88 = 0 @0x58ca8; WORD +0x8c = 0xa
+ *     @0x58caa — CORRECCION u529: el contrato decía "byte +0x8c =
+ *     0xa", pero es un store de WORD (str r5,[r4,#4]): también deja a
+ *     0 los bytes +0x8d/+0x8e/+0x8f; bytes +0x96 = 0 y +0x97 = 0
+ *     @0x58cac-ae; byte +0xc8 = 0xff @0x58cb4.
+ *   - comboCount (0x11c48c) = 0 @0x58cbc — anchor verificado: lit
+ *     0x20f70 @0x58cd4, base add pc 0x58cbc -> slot 0x79c2c ->
+ *     0x11c48c (doble indirección: r4 = *(0x79c2c) = &comboCount).
+ *   - byte +0x00 = type (arg2) @0x58cbe; halfword +0x90 = 1
+ *     @0x58cc4; words +0xc0 y +0xc4 = 0 @0x58ccc-ce. */
+void unitpool_new_game_unit(unsigned char *u, int type,
+                            unsigned char *combo_count);
+
 #endif

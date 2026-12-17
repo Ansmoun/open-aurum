@@ -615,3 +615,32 @@ void unitpool_set_new_unit_and_item(const SetNewUnitAndItemEnv *env)
     *env->cut_scene_color = 0;                      /* str @0x4d956 */
     *env->cut_scene_alpha_value = 0xff;             /* strh @0x4d95e */
 }
+
+/* newGameUnit @0x58c80 (contract_unidades §3, u529): traza completa en
+ * unitpool.h. El store de 0xa en +0x8c es WORD en el asm (str), no
+ * byte. */
+void unitpool_new_game_unit(unsigned char *u, int type,
+                            unsigned char *combo_count)
+{
+    *(int *)(u + 0x14) = 1;                         /* 0x58c8a */
+    *(int *)(u + 0x18) = 1;                         /* 0x58c8c */
+    *(int *)(u + 0x1c) = 1;                         /* 0x58c8e */
+    *(int *)(u + 0x20) = 1;                         /* 0x58c90 */
+    *(int *)(u + 0x24) = 1;                         /* 0x58c92 */
+    *(int *)(u + 0x28) = 1;                         /* 0x58c94 */
+    u[0x11] = 0;                                    /* strb @0x58c96 */
+    u[0x2c] = 1;                                    /* 0x58c9a */
+    u[0x2d] = 1;                                    /* 0x58c9c */
+    u[0x2e] = 0;                                    /* 0x58c9e */
+    u[0x83] = 9;                                    /* 0x58ca2 */
+    *(int *)(u + 0x88) = 0;                         /* str @0x58ca8 */
+    *(int *)(u + 0x8c) = 0xa;                       /* str WORD @0x58caa */
+    u[0x96] = 0;                                    /* 0x58cac */
+    u[0x97] = 0;                                    /* 0x58cae */
+    u[0xc8] = 0xff;                                 /* 0x58cb4 */
+    *combo_count = 0;                               /* strb @0x58cbc */
+    u[0] = (unsigned char)type;                     /* strb @0x58cbe */
+    *(short *)(u + 0x90) = 1;                       /* strh @0x58cc4 */
+    *(int *)(u + 0xc0) = 0;                         /* 0x58ccc */
+    *(int *)(u + 0xc4) = 0;                         /* 0x58cce */
+}

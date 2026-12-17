@@ -95,10 +95,10 @@ Grupos (corroborado aquí): `unitIndex (0x11181c)` = u32[3 grupos × 40], stride
 - Anchors (verificados): unitIndex lit 0x31e6c @0x475d0, base 0x474ac → slot **0x79318**; unitIndexCount lit 0x3200e @0x475d4, base 0x474b6 → slot **0x794c4**; literales de board 0x5155/0x5156 @0x475d8/@0x475dc.
 - Callers: `runCutScene` +0x53a, `updateGamePlaying` +0xfc, `createEventBoss` @0x5c014.
 
-### newGameUnit — 0x58c80 (Thumb)
+### newGameUnit — 0x58c80 (Thumb) — PORTADA u529 (unitpool_new_game_unit)
 - Args: (unit*, type). Inicializa un record de unidad nuevo:
   - words +0x14, +0x18, +0x1c, +0x20, +0x24, +0x28 = 1 (seis flags de capa/estado activos); byte +0x11 = 0.
-  - bytes +0x2c = 1, +0x2d = 1, +0x2e = 0; byte +0x83 = 9; word +0x88 = 0, byte +0x8c = 0xa, bytes +0x96 = 0, +0x97 = 0; byte +0xc8 = 0xff.
+  - bytes +0x2c = 1, +0x2d = 1, +0x2e = 0; byte +0x83 = 9; word +0x88 = 0, **WORD +0x8c = 0xa** (CORRECCION u529: el contrato decía "byte +0x8c = 0xa", pero el asm hace `str r5,[r4,#4]` @0x58caa — store de WORD que también deja a 0 los bytes +0x8d/+0x8e/+0x8f), bytes +0x96 = 0, +0x97 = 0; byte +0xc8 = 0xff.
   - byte +0x00 = type (arg2); halfword +0x90 = 1; words +0xc0 y +0xc4 = 0.
   - `comboCount (0x11c48c) = 0` (byte) — anchor: lit 0x20f70 @0x58cd4, base 0x58cbc → slot **0x79c2c → 0x11c48c** (verificado).
 - Caller: `updateLoad` +0xba.

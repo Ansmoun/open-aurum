@@ -2211,3 +2211,36 @@ void combat_draw_damage_print(DamagePrintEnv *env)
         }
     }
 }
+
+/* drawGrenade @0x4b5a8 (Thumb 0x4b5a8..0x4b606, verificado insn-a-insn
+ * con capstone en u546; contract_combate §5.3). 2 records de 0x24 en
+ * grenadeSlot (*(GOT 0x799ac) = 0x10feec; lit 0x2e3fa @0x4b608, add
+ * @0x4b5ae base 0x4b5b2). Por record: rec[0] != 0 (u8) y
+ * (s8)rec[1] > 2 (ldrsb + ble @0x4b5be-c0). frame = (int)*g_nGameCounter
+ * (*(GOT 0x79250) = 0x1ea100; lit 0x2dc84 @0x4b60c) % 3 via
+ * __aeabi_idivmod 0x6ea94 (SIGNED: resto con signo del dividendo); img
+ * = m_cEffectImage (*(GOT 0x79a3c; lit 0x2e46c @0x4b610))[frame + 0x37].
+ * Coords: x = (s16)rec[+6] - (s16)fieldMap[0x519e], y = (s16)rec[+8] -
+ * (s16)fieldMap[0x51a0] (ldrsh AMBOS lados, SIN truncado posterior —
+ * a diferencia de los prints §5.1/5.2 que usan ldrh u16). GRP_DrawImage
+ * 0x6964a(img, x, y, 4, sp0 = 1). Contrato §5.3 sin erratas de fondo;
+ * solo precisar el slot grenadeSlot = 0x799ac (la tabla §5.0 dice
+ * 0x79eac, errata; zone.h ya lo tenia bien). */
+void combat_draw_grenade(const GrenadeDrawEnv *env)
+{
+    for (int off = 0; off != 0x48; off += 0x24) {   /* @0x4b600-4 */
+        const unsigned char *rec = env->grenade_slot + off;
+
+        if (rec[0] == 0)                 /* @0x4b5b6-8 */
+            continue;
+        if ((signed char)rec[1] <= 2)    /* @0x4b5be-c0 */
+            continue;
+        int rem = (int)*env->game_counter % 3;   /* idivmod @0x4b5d2 */
+        void *img = env->effect_image[rem + 0x37];
+        int x = (short)*(const short *)(rec + 6) -
+                (short)*(const short *)(env->field_map + 0x519e);
+        int y = (short)*(const short *)(rec + 8) -
+                (short)*(const short *)(env->field_map + 0x51a0);
+        env->grp_draw_image(img, x, y, 4, 1);    /* bl 0x6964a @0x4b5fc */
+    }
+}

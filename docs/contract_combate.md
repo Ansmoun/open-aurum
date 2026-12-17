@@ -716,7 +716,7 @@ lit&0xffff; u156 corrigió varias filas de §2/§3/§4 por esto).
 | 0x79eb0 | 0x11009c | damagePrint (array de records 0xc, 0xf0/0xc = 20 entradas) |
 | 0x79970 | 0x110024 | criticalPrint (array de records 0xc, 0x78/0xc = 10 entradas) |
 | 0x7941c | 0x1d649c | canvas del suelo compuesto 1024×1024 u16 (CORREGIDO u204: NO es fieldMap/alias — el word en reposo del slot es 0x1d649c, buffer .bss; ver contract_map §3 Globals) |
-| 0x79eac | 0x10feec | grenadeSlot (2 records de 0x24) |
+| 0x799ac | 0x10feec | grenadeSlot (2 records de 0x24) |
 | 0x79250 | 0x1ea100 | g_nGameCounter (int) |
 | 0x79a3c | 0x1303c4 | m_cEffectImage (tabla de imágenes; ver §1.0) |
 | 0x79968 | 0x11c62c | combatEffectImg (tabla; +0x10, +0x14, +0x38 imgs) |
@@ -831,6 +831,12 @@ GRP_SetScale(5) antes del número; cámara ldrh u16 de fieldMap
 era errata) +0x519e/+0x51a0.
 
 ### 5.3 drawGrenade() — ELF 0x4b5a8 / G 0x5b5a8
+
+(u546 PORTADO: `combat_draw_grenade` en port/src/combat.{c,h}, golden
+tests/grenadedraw_test.py. Verificado insn-a-insn 0x4b5a8..0x4b606; el
+% de g_nGameCounter es SIGNED via __aeabi_idivmod — resto con signo del
+dividendo — y las cámaras son ldrsh SIN truncado u16 posterior, a
+diferencia de los prints §5.1/5.2.)
 
 ASM 0x4b5a8..0x4b620. Anchor 0x79eb4 (add r5,pc @0x4b5ae, base 0x4b5b2
 + 0x2e3fa).
@@ -1478,7 +1484,7 @@ verificados con capstone (updateGrenade sobre el anchor universal
 | 0x792e0 | 0xeeaf0 | ITEM_DATA (stride 9; +0 u8 tipo) (u164) |
 | 0x79ec4 | 0x7d040 | currentWeaponType (u8) (u164) |
 
-(Los demás slots son heredados: 0x79eac grenadeSlot, 0x79318
+(Los demás slots son heredados: 0x799ac grenadeSlot (errata §5.0 corregida en u546), 0x79318
 unitIndex, 0x794c4 unitIndexCount, 0x79490 directionResult, 0x794a4
 heroID.)
 

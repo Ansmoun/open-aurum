@@ -520,4 +520,18 @@ typedef struct DamagePrintEnv {
 
 void combat_draw_damage_print(DamagePrintEnv *env);
 
+/* drawGrenade @0x4b5a8 (u546, contract_combate §5.3): 2 records de 0x24
+ * en grenadeSlot (*(0x799ac) = 0x10feec). */
+typedef struct GrenadeDrawEnv {
+    const unsigned char *grenade_slot;   /* *(GOT 0x799ac) -> 0x10feec */
+    const unsigned char *field_map;      /* *(GOT 0x79420) */
+    const unsigned int *game_counter;    /* *(GOT 0x79250) -> 0x1ea100 */
+    void *const *effect_image;           /* *(GOT 0x79a3c) m_cEffectImage */
+
+    void (*grp_draw_image)(void *img, int x, int y, int a4, int a5);
+                                                        /* 0x6964a */
+} GrenadeDrawEnv;
+
+void combat_draw_grenade(const GrenadeDrawEnv *env);
+
 #endif

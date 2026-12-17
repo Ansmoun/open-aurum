@@ -6732,3 +6732,21 @@ Contador: 7612 s.
 - u517: contract_jni.md completo — 62 secciones (§1-§62), de auditoría base a superficie JNI cerrada por ambos lados.
 - u518: bateria total 59/59 oraculos TODO CONFORME.
 - u519: CORRECCIÓN de u518 — la batería cuenta 58 oráculos (u517/u518 añadieron solo registros de ESTADO, no oráculos); el mensaje de u518 decía "59/59" por error de recuento. Cifra correcta: 58/58 TODO CONFORME. Verificado re-ejecutando: 58 conformes, 0 fallando.
+## u546 (2026-12-17) — drawGrenade §5.3 portado 1:1 + golden 7 casos
+
+combat_draw_grenade (0x4b5a8) en combat.c/h con GrenadeDrawEnv: 2
+records de 0x24 en grenadeSlot (*(GOT 0x799ac) = 0x10feec; el §5.0 del
+contrato decía 0x79eac, ERRATA corregida), g_nGameCounter (*(GOT
+0x79250) = 0x1ea100) y m_cEffectImage (*(GOT 0x79a3c) = 0x1303c4).
+Gates: rec[0] (u8) != 0 y (s8)rec[1] > 2 (ldrsb+ble @0x4b5be-c0).
+frame = (s32)g_nGameCounter % 3 via __aeabi_idivmod 0x6ea94 (SIGNED:
+resto con signo del dividendo, replicado); img =
+m_cEffectImage[frame + 0x37]; x = (s16)rec[+6] - (s16)fieldMap[0x519e],
+y = (s16)rec[+8] - (s16)fieldMap[0x51a0] (ldrsh AMBOS lados, SIN
+truncado u16 posterior, a diferencia de §5.1/5.2); GRP_DrawImage 0x6964a
+(img, x, y, 4, sp0=1) @0x4b5fc. Literales crudos verificados: 0x2e3fa
+@0x4b608 (grenadeSlot), 0x2dc84 @0x4b60c (g_nGameCounter), 0x2e46c
+@0x4b610 (m_cEffectImage). Golden tests/grenadedraw_golden.c +
+grenadedraw_test.py: 7 casos (records persistentes limpiados por el
+driver entre casos, modulo signed con cnt=0xFFFFFFFF, cam 0x8000/0xFFFF,
+tipos limite 2/0x80/0xff). Verificacion: make all 0 warnings.

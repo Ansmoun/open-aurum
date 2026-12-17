@@ -2846,3 +2846,66 @@ lecturas PT_LOAD):
   0/1, LostMemory 5 configs de flags de tabla, Select 5 configs con
   ramas i==6/i==7 y coins, SetSystem). 32 checks OK en 2 configs (cc
   base + ASAN+UBSan). Suite completa 190/190; make 0 warnings.
+
+## u-BM5.78 (reloj ~270min, 2026-12-17) — DUNGEONS ESPECIALES: drawPowerDungeonMenu 0x403c4 + drawSetDungeonMenu 0x40254 + powerDungeonMenuTouch 0x4000c + setDungeonMenuTouch 0x400e0 + saveUseFreePowerDungeon 0x49fd8 + freePigDungeonInfo 0x261dc: bloque 8/8, CERRADO
+- Cierre del bloque DUNGEONS ESPECIALES: las 6 funciones que quedaban
+  ENTENDIDO-sin-port pasan a PORTADAS en port/src/zone.{h,c} (nuevo
+  tipo ZoneDungeonMenu, patrón u-BM5.67). Censo del bloque: 8/8
+  PORTADAS (con checkFreePowerDungeon y checkNewFreePowerDungeon
+  u-BM5.67), 0 faltantes, 0 entendidas sin port.
+- drawPowerDungeonMenu @0x403c4 / drawSetDungeonMenu @0x40254
+  (zone_dungeon_menu_draw_power/set): esqueleto común insn a insn —
+  dark 0x401b4; U(CX-0x8c, CY-0x78, 0x118, 0xf0, 0, 0); título (CX,
+  CY-0x6e, 1) font3 0xded7de; cuerpo drawSimpleText(CX-0x6e, CY-0x50,
+  0xdc, 2, 0, 0xc9ab76); GRP_DrawBox(CX-0x6e, CY+0xf, 0xdc, 0x32, 0, 2)
+  0xaaaaaa font2; línea 1 sprintf(tmp 0x10675c,
+  getLocalizedString("KEY_STR_60"@0x766da) COMO FMT, (s8)*0x10ea3d) +
+  d(CX, CY+0x14, 1) 0xc9ab76; línea 2 sprintf "%s: %d"@0x75e46
+  (loc("KEY_STR_1540"@0xff404), (s8)*0x10ea3c) + d(CX, CY+0x28, 1);
+  widthbox(CX, CY+0x4b, w_pie, 1, 0xf); pie (CX, CY+0x50, 1) font3
+  0xded7de; font2 + cancel. Solo difieren literales (242/58/59 vs
+  2046/2047/2048) y w_pie (0xc8 power / 0xf0 set).
+- powerDungeonMenuTouch @0x4000c / setDungeonMenuTouch @0x400e0
+  (zone_dungeon_menu_touch_power/set): gemelas byte a byte (mismos
+  strings KEY_STR_61/62/63 @0x7669f/0x766aa/0x766b5 en AMBAS, lo que
+  refina el "solo literales distintos" del contrato: los literales de
+  strings son iguales); getTouchEvent 0x22e24 + readyTouchPress
+  0x22d60; OK rect (CX-0x64, CY+0x4b, 0xc8, 0x23) → setPopupInfo(0, -1,
+  str, 0xfff9d7, -1, 4) según (s8)*0x10ea3d / (s8)*0x10ea3c; cierre →
+  setGamePlayStatus(2) + setGameStatusGamePlaying(1) + play(0x1b, 0x23).
+- saveUseFreePowerDungeon @0x49fd8
+  (zone_dungeon_menu_save_use_free): getCurrentTime 0x47d28 resultado
+  no usado (quirk u117); copia 12 B current_time → free_ticket +
+  flag [3] = 0; saveJoypad2File 0x49d3c.
+- freePigDungeonInfo @0x261dc (zone_dungeon_menu_free_pig): restaura
+  mapId 0x110efc ← 0x10fdb8, pos héroe +0x92/+0x94 ← 0x10fdb6/0x10fdb4
+  (u16), setUnitStatus(hero, 0), pigMapStatus 0x110a16 = 0,
+  questData[byte 0x14a] = 0, lastAskedQuest 0x110af4 = 0xa5,
+  removeQuestReceiveData(0xa5), endEvenPlayTime (OMITIDA red),
+  setGameStatusGameMenu(0), setGamePlayStatus(2),
+  setGameStatusGamePlaying(0).
+- ERRATAS de contract_map §7.16 corregidas con trazado capstone fresco
+  (3, documentadas en zone.h y SUBSISTEMAS): (1) §7.16.1/§7.16.2: rect
+  de cierre de las touch = (SCRW-0x1f, 0x23, 0x1f, 0x1f) — y = 0x23
+  heredado de r7 @0x40096 (callee-saved desde @0x40038), no y=0 — y
+  play(0x1b, 0x23) @0x400ae (r1 = r7), no flag 0; (2) §7.16.5: la
+  fuente de la copia es *(0x794a0) = 0x10fff0 (obj.currentTime), NO
+  questData 0x110dae vía 0x7949c; (3) §7.16: removeQuestReceiveData se
+  llama con r0 = 0xa5 @0x2622c, no con 0. Detalle nuevo: la línea 1 de
+  los draws usa getLocalizedString("KEY_STR_60") COMO fmt (r1 =
+  resultado @0x40476/0x40306), y drawSetDungeonMenu usa widthbox 0xf0.
+- Verificación de slots GOT por reubicaciones R_ARM_RELATIVE (script
+  pyelftools sobre .rel.dyn): 0x79210→0x1ec188, 0x79214→0x1ec184,
+  0x791f8→0x1ec190, 0x796fc→0x10ea3d, 0x79738→0x10ea3c, 0x7922c→
+  0x10675c, 0x792fc→0xf69ad (+0x8a57 = 0xff404), 0x794a0→0x10fff0,
+  0x799e4→0x11bbb0, 0x79530→0x10fdb8, 0x79328→0x110efc, 0x79318→
+  0x11181c, 0x79534→0x10fdb6, 0x79538→0x10fdb4, 0x7953c→0x110a16,
+  0x7949c→0x110dae, 0x7937c→0x110af4.
+- Golden: tests/zone_dmenu_golden.c (driver standalone; los hooks solo
+  producen efectos, el log de tokens vive en el campo log de la
+  struct) + tests/zone_dmenu_test.py (espejo Python insn a insn: 9
+  casos — 2 draws, 5 touch con rtp/t0/t4/(s8)a3d/(s8)a3c/rects,
+  saveuse con ft=, freepig con st=). 18 checks OK en 2 configs (cc
+  base + ASAN+UBSan; el ASAN cazó un desbordamiento real del log y un
+  índice de touch mal modelado, ambos corregidos). Suite completa
+  191/191; make 0 warnings.

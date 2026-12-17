@@ -313,9 +313,13 @@ getBladeSkillValue (0x584c4, PORTADA), setPopupType 0x29e14, play 0x58a20,
 getTouchEvent 0x22e24, readyTouchPress 0x22d60, closePointToRect 0x22fac,
 sprintf 0x1ad34, __aeabi_idiv.
 
-### 2.1 checkRegistQuickSlotSkill(skillId) — ELF 0x29974 / G 0x39974
+### 2.1 checkRegistQuickSlotSkill(skillId) — ELF 0x29974 / G 0x39974 — u543 (PORTADA)
 
-ASM 0x29974..0x2999c. Devuelve u8.
+ASM 0x29974..0x2999c. Devuelve u8. PORTADA u543 en inventory.c/h como
+`inven_check_regist_quickslot_skill(skill_id, quickslot)` (misma tabla
+que checkQuickSlotItem §17.0 de contract_hud); golden
+tests/quickslot_test.py extendido (831 checks). Contrato verificado
+insn a insn SIN erratas.
 
 Recorre 8 filas de `*(0x795c4)` (0x106f0c, .bss llenada en runtime;
 fila 0xa bytes): `tipo = (s8)row[0]`; si `tipo == 3` y

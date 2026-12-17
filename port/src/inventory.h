@@ -608,6 +608,12 @@ int inven_equip_limit_value(int item_id, int kind);
  * decia "skill devuelve el id" — binario manda). Sin match -> 0. */
 int inven_check_quickslot_item(int id, const unsigned char *quickslot);
 
+/* checkRegistQuickSlotSkill @0x29974 (u543, contract_combate §2.1): scan
+ * de 8 records de 0xa de la tabla 0x106f0c; 1 si existe rec con
+ * (s8)rec[0] == 3 y (s16)rec[2] == skill_id. */
+int inven_check_regist_quickslot_skill(int skill_id,
+                                       const unsigned char *quickslot);
+
 /* ---- u284: stripItemInven + stripItem --------------------------------- */
 
 /* Entorno de los strip (globals del juego + hooks de la capa visual,

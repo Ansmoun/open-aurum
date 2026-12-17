@@ -2745,6 +2745,27 @@ int inven_check_quickslot_item(int id, const unsigned char *quickslot)
     return 0;
 }
 
+/* checkRegistQuickSlotSkill @ELF 0x29974..0x2999c (Thumb, verificado
+ * insn-a-insn con capstone en u543; contract_combate §2.1). Scan de 8
+ * records de 0xa sobre la MISMA tabla 0x106f0c (GOT 0x795c4) que
+ * checkQuickSlotItem: (s8)rec[0] == 3 (u543: ldrsb, signo importa para
+ * el cmp #3) y (s16)rec[2] == skillId -> 1; resto de tipos ignorado;
+ * sin match (offset 0x50) -> 0. Caller: getActionPopupType @0x29a68. */
+int inven_check_regist_quickslot_skill(int skill_id,
+                                       const unsigned char *quickslot)
+{
+    const unsigned char *rec = quickslot;
+    const unsigned char *end = quickslot + 0x50;
+
+    while (rec != end) {                    /* @0x29990-0x29994 */
+        if ((signed char)rec[0] == 3 &&     /* ldrsb @0x29982 + cmp @0x29984 */
+            (short)(rec[2] | (rec[3] << 8)) == skill_id)
+            return 1;                       /* @0x2999a */
+        rec += 0xa;
+    }
+    return 0;                               /* @0x29996 */
+}
+
 /* ---- u284: stripItemInven 0x5f874 + stripItem 0x5f9b8 ----------------- */
 
 static void strip_log(InvenStripEnv *env, int code,

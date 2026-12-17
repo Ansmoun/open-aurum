@@ -555,6 +555,22 @@ Verificacion: bosstgt_test.py 0 fallos (espejo y driver corregidos en
 paralelo), boss/bossanim/bossevt ok, suite 205 corridas verde, make
 all 0 warnings.
 
+## u543 (2026-12-17) — checkRegistQuickSlotSkill portado 1:1 + golden extendido
+
+inven_check_regist_quickslot_skill (0x29974) en inventory.c/h, junto a
+inven_check_quickslot_item (0x299a4, u282) por cohesion de tabla.
+Verificacion insn-a-insn (0x29974..0x2999c completo) + literal crudo:
+GOT 0x795c4 (lit 0x4fc46 @0x299a0, base 0x2997e) = la MISMA tabla
+0x106f0c de quickslots que el hermano. Semantica: scan de 8 records de
+0xa; (s8)rec[0] == 3 (ldrsb @0x29982, signo importa para el cmp #3) y
+(s16)rec[2] == skillId -> 1; offset 0x50 -> 0. Contrato §2.1 verificado
+SIN erratas (la "HIPÓTESIS .bss" del contrato ya resuelta: la llena el
+registro de quickslots en runtime). Golden tests/quickslot_test.py
+extendido: driver imprime 3er campo con el resultado del skill-check,
+espejo mirror_check_skill + 5 casos dedicados (skill slot 0/7, tipos
+negativos != 3, id s16 limite) — 831 checks OK. Verificacion: make all
+0 warnings.
+
 
 JORNADA 2026-12-16 (2a sesion, arranque UTC; reloj por /tmp/jornada_inicio)
 — U-F0.116 [C11] + Fase 2 [C05] + [C07]. Rama `agent/alfa` = main `7e286bb`

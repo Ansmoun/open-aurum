@@ -44,7 +44,7 @@ static void dump_tab(void)
         int v = (short)(rec[2] | (rec[3] << 8));
 
         printf("%d:%d", rec[0], v);
-        printf(i < 7 ? "," : "\n");
+        printf(i < 7 ? "," : "|");
     }
 }
 
@@ -58,5 +58,6 @@ int main(int argc, char **argv)
     parse_recs(argv[2]);
     printf("%d|", inven_check_quickslot_item(id, inven_copy_tab));
     dump_tab();
+    printf("%d\n", inven_check_regist_quickslot_skill(id, inven_copy_tab));
     return 0;
 }

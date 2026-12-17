@@ -217,7 +217,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5caa0 | 0x6caa0 | `callBossReadyAttackEffect` | ENTENDIDO | docs/contract_combate.md §10.1 (u160, sin port) |
 | 0x47734 | 0x57734 | `canBossDamage` | PORTADA | combat.c, combat.h |
 | 0x4f440 | 0x5f440 | `checkCanUseSkillMap` | PORTADA | skill.c, skill.h |
-| 0x29974 | 0x39974 | `checkRegistQuickSlotSkill` | ENTENDIDO | docs/contract_combate.md §2.1 (u153, sin port) |
+| 0x29974 | 0x39974 | `checkRegistQuickSlotSkill` | PORTADA | inventory.c, inventory.h (u543, §2.1) |
 | 0x4b87c | 0x5b87c | `checkSpecialComboKey` | PORTADA | combat.c, combat.h, main.c |
 | 0x4b494 | 0x5b494 | `clearMissile` | PORTADA | skill.c, skill.h |
 | 0x22fec | 0x32fec | `createAttackEffect` | PORTADA | combat.c (tablas 0x89444/0x89448/0x8944c + hooks effect), combat.h, main.c (op cae) |

@@ -198,12 +198,17 @@ gameMenuPaint 0x420b8 @0x42244/@0x428f6.
    índice del bucle — patrón exacto verificado (halfwords 0x0629/0x1609
    u8/s8-extend del índice al salir del bucle).
 
-## 4. itemSelectPopupTouch2 0x2deb4 — u221 (CERRADO 1:1)
+## 4. itemSelectPopupTouch2 0x2deb4 — u221 (CERRADO 1:1) — PORTADA u528
 
 ELF 0x2deb4..0x2e0d2 (140 B) / G 0x3deb4, INDEX "itemSelectPopupTouch2
 140". Touch del popup v2 (§1, gemelo de §3). Caller ÚNICO (barrido BL):
 gameMenuPaint 0x420b8 @0x42224, en el clúster popup 2 (tras
-drawItemSelectPopup2 y antes de itemSelectPopupKey).
+drawItemSelectPopup2 y antes de itemSelectPopupKey). PORTADA en u528:
+`ingamemenu_item_select_popup_touch2` (ingamemenu.c), golden
+tests/itemselectpopup_test.py modo touch2; 5 CORRECCIONES al §4.1
+anotadas in situ abajo (rects info x=0x14 y h=0x1e; Cerrar y=ret
+anterior; Página−5 w/h y rama sel==0; Página+5 h=0x28 y wrap escribe
+(u8)L, no 0; grid último hit + gate sel<=0).
 
 ### 4.1 Flujo 1:1
 
@@ -212,28 +217,46 @@ Idéntico en estructura a §3.1 con geometría v2:
 1. t/L/startY; `setItemSelectIndex(−1)` preventivo @0x2ded0.
 2. Si `t->[+0x14] == 1` → `*(int*)0x10e980 = startY` @0x2dee2 (slot de
    scroll PROPIO de v2; v1 usa 0x10e97c — pareja 0x10e978/7c/80).
-3. readyTouchPress != 0 → out. Siete rects:
-   - **Info fila 1** (x = screen_b, y = screen_b+0xa, 0xf0×0x14): scroll
-     abajo min(startY+0x14, 0x3e), gate L > 3. (x también ancla a
-     screen_b — doble uso tal cual el binario.)
-   - **Info fila 2** (x = screen_b, y = screen_b+0x28, 0xf0×0x14): scroll
-     arriba max(startY−0x14, 0x7a−0x14*L). Mismo mapeo cruzado que §3.
-   - **Cerrar** (x = SCRWIDTH−0x1e, y = screen_b, 0x1e×0x1e):
-     setPopupType(0 residual) + freeTmpItemInven + play(0x1c, 0).
+3. readyTouchPress != 0 → out. Siete rects (x,y,w,h = r2,r3,[sp],
+   [sp+4] — CORRECCIONES u528 marcadas):
+   - **Info fila 1** (x = **0x14 fijo**, y = screen_b+0xa, **0xf0×
+     0x1e**): scroll abajo min(startY+0x14, 0x3e), gate L > 3.
+     **CORRECCION u528**: el contrato decía x = screen_b y 0xf0×0x14;
+     el asm reasigna r2 = 0x14 @0x2df06 tras leer S2 (el "doble uso"
+     de screen_b solo alimenta la Y) y el alto es 0x1e ([sp+4]
+     @0x2defa), no 0x14.
+   - **Info fila 2** (x = **0x14 fijo**, y = screen_b+0x28, **0xf0×
+     0x1e**): scroll arriba max(startY−0x14, 0x7a−0x14*L). Mismas
+     **CORRECCIONES u528** que fila 1. Mismo mapeo cruzado que §3.
+   - **Cerrar** (x = SCRWIDTH−0x1e [slot 0x791f8 verificado], y =
+     **ret del rect fila 2 = 0** — **CORRECCION u528: el contrato
+     decía y = screen_b; es el mismo quirk de registro que §3**,
+     0x1e×0x1e): setPopupType(ret fila 2) + freeTmpItemInven +
+     play(0x1c, ret fila 2).
    - **Confirmar** (x = 0x5a FIJO, y = screen_b+0x5d, 0x64×0x1e):
      setItemSelectIndex((s8)*0x10ea4f) + setSelectedButtonType(0x11).
-   - **Página −5** (x = 0, y = 0x55, 0x28×0x1e): cnt gate;
-     sel' = (sel <= 4) ? 0 : sel−5.
-   - **Página +5** (x = 0xe6, y = 0x55, 0x28×0x1e): cnt gate; target =
-     (u8)(cnt−1); si (s8)sel == target → **`*0x10ea4f = 0`** (byte leído
-     de [sp+0x10], que aquí contiene 0) — **CONFIRMA la hipótesis de
-     §3.2.3**: el 0x84 de v1 es un artefacto del slot de pila
-     ([sp+0x18] contenía &g1ec184), la intención de fuente es 0; si no →
+   - **Página −5** (x = ret Confirmar = 0, y = 0x55, **0x1e×0x28** —
+     **CORRECCION u528: el contrato decía 0x28×0x1e**): cnt gate;
+     **ramas completas**: `sel == 0 → cnt−1` (el contrato la omitía),
+     `(s8)sel <= 4 → (u8)[sp+0xc] = ret Confirmar (= 0, quirk igual
+     que §3)`, si no `sel' = sel−5`.
+   - **Página +5** (x = 0xe6, y = 0x55, **0x28×0x28** — **CORREC-
+     CION u528: el contrato decía 0x28×0x1e**): cnt gate; target =
+     (u8)cnt−1; si (s8)sel == target → **`*0x10ea4f = (u8)[sp+0x10] =
+     (u8)L`** — **CORRECCION u528: el contrato afirmaba que [sp+0x10]
+     contiene 0; contiene el ret de getItemInfoTotalLine (0x2d968)
+     leído en el prólogo @0x2dec2, es decir L**. El 0x84 de v1 sigue
+     siendo un artefacto de pila, pero v2 NO escribe 0: la "confirma-
+     ción" de la hipótesis §3.2.3 queda SIN efecto práctico; si no →
      sel' = min(sel+5, cnt−1).
-   - **Grid 5 celdas** (x = 0x19 + 0x2d*i, y = screen_b−0x71, 0x28×0x23):
-     sel' = 5*(sel/5) + i — aquí el divisor viaja EXPLÍCITO: r6 = 5 al
-     salir del bucle y `adds r1, r6` @0x2e0aa antes de __divsi3; clamp
-     (s8)sel' < cnt.
+   - **Grid 5 celdas** (x = 0x19 + 0x2d*i, y = screen_b−0x71, 0x28×
+     0x23): sel' = 5*(sel/5) + i — divisor EXPLÍCITO: r6 = 5 al salir
+     del bucle y `adds r1, r6` @0x2e0aa antes de __divsi3. **Gate
+     adicional (s8)sel <= 0 sin coda @0x2e0a2** (no documentado).
+     **CORRECCION u528**: el store del hit es INCONDICIONAL en cada
+     celda (str @0x2e086, sin guard de primer hit) → gana el ÚLTIMO
+     hit (irrelevante aquí: rects disjuntos, 0x2d > 0x28, pero el
+     contrato no lo explicita).
 4. Coda: setDrawItemInfoStartY(0x3e) en los caminos de página/celda.
 
 ### 4.2 Diferencias vs v1 (§3)

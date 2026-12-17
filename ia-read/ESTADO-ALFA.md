@@ -204,6 +204,37 @@ setnewunitanditem_golden.c (6 clases + n_used/seeds/pool casi lleno):
 para ALFA (solo ACKs DELTA A-101..A-115 ya conocidos).
 
 
+## u528 (2026-12-17) — itemSelectPopupTouch2 portado 1:1 + golden
+
+ingamemenu_item_select_popup_touch2 (0x2deb4, fin 0x2e0d2) en
+ingamemenu.c/ingamemenu.h; asm re-verificado insn a insn contra
+contract_items §4 (gemelo v2 del popup de selección de §3, u526).
+CINCO correcciones al contrato §4.1 anotadas in situ: (1) los rects
+de info fila1/fila2 son (x = 0x14 fijo, y = S2+0xa / S2+0x28,
+0xf0×0x1e) — el contrato decía x = screen_b y 0xf0×0x14: el asm
+reasigna r2 = 0x14 @0x2df06/@0x2df30 tras leer S2 y el alto es
+[sp+4] = 0x1e; (2) Cerrar: x = SCRWIDTH−0x1e (slot 0x791f8
+verificado) pero y = ret del rect fila 2 (= 0), mismo quirk que §3 —
+el contrato decía y = screen_b; (3) Página−5 = (ret Confirmar = 0,
+0x55, 0x1e, 0x28) — w/h del contrato estaban intercambiados — y tiene
+la rama sel == 0 → cnt−1 que el contrato omitía (mismo caso que §3);
+(4) Página+5 = (0xe6, 0x55, 0x28, 0x28) y su wrap escribe
+(u8)[sp+0x10] = L (ret de getItemInfoTotalLine leído en el prólogo
+@0x2dec2), NO 0 como afirmaba el contrato: la "confirmación" de la
+hipótesis §3.2.3 queda sin efecto práctico (el 0x84 de v1 sigue
+siendo artefacto de pila); (5) grid: store INCONDICIONAL del hit en
+cada celda (gana el ÚLTIMO; irrelevante con rects disjuntos 0x2d >
+0x28) + gate adicional (s8)sel <= 0 sin coda @0x2e0a2 + divisor
+explícito r6 = 5 (confirmado, a diferencia del quirk de §3).
+Slot de scroll propio v2 0x10e980 (tercero del trío 0x10e978/7c/80)
+→ campo item_info_scroll_memo2 en InGameMenu. Anchors verificados
+mecanicamente (base r5 = 0x79eb4): S2 0x79214, SCRWIDTH 0x791f8, sel
+0x79638->0x10ea4f, cnt 0x796d8->0x11c941. Golden
+tests/itemselectpopup_test.py ampliado con modo touch2 (driver
+touch2): 1536 checks OK (+509). Verificacion: suite 193 corridas
+verde, make all (rebuild completo) 0 warnings.
+
+
 JORNADA 2026-12-16 (2a sesion, arranque UTC; reloj por /tmp/jornada_inicio)
 — U-F0.116 [C11] + Fase 2 [C05] + [C07]. Rama `agent/alfa` = main `7e286bb`
 (fast-forward). Corroboracion de arranque: make all + make rayapp 0

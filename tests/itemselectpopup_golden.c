@@ -170,12 +170,45 @@ static int run_touch(int argc, char **argv)
     return 0;
 }
 
+/* Modo touch2 (u528): mismos argumentos que touch; llama
+ * ingamemenu_item_select_popup_touch2 y anade memo2 a la salida. */
+static int run_touch2(int argc, char **argv)
+{
+    InGameMenu *m;
+    int v[23];
+    int i;
+
+    if (argc != 25) {
+        fprintf(stderr, "uso: %s touch2 px py st14 rtp sa sb scrw L sy "
+                        "cnt sel r1..r6 g0..g4\n", argv[0]);
+        return 2;
+    }
+    for (i = 0; i < 23; i++)
+        v[i] = (int)strtol(argv[2 + i], NULL, 0);
+    m = ingamemenu_init();
+    setup(m, v);
+    for (i = 0; i < 12; i++)
+        g_ret[i] = v[11 + i];
+    ingamemenu_item_select_popup_touch2(m);
+    printf("sel=%u sy=%d memo=%d memo2=%d idx=%d nidx=%d btn=%d "
+           "popup=%d free=%d play=%d,%d,%d\n", m->g_10ea4f,
+           m->scroll_start_y, m->item_info_scroll_memo,
+           m->item_info_scroll_memo2, g_idx, g_nidx,
+           m->selected_button_type, m->popup_type, g_free,
+           m->play_count, m->last_play_id, m->last_play_flag);
+    printf("log=%s\n", logbuf[0] == '|' ? logbuf + 1 : logbuf);
+    ingamemenu_free(m);
+    return 0;
+}
+
 int main(int argc, char **argv)
 {
     if (argc >= 2 && strcmp(argv[1], "key") == 0)
         return run_key(argc, argv);
     if (argc >= 2 && strcmp(argv[1], "touch") == 0)
         return run_touch(argc, argv);
-    fprintf(stderr, "uso: %s key|touch ...\n", argv[0]);
+    if (argc >= 2 && strcmp(argv[1], "touch2") == 0)
+        return run_touch2(argc, argv);
+    fprintf(stderr, "uso: %s key|touch|touch2 ...\n", argv[0]);
     return 2;
 }

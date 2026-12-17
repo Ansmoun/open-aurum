@@ -281,6 +281,10 @@ struct InGameMenu {
                                   * (pareja 0x10e978/0x10e97c; aquí
                                   * solo se ESCRIBE 0x10e97c cuando
                                   * t->[0x14] == 1, u526) */
+    int item_info_scroll_memo2;  /* 0x10e980: igual, para el popup v2
+                                  * (tercero del trío 0x10e978/7c/80;
+                                  * se ESCRIBE cuando t->[0x14] == 1,
+                                  * str [r3,#8] @0x2dee2, u528) */
 
     int send_gift_inven_index;   /* 0x106404 m_nSendGiftInvenIndex */
     uint8_t send_gift_phone_idx; /* 0x106473 m_bySendGiftPhoneNumberIndex */
@@ -530,6 +534,55 @@ void ingamemenu_item_select_popup_key(InGameMenu *m);
  * escribe 0x84 (byte bajo del ptr 0x1ec184 — BUG del binario,
  * reproducido tal cual). */
 void ingamemenu_item_select_popup_touch(InGameMenu *m);
+
+/* itemSelectPopupTouch2 @0x2deb4 (ELF, Thumb, fin 0x2e0d2; pool
+ * 0x2e0d4-0x2e0ea; único caller gameMenuPaint 0x420b8 @0x42224, u221):
+ * gemelo v2 de la función anterior (contract_items §4, u528).
+ *   - setItemSelectIndex(-1) preventivo @0x2deca-d0; si t->[0x14] == 1
+ *     escribe start_y en 0x10e980 (slot propio de v2, trío
+ *     0x10e978/7c/80 — str [r3,#8] @0x2dee2, base 0x10e978 via add pc).
+ *   - 7 rects (r2,r3,[sp],[sp+4] = x,y,w,h):
+ *     fila 1 info (0x14, S2+0xa, 0xf0, 0x1e) @0x2df08 — CORRECCION
+ *     u528: x = 0x14 fijo (r2 se reasigna a 0x14 @0x2df06 tras leer
+ *     S2; el contrato decía x = screen_b) y h = 0x1e (el contrato
+ *     decía 0xf0×0x14); scroll abajo min(startY+0x14, 0x3e) con gate
+ *     L > 3 (L = [sp+0x10], ret de getItemInfoTotalLine 0x2d968).
+ *     fila 2 info (0x14, S2+0x28, 0xf0, 0x1e) @0x2df34, ret ->
+ *     [sp+0xc]; scroll arriba: floor = 0x7a - 0x14*L; floor <
+ *     startY-0x14 -> startY-0x14, si no floor.
+ *     Cerrar (SCRWIDTH-0x1e, r3 = ret fila2 = 0, 0x1e, 0x1e)
+ *     @0x2df70 — mismo quirk de y que v1 (el contrato decía
+ *     y = screen_b); setPopupType(ret) + freeTmpItemInven +
+ *     play(0x1c, ret).
+ *     Confirmar (0x5a, S2+0x5d, 0x64, 0x1e) @0x2df9c, ret ->
+ *     [sp+0xc]; setItemSelectIndex((s8)*0x10ea4f) +
+ *     setSelectedButtonType(0x11).
+ *     Página -5 (r14 = ret Confirmar = 0, 0x55, 0x1e, 0x28) @0x2dfc8
+ *     — CORRECCION u528: w/h = 0x1e/0x28 (el contrato decía 0x28×
+ *     0x1e); gate (s8)cnt <= 0 sin coda; ramas: sel == 0 -> cnt-1
+ *     (el contrato lo omite, mismo caso que §3), (s8)sel <= 4 ->
+ *     (u8)[sp+0xc] = ret Confirmar (= 0, quirk igual que v1), si no
+ *     sel-5; coda setDrawItemInfoStartY(0x3e).
+ *     Página +5 (0xe6, 0x55, 0x28, 0x28) @0x2e010 — CORRECCION
+ *     u528: h = 0x28 (el contrato decía 0x1e); gate (s8)cnt <= 0 sin
+ *     coda; sel == cnt-1 -> (u8)[sp+0x10] = L (total_line — CORREC-
+ *     CION u528: el contrato afirmaba que [sp+0x10] contiene 0, pero
+ *     contiene el ret de getItemInfoTotalLine leído en el prólogo
+ *     @0x2dec2; la "intención 0" de §3.2.3 queda SIN confirmar por
+ *     este camino); (s8)sel+4 >= cnt-1 -> cnt-1; si no sel+5; coda.
+ *     Grid 5 celdas (0x19 + 0x2d*i, S2-0x71, 0x28, 0x23) @0x2e07e;
+ *     el store del hit es INCONDICIONAL en cada celda (str @0x2e086,
+ *     sin guard de primer hit — con rects disjuntos 0x2d > 0x28 es
+ *     equivalente) → gana el ÚLTIMO hit; (u8)hit > 4 -> out sin
+ *     coda; gate (s8)cnt <= 0 sin coda; gate adicional (s8)sel <= 0
+ *     sin coda @0x2e0a2; divisor EXPLICITO r6 = 5 (r6 queda en 5 al
+ *     salir del bucle, adds r1,r6 @0x2e0aa antes de __divsi3
+ *     0x6e9b8 — a diferencia del quirk de §3); sel' = (u8)(q*5+hit);
+ *     clamp (s8)sel' < (s8)cnt; coda.
+ *   Anchors (base r5 = 0x79eb4 via lit @0x2e0d4, verificados):
+ *   S2 0x79214, SCRWIDTH 0x791f8, sel 0x79638->0x10ea4f,
+ *   cnt 0x796d8->0x11c941; par de scroll 0x10e978 via add pc. */
+void ingamemenu_item_select_popup_touch2(InGameMenu *m);
 
 /* inGameMenuCharInfoKey @0x40738 (Ghidra; ELF 0x30738), unidad 2. */
 void ingamemenu_charinfo_key(InGameMenu *m);

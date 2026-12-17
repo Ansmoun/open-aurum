@@ -206,6 +206,134 @@ def case_key(bkey, kc, L, sy, cnt, sel):
     checks += 1
 
 
+def mirror_touch2(px, py, st14, rtp, sa, sb, scrw, L, sy, cnt, sel,
+                  rets):
+    """Espejo de itemSelectPopupTouch2 @0x2deb4 (contract_items §4 con
+    las 4 correcciones u528; ver ingamemenu.h)."""
+    plays = []
+    popup = -1
+    nidx = 0
+    idx = 0
+    btn = 0
+    nfree = 0
+    memo = 0
+    memo2 = 0
+    log = ["t"]
+    if st14 == 1:                              # @0x2ded4-da
+        memo2 = sy
+    log.append("I-1")                          # setItemSelectIndex(-1)
+    idx = -1
+    nidx = 1
+    log.append("p%d" % rtp)
+    if rtp != 0:                               # @0x2dee4-ec
+        return (sel, sy, memo, memo2, idx, nidx, btn, popup, nfree,
+                plays, log)
+    ri = 0
+
+    ret = rets[ri]; ri += 1                    # fila 1 (0x14, S2+0xa)
+    log.append(c_tok(px, py, 0x14, sb + 0xA, 0xF0, 0x1E, ret))
+    if ret:
+        if L > 3:
+            sy = 0x3E if sy + 0x14 > 0x3E else sy + 0x14
+        return (sel, sy, memo, memo2, idx, nidx, btn, popup, nfree,
+                plays, log)
+    ret = rets[ri]; ri += 1                    # fila 2 (0x14, S2+0x28)
+    log.append(c_tok(px, py, 0x14, sb + 0x28, 0xF0, 0x1E, ret))
+    if ret:
+        if L > 3:
+            floor = 0x7A - 0x14 * L
+            sy = sy - 0x14 if floor < sy - 0x14 else floor
+        return (sel, sy, memo, memo2, idx, nidx, btn, popup, nfree,
+                plays, log)
+    r2 = ret
+    ret = rets[ri]; ri += 1                    # cerrar (y = ret fila 2)
+    log.append(c_tok(px, py, scrw - 0x1E, r2, 0x1E, 0x1E, ret))
+    if ret:
+        popup = r2                             # quirk [sp+0xc]
+        nfree = 1
+        log.append("F")
+        plays.append((0x1C, r2))
+        return (sel, sy, memo, memo2, idx, nidx, btn, popup, nfree,
+                plays, log)
+    ret = rets[ri]; ri += 1                    # confirmar (0x5a, S2+0x5d)
+    log.append(c_tok(px, py, 0x5A, sb + 0x5D, 0x64, 0x1E, ret))
+    if ret:
+        idx = s8(sel)
+        nidx += 1
+        log.append("I%d" % idx)
+        btn = 0x11
+        return (sel, sy, memo, memo2, idx, nidx, btn, popup, nfree,
+                plays, log)
+    r4 = ret
+    ret = rets[ri]; ri += 1                    # pagina -5 (r4, 0x55)
+    log.append(c_tok(px, py, r4, 0x55, 0x1E, 0x28, ret))
+    if ret:
+        if s8(cnt) > 0:
+            if sel == 0:
+                sel = u8(cnt - 1)              # rama que el contrato omite
+            elif s8(sel) <= 4:
+                sel = u8(r4)                   # quirk = ret confirmar
+            else:
+                sel = u8(sel - 5)
+            sy = 0x3E
+        return (sel, sy, memo, memo2, idx, nidx, btn, popup, nfree,
+                plays, log)
+    ret = rets[ri]; ri += 1                    # pagina +5 (0xe6, 0x55)
+    log.append(c_tok(px, py, 0xE6, 0x55, 0x28, 0x28, ret))
+    if ret:
+        if s8(cnt) > 0:
+            if s8(sel) == cnt - 1:
+                sel = u8(L)                    # [sp+0x10] = L (u528)
+            elif s8(sel) + 4 >= cnt - 1:
+                sel = u8(cnt - 1)
+            else:
+                sel = u8(sel + 5)
+            sy = 0x3E
+        return (sel, sy, memo, memo2, idx, nidx, btn, popup, nfree,
+                plays, log)
+    hit = 0xFF                                 # grid 5 celdas
+    for i in range(5):
+        ret = rets[ri]; ri += 1
+        log.append(c_tok(px, py, 0x19 + i * 0x2D, sb - 0x71,
+                         0x28, 0x23, ret))
+        if ret:                                # store incondicional
+            hit = i                            # -> ultimo hit gana
+    if hit > 4:                                # sin coda
+        return (sel, sy, memo, memo2, idx, nidx, btn, popup, nfree,
+                plays, log)
+    if s8(cnt) <= 0:                           # sin coda
+        return (sel, sy, memo, memo2, idx, nidx, btn, popup, nfree,
+                plays, log)
+    if s8(sel) <= 0:                           # gate extra @0x2e0a2
+        return (sel, sy, memo, memo2, idx, nidx, btn, popup, nfree,
+                plays, log)
+    nsel = u8(int(s8(sel) / 5) * 5 + hit)
+    if s8(nsel) < s8(cnt):
+        sel = nsel
+    sy = 0x3E
+    return (sel, sy, memo, memo2, idx, nidx, btn, popup, nfree,
+            plays, log)
+
+
+def case_touch2(px, py, st14, rtp, sa, sb, scrw, L, sy, cnt, sel, rets):
+    global checks
+    out = run("touch2", px, py, st14, rtp, sa, sb, scrw, L, sy, cnt,
+              sel, *rets).strip().split("\n")
+    f = out[0].split()
+    ws, wy, wm, wm2, wi, wn, wb, wp, wf, wpl, wlog = mirror_touch2(
+        px, py, st14, rtp, sa, sb, scrw, L, sy, cnt, sel, rets)
+    pid, pflag = (wpl[-1] if wpl else (0, 0))
+    want0 = ("sel=%d sy=%d memo=%d memo2=%d idx=%d nidx=%d btn=%d "
+             "popup=%d free=%d play=%d,%d,%d" %
+             (ws, wy, wm, wm2, wi, wn, wb, wp, wf, len(wpl), pid,
+              pflag))
+    want = [want0, "log=" + "|".join(wlog)]
+    got = [" ".join(f), out[1]]
+    assert got == want, (px, py, st14, rtp, sa, sb, scrw, L, sy, cnt,
+                         sel, rets, got, want)
+    checks += 1
+
+
 def case_touch(px, py, st14, rtp, sa, sb, scrw, L, sy, cnt, sel, rets):
     global checks
     out = run("touch", px, py, st14, rtp, sa, sb, scrw, L, sy, cnt,
@@ -318,6 +446,80 @@ def main():
         case_touch(rng.choice([0, 320, 500, -5]),
                    rng.choice([0, 200, 330, -5]), st14, rtp, 480, 320,
                    480, 10, rng.choice([0, 0x14, 0x3e]), cnt, sel, rets)
+
+    # ---- touch2 (u528, itemSelectPopupTouch2 @0x2deb4)
+    # gates st14/rtp
+    for st14 in (0, 1):
+        for rtp in (0, 1):
+            case_touch2(320, 200, st14, rtp, 480, 320, 480, 10, 20, 5,
+                        2, [0] * 12)
+    # cada rect con hit
+    for i in range(12):
+        rets = [0] * 12
+        rets[i] = 1
+        case_touch2(320, 200, 1, 0, 480, 320, 480, 10, 20, 5, 2, rets)
+    # scrolls con L <= 3
+    rets = [1] + [0] * 11
+    case_touch2(320, 200, 0, 0, 480, 320, 480, 3, 20, 5, 2, rets)
+    rets = [0, 1] + [0] * 10
+    case_touch2(320, 200, 0, 0, 480, 320, 480, 3, 20, 5, 2, rets)
+    # cerrar: flag/popup dependen del ret de fila 2 (quirk = 0)
+    rets = [0, 0, 1] + [0] * 9
+    case_touch2(320, 200, 0, 0, 480, 320, 480, 10, 20, 5, 2, rets)
+    # pagina -5: sel 0 / <=4 / >4, cnt 0
+    for cnt in (0, 1, 5, 12, 0xFF):
+        for sel in (0, 1, 4, 5, 9, 10, 0xFF):
+            rets = [0] * 5 + [1] + [0] * 6
+            case_touch2(320, 200, 0, 0, 480, 320, 480, 10, 20, cnt,
+                        sel, rets)
+    # pagina +5: wrap escribe (u8)L
+    for cnt in (0, 1, 5, 12):
+        for sel in (0, 3, 4, 7, 11, 12, 0xFF):
+            rets = [0] * 6 + [1] + [0] * 5
+            case_touch2(320, 200, 0, 0, 480, 320, 480, 10, 20, cnt,
+                        sel, rets)
+    for L in (0, 0x14, 0x64, 0x1F4):
+        rets = [0] * 6 + [1] + [0] * 5
+        case_touch2(320, 200, 0, 0, 480, 320, 480, L, 20, 5, 4, rets)
+    # grid: hit en cada celda, con/sin espacio de cnt, gate sel <= 0
+    for i in range(5):
+        rets = [0] * 7 + [0] * 5
+        rets[7 + i] = 1
+        case_touch2(320, 200, 0, 0, 480, 320, 480, 10, 20, 5, 2, rets)
+        rets = [0] * 7 + [0] * 5
+        rets[7 + i] = 1
+        case_touch2(320, 200, 0, 0, 480, 320, 480, 10, 20, 0, 2, rets)
+        rets = [0] * 7 + [0] * 5
+        rets[7 + i] = 1
+        case_touch2(320, 200, 0, 0, 480, 320, 480, 10, 20, 5, 0, rets)
+        rets = [0] * 7 + [0] * 5
+        rets[7 + i] = 1
+        case_touch2(320, 200, 0, 0, 480, 320, 480, 10, 20, 5, 0xFF,
+                    rets)
+    # grid con DOS hits -> gana el ULTIMO (store incondicional)
+    rets = [0] * 7 + [0] * 5
+    rets[7] = 1
+    rets[9] = 1
+    case_touch2(320, 200, 0, 0, 480, 320, 480, 10, 20, 5, 2, rets)
+    rets = [0] * 7 + [0] * 5
+    rets[8] = 1
+    rets[11] = 1
+    case_touch2(320, 200, 0, 0, 480, 320, 480, 10, 20, 5, 7, rets)
+    # sin hit en ningun rect -> out sin coda
+    case_touch2(320, 200, 0, 0, 480, 320, 480, 10, 20, 5, 2, [0] * 12)
+
+    # aleatorio touch2
+    rng = random.Random(528)
+    for _ in range(400):
+        st14 = rng.choice([0, 1])
+        rtp = rng.choice([0, 0, 0, 1])
+        cnt = rng.choice([0, 1, 5, 12, 0xFF])
+        sel = rng.choice([0, 1, 4, 5, 9, 11, 0x80, 0xFF])
+        L = rng.choice([0, 3, 4, 10, 0x64])
+        rets = [rng.choice([0, 0, 0, 1]) for _ in range(12)]
+        case_touch2(rng.choice([0, 320, 500, -5]),
+                    rng.choice([0, 200, 330, -5]), st14, rtp, 480, 320,
+                    480, L, rng.choice([0, 0x14, 0x3e]), cnt, sel, rets)
 
     print("itemselectpopup_test: %d checks OK" % checks)
 

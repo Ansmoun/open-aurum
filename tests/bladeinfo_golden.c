@@ -1,14 +1,20 @@
-/* Golden u-BM5.83: cluster menú blade / skill-info (contract_combate §2).
- * Port 1:1 de bladeInfo* (blade.c, blade_info_*). Driver stdin:
+/* Golden u-BM5.83/u-BM5.84: cluster menú blade / skill-info
+ * (contract_combate §2 y §3). Port 1:1 de bladeInfo* (blade.c,
+ * blade_info_*). Driver stdin:
  *   si/si2 <v> | bkey <v> | kc <v> | lv <i> <v> | pt <i> <v>
  *   qs <row> <tipo> <id> | sum <row> <step> <skill> | sd <id>
  *   loc <v> | cx <v> | sh <v> | icon <id> <v> | gp <off> <v>
  *   bd <which> <v> | bs <v> | cpr <v> | rtp <v> | tev <x> <y>
- *   call r <skill_id> | call d | call k | call t | dump
- * Hooks emiten FT/DI/SI/SC/TX/TH/LOC/BDV/BSV/PT/PLAY/RTP/CPR; LOC
- * devuelve la key tal cual; los textos de tabla son BN<i>/CN<i>/SKN<i>/
- * SKE<i>. Regla del driver: strtol(tok(), 0, 0) en locales con nombre
- * (nunca tok() inline en expresiones con mas de una lectura). */
+ *   asl <i> <v> | msl <i> <v> | skr <row> <off> <v>
+ *   ad <row> <off> <v> | pd <row> <off> <v> | ui <v> | lb <v>
+ *   gad <v> | gpd <v>
+ *   call r <skill_id> | call d | call k | call t
+ *   call s <x> <y> <skill_idx> | dump
+ * Hooks emiten FT/DI/SI/SC/TX/TH/LOC/BDV/BSV/PT/PLAY/RTP/CPR/BIW/GLS/
+ * GAD/GPD; LOC devuelve la key tal cual; los textos de tabla son
+ * BN<i>/CN<i>/SKN<i>/SKE<i>/KN<i>/FEX<i>. Regla del driver: strtol
+ * (tok(), 0, 0) en locales con nombre (nunca tok() inline en
+ * expresiones con mas de una lectura). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -24,11 +30,21 @@ static int kc_buf, cx_buf, sh_buf, sd_buf, bs_buf, cpr_buf, rtp_buf;
 static int bd_buf[10];
 static int tev_buf[2];
 static uint8_t sum_buf[6 * 0xa];
-static uint8_t sd_raw[0x40];
+static uint8_t sd_raw[0xa00];
+static uint8_t asl_buf[0x80];
+static uint8_t msl_buf[0x80];
+static uint8_t ad_raw[0x10 * 0xe];
+static uint8_t pd_raw[0x10 * 5];
+static int gad_buf, gpd_buf, ui_buf;
+static uint8_t lb_buf;
+static const void *ui_cell;
+static uint8_t ui_inner[0x100];
 static char bn_buf[6][0x40];
 static char cn_buf[6][0x39];
 static char sk_buf[8][0x40];
 static char se_buf[8][0x40];
+static char kn_buf[0x70][0x27];
+static char fe_buf[0x70][0x6b];
 static const void *icon_arr[8];
 static uint8_t gpi_buf[0x100];
 static char tmp_buf[0x400];
@@ -117,6 +133,28 @@ static const int *h_tev(void)
     return tev_buf;
 }
 
+static void h_biw(int x, int y, int a)
+{
+    printf("BIW %d %d %d\n", x, y, a);
+}
+
+static void h_gls(const char *s, int x, int y, int al)
+{
+    printf("GLS %d %d %d %s\n", x, y, al, s);
+}
+
+static int h_gad(int id)
+{
+    printf("GAD %d\n", id);
+    return gad_buf;
+}
+
+static int h_gpd(int id)
+{
+    printf("GPD %d\n", id);
+    return gpd_buf;
+}
+
 static int h_cpr(int x, int y, int rx, int ry, int w, int h)
 {
     printf("CPR %d %d %d %d %d %d\n", x, y, rx, ry, w, h);
@@ -178,7 +216,12 @@ int main(void)
         sprintf(sk_buf[i], "SKN%d", i);
     for (i = 0; i < 8; i++)
         sprintf(se_buf[i], "SKE%d", i);
+    for (i = 0; i < 0x70; i++)
+        sprintf(kn_buf[i], "KN%d", i);
+    for (i = 0; i < 0x70; i++)
+        sprintf(fe_buf[i], "FEX%d", i);
     *(int16_t *)(sd_raw + 0x1a) = 0;
+    ui_cell = ui_inner;
     memset(&env, 0, sizeof(env));
     env.select_idx = &si_buf;
     env.select_idx2 = &si2_buf;
@@ -190,6 +233,14 @@ int main(void)
     env.blade_points = pts_buf;
     env.summon_data = sum_buf;
     env.skill_data = sd_raw;
+    env.add_skill_lvl = asl_buf;
+    env.my_skill_lvl = msl_buf;
+    env.active_detail = ad_raw;
+    env.passive_detail = pd_raw;
+    env.skill_korean_name = kn_buf[0];
+    env.skill_front_exp = fe_buf[0];
+    env.unit_index0 = (const void *const *)&ui_cell;
+    env.locale2 = &lb_buf;
     env.blade_name = bn_buf[0];
     env.char_name = cn_buf[0];
     env.blade_skill_name = sk_buf[0];
@@ -214,6 +265,10 @@ int main(void)
     env.ready_touch_press = h_rtp;
     env.get_touch_event = h_tev;
     env.close_point_to_rect = h_cpr;
+    env.draw_button_info_window2 = h_biw;
+    env.gl_draw_string = h_gls;
+    env.get_active_skill_detail_index = h_gad;
+    env.get_passive_skill_detail_index = h_gpd;
 
     while (fgets(line, sizeof(line), stdin)) {
         char *c = strtok(line, " \t\r\n");
@@ -285,6 +340,38 @@ int main(void)
         } else if (strcmp(c, "tev") == 0) {
             tev_buf[0] = num();
             tev_buf[1] = num();
+        } else if (strcmp(c, "asl") == 0) {
+            int i2 = num();
+
+            asl_buf[i2] = (uint8_t)num();
+        } else if (strcmp(c, "msl") == 0) {
+            int i2 = num();
+
+            msl_buf[i2] = (uint8_t)num();
+        } else if (strcmp(c, "skr") == 0) {
+            int row = num();
+            int off = num();
+
+            *(int16_t *)(sd_raw + row * 0x1a + off) = (int16_t)num();
+        } else if (strcmp(c, "ad") == 0) {
+            int row = num();
+            int off = num();
+
+            *(int16_t *)(ad_raw + row * 0xe + off) = (int16_t)num();
+        } else if (strcmp(c, "pd") == 0) {
+            int row = num();
+            int off = num();
+
+            pd_raw[row * 5 + off] = (uint8_t)num();
+        } else if (strcmp(c, "ui") == 0) {
+            ui_buf = num();
+            *(int16_t *)(ui_inner + 0x90) = (int16_t)ui_buf;
+        } else if (strcmp(c, "lb") == 0) {
+            lb_buf = (uint8_t)num();
+        } else if (strcmp(c, "gad") == 0) {
+            gad_buf = num();
+        } else if (strcmp(c, "gpd") == 0) {
+            gpd_buf = num();
         } else if (strcmp(c, "call") == 0) {
             char w = tok()[0];
 
@@ -298,6 +385,12 @@ int main(void)
                 blade_info_blade_simple_info_key(&env);
             else if (w == 't')
                 blade_info_blade_simple_info_touch(&env);
+            else if (w == 's') {
+                int sx = num();
+                int sy = num();
+
+                blade_info_draw_skill_simple_info(&env, sx, sy, num());
+            }
         } else if (strcmp(c, "dump") == 0) {
             int j;
 

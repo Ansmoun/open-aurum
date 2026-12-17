@@ -90,13 +90,20 @@ int blade_get_blade_skill(const BladeEnv *env, int type);
 /* ---- cluster menú blade / skill-info (contract_combate §2, u153;
  * u-BM5.83): checkRegistQuickSlotSkill @0x29974, drawBladeSimpleInfo
  * @0x32810, bladeSimpleInfoKey @0x32c9c, bladeSimpleInfoTouch
- * @0x32d48. GOT base de las 4: 0x79eb4 (verificada insn a insn). */
+ * @0x32d48. GOT base de las 4: 0x79eb4 (verificada insn a insn).
+ * u-BM5.84 añade drawSkillSimpleInfo @0x32da4 (contract_combate §3,
+ * u154). */
 #define BLADE_INFO_QUICKSLOT_ROWS 8
 #define BLADE_INFO_QUICKSLOT_STRIDE 0xa
 #define BLADE_INFO_NAME_STRIDE 0x40
 #define BLADE_INFO_CHAR_NAME_STRIDE 0x39
 #define BLADE_INFO_ICON_SRCOFF_BASE 0x276
 #define BLADE_INFO_ICON_SRCOFF_STRIDE 0x12
+#define BLADE_INFO_SKILL_REC_STRIDE 0x1a
+#define BLADE_INFO_SKILL_NAME_STRIDE 0x27
+#define BLADE_INFO_SKILL_EXP_STRIDE 0x6b
+#define BLADE_INFO_ACTIVE_DETAIL_STRIDE 0xe
+#define BLADE_INFO_PASSIVE_DETAIL_STRIDE 5
 
 typedef struct BladeInfoEnv {
     /* globals del original */
@@ -127,6 +134,27 @@ typedef struct BladeInfoEnv {
     const int32_t *cx;               /* *(0x79210) -> 0x1ec188 s32 */
     const int32_t *scrheight;        /* *(0x79200) -> 0x1ec18c s32 */
     char *tmp_buffer;                /* *(0x7922c) -> 0x10675c */
+    const uint8_t *add_skill_lvl;    /* *(0x797ec) -> 0x11c31d (u8 por
+                                      * skill; leido ldrsb) */
+    const uint8_t *my_skill_lvl;     /* *(0x795ec) -> 0x11c37f (u8 por
+                                      * skill; leido ldrsb) */
+    const uint8_t *active_detail;    /* *(0x797f0) -> 0xdd19e (fila por
+                                      * detailIdx, stride 0xe; s16 @2,
+                                      * @4, @6, @8, @0xa, @0xc) */
+    const uint8_t *passive_detail;   /* *(0x797f8) -> 0xdd0ee (fila por
+                                      * detailIdx, stride 5; s8 @1..@4) */
+    const char *skill_korean_name;   /* *(0x79790) -> 0xe24b0 (stride
+                                      * 0x27) */
+    const char *skill_front_exp;     /* *(0x797f4) -> 0xdfbba (stride
+                                      * 0x6b) */
+    const void *const *unit_index0;  /* *(0x79318) -> 0x11181c: celda
+                                      * con ptr a raiz de unidades;
+                                      * heroVal = *(s16*)(*cell + 0x90) */
+    const uint8_t *locale2;          /* *(0x79de8) -> 0x1d6414 (byte
+                                      * bajo; ERRATA u-BM5.84: los
+                                      * checks de locale de §3 leen
+                                      * esta var, no game_locale
+                                      * 0x793e8) */
 
     void *ud;
     int (*get_blade_data_value)(int idx, int which);   /* @0x5809c */
@@ -150,6 +178,11 @@ typedef struct BladeInfoEnv {
     int (*ready_touch_press)(void);                    /* @0x22d60 */
     int (*close_point_to_rect)(int x, int y, int rx, int ry, int w,
                                int h);                 /* @0x22fac */
+    void (*draw_button_info_window2)(int x, int y, int a); /* @0x29cf0 */
+    void (*gl_draw_string)(const char *s, int x, int y, int align_);
+                                                       /* @0x6c414 */
+    int (*get_active_skill_detail_index)(int id);      /* @0x569b8 */
+    int (*get_passive_skill_detail_index)(int id);     /* @0x569e0 */
 } BladeInfoEnv;
 
 int blade_info_check_regist_quickslot_skill(const BladeInfoEnv *env,
@@ -157,5 +190,7 @@ int blade_info_check_regist_quickslot_skill(const BladeInfoEnv *env,
 void blade_info_draw_blade_simple_info(BladeInfoEnv *env);
 void blade_info_blade_simple_info_key(BladeInfoEnv *env);
 void blade_info_blade_simple_info_touch(BladeInfoEnv *env);
+void blade_info_draw_skill_simple_info(BladeInfoEnv *env, int x, int y,
+                                       int skill_idx);
 
 #endif

@@ -671,3 +671,257 @@ void blade_info_blade_simple_info_touch(BladeInfoEnv *env)
     env->set_popup_type(0);                         /* bl 0x29e14 */
     env->play(0x1b, press);                         /* r1 = r5 (press) */
 }
+
+/* ---- drawSkillSimpleInfo @0x32da4 (contract_combate §3, u154;
+ * u-BM5.84) ----
+ * Tooltip de skill del arbol (caller drawInGameMenuSkillTree @0x33c2a
+ * con args 0xa, 0x1e, skillIdx). Trazado capstone fresco insn a insn
+ * (0x32da4..0x333f8); GOT base 0x79eb4; pool final 0x333c0..0x333f7.
+ * Erratas del contrato §3 verificadas en el trazado:
+ *  - paso 6: el titulo usa el nivel CRUDO (ldrsb mySkillLevel), no
+ *    lvlEff; lvlEff se computa en 0x32eb4, DESPUES del titulo, y su
+ *    primer uso es la fila MP.
+ *  - paso 6: drawSimpleText del titulo recibe [sp+8] = 0xffffff (lit
+ *    @0x330a0), no 0.
+ *  - paso 7: la fila de nivel tambien usa el nivel CRUDO (s8), no
+ *    lvlEff.
+ *  - pasos 9 y 12: el selector de formula ACTIVA de AMBAS explicaciones
+ *    es (s16)rec[+4] (SKILL_DATA, ldrsh @0x32fca y @0x332da), no
+ *    det[+4] de ACTIVE_SKILL_DETAIL_DATA.
+ *  - pasos 7 y 12: los checks de locale leen el byte bajo de
+ *    *(0x79de8) (var @0x1d6414; ldr @0x32ed4/@0x33228), no game_locale
+ *    0x793e8.
+ *  - paso 12: lvl+1 se trunca a u8 (0x3321c) y a s8 (0x3327e) antes de
+ *    usarse; el titulo del siguiente nivel usa lvl+1 crudo.
+ *  - pasos 9 y 12: sprintf de la explicacion recibe DOS args en las
+ *    ramas activa sel!=0 (r2 = idiv, r3 = lvl*det[6]+det[8]) y pasiva
+ *    en rango 0x58..0x60 (r2 = lvl*b[1]+b[2], r3 = lvl*b[3]+b[4]);
+ *    una sola en las otras (r3 es sobrante).
+ *  - paso 4 (icono): QUIRK confirmado, la id es (s16)rec[0] (campo
+ *    tipo); para activas tipo==0 -> icono 0. */
+
+static void blade_info_skill_exp_args(const BladeInfoEnv *env,
+                                      int skill_idx, int detail_idx,
+                                      int tipo, int lvl,
+                                      const char **exp_out, int *a1,
+                                      int *a2)
+{
+    const unsigned char *rec = env->skill_data +
+                               skill_idx * BLADE_INFO_SKILL_REC_STRIDE;
+    const char *exp = env->get_localized_string(       /* bl 0x1cc74 */
+        env->skill_front_exp +
+        skill_idx * BLADE_INFO_SKILL_EXP_STRIDE);
+
+    *exp_out = exp;
+    if (tipo == 0) {                                   /* 0x32fbc */
+        int sel = rd_s16(rec, 4);                      /* ldrsh @0x32fca */
+        const unsigned char *det = env->active_detail +
+                                   detail_idx *
+                                   BLADE_INFO_ACTIVE_DETAIL_STRIDE;
+
+        if (sel == 0) {                                /* bne @0x32fd0 */
+            *a1 = lvl * rd_s16(det, 6) + rd_s16(det, 8);
+            *a2 = rd_s16(det, 8);                      /* r3 sobrante */
+            return;
+        }
+        *a1 = (lvl * rd_s16(det, 0xa) + rd_s16(det, 0xc)) / 0x12;
+        *a2 = lvl * rd_s16(det, 6) + rd_s16(det, 8);
+        return;
+    }
+    {
+        const unsigned char *b = env->passive_detail +
+                                 detail_idx *
+                                 BLADE_INFO_PASSIVE_DETAIL_STRIDE;
+
+        if ((unsigned int)(skill_idx - 0x58) <= 8) {   /* bhi @0x33050 */
+            *a1 = lvl * (int)(signed char)b[1] +
+                  (int)(signed char)b[2];
+            *a2 = lvl * (int)(signed char)b[3] +
+                  (int)(signed char)b[4];              /* ldrb sxtb */
+            return;
+        }
+        *a1 = lvl * (int)(signed char)b[1] +
+              (int)(signed char)b[2];
+        *a2 = (int)(signed char)b[2];                  /* r3 sobrante */
+    }
+}
+
+void blade_info_draw_skill_simple_info(BladeInfoEnv *env, int x, int y,
+                                       int skill_idx)
+{
+    const unsigned char *rec;
+    int tipo;
+    int detail_idx;
+    int lvl;
+    int add;
+    int lvl_eff;
+    int locale2;
+    const char *name;
+    const char *exp;
+    int a1;
+    int a2;
+
+    if (!env->skill_data || !env->tmp_buffer ||
+        !env->my_skill_lvl || !env->add_skill_lvl ||
+        !env->active_detail || !env->passive_detail ||
+        !env->skill_korean_name || !env->skill_front_exp)
+        return;
+    rec = env->skill_data + skill_idx * BLADE_INFO_SKILL_REC_STRIDE;
+    tipo = rd_s16(rec, 0);                             /* ldrsh @0x32dba */
+    detail_idx = tipo == 0 ?                           /* bne @0x32dc0 */
+                 env->get_active_skill_detail_index(skill_idx)
+               : env->get_passive_skill_detail_index(skill_idx);
+    env->draw_button_info_window2(x, y, 1);            /* bl 0x29cf0 */
+    env->grp_draw_image(
+        env->gp_792d4 ?
+        (const void *)(intptr_t)*(const int32_t *)((const char *)
+        env->gp_792d4 + 0x8c) : 0,
+        x + 5, y + 0x10, 0, 0);                        /* bl 0x6964a */
+    {
+        int id = rd_s16(rec, 0);                       /* QUIRK: rec[0] */
+
+        env->grp_draw_sub_image(
+            x + 8, y + 0x13, 0x12, 0x12,
+            env->skill_icon_img ? env->skill_icon_img[id] : 0,
+            rd_s16(rec, 2) * 0x12, 0, 0, 0);           /* bl 0x69618 */
+    }
+    env->grp_set_color(0xffffff);                      /* bl 0x69228 */
+    lvl = (int)(signed char)env->my_skill_lvl[skill_idx];
+    add = (int)(signed char)env->add_skill_lvl[skill_idx];
+    name = env->get_localized_string(                  /* bl 0x1cc74 */
+        env->skill_korean_name +
+        skill_idx * BLADE_INFO_SKILL_NAME_STRIDE);
+    if (add > 0)                                       /* ble @0x32e58 */
+        sprintf(env->tmp_buffer, "%s (%d/%d) + %d", name, lvl,
+                rd_s16(rec, 0x10), add);               /* lvl CRUDO */
+    else
+        sprintf(env->tmp_buffer, "%s (%d/%d)", name, lvl,
+                rd_s16(rec, 0x10));
+    env->draw_simple_text(env->tmp_buffer, x + 0x24, y + 0x16, 0xb9,
+                          5, 0, 0xffffff);             /* [sp+8] 0xffffff */
+    {
+        int raw = (int)env->my_skill_lvl[skill_idx];   /* ldrb @0x32eb6 */
+
+        lvl_eff = raw != 0 ? raw : 1;                  /* 0x32eba */
+        lvl_eff = (int)(signed char)(lvl_eff & 0xff);  /* sxtb @0x32f66 */
+    }
+    locale2 = env->locale2 ? *env->locale2 : 0;        /* ldrb @0x32ed8 */
+    env->grp_set_color(0x12c709);                      /* bl 0x69228 */
+    if (add > 0) {                                     /* ble @0x32ed2 */
+        if (locale2 == 2)                              /* bne @0x32edc */
+            sprintf(env->tmp_buffer, "Lv%d + %d", lvl, add);
+        else {
+            const char *n2 = env->get_localized_string( /* @0x32ef0 */
+                env->skill_korean_name +
+                skill_idx * BLADE_INFO_SKILL_NAME_STRIDE);
+
+            sprintf(env->tmp_buffer, "%s Lv%d + %d", n2, lvl, add);
+        }
+    } else if (lvl != 0) {                             /* beq @0x32f0e */
+        if (locale2 == 2)                              /* bne @0x32f1a */
+            sprintf(env->tmp_buffer, "Lv%d", lvl);
+        else {
+            const char *n2 = env->get_localized_string( /* @0x32f36 */
+                env->skill_korean_name +
+                skill_idx * BLADE_INFO_SKILL_NAME_STRIDE);
+
+            sprintf(env->tmp_buffer, "%s Lv%d", n2, lvl);
+        }
+    }
+    if (add > 0 || lvl != 0)
+        env->gl_draw_string(env->tmp_buffer, x + 6, y + 0x41, 0);
+                                                       /* bl 0x6c414 */
+    if (tipo == 0) {                                   /* bne @0x32f6a */
+        const unsigned char *det = env->active_detail +
+                                   detail_idx *
+                                   BLADE_INFO_ACTIVE_DETAIL_STRIDE;
+        int mp = lvl_eff * rd_s16(det, 2) + rd_s16(det, 4);
+
+        env->grp_set_color(0xffff);                    /* bl 0x69228 */
+        sprintf(env->tmp_buffer, "MP %d", mp);
+        env->gl_draw_string(env->tmp_buffer, x + 0xc9, y + 0x41, 2);
+    }
+    env->grp_set_color(0xffffff);                      /* bl 0x69228 */
+    blade_info_skill_exp_args(env, skill_idx, detail_idx, tipo, lvl_eff,
+                              &exp, &a1, &a2);
+    sprintf(env->tmp_buffer, exp, a1, a2);             /* blx 0x1ad34 */
+    env->draw_simple_text(env->tmp_buffer, x + 6, y + 0x55, 0xd7, 5, 0,
+                          0xffffff);                   /* bl 0x622ac */
+    if (lvl == 0) {                                    /* bne @0x33134 */
+        int req = rd_s16(rec, 0x12);                   /* ldrsh @0x33142 */
+        int hero = 0;
+
+        if (env->unit_index0) {
+            const void *lead = *(const void *const *)env->unit_index0;
+
+            if (lead)
+                hero = (int)*(const int16_t *)((const char *)lead +
+                                               0x90);
+        }
+        if (req > hero)                                /* ble @0x3314e */
+            env->grp_set_color(0xff0000);              /* @0x33152 */
+        else
+            env->grp_set_color(0xffffff);              /* lit @0x333c0 */
+        {
+            const char *k109 = env->get_localized_string( /* @0x33162 */
+                "KEY_STR_109");
+
+            sprintf(env->tmp_buffer, "%s: %d", k109, req);
+        }
+        env->gl_draw_string(env->tmp_buffer, x + 0x5d, y + 0xaa, 1);
+    }
+    {
+        int req_skill = rd_s16(rec, 0x14);             /* ldrsh @0x3319a */
+        int req_lvl = rd_s16(rec, 0x16);               /* ldrsh @0x331a8 */
+
+        if (req_skill >= 0 &&                          /* blt @0x3319e */
+            (int)(signed char)env->my_skill_lvl[req_skill] < req_lvl) {
+            const char *rn;
+            const char *k110;
+
+            env->grp_set_color(0xff0000);              /* @0x331b2 */
+            rn = env->get_localized_string(            /* bl 0x1cc74 */
+                env->skill_korean_name +
+                req_skill * BLADE_INFO_SKILL_NAME_STRIDE);
+            k110 = env->get_localized_string(          /* @0x331d6 */
+                "KEY_STR_110");
+            sprintf(env->tmp_buffer, "%s (LV %d) %s", rn, req_lvl,
+                    k110);
+            env->gl_draw_string(env->tmp_buffer, x + 0x5d, y + 0xbe,
+                                1);
+        }
+    }
+    if (lvl > 0 && lvl < rd_s16(rec, 0x10)) {          /* bgt/blt */
+        int lvl_next = (int)(signed char)(uint8_t)(lvl + 1);
+                                                       /* 0x3321c/0x3327e */
+
+        env->grp_set_color(0x12c709);                  /* @0x33224 */
+        if (locale2 == 2)                              /* bne @0x33230 */
+            sprintf(env->tmp_buffer, "Lv%d", lvl + 1); /* lvl+1 crudo */
+        else {
+            const char *n3 = env->get_localized_string( /* @0x3324c */
+                env->skill_korean_name +
+                skill_idx * BLADE_INFO_SKILL_NAME_STRIDE);
+
+            sprintf(env->tmp_buffer, "%s Lv%d", n3, lvl + 1);
+        }
+        env->gl_draw_string(env->tmp_buffer, x + 6, y + 0x8c, 0);
+        if (tipo == 0) {                               /* bne @0x33284 */
+            const unsigned char *det = env->active_detail +
+                                       detail_idx *
+                                       BLADE_INFO_ACTIVE_DETAIL_STRIDE;
+            int mp = lvl_next * rd_s16(det, 2) + rd_s16(det, 4);
+
+            env->grp_set_color(0xffff);                /* @0x3328a */
+            sprintf(env->tmp_buffer, "MP %d", mp);
+            env->gl_draw_string(env->tmp_buffer, x + 0xc9, y + 0x8c,
+                                2);
+        }
+        env->grp_set_color(0xffffff);                  /* @0x332c0 */
+        blade_info_skill_exp_args(env, skill_idx, detail_idx, tipo,
+                                  lvl_next, &exp, &a1, &a2);
+        sprintf(env->tmp_buffer, exp, a1, a2);         /* blx 0x1ad34 */
+        env->draw_simple_text(env->tmp_buffer, x + 6, y + 0xa0, 0xd7,
+                              5, 0, 0xffffff);         /* bl 0x622ac */
+    }
+}

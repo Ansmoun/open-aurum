@@ -25,8 +25,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | TIENDA/ALQUIMIA/CRAFT | 36 | 34 | 2 | 0 | 0 |
 | MENU IN-GAME | 16 | 12 | 0 | 4 | 0 |
 | SAVE/LOAD/DATOS | 55 | 48 | 1 | 1 | 2 |
-| COMBATE/SKILLS | 100 | 82 | 0 | 0 | 0 |
-| BOSS | 13 | 11 | 0 | 0 | 0 |
+| COMBATE/SKILLS | 100 | 83 | 0 | 0 | 0 |
+| BOSS | 13 | 13 | 0 | 0 | 0 |
 | BUFFS | 27 | 27 | 0 | 0 | 0 |
 | EFECTOS/PARTICULAS | 45 | 45 | 0 | 0 | 0 |
 | UNIDADES/PROGRESION | 117 | 68 | 0 | 1 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 0 | 2 | 0 |
-| **TOTAL** | **1507** | **686** | **0** | **327** | **167** |
+| **TOTAL** | **1507** | **689** | **0** | **327** | **167** |
 
 > REV. u-BM5.80: el total pasa de 1492 a 1507 (los 1492 del INDEX.txt + las
 > 15 funciones del cluster 0x66b58..0x67ad0 que la REV. BRAVO 2026-12-15
@@ -207,7 +207,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x496b8 | 0x596b8 | `writeDataLong` | PORTADA | save.c `save_write_data_long` (u116) |
 | 0x49428 | 0x59428 | `writeDataShort` | PORTADA | save.c `save_write_data_short` (entrada STALE: ya estaba portada, verificado u116) |
 
-### COMBATE/SKILLS — 100 funciones (portadas 82, faltantes 0, entendidas sin port 18)
+### COMBATE/SKILLS — 100 funciones (portadas 83, faltantes 0, entendidas sin port 17)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -240,7 +240,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x673dc | 0x773dc | `drawLaserEffect` | ENTENDIDO | docs/contract_combate.md §1.8 (u152, sin port) |
 | 0x4b620 | 0x5b620 | `drawMissile` | PORTADA | hud.c (hud_draw_missile, u-BM5.81; golden tests/hudcombat_test.py; erratas §5.0/§5.4: pool en *(0x79a38) (no 0x79a34 = toast timer quest); directPoint = *(0x7935c) (no 0x79358 = gate u8); srcx 0x10 si ctype==0, si no 0, con [sp+0x10]=1 en ambas ramas) |
 | 0x67158 | 0x77158 | `drawRedRushBeam` | ENTENDIDO | docs/contract_combate.md §1.5 (u152, sin port) |
-| 0x32da4 | 0x42da4 | `drawSkillSimpleInfo` | ENTENDIDO | docs/contract_combate.md §3 (u154, sin port) |
+| 0x32da4 | 0x42da4 | `drawSkillSimpleInfo` | PORTADA | blade.c (blade_info_draw_skill_simple_info, u-BM5.84; golden tests/bladeinfo_test.py; erratas §3: titulo y fila nivel con nivel CRUDO (no lvlEff); selector de formula ACTIVA de ambas explicaciones = (s16)rec[+4] (no det[+4]); checks de locale via *(0x79de8) (no game_locale 0x793e8); [sp+8]=0xffffff en el titulo; sprintf de la explicacion con 2 args en activa sel!=0 y pasiva 0x58..0x60) |
 | 0x67190 | 0x77190 | `drawYellowFocusBeam` | ENTENDIDO | docs/contract_combate.md §1.6 (u152, sin port) |
 | 0x475e0 | 0x575e0 | `elementDamage` | PORTADA | combat.c, combat.h |
 | 0x67038 | 0x77038 | `freeAttackEffectImages` | ENTENDIDO | docs/contract_combate.md §1.1 (u152, sin port) |
@@ -312,15 +312,15 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4796c | 0x5796c | `warKeyFire` | ENTENDIDO | contract_combate.md §23 (u199, CERRADO 1:1): encola petición de disparo — firePressed 0x110f02=1 + shotReleased 0x110004=0 tras 4 guards (líder[+0x96]!=4, currentWeaponType 0x7d040>=0, comboDataIdx 0x7d028<0 CORRIGE globals.md "-1=sin arma"→"sin combo", granadas 0x10feec inactivas si arma==2); caller único fieldKeyPressed 0x4f5b8 @0x4f668 (teclas -5/0x35 + byte 0x11018c + checkAndDo); emulación rayapp difiere (guard status 2 no existe en binario). Sin port: deuda M2b | rayapp.c (cola de encadenado emulada, sin port 1:1) |
 | 0x47ad8 | 0x57ad8 | `withinRange` | PORTADA | combat.c, combat.h, npcname.c … |
 
-### BOSS — 13 funciones (portadas 11, faltantes 0, entendidas sin port 2)
+### BOSS — 13 funciones (portadas 13, faltantes 0, entendidas sin port 0)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
-| 0x23810 | 0x33810 | `checkPositionMoveBoss` | ENTENDIDO | docs/contract_combate.md §15.2 (u165, sin port) |
+| 0x23810 | 0x33810 | `checkPositionMoveBoss` | PORTADA | boss.c `boss_check_position_move_boss` (u295; golden tests/bosstgt_test.py) |
 | 0x5bf4c | 0x6bf4c | `createEventBoss` | PORTADA | camera.h |
 | 0x5becc | 0x6becc | `getBossDataValue` | PORTADA | bossanim.h, bossanim_tables.h, main.c |
 | 0x5c068 | 0x6c068 | `getBossStatusGuardOff` | PORTADA | boss.c, boss.h |
-| 0x5bd5c | 0x6bd5c | `initEventBoss` | ENTENDIDO | docs/contract_combate.md §15.1 (u165, sin port) |
+| 0x5bd5c | 0x6bd5c | `initEventBoss` | PORTADA | boss.c `boss_init_event` (u296; golden tests/bossevt_test.py) |
 | 0x47778 | 0x57778 | `isBoss` | PORTADA | blade.c, combat.c, combat.h |
 | 0x5cc30 | 0x6cc30 | `moveBoss2Target` | PORTADA | boss.h |
 | 0x5c078 | 0x6c078 | `setBossDifficultiy` | PORTADA | boss.c, boss.h, bossanim.h … |

@@ -3178,6 +3178,59 @@ lecturas PT_LOAD):
   mas de una lectura.
 - Deuda A5 (getEffectTotalFrame): SIN CAMBIO.
 
+## u-BM5.84 (2026-12-17) — drawSkillSimpleInfo (contract_combate §3, 1 fn)
+
+- Port 1:1 (trazado capstone fresco insn a insn, 0x32da4..0x333f8
+  completo) de drawSkillSimpleInfo en port/src/blade.{h,c}:
+  blade_info_draw_skill_simple_info(env, x, y, skill_idx), reusando
+  BladeInfoEnv (campos nuevos: add_skill_lvl 0x797ec, my_skill_lvl
+  0x795ec, active_detail 0x797f0, passive_detail 0x797f8,
+  skill_korean_name 0x79790, skill_front_exp 0x797f4, unit_index0
+  0x79318 (doble deref: heroVal = *(s16*)(*cell + 0x90)) y locale2
+  0x79de8; hooks nuevos: draw_button_info_window2 0x29cf0,
+  gl_draw_string 0x6c414, get_active_skill_detail_index 0x569b8,
+  get_passive_skill_detail_index 0x569e0). Bloque COMBATE/SKILLS:
+  83/100 portadas; BOSS 13/13 (filas stale corregidas);
+  TOTAL 689 (SUBSISTEMAS.md actualizado).
+- Anchor GOT: r6 = lit 0x470fc + 0x32db8 = 0x79eb4 ✓; pool activo
+  0x33090..0x330e4 + pool final 0x333c0..0x333f7 (el tramo
+  0x330e8..0x33300 es CODIGO). Los 10 fmt de rodata nuevos
+  (0x75bbd/0x75e46/0x75e4d/0x76017/0x76027/0x76032/0x7603c/0x76049/
+  0x7604e/0x76056/0x7605c) verificados byte a byte contra el ELF.
+- ERRATAS contract_combate.md §3 (7, por trazado fresco): (1) paso 6:
+  el titulo usa el nivel CRUDO (ldrsb mySkillLevel[skillIdx]); lvlEff
+  (lvl?lvl:1) se computa en 0x32eb4 DESPUES del titulo y su primer uso
+  es la fila MP; (2) paso 6: drawSimpleText del titulo recibe [sp+8] =
+  0xffffff (lit @0x330a0), no 0; (3) paso 7: la fila de nivel tambien
+  usa el nivel CRUDO (s8), no lvlEff; (4) pasos 9 y 12: el selector de
+  formula ACTIVA de AMBAS explicaciones es (s16)rec[+4] (SKILL_DATA,
+  ldrsh @0x32fca y @0x332da), NO det[+4] de ACTIVE detail; (5) pasos 7
+  y 12: los checks de locale leen el byte bajo de *(0x79de8) (var
+  @0x1d6414, ldr @0x32ed4 y @0x33228), NO game_locale 0x793e8; (6)
+  paso 12: lvl+1 se trunca a u8 (0x3321c) y a s8 (0x3327e) antes de
+  usarse (el titulo del siguiente nivel usa lvl+1 crudo); (7) pasos 9
+  y 12: el sprintf de la explicacion recibe DOS args en las ramas
+  activa sel!=0 (r2 = idiv, r3 = lvl*det[6]+det[8]) y pasiva en rango
+  0x58..0x60 (r2 = lvl*b[1]+b[2], r3 = lvl*b[3]+b[4]); un solo arg en
+  las otras (r3 = sobrante). QUIRK §3.1-4 confirmado: la id del icono
+  es (s16)rec[0] (campo tipo; activas -> icono 0); paso 11 confirmado:
+  rec[0x14] = skill requerido y rec[0x16] = su nivel (fila
+  KEY_STR_110 roja si mySkillLevel[req] < req); paso 10 confirmado:
+  KEY_STR_109 solo con lvl==0, roja si rec[0x12] > heroVal.
+- Golden: tests/bladeinfo_golden.c extendido (driver stdin: + asl/
+  msl/skr/ad/pd/ui/lb/gad/gpd y call s <x> <y> <skill_idx>; hooks
+  emiten BIW/GLS/GAD/GPD; textos de tabla KN<i>/FEX<i>) +
+  tests/bladeinfo_test.py (espejo Python INDEPENDIENTE): 6 casos
+  nuevos — skillinfo-activa-add (formula B, KEY_STR_110, MP +
+  MP-next), skillinfo-activa-max (nivel maximo, formula A, req_skill
+  -1), skillinfo-nivel0 (KEY_STR_109 roja/blanca, lvlEff=1),
+  skillinfo-pasiva-rango (0x58..0x60 con b[4] negativo), 
+  skillinfo-pasiva-fuera (formula corta) y skillinfo-lb2 (fmts
+  locale 2 + nivel negativo s8). OK en 2 configs (cc -O2 base +
+  ASAN+UBSan sin diagnosticos). Suite completa 196/196; make -C port
+  all 0 warnings. pycodestyle OK.
+- Deuda A5 (getEffectTotalFrame): SIN CAMBIO.
+
 ## u-BM5.83 (2026-12-17) — clúster menú blade / skill-info (contract_combate §2, 4 fns)
 
 - Port 1:1 (trazado capstone fresco insn a insn re-hecho sobre el

@@ -2775,3 +2775,74 @@ lecturas PT_LOAD):
   helper idx 0..5 y fuera de rango, drawGemShop flag 0/1 × sel dentro/
   fuera de rango, popup cursor 0/1 y Q NULL). 16 checks OK en 2 configs
   (cc base + ASAN+UBSan). Suite completa 189/189; make 0 warnings.
+
+## u-BM5.77 (reloj ~235min, 2026-12-17) — draws del MENU IN-GAME: Help 0x3eb28 + drawGameInfo 0x3ea84 + LostMemory 0x3cd6c + Select 0x40534 + SetSystem 0x41f80: MENU IN-GAME 16/16, CERRADO
+- Cierre del bloque MENU IN-GAME: las 5 funciones draw que quedaban
+  ENTENDIDO-sin-port (los handlers key/touch ya estaban en
+  port/src/ingamemenu.c desde u125-u127) pasan a PORTADAS. Censo del
+  bloque: 16/16 PORTADAS, 0 faltantes, 0 entendidas sin port.
+- drawInGameMenuHelp @0x3eb28 (ingamemenu_draw_help): U(CX-0x8c,
+  CY-0x5d, 0x118, 0xd8, 0, 1); título KEY_STR_3 @0x765ec (CX-0x82,
+  CY-0x48, 0) font2 0xffba00; nombre de página KEY_STR_211+0x27*idx2
+  @0xca718 (CX+0x82, CY-0x48, 2) font1 0xff5000; idx2==0x24 ('$') →
+  drawGameInfo(CX, CY-0x2f); si no drawSimpleText(HELP_EXP_0+385*idx2
+  @0xc6f73, (idx2==0x23)?CX:CX-0x78, CY-0x2f, 0xf0, 3, (idx2==0x23),
+  0xf4bd85); sprintf "%d / %d" (idx2+1, flag==1?0x25:0x24) + d(CX+2,
+  CY+0x61, 1) c 0x7ba8d0; flechas *(0x79ebc)[0x20]/[0x24] en (CX-0x2b/
+  CX+0x1d, CY+0x61); cancel.
+- drawGameInfo @0x3ea84 (ingamemenu_draw_game_info): c 0x249200 +
+  f(CX-0x82, y, 0x104, 0x73, 0, 0) + 6 filas de 2 GRP_DrawBox (0x87 /
+  0x7d × 0x13) blancas con GAME_INFO_L *(0x798a0)=0xb9420 / R
+  *(0x798a4)=0xb9360 (stride 32) a y+2, paso 0x13. Slots GOT
+  verificados con pyelftools.
+- drawInGameMenuLostMemory @0x3cd6c (ingamemenu_draw_lostmemory):
+  pantalla completa U(CX-W/2, CY-H/2, W, H, 0, 2) + W(bx+4,by+4,0x8c,
+  0,0x11) + thick KEY_STR_239 @0x76561 font2; 6 filas y=0x3a paso 0x25
+  (f 0x233145 + cursor 0x4263a6; flag = 0x110c50[6*(idx2/6)+i]; nombre
+  0xe7050+0x29*idx vía strcpy a tmp 0x10675c o KEY_STR_191 @0x763b7 +
+  img *(gp+0xcc)); panel 0x313958; detalle si idx2<=0x1d (flag==1 → dst
+  nombre 0xffc000 + dst 0xe3d92+433*idx2 0xfff9d7; si no KEY_STR_191
+  centrado); 5 pips de rareza + F[0x98]/F[0x9c]; cancel.
+- drawInGameMenuSelect @0x40534 (ingamemenu_draw_select):
+  drawDarkBackground (ya portada u21, hook); caja 0x140×0xf0 0xc9ab76
+  font1; 9 celdas 3×3 con SubImage 0x24×0x24 de *(gp+0xb0); nombres con
+  ramas i==7 (cash dungeon 0x50d90 / (s16)0x110a16==2) e i==6
+  (can_i_save 0x34614) y CHAR_NAME para el resto; bandera coins
+  *(u8*)0x10efe8 (1→*(gp+0xb4), 2→*(gp+0xb8)) + 2 pips de coins si
+  counts +0xc0/+0xc4 > 0 y *(0x10ead8)%6<=2; pie: a 0x96 + f/B 0x709f70
+  (5, SH-0x1e, 0x96, 0x1a) + sprintf "%s: %d" (Gem, oro 0x110ae8) +
+  icono *(gp+0x114) + d 0xadc6bd; cancel.
+- drawInGameMenuSetSystem @0x41f80 (ingamemenu_draw_setsystem): 4 rows
+  de 32B en stack ("KEY_STR_187"/"KEY_STR_2"/"KEY_STR_3"/"KEY_STR_188",
+  pools 0x4209c..0x420b4) + memset 0x14; drawDarkBackground (hook, r0 =
+  rows[3]+12); U doble (0,2 / bx+0x27,by+0x29,bw-0x4e,bh-0x42, 0,3) +
+  W(0x55) + thick "KEY_STR_2" @0x75dd1 c 0x94a6c4 font2; bucle 4 con
+  W(btn[3], y, btn[0], 0, 0x10) + d(rows[i], btn[5],
+  btn[2]+btn[4]+8+i*btn[8], 4) c 0xded7de; font1 final.
+- ERRATAS del contrato corregidas con trazado capstone fresco (6 en
+  total, documentadas en ingamemenu.h y SUBSISTEMAS): (1) §13.2: 6º arg
+  de drawSimpleText del Help = (idx2==0x23) (rsbs/adcs @0x3ebd8-e0), no
+  (idx2==0); (2) §13.1: flag de páginas = *(u8*)(*(0x793e8)=0x106978)
+  @0x3ec08-c, no 0x13540c; (3) §13.1: buffer sprintf/strcpy =
+  *(0x7922c)=0x10675c, no 0x1e89a8; (4) §13.5: panel LostMemory =
+  f(CX+0xa, 0x28, W/2-0x14, H-0x41, 0, 2) @0x3cf28; (5) §13.5: los pips
+  de rareza usan *(0x79ebc)[0x10] como sprite en AMBOS casos (solo
+  difiere row: j==q?0:6) @0x3cfca-e4; (6) §14: CHAR_NAME stride 0x10
+  (lsls #4 @0x4077e), no 0x39*id, y pie SIN drawThickString (sprintf
+  "%s: %d" oro @0x40726-40).
+- Campos nuevos en InGameMenu (bloque u-BM5.77 de ingamemenu.h):
+  key_str_211, help_exp_0, game_info_left/right, help_flag_106978,
+  tmp_10675c, lm_names, lm_descs, gp_792d4, char_name_798b8,
+  coins_10efe8, g_10ead8, gold_79400, ui_79ebc + 15 hooks de render
+  (draw_game_ui_box, draw_game_ui_width_box, grp_set_color,
+  grp_set_alpha, grp_fill_box, grp_draw_box, grp_draw_image,
+  grp_draw_sub_image, gl_set_font_type, gl_draw_string,
+  draw_simple_text, draw_thick_string, draw_cancel_button,
+  draw_dark_background, get_localized_string). Wiring pendiente (los
+  draws son RENDER-ONLY; main.c intocable).
+- Golden: tests/ingamemenu_draw_golden.c (driver standalone con hooks
+  que graban tokens, patrón shop_gemdraw) + tests/ingamemenu_draw_test.py
+  (espejo Python insn a insn: 16 casos — Help idx2 0/0x23/0x24 con flag
+  0/1, LostMemory 5 configs de flags de tabla, Select 5 configs con
+  ramas i==6/i==7 y coins, SetSystem). 32 checks OK en 2 configs (cc
+  base + ASAN+UBSan). Suite completa 190/190; make 0 warnings.

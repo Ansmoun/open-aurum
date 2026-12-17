@@ -390,6 +390,76 @@ struct InGameMenu {
 #define INGAMEMENU_STR_ST_A     0x7628a
 #define INGAMEMENU_STR_ST_B     0x762da
 
+    /* ---- u-BM5.77: draws Help 0x3eb28 + drawGameInfo 0x3ea84 +
+     * LostMemory 0x3cd6c + Select 0x40534 + SetSystem 0x41f80 (cierra
+     * MENU IN-GAME 16/16). Trazado capstone FRESCO insn a insn (3
+     * erratas del contrato §13/§13.5/§14 corregidas, citadas abajo).
+     * Inyectables (GOT base 0x79eb4, slots verificados con pyelftools):
+     *   KEY_STR_211   *(0x798a8) = 0xca718 (stride 0x27)   [Help]
+     *   HELP_EXP_0    *(0x798ac) = 0xc6f73 (stride 385)    [Help]
+     *   GAME_INFO_L   *(0x798a0) = 0xb9420 (stride 32)     [drawGameInfo]
+     *   GAME_INFO_R   *(0x798a4) = 0xb9360 (stride 32)     [drawGameInfo]
+     *   flag paginas  *(0x793e8) = 0x106978, ldrb [r3] (byte bajo
+     *                 de la palabra; ERRATA §13.1: no es 0x79e08 ->
+     *                 0x13540c)                             [Help]
+     *   buffer sprintf/strcpy *(0x7922c) = 0x10675c (ERRATA §13.1:
+     *                 no es 0x79e2c -> 0x1e89a8)
+     *   LM nombres    *(0x79890) = 0xe7050 (stride 0x29)   [LostMemory]
+     *   LM descr      *(0x79894) = 0xe3d92 (stride 433)    [LostMemory]
+     *   flags receta  *(0x794b8) = 0x110c50 (usa g_110c50) [LostMemory]
+     *   gp imagenes   *(0x792d4) = 0x11c670 gamePlayingImg [LM/Sel]
+     *   CHAR_NAME     *(0x798b8) = 0xb82ac (stride 0x10; ERRATA §14
+     *                 de SUBSISTEMAS: no es 0x39*id)       [Select]
+     *   struct coins  *(0x79918) = 0x10efe8 (+0xc0/+0xc4 counts,
+     *                 byte 0 = flag)                       [Select]
+     *   word idiv     *(0x79850) = 0x10ead8                [Select]
+     *   oro           *(0x79400) = 0x110ae8                [Select]
+     * ERRATA §13.2: el 6º arg de drawSimpleText del Help es
+     *   (idx2==0x23) (rsbs/adcs @0x3ebd8-e0), no (idx2==0).
+     * ERRATA §13.5: el panel es GRP_FillBox(CX+0xa, 0x28, W/2-0x14,
+     *   H-0x41, 0, 2) @0x3cf28 y los pips de rareza usan F[0x10] como
+     *   sprite en AMBOS casos (row = 0 cursor / 6 resto) @0x3cfca-e4.
+     * ERRATA pie Select: sin drawThickString; getLocalizedString("Gem"
+     *   @0x7660b) + sprintf "%s: %d" (oro) @0x40726-40 + DrawImage
+     *   *(gp+0x114) @0x40754. */
+    const char *key_str_211;
+    const char *help_exp_0;
+    const char *game_info_left;
+    const char *game_info_right;
+    const uint8_t *help_flag_106978;
+    char *tmp_10675c;
+    const char *lm_names;
+    const char *lm_descs;
+    const int32_t *gp_792d4;
+    const char *char_name_798b8;
+    const int32_t *coins_10efe8;
+    const int32_t *g_10ead8;
+    const int32_t *gold_79400;
+    const int32_t *ui_79ebc;
+
+    /* hooks de render (bl directos; NULL = no se emite la llamada;
+     * draw_dark_background @0x401b4 ya PORTADA en selecthero/shop: el
+     * wiring la conecta; SetSystem le pasa el puntero rows[3]+12 tal
+     * cual el asm (r0 = retorno del memset @0x41fe2-ff0) y Select el
+     * r0 heredado del caller, modelado como 0). */
+    void (*draw_game_ui_box)(int x, int y, int w, int h, int a, int b);
+    void (*draw_game_ui_width_box)(int x, int y, int w, int a, int b);
+    void (*grp_set_color)(int color);
+    void (*grp_set_alpha)(int alpha);
+    void (*grp_fill_box)(int x, int y, int w, int h, int a, int b);
+    void (*grp_draw_box)(int x, int y, int w, int h, int a, int b);
+    void (*grp_draw_image)(int id, int x, int y, int a, int b);
+    void (*grp_draw_sub_image)(int x, int y, int w, int h, int spr,
+                               int row, int a, int b, int c);
+    void (*gl_set_font_type)(int v);
+    void (*gl_draw_string)(const char *s, int x, int y, int f);
+    void (*draw_simple_text)(const char *txt, int x, int y, int w,
+                             int m, int f, int color);
+    void (*draw_thick_string)(const char *s, int x, int y, int f);
+    void (*draw_cancel_button)(void);
+    void (*draw_dark_background)(const void *arg);
+    const char *(*get_localized_string)(const char *key);
+
     /* registro del ultimo setPopupType (para golden; el hook externo,
      * si esta instalado, sigue siendo el efecto real) */
     int popup_type;
@@ -514,5 +584,14 @@ void ingamemenu_equipitem_touch(InGameMenu *m);
  * 0x11ebc4 y toggle de vista 0xdd08e. */
 void ingamemenu_stash_key(InGameMenu *m);
 void ingamemenu_stash_touch(InGameMenu *m);
+
+/* u-BM5.77: draws Help @0x3eb28 + drawGameInfo @0x3ea84 +
+ * LostMemory @0x3cd6c + Select @0x40534 + SetSystem @0x41f80
+ * (erratas y slots en el bloque de campos). */
+void ingamemenu_draw_help(InGameMenu *m);
+void ingamemenu_draw_game_info(InGameMenu *m, int cx, int y);
+void ingamemenu_draw_lostmemory(InGameMenu *m);
+void ingamemenu_draw_select(InGameMenu *m);
+void ingamemenu_draw_setsystem(InGameMenu *m);
 
 #endif

@@ -10,7 +10,9 @@
  */
 #include "ingamemenu.h"
 
+#include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 
 InGameMenu *ingamemenu_init(void)
@@ -4143,4 +4145,561 @@ void ingamemenu_stash_touch(InGameMenu *m)
                                              * *0x1ec188 + 0xa @0x3cd14-2e,
                                              * r1 = 0x1e @0x3cd30) */
         m->button_info_window_touch2(m->screen_a + 0xa, 0x1e);
+}
+
+/* =====================================================================
+ * u-BM5.77 — draws Help 0x3eb28 + drawGameInfo 0x3ea84 + LostMemory
+ * 0x3cd6c + Select 0x40534 + SetSystem 0x41f80. Trazado capstone fresco
+ * insn a insn (ver bloque de campos en ingamemenu.h: slots GOT,
+ * literales y 3 erratas del contrato corregidas con el binario).
+ * Convencion de arrays: box[2] = box+0x08, btn[5] = btn+0x14, etc.
+ * Hooks NULL = no se emite la llamada. RENDER-ONLY.
+ * ===================================================================== */
+
+/* drawGameInfo @0x3ea84 (164 B, dynsym 0x3ea85): (cx=r0, y=r1) —
+ * pagina '$' del Help: tabla de controles en 2 columnas. */
+void ingamemenu_draw_game_info(InGameMenu *m, int cx, int y)
+{
+    int i;
+
+    if (m->grp_set_color)
+        m->grp_set_color(0x249200);         /* ldr pool @0x3ea8a-e */
+    if (m->grp_fill_box)                    /* bl 0x69370 @0x3ea8c-a8:
+                                             * r0=cx-0x82, r2=0x82<<1=0x104,
+                                             * r3=0x73, [sp]=0, [sp,4]=0 */
+        m->grp_fill_box(cx - 0x82, y, 0x104, 0x73, 0, 0);
+    for (i = 0; i < 6; i++) {               /* r5=0..5 @0x3eaac-b4 */
+        if (m->grp_set_color)               /* ldr pool @0x3eaae-b0
+                                             * (=0xffffff) */
+            m->grp_set_color(0xffffff);
+        if (m->grp_draw_box)                /* bl 0x69468 @0x3eac0:
+                                             * r0=cx-0x82, r2=0x87,
+                                             * r3=0x13, [sp]=[sp,4]=0 */
+            m->grp_draw_box(cx - 0x82, y, 0x87, 0x13, 0, 0);
+        if (m->grp_draw_box)                /* @0x3ead0: r0=cx+5,
+                                             * r2=0x7d, r3=0x13 */
+            m->grp_draw_box(cx + 5, y, 0x7d, 0x13, 0, 0);
+        if (m->grp_set_color)               /* movs r0,#0 @0x3ead4-d6 */
+            m->grp_set_color(0);
+        if (m->gl_draw_string)              /* bl 0x6c414 @0x3eaf2:
+                                             * r0 = *(0x798a0)+32*i,
+                                             * r1=cx-0x3f, r2=y+2, r3=1 */
+            m->gl_draw_string(m->game_info_left ?
+                              m->game_info_left + 32 * i : 0,
+                              cx - 0x3f, y + 2, 1);
+        if (m->gl_draw_string)              /* @0x3eb0a: r0 = *(0x798a4)
+                                             * +32*i, r1=cx+0x43 */
+            m->gl_draw_string(m->game_info_right ?
+                              m->game_info_right + 32 * i : 0,
+                              cx + 0x43, y + 2, 1);
+        y += 0x13;                          /* adds r4,#0x13 @0x3eb0e */
+    }
+}
+
+/* drawInGameMenuHelp @0x3eb28 (392 B, dynsym 0x3eb29). */
+void ingamemenu_draw_help(InGameMenu *m)
+{
+    int cx = m->screen_a;                   /* r5 = *(0x1ec188) @0x3eb32-8 */
+    int cy = m->screen_b;                   /* r6 = *(0x1ec184) @0x3eb3a-e */
+    int idx2 = (int8_t)m->g_10ea3d;         /* ldrb+sxtb @0x3eb92-6 */
+    int page_total;
+    char *tmp = m->tmp_10675c;              /* r5 = *(0x7922c) @0x3ec06 */
+    int x;
+
+    if (m->draw_game_ui_box)                /* bl 0x61670 @0x3eb54:
+                                             * [sp]=0, [sp,4]=1 */
+        m->draw_game_ui_box(cx - 0x8c, cy - 0x5d, 0x118, 0xd8, 0, 1);
+    if (m->grp_set_color)                   /* pool @0x3ec7c (=0xffba00)
+                                             * @0x3eb58-5a */
+        m->grp_set_color(0xffba00);
+    if (m->gl_set_font_type)                /* movs r0,#2 @0x3eb5e */
+        m->gl_set_font_type(2);
+    if (m->gl_draw_string)                  /* bl 0x6c414 @0x3eb74:
+                                             * "KEY_STR_3" @0x765ec
+                                             * (0x37a78 + pc 0x3eb74) */
+        m->gl_draw_string("KEY_STR_3", cx - 0x82, cy - 0x48, 0);
+    if (m->gl_set_font_type)                /* movs r0,#1 @0x3eb78 */
+        m->gl_set_font_type(1);
+    if (m->grp_set_color)                   /* pool @0x3ec84 (=0xff5000)
+                                             * @0x3eb7e-80 */
+        m->grp_set_color(0xff5000);
+    if (m->gl_draw_string)                  /* bl 0x6c414 @0x3eba2:
+                                             * KEY_STR_211 + 0x27*(s8)idx2
+                                             * (muls @0x3eb98), r1=cx+0x82,
+                                             * r2=cy-0x48, r3=2 */
+        m->gl_draw_string(m->key_str_211 ?
+                          m->key_str_211 + 0x27 * idx2 : 0,
+                          cx + 0x82, cy - 0x48, 2);
+    if ((uint8_t)m->g_10ea3d == 0x24) {     /* cmp r2,#0x24 @0x3ebae */
+        ingamemenu_draw_game_info(m, cx, cy - 0x2f);
+                                            /* bl 0x3ea84 @0x3ebb8 */
+    } else {
+        x = cx - 0x78;                      /* subs r1,#0x78 @0x3ebce */
+        if (idx2 == 0x23)                   /* cmp r3,#0x23 @0x3ebd0 */
+            x = cx;                         /* ldr r1,[r7] = CX
+                                             * @0x3ebd4 */
+        if (m->draw_simple_text)            /* bl 0x622ac @0x3ebec:
+                                             * r0 = HELP_EXP_0 + 385*idx2
+                                             * ((i*3)<<7+i @0x3ebc0-c8),
+                                             * r3=0xf0, [sp]=3,
+                                             * [sp,4]=(idx2==0x23)
+                                             * (rsbs/adcs @0x3ebd8-e0;
+                                             * ERRATA §13.2: el contrato
+                                             * decia (idx2==0)),
+                                             * [sp,8]=0xf4bd85 */
+            m->draw_simple_text(m->help_exp_0 ?
+                                m->help_exp_0 + 385 * idx2 : 0,
+                                x, cy - 0x2f, 0xf0, 3,
+                                idx2 == 0x23, 0xf4bd85);
+    }
+    if (m->grp_set_color)                   /* pool @0x3ec98 (=0x7ba8d0)
+                                             * @0x3ebf4-fc */
+        m->grp_set_color(0x7ba8d0);
+    page_total = (m->help_flag_106978 &&
+                  *m->help_flag_106978 == 1) ? 0x25 : 0x24;
+                                            /* ldrb [*(0x793e8)] == 1
+                                             * @0x3ec08-c (ERRATA §13.1:
+                                             * el contrato decia
+                                             * *(0x13540c)) */
+    if (tmp)                                /* sprintf blx 0x1ad34
+                                             * @0x3ec32: "%d / %d"
+                                             * @0x767f6 (0x379da + pc
+                                             * 0x3ec1c, ambas ramas) */
+        sprintf(tmp, "%d / %d", idx2 + 1, page_total);
+    if (m->gl_draw_string)                  /* bl 0x6c414 @0x3ec3e:
+                                             * r1=cx+2, r2=cy+0x61, r3=1 */
+        m->gl_draw_string(tmp ? tmp : "", cx + 2, cy + 0x61, 1);
+    if (m->grp_draw_image) {                /* F = *(0x79ebc) @0x3ec48 */
+        const int32_t *f = m->ui_79ebc;
+
+        if (f) {
+            m->grp_draw_image(f[8], cx - 0x2b, cy + 0x61, 0, 0);
+                                            /* bl 0x6964a @0x3ec54:
+                                             * F[0x20], r1=cx-0x2b */
+            m->grp_draw_image(f[9], cx + 0x1d, cy + 0x61, 0, 0);
+                                            /* @0x3ec64: F[0x24],
+                                             * r1=cx+0x1d */
+        }
+    }
+    if (m->draw_cancel_button)              /* bl 0x60bdc @0x3ec68 */
+        m->draw_cancel_button();
+}
+
+/* drawInGameMenuLostMemory @0x3cd6c (816 B, dynsym 0x3cd6d). */
+void ingamemenu_draw_lostmemory(InGameMenu *m)
+{
+    int idx2 = (int8_t)m->g_10ea3d;         /* ldrb+sxtb @0x3cd7a-80 */
+    int row0 = 6 * (idx2 / 6);              /* idivmod 0x6e9b8 @0x3cd84 +
+                                             * muls #6, (u16) @0x3cd8e-94 */
+    int cur = idx2 % 6;                     /* resto 0x6ea94 @0x3cd98-a4 */
+    int w = m->scrwidth;                    /* r2 = *(0x1ec190) @0x3cdaa */
+    int h = m->scrheight;                   /* ip = *(0x1ec18c) @0x3cdb0 */
+    int cx = m->screen_a;                   /* r1 = *(0x1ec188) @0x3cdb8 */
+    int cy = m->screen_b;                   /* r1 = *(0x1ec184) @0x3cdc8 */
+    int x0 = cx - w / 2;                    /* sp[0x1c] @0x3cdb4-be */
+    int y0 = cy - h / 2;                    /* sp[0x20] @0x3cdc4-ce */
+    int y = 0x3a;                           /* movs r0,#0x3a @0x3ce18 */
+    int i;
+    const int32_t *f = m->ui_79ebc;         /* *(0x79ebc) @0x3cfc4 */
+
+    if (m->draw_game_ui_box)                /* bl 0x61670 @0x3cddc:
+                                             * r2=w, r3=h, [sp]=0,
+                                             * [sp,4]=2 */
+        m->draw_game_ui_box(x0, y0, w, h, 0, 2);
+    if (m->draw_game_ui_width_box)          /* bl 0x61964 @0x3cdf0:
+                                             * r0=x0+4, r1=y0+4, r2=0x8c,
+                                             * r3=0, [sp]=0x11 */
+        m->draw_game_ui_width_box(x0 + 4, y0 + 4, 0x8c, 0, 0x11);
+    if (m->grp_set_color)                   /* pool @0x3d054 (=0xded7de)
+                                             * @0x3cdf4-f6 */
+        m->grp_set_color(0xded7de);
+    if (m->gl_set_font_type)                /* movs r0,#2 @0x3cdfa */
+        m->gl_set_font_type(2);
+    if (m->draw_thick_string)               /* bl 0x61e82 @0x3ce0e:
+                                             * "KEY_STR_239" @0x76561
+                                             * (0x39753 + pc 0x3ce0e),
+                                             * r1=x0+0x4a, r2=y0+0xe */
+        m->draw_thick_string("KEY_STR_239", x0 + 0x4a, y0 + 0xe, 4);
+    if (m->gl_set_font_type)                /* movs r0,#1 @0x3ce12 */
+        m->gl_set_font_type(1);
+    for (i = 0; i < 6; i++) {               /* r0=0..5 @0x3ce26-b2 */
+        int abs_idx = row0 + i;             /* sp[0x3c] @0x3ce7a-c */
+        int flag = m->g_110c50 ?
+                   m->g_110c50[abs_idx] : 0;/* ldrb @0x3ce84 */
+        char *tmp = m->tmp_10675c;          /* r4 = *(0x7922c) @0x3cea2 */
+
+        if (m->grp_set_color)               /* pool @0x3d05c (=0x233145)
+                                             * @0x3ce26-8 */
+            m->grp_set_color(0x233145);
+        if (m->grp_fill_box)                /* bl 0x69370 @0x3ce40:
+                                             * r0=0x14, r1=y-3, r2=0xdc,
+                                             * r3=0x15, [sp]=0, [sp,4]=2 */
+            m->grp_fill_box(0x14, y - 3, 0xdc, 0x15, 0, 2);
+        if ((uint16_t)i == (uint16_t)cur) { /* cmp @0x3ce52 */
+            if (m->grp_set_color)           /* pool @0x3d060
+                                             * (=0x4263a6) @0x3ce56-8 */
+                m->grp_set_color(0x4263a6);
+            if (m->grp_fill_box)            /* @0x3ce6c (mismos args) */
+                m->grp_fill_box(0x14, y - 3, 0xdc, 0x15, 0, 2);
+        }
+        if (flag != 0) {
+            if (m->grp_set_color)           /* i==cur ? 0xffc000
+                                             * (pool @0x3d068) :
+                                             * 0x298ad9 (@0x3d06c)
+                                             * @0x3ce8c-98 */
+                m->grp_set_color(i == cur ? 0xffc000 : 0x298ad9);
+            if (tmp)                        /* strcpy blx 0x1ad28
+                                             * @0x3ceae: r1 = *(0x79890)
+                                             * + 0x29*abs (muls @0x3cea6) */
+                strcpy(tmp, m->lm_names ?
+                       m->lm_names + 0x29 * abs_idx : "");
+            if (m->gl_draw_string)          /* bl 0x6c414 @0x3ceba:
+                                             * r0=tmp, r1=0x82, r3=1 */
+                m->gl_draw_string(tmp ? tmp : "", 0x82, y, 1);
+        } else {
+            if (m->grp_set_color)           /* i==cur ? 0xffc000 :
+                                             * 0xae9c9c (pool @0x3d078)
+                                             * @0x3cec0-cc */
+                m->grp_set_color(i == cur ? 0xffc000 : 0xae9c9c);
+            if (m->gl_draw_string)          /* bl 0x6c414 @0x3ceda:
+                                             * "KEY_STR_191" @0x763b7
+                                             * (0x394dd + pc 0x3ceda),
+                                             * r1=0x8c, r3=1 */
+                m->gl_draw_string("KEY_STR_191", 0x8c, y, 1);
+            if (m->grp_draw_image) {        /* bl 0x6964a @0x3cef0:
+                                             * r0 = *(gp+0xcc), r1=0x18,
+                                             * r2=y-2, r3=0, [sp]=0 */
+                int img = m->gp_792d4 ?
+                    *(const int32_t *)((const char *)m->gp_792d4 +
+                    0xcc) : 0;
+
+                m->grp_draw_image(img, 0x18, y - 2, 0, 0);
+            }
+        }
+        y += 0x25;                          /* adds r1,#0x25 @0x3cefa */
+    }
+    if (m->grp_set_color)                   /* pool @0x3d084 (=0x313958)
+                                             * @0x3cf04-8 */
+        m->grp_set_color(0x313958);
+    if (m->grp_fill_box)                    /* bl 0x69370 @0x3cf28:
+                                             * r0=cx+0xa (r4 = CX + 0xa
+                                             * @0x3cf06-16), r1=0x28,
+                                             * r2=w/2-0x14 (asrs #1 +
+                                             * subs @0x3cf1a-22), r3=h-0x41,
+                                             * [sp]=0, [sp,4]=2 (ERRATA
+                                             * §13.5: el contrato decia
+                                             * otra cosa) */
+        m->grp_fill_box(cx + 0xa, 0x28, w / 2 - 0x14, h - 0x41, 0, 2);
+    if (idx2 <= 0x1d) {                     /* cmp r3,#0x1d; bgt
+                                             * @0x3cf34-6 */
+        int flag = m->g_110c50 ?
+                   m->g_110c50[idx2] : 0;   /* ldrb [r2,r3] @0x3cf3a */
+
+        if (flag == 1) {
+            char *tmp = m->tmp_10675c;
+
+            (void)tmp;
+            if (m->draw_simple_text) {      /* bl 0x622ac @0x3cf68:
+                                             * r0 = *(0x79890)+0x29*idx2,
+                                             * r1 = CX + CX/2 (asrs #1 +
+                                             * adds @0x3cf46-8), r2=0x3c,
+                                             * r3=w/2-0x50, [sp]=5,
+                                             * [sp,4]=1 (r4 = flag),
+                                             * [sp,8]=0xffc000 */
+                m->draw_simple_text(m->lm_names ?
+                                    m->lm_names + 0x29 * idx2 : 0,
+                                    cx + cx / 2, 0x3c, w / 2 - 0x50,
+                                    5, 1, 0xffc000);
+            }
+            if (m->draw_simple_text) {      /* @0x3cf92: r0 = *(0x79894)
+                                             * + 433*idx2 ((i*3)<<4+i
+                                             * @0x3cf72-c), r2=0x64,
+                                             * [sp,8]=0xfff9d7 */
+                m->draw_simple_text(m->lm_descs ?
+                                    m->lm_descs + 433 * idx2 : 0,
+                                    cx + cx / 2, 0x64, w / 2 - 0x50,
+                                    5, 1, 0xfff9d7);
+            }
+        } else {
+            if (m->grp_set_color)           /* pool @0x3d08c
+                                             * (=0xfff9d7) @0x3cf98-9a */
+                m->grp_set_color(0xfff9d7);
+            if (m->gl_draw_string)          /* bl 0x6c414 @0x3cfae:
+                                             * "KEY_STR_191" @0x763b7
+                                             * (0x3940b + pc 0x3cfa8),
+                                             * r1 = CX + CX/2, r2=cy
+                                             * (*(0x79214) @0x3cfaa) */
+                m->gl_draw_string("KEY_STR_191", cx + cx / 2, cy, 1);
+        }
+    }
+    {
+        int q = idx2 / 6;                   /* idivmod @0x3cfbe */
+        int j;
+
+        for (j = 0; j < 5; j++) {           /* r6=0..4 @0x3cfb4-d008 */
+            if (m->grp_draw_sub_image && f) /* bl 0x69618 @0x3d000:
+                                             * r0=0x6e+10*j, r1=0x11b,
+                                             * r2=r3=6, [sp]=F[0x10],
+                                             * [sp,4]=(j==q)?0:6,
+                                             * [sp,8]=0, [sp,c]=0,
+                                             * [sp,0x10]=1 (ERRATA
+                                             * §13.5: AMBOS casos usan
+                                             * F[0x10] como sprite) */
+                m->grp_draw_sub_image(0x6e + 10 * j, 0x11b, 6, 6,
+                                      f[4], j == q ? 0 : 6, 0, 0, 1);
+        }
+    }
+    if (m->grp_draw_image && f) {           /* bl 0x6964a @0x3d01e:
+                                             * F[0x98], r1=0x1e,
+                                             * r2=0x8f<<1=0x11e, r3=4,
+                                             * [sp]=1 */
+        m->grp_draw_image(f[0x26], 0x1e, 0x11e, 4, 1);
+        m->grp_draw_image(f[0x27], 0xeb, 0x11e, 4, 1);
+                                            /* @0x3d02e: F[0x9c],
+                                             * r1=0xeb */
+    }
+    if (m->draw_cancel_button)              /* bl 0x60bdc @0x3d032 */
+        m->draw_cancel_button();
+}
+
+/* drawInGameMenuSelect @0x40534 (696 B, dynsym 0x40535). */
+void ingamemenu_draw_select(InGameMenu *m)
+{
+    int cx = m->screen_a;                   /* r0 = [r4] @0x4054a */
+    int cy = m->screen_b;                   /* r1 = [r6] @0x40552 */
+    int x0 = cx - 0x6e;                     /* sp[0x30] @0x40568 */
+    int y0 = cy - 0x50;                     /* sp[0x34] @0x4056e */
+    const char *gp = (const char *)m->gp_792d4;
+                                            /* r3 = *(0x792d4) @0x40582 */
+    int i;
+
+    if (m->draw_dark_background)            /* bl 0x401b4 @0x4053a:
+                                             * r0 = heredado del caller
+                                             * (modelado como 0) */
+        m->draw_dark_background(0);
+    if (m->draw_game_ui_box)                /* bl 0x61670 @0x4055c:
+                                             * r0=cx-0xa0, r1=cy-0x78,
+                                             * r2=0xa0<<1=0x140, r3=0xf0,
+                                             * [sp]=[sp,4]=0 */
+        m->draw_game_ui_box(cx - 0xa0, cy - 0x78, 0x140, 0xf0, 0, 0);
+    if (m->grp_set_color)                   /* pool @0x407a4 (=0xc9ab76)
+                                             * @0x40570-4 */
+        m->grp_set_color(0xc9ab76);
+    if (m->gl_set_font_type)                /* movs r0,#1 @0x40578 */
+        m->gl_set_font_type(1);
+    for (i = 0; i < 9; i++) {               /* sp[0x24]=0..8 @0x4058a-30 */
+        int col = i % 3;                    /* idivmod 0x6ea94 @0x40598 */
+        int row = i / 3;                    /* idivmod 0x6e9b8 @0x405ac */
+        int rowy = y0 + 0x46 * row;         /* muls 0x46 @0x405b4-6 */
+        int cellx = x0 + 0x6e * col;        /* muls 0x6e @0x405a0 */
+        const char *name;
+
+        if (m->grp_draw_sub_image && gp)    /* bl 0x69618 @0x405e2:
+                                             * r0=cellx, r1=rowy,
+                                             * r2=r3=0x24, [sp]=*(gp+0xb0),
+                                             * [sp,4]=col*0x24,
+                                             * [sp,8]=row*0x24,
+                                             * [sp,c]=4, [sp,0x10]=0 */
+            m->grp_draw_sub_image(cellx, rowy, 0x24, 0x24,
+                                  *(const int32_t *)(gp + 0xb0),
+                                  col * 0x24, row * 0x24, 4, 0);
+        if (i == 7) {                       /* cmp r0,#7 @0x405ec */
+            const void *st = m->get_cash_dungeon_play_struct ?
+                m->get_cash_dungeon_play_struct() : 0;
+                                            /* bl 0x50d90 @0x405f2 */
+
+            if (st && (int8_t)*(const uint8_t *)st != 0)
+                name = "Y_STR_15";          /* 0x76716 = KEY_STR_15+2
+                                             * @0x40600-8 */
+            else if ((int16_t)m->g_110a16 == 2)
+                name = "STR_15";            /* 0x76718 = KEY_STR_15+4
+                                             * @0x40606-e (st NULL ->
+                                             * rama 0x40788, sustitucion
+                                             * documentada) */
+            else
+                name = 0;                   /* 0x4077c: nombre */
+        } else if (i == 6) {                /* cmp #6 @0x40774-6 */
+            if (m->can_i_save && m->can_i_save())
+                                            /* bl 0x34614 @0x4060c */
+                name = 0;
+            else
+                name = "KEY_STR_2035";      /* 0x7671f @0x40616-8 */
+        } else {
+            name = 0;                       /* 0x4077c */
+        }
+        if (!name)                          /* 0x4077c: r0 = *(0x798b8)
+                                             * + 0x10*i (lsls #4
+                                             * @0x4077e; ERRATA: el
+                                             * contrato decia 0x39*id) */
+            name = m->char_name_798b8 ?
+                   m->char_name_798b8 + 0x10 * i : 0;
+        if (m->gl_draw_string)              /* bl 0x6c414 @0x40624:
+                                             * r1=cellx, r2=cy-0x3c+
+                                             * 0x46*row (r6 del grid),
+                                             * r3=1 */
+            m->gl_draw_string(name, cellx, cy - 0x3c + 0x46 * row, 1);
+    }
+    {
+        int flag = m->coins_10efe8 ?
+                   *(const uint8_t *)m->coins_10efe8 : 0;
+                                            /* ldrb [*(0x79918)]
+                                             * @0x40636 */
+        int img = 0;
+
+        if (flag == 1 && gp)                /* cmp #1 @0x4063c */
+            img = *(const int32_t *)(gp + 0xb4);
+        else if ((int8_t)flag == 2 && gp)   /* cmp (s8)#2 @0x40646 */
+            img = *(const int32_t *)(gp + 0xb8);
+        if (img && m->grp_draw_image)       /* bl 0x6964a @0x4065a:
+                                             * r1=cx-0x6e, r2=cy-0x50,
+                                             * r3=4, [sp]=0 */
+            m->grp_draw_image(img, cx - 0x6e, cy - 0x50, 4, 0);
+    }
+    if (gp) {                               /* bloques de coins */
+        int c1 = *(const int32_t *)(gp == 0 ? 0 :
+                 (const char *)m->coins_10efe8 + 0xc0);
+                                            /* ldr [r3,#0xc0]
+                                             * @0x40662-6 */
+        int c2 = *(const int32_t *)((const char *)m->coins_10efe8 +
+                 0xc4);                     /* @0x406a0-a6 */
+        int rem = m->g_10ead8 ? *m->g_10ead8 % 6 : 0;
+                                            /* idivmod 6 @0x40674/0x406b2 */
+
+        if (m->grp_draw_sub_image && c1 > 0 && rem <= 2)
+                                            /* @0x4066a-9c: r0=cx-0x5c,
+                                             * r1=cy-0x60, r2=8, r3=0x1e,
+                                             * [sp]=*(gp+0xfc),
+                                             * [sp,4]=0x1e, resto 0 */
+            m->grp_draw_sub_image(cx - 0x5c, cy - 0x60, 8, 0x1e,
+                                  *(const int32_t *)(gp + 0xfc),
+                                  0x1e, 0, 0, 0);
+        if (m->grp_draw_sub_image && c2 > 0 && rem <= 2)
+                                            /* @0x406a8-da: r1=cy-0x1a,
+                                             * [sp,8]=8 */
+            m->grp_draw_sub_image(cx - 0x5c, cy - 0x1a, 8, 0x1e,
+                                  *(const int32_t *)(gp + 0xfc),
+                                  0x1e, 8, 0, 0);
+    }
+    if (m->grp_set_alpha)                   /* movs r0,#0x96 @0x406e0 */
+        m->grp_set_alpha(0x96);
+    if (m->grp_set_color)                   /* pool @0x407cc (=0x709f70)
+                                             * @0x406ee-f0 */
+        m->grp_set_color(0x709f70);
+    if (m->grp_fill_box)                    /* bl 0x69370 @0x40704:
+                                             * r0=5, r1=sh-0x1e, r2=0x96,
+                                             * r3=0x1a, [sp]=0, [sp,4]=2 */
+        m->grp_fill_box(5, m->scrheight - 0x1e, 0x96, 0x1a, 0, 2);
+    if (m->grp_set_alpha)                   /* movs r0,#0x96 @0x40708 */
+        m->grp_set_alpha(0x96);
+    if (m->grp_set_color)                   /* pool @0x407cc otra vez
+                                             * @0x4070e-10 */
+        m->grp_set_color(0x709f70);
+    if (m->grp_draw_box)                    /* bl 0x69468 @0x40722:
+                                             * r0=5, r1=sh-0x1e, r2=0x96,
+                                             * r3=0x1a, [sp]=0, [sp,4]=2 */
+        m->grp_draw_box(5, m->scrheight - 0x1e, 0x96, 0x1a, 0, 2);
+    {
+        char *tmp = m->tmp_10675c;          /* r4 = *(0x7922c) @0x40734 */
+        const char *gem = m->get_localized_string ?
+            m->get_localized_string("Gem") : "Gem";
+                                            /* bl 0x1cc74 @0x4072a:
+                                             * "Gem" @0x7660b (0x35edf +
+                                             * pc 0x4072c) */
+        int sh = m->scrheight;
+
+        if (tmp)                            /* sprintf blx 0x1ad34
+                                             * @0x40740: "%s: %d"
+                                             * @0x75e46 (0x3570a + pc
+                                             * 0x4073c), r3 = *(0x110ae8)
+                                             * @0x4073c-40 */
+            sprintf(tmp, "%s: %d", gem, m->gold_79400 ? *m->gold_79400 : 0);
+        if (m->grp_draw_image && gp)        /* bl 0x6964a @0x40754:
+                                             * r0 = *(gp+0x114), r1=0xa,
+                                             * r2=sh-0x1b, r3=0, [sp]=0 */
+            m->grp_draw_image(*(const int32_t *)(gp + 0x114), 0xa,
+                              sh - 0x1b, 0, 0);
+        if (m->grp_set_color)               /* pool @0x407e0 (=0xadc6bd)
+                                             * @0x40758-5a */
+            m->grp_set_color(0xadc6bd);
+        if (m->gl_draw_string)              /* bl 0x6c414 @0x40768:
+                                             * r0=tmp, r1=0x23, r2=sh-0x19,
+                                             * r3=0 */
+            m->gl_draw_string(tmp ? tmp : "", 0x23, sh - 0x19, 0);
+    }
+    if (m->draw_cancel_button)              /* bl 0x60bdc @0x4076c */
+        m->draw_cancel_button();
+}
+
+/* drawInGameMenuSetSystem @0x41f80 (312 B, dynsym 0x41f81). */
+void ingamemenu_draw_setsystem(InGameMenu *m)
+{
+    /* rows = 4 paginas de sistema, 32 bytes cada una: el asm escribe 3
+     * words ("KEY_" 0x4209c, "STR_" 0x420a0, pagina) y hace memset del
+     * resto (0x14) @0x41f96-41fe2. rows[1]/rows[2] usan inmediatos
+     * 0x32/0x33 ('2'/'3' + NULs). */
+    char rows[4][32] = {
+        "KEY_STR_187",
+        "KEY_STR_2",
+        "KEY_STR_3",
+        "KEY_STR_188",
+    };
+    int bx = m->box[2];                     /* [r4,#8] @0x41ff4 */
+    int by = m->box[3];                     /* [r4,#0xc] @0x41ff6 */
+    int bw = m->box[0];                     /* [r4] @0x41ff8 */
+    int bh = m->box[1];                     /* [r4,#4] @0x41ffa */
+    int ybase = m->btn[4] + 8;              /* [r5,#0x10]+8 @0x41fe6-c */
+    int i;
+
+    if (m->draw_dark_background)            /* bl 0x401b4 @0x41ff0:
+                                             * r0 = retorno del memset =
+                                             * rows[3]+12 (sp+0x7c) */
+        m->draw_dark_background(rows[3] + 12);
+    if (m->draw_game_ui_box)                /* bl 0x61670 @0x42000:
+                                             * [sp]=0, [sp,4]=2 */
+        m->draw_game_ui_box(bx, by, bw, bh, 0, 2);
+    if (m->draw_game_ui_box)                /* @0x4201e: r0=bx+0x27,
+                                             * r1=by+0x29, r2=bw-0x4e,
+                                             * r3=bh-0x42, [sp]=0,
+                                             * [sp,4]=3 */
+        m->draw_game_ui_box(bx + 0x27, by + 0x29, bw - 0x4e,
+                            bh - 0x42, 0, 3);
+    if (m->draw_game_ui_width_box)          /* bl 0x61964 @0x42032:
+                                             * r0=bx+4, r1=by+4, r2=0x55,
+                                             * r3=0, [sp]=0x11 */
+        m->draw_game_ui_width_box(bx + 4, by + 4, 0x55, 0, 0x11);
+    if (m->grp_set_color)                   /* pool @0x420ac (=0x94a6c4)
+                                             * @0x42036-8 */
+        m->grp_set_color(0x94a6c4);
+    if (m->gl_set_font_type)                /* movs r0,#2 (r7=2)
+                                             * @0x4203c-e */
+        m->gl_set_font_type(2);
+    if (m->draw_thick_string)               /* bl 0x61e82 @0x42050:
+                                             * "KEY_STR_2" @0x75dd1
+                                             * (0x33d81 + pc 0x42050),
+                                             * r1=bx+0x2e, r2=by+0xe,
+                                             * r3=4 */
+        m->draw_thick_string("KEY_STR_2", bx + 0x2e, by + 0xe, 4);
+    for (i = 0; i < 4; i++) {               /* r4=0..3 @0x42054-90 */
+        int y = ybase + i * m->btn[8];      /* [r5,#0x20] @0x42058-e */
+
+        if (m->draw_game_ui_width_box)      /* bl 0x61964 @0x42068:
+                                             * r0=btn[3] ([r5,#0xc]),
+                                             * r1=y, r2=btn[0], r3=0,
+                                             * [sp]=0x10 */
+            m->draw_game_ui_width_box(m->btn[3], y, m->btn[0], 0,
+                                      0x10);
+        if (m->grp_set_color)               /* pool @0x420b4 (=0xded7de)
+                                             * @0x4206c-e */
+            m->grp_set_color(0xded7de);
+        if (m->gl_draw_string)              /* bl 0x6c414 @0x4208a:
+                                             * r0=rows[i], r1=btn[5]
+                                             * ([r5,#0x14]), r2=btn[2]+
+                                             * btn[4]+8+i*btn[8]
+                                             * ([r5,#8]+[sp,0xc]+r3),
+                                             * r3=4 */
+            m->gl_draw_string(rows[i], m->btn[5],
+                              m->btn[2] + ybase + i * m->btn[8], 4);
+    }
+    if (m->gl_set_font_type)                /* movs r0,#1 @0x42092 */
+        m->gl_set_font_type(1);
 }

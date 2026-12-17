@@ -7824,3 +7824,20 @@ Trazado insn-a-insn verificado esta unidad (tools/fase0_dis2.py
   marks[0] = -1 protege el 10 — CONSERVA 10, destruye 11..17; el
   mismo-índice no distinguía; verificado a mano por ALFA, A-V20) →
   **22/22 OK**. Suite completa 175/175, make all + rayapp 0 warnings.
+
+### 36.95.1 — A-V7-cierre (2026-12-17, DELTA/u-BM5.75): Defecto 1 RESUELTO y verificado contra binario
+
+El pendiente "Corrección pendiente de BRAVO (lane M5)" de los dos
+defectos de arriba queda cerrado:
+
+- **Defecto 1 (tablas .data)**: particle.c ya trae la CORRECCION A-V7
+  (rev. de B-M5.2). Verificación propia hoy, word a word contra el ELF
+  (tools/elfread.py, vaddr): m_anDiagonalDirection @0x7eec0 =
+  {1,1,1,-1,-1,1,-1,-1} y m_anFanShapeDirection @0x7eea8 =
+  {-1,-1,0,-1,1,-1} — EXACTAMENTE los valores de
+  `particle_diagonal_direction_default` (port/src/particle.c:208) y
+  `particle_fan_shape_direction_default` (:213). Los 8×0 / [0,0,0,6,7,8]
+  de la rev. previa ya no existen. Golden particle_test 7 casos OK.
+- **Defecto 2 (jt u16)**: defecto de DOCUMENTACIÓN de §36.81 (carril
+  ALFA), no de código del port; el switch del port es semántico y el
+  golden lo cubre. Sin acción en mi lado.

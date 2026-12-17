@@ -2714,3 +2714,18 @@ lecturas PT_LOAD):
 - Solo lectura/documentación: NADA se porta al C. DEX sha256
   3ed9008a...63ea2b (418012 B). Suite sin cambios (188/188, no se toca
   código).
+
+## u-BM5.75 (reloj ~50min, 2026-12-17) — Fase 2 [C05] carriles M5: pendiente A-V7 cerrado (verificación)
+- Pendiente #4 de la cola rev.8. La cola [C05] de ALFA está AGOTADA
+  (c05_fase2_retrazado.md §44: "COLA [C05] AGOTADA") y los carriles
+  efectos/compra/screenfx/effectstate fueron re-verificados por [C02].
+- Único pendiente vivo en mis carriles: Defecto 1 de §36.95 A-V7
+  (fase0_efectos_particulas.md) — tablas .data de particle.c. RESUELTO:
+  verificación propia word a word contra ELF (vaddr 0x7eec0/0x7eea8) —
+  particle.c:208/213 ya tienen los valores exactos {1,1,1,-1,-1,1,-1,-1}
+  y {-1,-1,0,-1,1,-1} desde la rev. de B-M5.2 (CORRECCION A-V7); la nota
+  de pendiente estaba obsoleta. Golden particle_test 7 casos OK.
+- Defecto 2 (jt u16 vs u32 en §36.81) es defecto de DOCUMENTACIÓN de
+  ALFA, no de código: sin acción. Cierre anotado en
+  docs/fase0_efectos_particulas.md §36.95.1.
+- Sin cambios de código (solo docs). Suite 188/188 intacta.

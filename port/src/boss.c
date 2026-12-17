@@ -332,3 +332,46 @@ void boss_create_event(const BossEventEnv *env)
         *env->last_hit_target_number = u[0];
     boss_set_guard_off(env->guard_flag, 0);
 }
+
+/* ===== u-BM5.88: callBossReadyAttackEffect @0x5caa0 (§10.1) ===== */
+
+void boss_call_ready_attack_effect(const BossReadyFxEnv *env,
+                                   const unsigned char *boss, int arg2)
+{
+    int boss_id;
+    int v0;
+    int x;
+    int y;
+    int dir;
+    int total;
+
+    if (!boss || !env->boss_skill_num || !env->phase)
+        return;                     /* neutro: slots sin cablear */
+    boss_id = (int)(short)(boss[2] | (boss[3] << 8));   /* ldrsh @0x5caba */
+    v0 = boss_data_value(boss_id, *env->phase,         /* bl 0x5becc */
+                         *env->boss_skill_num * 3 + 7);
+    if (boss_id != 0x72)                                /* bne 0x5cb2e */
+        return;
+    if (v0 == 0x23 && arg2 == 1) {                      /* @0x5cac0-cc */
+        x = (int)(short)(boss[0x92] | (boss[0x93] << 8));
+        y = (int)(short)(boss[0x94] | (boss[0x95] << 8));
+        dir = (int)(signed char)boss[0x97];
+        total = env->effect_total_frame
+            ? env->effect_total_frame(env->ud, 0x14) : 0; /* bl 0x66b58 */
+        y += 0x3c;                                      /* @0x5cae4 */
+        if (env->create_effect_object)
+            env->create_effect_object(env->ud, x, y, 0, dir, 0x14,
+                                      total);           /* bl 0x66c64 */
+    } else if (v0 == 0x24 && (arg2 == 5 || arg2 == 2)) { /* @0x5caf8-fe */
+        x = (int)(short)(boss[0x92] | (boss[0x93] << 8));
+        y = (int)(short)(boss[0x94] | (boss[0x95] << 8));
+        dir = (int)(signed char)boss[0x97];
+        total = env->effect_total_frame
+            ? env->effect_total_frame(env->ud, 0x5b) : 0;
+        x -= 0x3c;                                      /* @0x5cb16 */
+        y -= 0x73;                                      /* @0x5cb1a */
+        if (env->create_effect_object)
+            env->create_effect_object(env->ud, x, y, 1, dir, 0x5b,
+                                      total);
+    }
+}

@@ -3178,6 +3178,35 @@ lecturas PT_LOAD):
   mas de una lectura.
 - Deuda A5 (getEffectTotalFrame): SIN CAMBIO.
 
+## u-BM5.88 (2026-12-17) — callBossReadyAttackEffect (contract_combate §10.1, 1 fn)
+
+- Port 1:1 (trazado capstone fresco insn a insn, 0x5caa0..0x5cb2e,
+  0x8e B) en port/src/boss.{h,c}: boss_call_ready_attack_effect con
+  env nuevo BossReadyFxEnv (boss_skill_num **(0x79c7c)→0x11c444, fase
+  *(0x79c80) como puntero vivo, hooks createEffectObject 0x66c64 /
+  effectTotalFrame 0x66b58). getBossDataValue vía port real
+  boss_data_value (bossanim.c, u177/B-F) con boss_id = (s16)boss[2].
+  Bloque COMBATE/SKILLS: 93/100 portadas (las 7 filas de beams/lasers
+  §1.5-1.9 corregidas como duplicadas stale de EFECTOS — effectobj.c
+  B-M5.6/B-M5.7/B-M5.8); TOTAL 706 (SUBSISTEMAS.md actualizado).
+- Anchor verificado con word crudo: 0x5caac + 0x1d1d0 = 0x79c7c
+  (bossSkillNum, doble deref). Orden asm confirmado: getBossDataValue
+  PRIMERO (bl 0x5becc @0x5cab4), después el check (s16)boss[2] ==
+  0x72 (bne @0x5cabe); en la rama 0x23 el total se pide ANTES de
+  y += 0x3c (@0x5cae0/0x5cae4) y en la 0x24 antes de x -= 0x3c /
+  y -= 0x73 (@0x5cb12/0x5cb16-1a). Conforme al contrato §10.1 (el
+  QUIRK de offsets ya estaba bien documentado).
+- Golden: tests/bossready_golden.c (driver stdin: skn/ph/ub/uw/call b/
+  hnd/etf/dump; hooks ETF/CEO) + tests/bossready_test.py (espejo
+  Python INDEPENDIENTE que parsea boss_data de bossanim_tables.h y
+  replica boss_data_value 1:1, incluido el clamp de fase > 2 a 0 del
+  port): 4 casos — ready-0x23 (fase 0, skn 12, arg2 1 vs 2 vs skn
+  distinto), ready-0x24 (skn 13, arg2 5/2/1), ready-no (boss 0x71/
+  0x60/0x6f sin efecto) y ready-fases (fase 1 y fase 5 → clamp a 0).
+  OK en 2 configs (cc -O2 base + ASAN+UBSan sin diagnósticos). Suite
+  completa 200/200; make -C port all 0 warnings. pycodestyle OK.
+- Deuda A5 (getEffectTotalFrame): SIN CAMBIO (hook en BossReadyFxEnv).
+
 ## u-BM5.87 (2026-12-17) — skill effects de combate (contract_combate §7.1/§7.2, 2 fns)
 
 - Alcance: del clúster §7 (5 fns ENTENDIDO), setSkillAffectedBuff

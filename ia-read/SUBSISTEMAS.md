@@ -25,7 +25,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | TIENDA/ALQUIMIA/CRAFT | 36 | 34 | 2 | 0 | 0 |
 | MENU IN-GAME | 16 | 12 | 0 | 4 | 0 |
 | SAVE/LOAD/DATOS | 55 | 48 | 1 | 1 | 2 |
-| COMBATE/SKILLS | 100 | 85 | 0 | 0 | 0 |
+| COMBATE/SKILLS | 100 | 93 | 0 | 0 | 0 |
 | BOSS | 13 | 13 | 0 | 0 | 0 |
 | BUFFS | 27 | 27 | 0 | 0 | 0 |
 | EFECTOS/PARTICULAS | 45 | 45 | 0 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 0 | 2 | 0 |
-| **TOTAL** | **1507** | **698** | **0** | **327** | **167** |
+| **TOTAL** | **1507** | **706** | **0** | **327** | **167** |
 
 > REV. u-BM5.80: el total pasa de 1492 a 1507 (los 1492 del INDEX.txt + las
 > 15 funciones del cluster 0x66b58..0x67ad0 que la REV. BRAVO 2026-12-15
@@ -207,7 +207,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x496b8 | 0x596b8 | `writeDataLong` | PORTADA | save.c `save_write_data_long` (u116) |
 | 0x49428 | 0x59428 | `writeDataShort` | PORTADA | save.c `save_write_data_short` (entrada STALE: ya estaba portada, verificado u116) |
 
-### COMBATE/SKILLS — 100 funciones (portadas 85, faltantes 0, entendidas sin port 15)
+### COMBATE/SKILLS — 100 funciones (portadas 93, faltantes 0, entendidas sin port 7) — las 7 filas de beams/lasers §1.5-1.9 eran duplicadas stale de EFECTOS (corregidas u-BM5.87)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -218,7 +218,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x57418 | 0x67418 | `attackEnemyUsingSkill` | PORTADA | combat.c (req + mult dir_tbl + setHitNewPos + search/skillHit + fly; area via rect/circle), combat.h, main.c (op aeu) |
 | 0x32c9c | 0x42c9c | `bladeSimpleInfoKey` | PORTADA | blade.c (blade_info_blade_simple_info_key, u-BM5.83; golden tests/bladeinfo_test.py; stride 4 del bladePoints (idx*4) y gate lvl > 1 verificados) |
 | 0x32d48 | 0x42d48 | `bladeSimpleInfoTouch` | PORTADA | blade.c (blade_info_blade_simple_info_touch, u-BM5.83; golden tests/bladeinfo_test.py; rect (0x136, SCRHEIGHT-0x41, 0x64, 0x23) confirmado) |
-| 0x5caa0 | 0x6caa0 | `callBossReadyAttackEffect` | ENTENDIDO | docs/contract_combate.md §10.1 (u160, sin port) |
+| 0x5caa0 | 0x6caa0 | `callBossReadyAttackEffect` | PORTADA | boss.c (boss_call_ready_attack_effect, u-BM5.88; golden tests/bossready_test.py; getBossDataValue vía port real boss_data_value con fase *(0x79c80); ramas 0x23/0x24 con flags 0/1 y offsets +0x3c/-0x3c/-0x73; total pedido ANTES de ajustar y) |
 | 0x47734 | 0x57734 | `canBossDamage` | PORTADA | combat.c, combat.h |
 | 0x4f440 | 0x5f440 | `checkCanUseSkillMap` | PORTADA | skill.c, skill.h |
 | 0x29974 | 0x39974 | `checkRegistQuickSlotSkill` | PORTADA | blade.c (blade_info_check_regist_quickslot_skill, u-BM5.83; golden tests/bladeinfo_test.py; tabla *(0x795c4) filas 0xa, tipo s8 + id s16 @2) |
@@ -229,19 +229,19 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6b8b8 | 0x7b8b8 | `createSkillObject` | PORTADA | skill.c, skill.h, main.c |
 | 0x56ad8 | 0x66ad8 | `createSkillScreenEffect` | PORTADA | combat.c (combat_create_skill_screen_effect, u-BM5.87; golden tests/skillfx_test.py; ERRATA §7.1: setScreenEffect con 2 primeros args a 0 (r0/r1); color = colorSet[(s8)COLOR_DATA[fila*5+f]]; start < 0 aborta TODO) |
 | 0x32810 | 0x42810 | `drawBladeSimpleInfo` | PORTADA | blade.c (blade_info_draw_blade_simple_info, u-BM5.83; golden tests/bladeinfo_test.py; erratas §2.2: solo v0/KEY_160 se divide por 10, color 0xfee86d en ambas ramas y=0x9a, skillId2>5 dibuja tmp SIN limpiar (no fila vacia), fila peso [sp]=3/[sp+4]=2 con 7o arg 0x4348b; icono id fija SKILL_DATA+0x1a y srcoff 0x276+idx*0x12) |
-| 0x67628 | 0x77628 | `drawBossCanonBeam` | ENTENDIDO | docs/contract_combate.md §1.10 (u152, sin port) |
-| 0x676bc | 0x776bc | `drawBossMardukBeam` | ENTENDIDO | docs/contract_combate.md §1.11 (u152, sin port) |
-| 0x67568 | 0x77568 | `drawBossSkillLaser` | ENTENDIDO | docs/contract_combate.md §1.9 (u152, sin port) |
+| 0x67628 | 0x77628 | `drawBossCanonBeam` | PORTADA | effectobj.c (B-M5.6; fila duplicada de EFECTOS, corregida u-BM5.87) |
+| 0x676bc | 0x776bc | `drawBossMardukBeam` | PORTADA | effectobj.c (B-M5.6; errata §1.11 — sin tabla de tipos; fila duplicada de EFECTOS, corregida u-BM5.87) |
+| 0x67568 | 0x77568 | `drawBossSkillLaser` | PORTADA | effectobj.c (B-M5.8; erratas §1.9 corregidas; fila duplicada de EFECTOS, corregida u-BM5.87) |
 | 0x48c50 | 0x58c50 | `drawCriticalPrint` | PORTADA | hud.c (hud_draw_critical_print, u-BM5.81; golden tests/hudcombat_test.py; erratas §5.2: solo dibuja tipo==0; y-0x2d y -6*scale van sobre la Y; icono = *(combat_imgs) SIN indice) |
 | 0x467c8 | 0x567c8 | `drawDamagePrint` | PORTADA | hud.c (hud_draw_damage_print, u-BM5.81; golden tests/hudcombat_test.py; erratas §5.0/§5.1: pool *(0x7996c); 0x69240 = GRP_SetScale; casos 12/13 = SetColor+comun (no bloque numero+recorte, que son 14/15); casos 2/4 identicos; caso 0 muta rec[4] -6 persistente y dibuja con la y ORIGINAL; caso 9 cruz DIAGONAL) |
 | 0x4b5a8 | 0x5b5a8 | `drawGrenade` | PORTADA | hud.c (hud_draw_grenade, u-BM5.81; golden tests/hudcombat_test.py; errata §5.0/§5.3: grenadeSlot = *(0x799ac), no 0x79eac) |
 | 0x333f8 | 0x433f8 | `drawInGameMenuSkillTree` | ENTENDIDO | docs/contract_combate.md §4 (u155, sin port) |
-| 0x67260 | 0x77260 | `drawLaser` | ENTENDIDO | docs/contract_combate.md §1.7 (u152, sin port) |
-| 0x673dc | 0x773dc | `drawLaserEffect` | ENTENDIDO | docs/contract_combate.md §1.8 (u152, sin port) |
+| 0x67260 | 0x77260 | `drawLaser` | PORTADA | effectobj.c (effectobj_draw_laser, B-M5.7; errata §1.7 corregida; fila duplicada de EFECTOS, corregida u-BM5.87) |
+| 0x673dc | 0x773dc | `drawLaserEffect` | PORTADA | effectobj.c (B-M5.8; erratas §1.8 corregidas; fila duplicada de EFECTOS, corregida u-BM5.87) |
 | 0x4b620 | 0x5b620 | `drawMissile` | PORTADA | hud.c (hud_draw_missile, u-BM5.81; golden tests/hudcombat_test.py; erratas §5.0/§5.4: pool en *(0x79a38) (no 0x79a34 = toast timer quest); directPoint = *(0x7935c) (no 0x79358 = gate u8); srcx 0x10 si ctype==0, si no 0, con [sp+0x10]=1 en ambas ramas) |
-| 0x67158 | 0x77158 | `drawRedRushBeam` | ENTENDIDO | docs/contract_combate.md §1.5 (u152, sin port) |
+| 0x67158 | 0x77158 | `drawRedRushBeam` | PORTADA | effectobj.c (B-M5.6; fila duplicada de EFECTOS, corregida u-BM5.87) |
 | 0x32da4 | 0x42da4 | `drawSkillSimpleInfo` | PORTADA | blade.c (blade_info_draw_skill_simple_info, u-BM5.84; golden tests/bladeinfo_test.py; erratas §3: titulo y fila nivel con nivel CRUDO (no lvlEff); selector de formula ACTIVA de ambas explicaciones = (s16)rec[+4] (no det[+4]); checks de locale via *(0x79de8) (no game_locale 0x793e8); [sp+8]=0xffffff en el titulo; sprintf de la explicacion con 2 args en activa sel!=0 y pasiva 0x58..0x60) |
-| 0x67190 | 0x77190 | `drawYellowFocusBeam` | ENTENDIDO | docs/contract_combate.md §1.6 (u152, sin port) |
+| 0x67190 | 0x77190 | `drawYellowFocusBeam` | PORTADA | effectobj.c (B-M5.6; fila duplicada de EFECTOS, corregida u-BM5.87) |
 | 0x475e0 | 0x575e0 | `elementDamage` | PORTADA | combat.c, combat.h |
 | 0x67038 | 0x77038 | `freeAttackEffectImages` | ENTENDIDO | docs/contract_combate.md §1.1 (u152, sin port) |
 | 0x604d0 | 0x704d0 | `freeCombatEffectImgs` | ENTENDIDO | docs/contract_combate.md §6.1 (u157, sin port) |

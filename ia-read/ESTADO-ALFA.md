@@ -345,6 +345,33 @@ tests/removeunitfromgroup_golden.c + removeunitfromgroup_test.py
 casos OK. Verificacion: suite 197 corridas verde, make all 0
 warnings.
 
+## u534 (2026-12-17) — bloque §1 experiencia + auto-loot portado 1:1 + golden
+
+Cinco funciones pequeñas de contract_unidades §1 portadas y
+re-verificadas insn a insn SIN erratas:
+- drop_init_drop_item (0x4eddc, fin 0x4edfe) en drop.c/drop.h: NO es
+  un memset completo del array — por record de 0x54 escribe SOLO el
+  halfword +0x00 = -1 (strh @0x4edf0) y el word +0x1c = -1 (str
+  @0x4edf2), 15 records (cota 0x4ec literal @0x4ee04), y termina con
+  setAutoLootState(0) (bl 0x4edcc @0x4edfa). Aclaracion añadida: el
+  contrato dice "memset" a grandes rasgos; los dos stores por record
+  ya estaban bien descritos. Anchor stDropItem lit 0x2accc @0x4ee00,
+  base 0x4ede8 -> 0x79ab4 -> 0x1101e4 verificado. Caller initFunction
+  @0x22746.
+- drop_set_auto_loot_state (0x4edcc): r0 -> byte m_bAutoLoot
+  0x1101e1 = drop_auto_loot (anchor lit 0x2ad22 @0x4edd8, base
+  0x4edd2 -> 0x79af4 verificado).
+- save_set_regist_experience (0x1d32c), save_get_regist_experience
+  (0x1d33c) y el global save_regist_experience (0x1066ae) en
+  save.c/save.h (anchor lit 0x5bf0a @0x1d338, base 0x1d334 ->
+  0x7923e verificado); los hooks regist_experience_get/set del
+  SaveCtx siguen disponibles para el wiring de integracion.
+- save_check_experience_not_regist (0x1d34c): stub SIEMPRE return 0
+  (movs r0,#0; bx lr), rama UI desactivada.
+Golden tests/initdropitem_golden.c + initdropitem_test.py (array
+ensuciado por LCG, dump DROP/LOOT/REG/CHK): 3 casos OK.
+Verificacion: suite 198 corridas verde, make all 0 warnings.
+
 
 JORNADA 2026-12-16 (2a sesion, arranque UTC; reloj por /tmp/jornada_inicio)
 — U-F0.116 [C11] + Fase 2 [C05] + [C07]. Rama `agent/alfa` = main `7e286bb`

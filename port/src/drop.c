@@ -411,3 +411,25 @@ int drop_get_item(DropRecord *rec, int arg2, DropGetEnv *env)
     }
     return picked;
 }
+
+/* setAutoLootState @0x4edcc (contract_unidades §1, u534): verificado
+ * insn a insn contra tools/fase0_dis.py 0x4edcc 0x4edd6. */
+void drop_set_auto_loot_state(int v)
+{
+    drop_auto_loot = (unsigned char)v;              /* strb @0x4edd2 */
+}
+
+/* initDropItem @0x4eddc (contract_unidades §1, u534): verificado insn
+ * a insn contra tools/fase0_dis.py 0x4eddc 0x4ee00. */
+void drop_init_drop_item(void)
+{
+    int i;
+
+    for (i = 0; i < 0x4ec; i += 0x54) {             /* 0x4edec-f6 */
+        unsigned char *rec = (unsigned char *)drop_array + i;
+
+        *(short *)rec = -1;                         /* strh @0x4edf0 */
+        *(int *)(rec + 0x1c) = -1;                  /* str @0x4edf2 */
+    }
+    drop_set_auto_loot_state(0);                    /* bl 0x4edcc @0x4edfa */
+}

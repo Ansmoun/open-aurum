@@ -177,5 +177,22 @@ typedef struct DropGetEnv {
 
 int drop_get_item(DropRecord *rec, int arg2, DropGetEnv *env);
 
+/* setAutoLootState @0x4edcc (Thumb, fin 0x4edd4; contract_unidades §1,
+ * u534): r0 -> byte m_bAutoLoot 0x1101e1 (anchor verificado: lit
+ * 0x2ad22 @0x4edd8, base 0x4edd2 -> slot 0x79af4 -> 0x1101e1).
+ * Callers: initDropItem @0x4eddc, checkAutoLootItem @0x4f08e,
+ * removeCopyItem @0x62dae, putItemToInven @0x651f2, +0x1 @0x119705. */
+void drop_set_auto_loot_state(int v);
+
+/* initDropItem @0x4eddc (Thumb, fin 0x4edfe; caller initFunction
+ * @0x22746, contract_unidades §1, u534): NO es un memset completo del
+ * array — por record de 0x54 escribe SOLO el halfword +0x00 = -1
+ * (strh @0x4edf0, sentinela "slot vacio") y el word +0x1c = -1 (str
+ * @0x4edf2); 15 records (cota 0x4ec, literal @0x4ee04 = 15*0x54);
+ * termina con setAutoLootState(0) (bl 0x4edcc @0x4edfa). Anchor
+ * stDropItem: lit 0x2accc @0x4ee00, base 0x4ede8 -> 0x79ab4 ->
+ * 0x1101e4 (verificado). */
+void drop_init_drop_item(void);
+
 #endif
 

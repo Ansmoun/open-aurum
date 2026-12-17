@@ -427,7 +427,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x46df8 | 0x56df8 | `addNewUnit` | PORTADA | cutscene.c, cutscene.h, event.c … |
 | 0x47088 | 0x57088 | `checkAndRemoveWarUnitToTarget` | ENTENDIDO | docs/contract_combate.md §12.1 (u162, sin port) |
 | 0x4e078 | 0x5e078 | `checkDropObjOk` | PORTADA | drop.c, drop.h |
-| 0x1d34c | 0x2d34c | `checkExperienceNotRegist` | ENTENDIDO | contract_unidades §1 |
+| 0x1d34c | 0x2d34c | `checkExperienceNotRegist` | PORTADA (u534: save_check_experience_not_regist en save.c/save.h — SIEMPRE return 0, stub movs r0,#0; bx lr; rama UI desactivada; golden initdropitem_test.py) | save.c, save.h, tests/initdropitem_golden.c, tests/initdropitem_test.py |
 | 0x5fd48 | 0x6fd48 | `checkLevelUp` | PORTADA | levelup.c, levelup.h |
 | 0x635b4 | 0x735b4 | `checkUseStatInit` | PORTADA | inventory.c (u145, inven_check_use_stat_init), inventory.h |
 | 0x4e038 | 0x5e038 | `clearDropItem` | ENTENDIDO (cuerpo) | docs/contract_combate.md §16.4 (u166, sin port); call-site zone.c @0x55792 ya cableado |
@@ -465,7 +465,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5fd74 | 0x6fd74 | `getExp` | PORTADA | event.c, levelup.c, levelup.h … |
 | 0x479f0 | 0x579f0 | `getGameReadyStatus` | PORTADA | zone.h |
 | 0x28da0 | 0x38da0 | `getLogoStatus` | PORTADA | boot.c, shop.c |
-| 0x1d33c | 0x2d33c | `getRegistExperience` | ENTENDIDO | contract_unidades §1 |
+| 0x1d33c | 0x2d33c | `getRegistExperience` | PORTADA (u534: save_get_regist_experience en save.c/save.h — ldrb byte m_bRegistExperience 0x1066ae (save_regist_experience), anchor lit 0x5bf0a @0x1d338 base 0x1d334 -> 0x7923e verificado; caller saveOption @0x499a6 — hook regist_experience_get del SaveCtx sigue disponible para wiring) | save.c, save.h |
 | 0x50d9c | 0x60d9c | `getRewardFromTarget` | PORTADA | enemyai.h, levelup.h, reward.c … |
 | 0x5c258 | 0x6c258 | `getSetNameDefineIdx` | PORTADA | paperdoll.c, paperdoll.h, rayapp.c |
 | 0x2471c | 0x3471c | `getStatusValue` | PORTADA | event.c, event.h, main.c … |
@@ -476,7 +476,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x55e24 | 0x65e24 | `goBackTownHero` | ENTENDIDO | contract_unidades §6 |
 | 0x4e9b0 | 0x5e9b0 | `handleLootDropItem` | ENTENDIDO | docs/contract_combate.md §17.1 (u167, sin port) |
 | 0x4ee18 | 0x5ee18 | `handleRemoveDropItem` | PORTADA (u290: drop.c drop_handle_remove; CORRECCIONES §16.3: modulo = (timer tras decremento) % 0x14 — no (timer+1); en tick de pickup el chequeo timer<0 NO se ejecuta; retorno de createParticleObject ignorado; getDropItem como hook 0x4e7f8; golden droptick_test 48 seeds) | drop.c, drop.h |
-| 0x4eddc | 0x5eddc | `initDropItem` | ENTENDIDO | contract_unidades §1 |
+| 0x4eddc | 0x5eddc | `initDropItem` | PORTADA (u534: drop_init_drop_item en drop.c/drop.h — NO es memset completo: por record de 0x54 escribe SOLO halfword +0x00 = -1 (strh @0x4edf0) y word +0x1c = -1 (str @0x4edf2), 15 records (cota 0x4ec literal @0x4ee04); termina setAutoLootState(0) bl 0x4edcc @0x4edfa; anchor stDropItem lit 0x2accc @0x4ee00 base 0x4ede8 -> 0x79ab4 -> 0x1101e4 verificado; caller initFunction @0x22746; golden initdropitem_test.py 3 casos) | drop.c, drop.h, tests/initdropitem_golden.c, tests/initdropitem_test.py |
 | 0x56964 | 0x66964 | `initUnitUseSummon` | ENTENDIDO | docs/contract_combate.md §8.7 (u159, sin port) |
 | 0x4b30c | 0x5b30c | `isAlert` | PORTADA | alert.c, alert.h |
 | 0x58d48 | 0x68d48 | `isHeroUnit` | PORTADA | combat.c, combat.h, cutscene.h … |
@@ -506,7 +506,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x49220 | 0x59220 | `searchUnitByPos` | ENTENDIDO | contract_unidades §2 |
 | 0x3a7b0 | 0x4a7b0 | `selectHeroTouch` | ENTENDIDO | contract_unidades §11 (u188: trazado 1:1 completo, 4 rects, addNewUnit(idx*6,0) verificado, globals por .dynsym) |
 | 0x474a0 | 0x574a0 | `setAllUnitPosition` | PORTADA (u531: unitpool_set_all_unit_position en unitpool.c/h, SetAllUnitPositionEnv {pool, board, hooks check_gate_pos 0x47364 + put_event 0x245dc}; grupo 2 (unitIndex+0x140, count ldrsb [2]) luego grupo 1 (+0xa0, ldrsb [1]) con setUnitMapObjPosition(board, cPtO(+0x92), cPtO(+0x94), (s8)rec[0], 1) REALES; checkGatePos(unitIndex[0]) hook; héroe: (s16)+0x92>=0 -> cPtO, si no -> (s8)board[0x5155]>>1/(s8)board[0x5156]>>1 (literales directas @0x475d8/dc); dropUnit(...,1) real; putEvent(board,2,0,cPtO(+0x92),cPtO(+0x94)) hook releyendo tras dropUnit; anchors 0x79318/0x794c4 verificados; putEvent=0x245dc vaddr correcto en el contrato (0x345dc es la convención offset de contract_events, SIN errata); golden setallunitposition_test.py 12 casos con board+units completos) | unitpool.c, unitpool.h, tests/setallunitposition_golden.c, tests/setallunitposition_test.py |
-| 0x4edcc | 0x5edcc | `setAutoLootState` | ENTENDIDO | contract_unidades §1 |
+| 0x4edcc | 0x5edcc | `setAutoLootState` | PORTADA (u534: drop_set_auto_loot_state en drop.c/drop.h — r0 -> byte m_bAutoLoot 0x1101e1 (drop_auto_loot), anchor lit 0x2ad22 @0x4edd8 base 0x4edd2 -> 0x79af4 verificado; callers initDropItem/checkAutoLootItem 0x4f08e/removeCopyItem 0x62dae/putItemToInven 0x651f2/+0x1 0x119705) | drop.c, drop.h |
 | 0x4e6ec | 0x5e6ec | `setDropItem` | PORTADA | drop.c, drop.h, reward.h |
 | 0x596f4 | 0x696f4 | `setEnemyUnitType` | PORTADA | unitpool.c, unitpool.h |
 | 0x22850 | 0x32850 | `setGamePlayStatus` | PORTADA | boot.c, boot.h, ingamemenu.c … |
@@ -521,7 +521,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4d76c | 0x5d76c | `setNewUnitAndItem` | PORTADA (u527: unitpool_set_new_unit_and_item en unitpool.c/unitpool.h; hero=addNewUnit(0,0), heroID=(byte)selectUnitId, stats base 0xc records 0x100460 -> heroStr1/Vit1/Int1/Dex1 (orden ASM STR,VIT,INT,DEX), 17 flags equip-available con QUIRK inversion 0<->1, equip-detail [cls]/[cls+3] invertidos, equipo inicial CLASS_BASE_ITEM records 0xe: rec+0->slot 3 SIN gate, rec+4->slot 6 gate>=0, freeMyShield SIEMPRE (fuera del gate armor, 0x4d89c), rec+2->slot 4 gate, rec+6->slot 1 gate; resetMyStat + HP/MP=max + setHeroStartPos; initRankingScore((s8)currentSavePos[0]) [red OMITIDA] + loadGemDataFromFile + shareLoadData [red OMITIDA] + initUnitAllBuffInfo; cutscene alpha=1/color=0/alphaValue=0xff; 18 slots GOT verificados (base 0x79eb4, pools 0x4d964-0x4d9ac); golden tests/setnewunitanditem_test.py 11 casos, hooks P/W/S/R/H/K/G/L/B) | unitpool.c, unitpool.h, tests/setnewunitanditem_test.py |
 | 0x59724 | 0x69724 | `setNpcUnitType` | PORTADA | npc.h, unitpool.c, unitpool.h |
 | 0x5975c | 0x6975c | `setOurUnitType` | PORTADA | npc.h, unitpool.c, unitpool.h |
-| 0x1d32c | 0x2d32c | `setRegistExperience` | ENTENDIDO | contract_unidades §1 |
+| 0x1d32c | 0x2d32c | `setRegistExperience` | PORTADA (u534: save_set_regist_experience en save.c/save.h — strb r0 -> byte 0x1066ae; callers initFunction @0x22780, loadOption @0x4f18c) | save.c, save.h |
 | 0x58de8 | 0x68de8 | `setUnitDirection` | PORTADA | boss.h, combat.c, combat.h … |
 | 0x59290 | 0x69290 | `setUnitImageNumber` | PORTADA | main.c, paperdoll.c, paperdoll.h … |
 | 0x235d0 | 0x335d0 | `setUnitMapObjPosition` | PORTADA | camera.c, camera.h, main.c … |

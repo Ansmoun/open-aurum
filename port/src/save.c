@@ -3082,3 +3082,30 @@ int save_load_temp_gem_file(SaveCtx *s)
     s->mem_free(buf);                          /* bl 0x6bfc4 @0x4d64a */
     return 0;
 }
+
+unsigned char save_regist_experience;   /* 0x1066ae (m_bRegistExperience) */
+
+/* setRegistExperience @0x1d32c (contract_unidades §1, u534): r0 ->
+ * byte 0x1066ae (anchor verificado: lit 0x5bf0a @0x1d338, base 0x1d334
+ * -> slot 0x7923e -> 0x1066ae). Callers: initFunction @0x22780,
+ * loadOption @0x4f18c. */
+void save_set_regist_experience(int v)
+{
+    save_regist_experience = (unsigned char)v;      /* strb @0x1d332 */
+}
+
+/* getRegistExperience @0x1d33c (contract_unidades §1, u534): return
+ * del byte 0x1066ae (ldrb @0x1d342). Caller: saveOption @0x499a6. */
+int save_get_regist_experience(void)
+{
+    return save_regist_experience;                  /* ldrb @0x1d342 */
+}
+
+/* checkExperienceNotRegist @0x1d34c (contract_unidades §1, u534):
+ * SIEMPRE return 0 (stub movs r0,#0; bx lr @0x1d34c-e). Callers:
+ * fcn.000267b4 +0x732, gameMenuPaint @0x4213a y @0x42302 — la rama
+ * "experiencia no registrada" de UI esta desactivada. */
+int save_check_experience_not_regist(void)
+{
+    return 0;                                       /* movs r0,#0 @0x1d34c */
+}

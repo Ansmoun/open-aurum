@@ -418,6 +418,22 @@ void save_save_option(SaveCtx *s);
  * hace de FILE_LoadNSData). Hooks NULL -> se omite la llamada. */
 void save_load_option(SaveCtx *s);
 
+/* Registro de experiencia (contract_unidades §1, u534):
+ *   - save_regist_experience = byte m_bRegistExperience @0x1066ae
+ *     (slot GOT 0x7923e).
+ *   - setRegistExperience @0x1d32c: strb r0 -> 0x1066ae. Callers:
+ *     initFunction @0x22780, loadOption @0x4f18c.
+ *   - getRegistExperience @0x1d33c: ldrb 0x1066ae. Caller: saveOption
+ *     @0x499a6.
+ *   - checkExperienceNotRegist @0x1d34c: SIEMPRE return 0 (stub
+ *     movs r0,#0; bx lr) — rama "experiencia no registrada" de UI
+ *     desactivada; callers fcn.000267b4 +0x732, gameMenuPaint
+ *     @0x4213a/@0x42302. */
+extern unsigned char save_regist_experience;   /* 0x1066ae */
+void save_set_regist_experience(int v);        /* 0x1d32c */
+int save_get_regist_experience(void);          /* 0x1d33c */
+int save_check_experience_not_regist(void);    /* 0x1d34c */
+
 /* writeDataQuickSlot @0x49458: ldrsb [r0] -> byte; ldrsh [r0,#2] ->
  * short (9->3 bytes totales). */
 void save_write_data_quickslot(SaveCtx *s, const int8_t *qs);

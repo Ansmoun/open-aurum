@@ -1857,3 +1857,374 @@ tail_end:
             *env->skill_gate_byte = 0x14;
     }
 }
+
+/* --- u-BM5.79: buffs de skill (contract_combate §7.3-7.5, §8.7, §10.2,
+ * §10.5-10.6, §11). Ver combat.h para los contratos y erratas. --- */
+
+/* initBuffStruct @0x6ba6c (PORTADA en mystat.c): struct de 0xc. */
+static void buffs_init_struct(unsigned char *b)
+{
+    b[0] = 0;
+    *(int *)(b + 4) = -1;
+    *(int *)(b + 8) = 0;
+}
+
+void combat_init_unit_use_buff(unsigned char *u)
+{
+    int i;
+
+    for (i = 0; i < 11; i++)
+        buffs_init_struct(u + i * 0xc + 0xdc);
+}
+
+void combat_init_unit_use_summon(unsigned char *u)
+{
+    int i;
+
+    for (i = 0; i < 6; i++)
+        buffs_init_struct(u + i * 0xc + 0x160);
+}
+
+void combat_init_unit_affected_buff(unsigned char *u)
+{
+    int i;
+
+    for (i = 0; i < 4; i++)
+        buffs_init_struct(u + i * 0xc + 0x1a8);
+}
+
+/* nivel de skill del caster: ldrsb sobre *(0x895ec) = mySkillLevel
+ * (campo enemy_skill_detail_add) y *(0x897ec) = addSkillLevel
+ * (enemy_skill_detail_base); el original no revisa NULL. */
+static int buffs_skill_lvl(const CombatEnv *env, int skill)
+{
+    int my = env->enemy_skill_detail_add
+                 ? env->enemy_skill_detail_add[skill] : 0;
+    int add = env->enemy_skill_detail_base
+                  ? env->enemy_skill_detail_base[skill] : 0;
+
+    return my + add;
+}
+
+static int buffs_total_counter(const struct BladeEnv *benv, int skill,
+                               int lvl)
+{
+    return benv ? blade_get_active_skill_detail_data_total_counter(
+                      benv, skill, lvl) : 0;
+}
+
+static int buffs_img_handle(const CombatEnv *env)
+{
+    return env->skill_icon_img
+               ? (int)*(const unsigned int *)(const void *)
+                     ((const unsigned char *)env->skill_icon_img + 8)
+               : 0;
+}
+
+void combat_set_skill_affected_buff(CombatEnv *env,
+                                    const struct BladeEnv *benv,
+                                    const unsigned char *caster,
+                                    unsigned char *target, int skill)
+{
+    int idx = combat_get_unit_affected_buff_index(env, skill);
+    unsigned char *base;
+    int lvl = 1;
+    int total;
+
+    if (idx < 0)
+        return;
+    if (combat_is_hero_unit(env, caster))
+        lvl = buffs_skill_lvl(env, skill);
+    total = buffs_total_counter(benv, skill, lvl);
+    base = target + 0xc * idx;
+    base[0x1a8] = 1;                     /* strb @0x57884 */
+    *(int *)(base + 0x1ac) = -1;         /* rsbs @0x5788a */
+    *(int *)(base + 0x1b0) = total;      /* str @0x57890 */
+    if (skill == 0x37 || skill == 0x38) {         /* QUIRK @0x57892 */
+        int px = rd_s16(target, 0x92);
+        int py = rd_s16(target, 0x94);
+        int dir = (int)(signed char)target[0x97];
+
+        skill_effect(env, px, py, 0xc * idx, dir, 0xb4);        /* @0x578ce */
+        skill_effect(env, px, py, 0xc * idx, dir,
+                     (skill == 0x37) ? 0xb5 : 0xb6);        /* @0x57948 */
+    }
+}
+
+void combat_set_skill_all_affected_buff(CombatEnv *env,
+                                        const struct BladeEnv *benv,
+                                        const unsigned char *unit, int skill)
+{
+    const unsigned char *rec;
+    const unsigned char *list;
+    int mult, modo, w, h, tipo, dir, x, y, n, i;
+
+    if (!env->skill_tbl0x12)
+        return;
+    rec = env->skill_tbl0x12 + (size_t)skill * 0x12;
+    mult = rd_s16(rec, 6);               /* ldrsh @0x5797c */
+    modo = (int)rec[8];                  /* ldrb @0x5797e */
+    w = rd_s16(rec, 0xa);                /* ldrsh @0x57978 */
+    h = rd_s16(rec, 0xc);                /* ldrsh @0x57984 */
+    tipo = (int)(short)rd_u16(rec, 0xe); /* ldrh @0x57988 */
+    dir = (int)unit[0x97];               /* ldrb @0x5795e */
+    x = rd_s16(unit, 0x92);
+    if (mult != 0 && env->dir_tbl)       /* @0x5799a-b2 */
+        x += mult * (int)(signed char)env->dir_tbl[dir * 2];
+    y = rd_s16(unit, 0x94);
+    if (mult != 0 && env->dir_tbl)       /* @0x579c2-de */
+        y += mult * (int)(signed char)env->dir_tbl[dir * 2 + 1];
+    if (modo == 0)                       /* @0x579e0-f4 */
+        combat_set_hit_new_pos(&x, &y, &w, &h, (int)(signed char)dir);
+    if (tipo == 0) {                     /* @0x579fa */
+        unsigned char *tgt = combat_search_close_target_inside_range(
+            env, unit, x, y, w, h, (int)(signed char)modo);
+
+        if (tgt)
+            combat_set_skill_affected_buff(env, benv, unit, tgt, skill);
+    } else if (tipo == 1) {              /* @0x57a02 */
+        if (rd_s16(unit, 0xa6) == 1) {   /* @0x57a30-46 */
+            list = env->pool->unit_index;
+            n = (int)(signed char)env->pool->unit_counts[0];
+        } else {
+            list = env->pool->unit_index + 0xa0;
+            n = (int)(signed char)env->pool->unit_counts[1];
+        }
+        if (modo != 0 && modo != 1)      /* @0x57a56-5e: sin loop */
+            return;
+        for (i = 0; i < n; i++) {
+            unsigned char *u = env->pool->units +
+                (size_t)*(const unsigned int *)(const void *)
+                    (list + (size_t)i * 4) * 0x1e0;
+
+            if (u[0] > 0x7f || (int)(signed char)u[0x96] == 4)
+                continue;                /* @0x57a6a-7a */
+            if (modo == 0) {
+                if (combat_close_unit_between_point(
+                        x, y, w, h, rd_s16(u, 0x92), rd_s16(u, 0x94)))
+                    combat_set_skill_affected_buff(env, benv, unit, u,
+                                                   skill);
+            } else if (combat_within_range(x, y, rd_s16(u, 0x92),
+                                           rd_s16(u, 0x94)) <= w * w) {
+                combat_set_skill_affected_buff(env, benv, unit, u, skill);
+            }
+        }
+    }
+}
+
+void combat_set_skill_buff(CombatEnv *env, const struct BladeEnv *benv,
+                           unsigned char *unit, int skill)
+{
+    const unsigned char *rec;
+    int gate, type, slot, lvl = 1, total;
+
+    if (!env->skill_use_tbl)
+        return;
+    rec = env->skill_use_tbl + (size_t)skill * 0x1a;
+    gate = (int)rec[0];                          /* ldrb @0x57b28 */
+    type = (int)(signed char)rec[4];             /* ldrb+asrs @0x57b2e */
+    slot = combat_get_unit_use_buff_index(env, type, skill);
+    if (gate == 1)                               /* ERRATA §7.5: beq exit */
+        return;
+    if (type == 0)                               /* @0x57b42-4 */
+        return;
+    if (combat_is_hero_unit(env, unit))
+        lvl = buffs_skill_lvl(env, skill);
+    total = buffs_total_counter(benv, skill, lvl);
+    if (type == 3) {                             /* @0x57bae */
+        combat_set_skill_all_affected_buff(env, benv, unit, skill);
+    } else if (type == 1) {                      /* @0x57b94: region +0x160 */
+        unsigned char *base = unit + 0xc * slot;
+
+        base[0x160] = (unsigned char)type;       /* strb r3(=1) @0x57ba0 */
+        *(int *)(base + 0x164) = -1;             /* @0x57ba8 */
+        *(int *)(base + 0x168) = total;          /* @0x57baa */
+    } else if (type == 2) {                      /* @0x57b7c: region +0xdc */
+        unsigned char *base = unit + 0xc * slot;
+
+        base[0xdc] = 1;                          /* @0x57b88 */
+        *(int *)(base + 0xe0) = -1;              /* @0x57b8c-8e */
+        *(int *)(base + 0xe4) = total;           /* @0x57b90 */
+    }
+}
+
+int combat_get_plus_ability_by_buf(CombatEnv *env, const struct BladeEnv *benv,
+                                   const unsigned char *unit, int buf)
+{
+    int lvl = 1;
+
+    if (combat_is_hero_unit(env, unit)) {
+        lvl = buffs_skill_lvl(env, buf);
+        if (lvl <= 0)                            /* @0x5803c-3e */
+            return 0;
+    }
+    if (buf == 0x35 || buf == 0x2c ||
+        (unsigned)(buf - 0x2f) <= 3u) {          /* @0x58040-54 */
+        if (!combat_check_activated_skill_buff(env, unit, buf))
+            return 0;                            /* @0x5806a */
+    } else if ((unsigned)(buf - 0x51) <= 2u) {   /* @0x58056-5c */
+        if (*(const int *)(const void *)(unit + 0x1c) >
+            0x28 * *(const int *)(const void *)(unit + 0x20) / 0x64)
+            return 0;                            /* @0x5807e-82 */
+    } else {
+        return 0;                                /* @0x5808e */
+    }
+    return benv ? blade_get_skill_detail_data_value(benv, buf, lvl)
+                : 0;                             /* bl 0x5757c @0x58088 */
+}
+
+void combat_draw_hero_buff_icon(CombatEnv *env, const unsigned char *unit,
+                                int arg2)
+{
+    const unsigned int *pos = env->skill_icon_pos_tbl;
+    int img = buffs_img_handle(env);
+    int i, drawn = 0;
+
+    (void)arg2;                          /* r1 sin uso en el asm */
+    if (!pos || !env->skill_use_tbl)
+        return;
+    for (i = 0; i < 22; i++) {           /* r6: 0..0x18c step 0x12 */
+        int skill = (int)pos[i];         /* ldm r7! @0x57e68 */
+        int type = (int)(signed char)
+            env->skill_use_tbl[skill * 0x1a + 4];
+        int draw = 0;
+
+        if (type == 3) {                 /* @0x57e94 */
+            int idx = combat_get_unit_affected_buff_index(env, skill);
+
+            draw = unit[0x1a8 + 0xc * idx] != 0;
+        } else if (type > 0 && type <= 2) {          /* @0x57e88 */
+            draw = combat_check_activated_skill_buff(env, unit, skill) != 0;
+        } else if (buffs_skill_lvl(env, skill) > 0 &&/* @0x57eac-c8 */
+                   *(const int *)(const void *)(unit + 0x1c) <=
+                   0x28 * *(const int *)(const void *)(unit + 0x20) / 0x64) {
+            draw = 1;
+        }
+        if (draw && env->grp_draw_sub_image)
+            env->grp_draw_sub_image(env->ud, 2, 0x41 + 0x14 * drawn,
+                                    0x12, 0x12, (const void *)(size_t)img,
+                                    0, 0, 0);
+        if (draw)
+            drawn++;                     /* @0x57ef4-8 */
+    }
+}
+
+void combat_draw_monster_buff_icon(CombatEnv *env, const unsigned char *unit)
+{
+    const unsigned int *pos = env->skill_icon_pos_tbl;
+    unsigned int buf[22];                /* sp+0x28, 0x58 B */
+    int img = buffs_img_handle(env);
+    int x0, y0, n = 0, i;
+
+    if (!pos || !env->skill_use_tbl)
+        return;
+    x0 = rd_s16(unit, 0x92) - env->field_scroll_x;   /* @0x57f2c-3e */
+    y0 = rd_s16(unit, 0x94) - env->field_scroll_y;   /* @0x57f46-58 */
+    for (i = 0; i < 22; i++) {           /* r7: 0..0x15 */
+        int skill = (int)pos[i];         /* ldm r4! @0x57f66 */
+        int type = (int)(signed char)
+            env->skill_use_tbl[skill * 0x1a + 4];
+        int keep = 0;
+
+        if (type == 3) {                 /* @0x57f90 */
+            int idx = combat_get_unit_affected_buff_index(env, skill);
+
+            keep = unit[0x1a8 + 0xc * idx] != 0;
+        } else if (type > 0 && type <= 2) {          /* @0x57f84 */
+            keep = combat_check_activated_skill_buff(env, unit, skill) != 0;
+        }
+        if (keep)
+            buf[n++] = (unsigned int)i;  /* guarda el INDICE r7 @0x57fa8 */
+    }
+    x0 = x0 + 1 - 9 * n;                 /* @0x57fb6-c2 */
+    y0 = y0 - 0x3c;                      /* @0x57fc6 */
+    for (i = 0; i < n; i++) {
+        if (env->grp_draw_sub_image)
+            env->grp_draw_sub_image(env->ud, x0 + 0x14 * i, y0, 0x12, 0x12,
+                                    (const void *)(size_t)img,
+                                    0x12 * (int)buf[i], 0, 0);
+    }
+}
+
+void combat_set_summon_affected_buff(CombatEnv *env,
+                                     const struct BladeEnv *benv,
+                                     unsigned char *target, int total)
+{
+    int idx = combat_get_unit_affected_buff_index(env, 0x3c);
+    unsigned char *base;
+
+    if (idx < 0)
+        return;                          /* @0x58688-8a */
+    if (benv)
+        blade_get_blade_skill(benv, 4);  /* @0x5868e: resultado sin uso */
+    base = target + 0xc * idx;
+    base[0x1a8] = 1;                     /* strb @0x586a0 */
+    *(int *)(base + 0x1ac) = -1;         /* @0x586ac */
+    *(int *)(base + 0x1b0) = total;      /* @0x586b2 */
+}
+
+void combat_set_summon_buff(CombatEnv *env, const struct BladeEnv *benv,
+                            int total)
+{
+    const unsigned char *rec;
+    const unsigned char *list;
+    unsigned char *hero;
+    int dir, alcance, modo, w, h, tipo, x, y, skill, n, i;
+
+    if (!benv || !env->skill_tbl0x12 || !env->pool->unit_index)
+        return;
+    hero = env->pool->units +                        /* *unitIndex @0x586c6 */
+           (size_t)*(const unsigned int *)(const void *)
+               env->pool->unit_index * 0x1e0;
+    dir = (int)hero[0x97];                           /* ldrb @0x586d0 */
+    rec = env->skill_tbl0x12 + 0x3f6;                /* skill fija 85 */
+    alcance = (int)rd_u16(rec, 0);                   /* ldrh @0x586d6 */
+    modo = (int)rd_u16(rec, 2);                      /* ldrh @0x586de (u8) */
+    w = rd_s16(rec, 4);                              /* ldrsh @0x586e4 */
+    h = rd_s16(rec, 6);                              /* ldrsh @0x586ec */
+    tipo = (int)rd_u16(rec, 8);                      /* ldrh @0x586f2 */
+    skill = blade_get_blade_skill(benv, 4);          /* bl 0x58608 @0x586fc */
+    if (skill <= 0)
+        return;                                      /* @0x58702-06 */
+    x = rd_s16(hero, 0x92);
+    if (alcance != 0 && env->dir_tbl)                /* @0x58716-26 */
+        x += alcance * (int)(signed char)env->dir_tbl[dir * 2];
+    y = rd_s16(hero, 0x94);
+    if (env->dir_tbl)                                /* @0x5873a-4e */
+        y += alcance * (int)(signed char)env->dir_tbl[dir * 2 + 1];
+    if ((unsigned char)modo == 0)                    /* @0x58754-68 */
+        combat_set_hit_new_pos(&x, &y, &w, &h, (int)(signed char)dir);
+    if (tipo == 0) {                                 /* @0x5876c-72 */
+        unsigned char *tgt = combat_search_close_target_inside_range(
+            env, hero, x, y, w, h, (int)(signed char)modo);
+
+        if (tgt)
+            combat_set_summon_affected_buff(env, benv, tgt, total);
+    } else if (tipo == 1) {                          /* @0x58774-8 */
+        if (rd_s16(hero, 0xa6) == 1) {               /* @0x587a4-b4 */
+            list = env->pool->unit_index;
+            n = (int)(signed char)env->pool->unit_counts[0];
+        } else {
+            list = env->pool->unit_index + 0xa0;
+            n = (int)(signed char)env->pool->unit_counts[1];
+        }
+        if (modo != 0 && modo != 1)                  /* @0x587be-ca */
+            return;
+        for (i = 0; i < n; i++) {
+            unsigned char *u = env->pool->units +
+                (size_t)*(const unsigned int *)(const void *)
+                    (list + (size_t)i * 4) * 0x1e0;
+
+            if (u[0] > 0x7f || (int)(signed char)u[0x96] == 4)
+                continue;                            /* @0x587d4-e6 */
+            if (modo == 0) {
+                if (combat_close_unit_between_point(
+                        x, y, w, h, rd_s16(u, 0x92), rd_s16(u, 0x94)))
+                    combat_set_summon_affected_buff(env, benv, u, total);
+            } else if (combat_within_range(x, y, rd_s16(u, 0x92),
+                                           rd_s16(u, 0x94)) <= w * w) {
+                combat_set_summon_affected_buff(env, benv, u, total);
+            }
+        }
+    }
+}

@@ -146,6 +146,17 @@ typedef struct CombatEnv {
                                       * bytes de colision +x*0x33+y+0x472c */
     struct SkillEnv *skill;          /* putMissile @0x5b4f8 (M2b unidad 3) */
 
+    /* --- u-BM5.79: buffs de skill (contract_combate §7.3-7.5, §10.2,
+     * §10.5-10.6, §11). Slots ELF 0x79c00/0x797dc; scroll = board
+     * +0x519e/+0x51a0 (los escribe camera_tick; el wiring los copia). */
+    const unsigned int *skill_icon_pos_tbl; /* *(int*)0x89c00: 22 u32 =
+                                      * skill idx con icono de buff, en
+                                      * orden de dibujo (u160) */
+    const void *skill_icon_img;      /* *(int*)0x897dc: base del array de
+                                      * imagenes; handle = *(u32*)(base+8) */
+    int field_scroll_x;              /* board+0x519e (u160) */
+    int field_scroll_y;              /* board+0x51a0 (u160) */
+
     /* --- M2b unidad 2: hitWeaponAttack @0x6340c --- */
     const unsigned char *combo_hit_tbl; /* *(int*)0x89b70: accion =
                                       * tbl[(cidx*5+hero)*0x58 + wcs] */
@@ -204,6 +215,11 @@ typedef struct CombatEnv {
                                       * @0x76b58 (A5, deuda) */
     void (*create_effect_object)(void *ud, int px, int py, int a, int dir,
                                  int type, int frames); /* @0x76c64 (A5) */
+    void (*grp_draw_sub_image)(void *ud, int x, int y, int w, int h,
+                               const void *img, int sx, int sy, int a8);
+                                      /* GRP_DrawSubImage @0x79618 (u160;
+                                       * NULL = no se emite la llamada) */
+
     void *ud;
     void *status_ud;                 /* ud del hook set_status */
 } CombatEnv;
@@ -426,5 +442,111 @@ void combat_skill_hit_unit(CombatEnv *env, const struct BladeEnv *benv,
  * de dir_tbl sobre px/py, [3]/[4] w/h, [6] arg de fly; SFX play(0xd/0xe/0xf)
  * por hero (0/3, 1/4, 2). Tablas NULL = neutro. */
 void combat_hit_weapon_attack(CombatEnv *env);
+
+/* --- u-BM5.79: buffs de skill (contract_combate §7.3-7.5, §8.7, §10.2,
+ * §10.5-10.6, §11). Regiones de buff del unit (stride 0xc; struct:
+ * +0 activo u8, +4 timer s32, +8 total s32):
+ *   +0xdc 11 structs (initUnitUseBuff; escribe setSkillBuff type 2)
+ *   +0x160  6 structs (initUnitUseSummon; escribe setSkillBuff type 1)
+ *   +0x1a8  4 structs (initUnitAffectedBuff; escriben setSkillAffectedBuff
+ *           y setSummonAffectedBuff)
+ * benv NULL = total/detail 0 (equivalente a BladeEnv vacia: las tablas
+ * NULL de blade devuelven 0). */
+
+/* initUnitUseBuff @0x56948: 11 structs @+0xdc+0xc*i. */
+void combat_init_unit_use_buff(unsigned char *u);
+
+/* initUnitUseSummon @0x56964: 6 structs @+0x160+0xc*i. */
+void combat_init_unit_use_summon(unsigned char *u);
+
+/* initUnitAffectedBuff @0x56982: 4 structs @+0x1a8+0xc*i. */
+void combat_init_unit_affected_buff(unsigned char *u);
+
+/* setSkillAffectedBuff @0x57838: idx = getUnitAffectedBuffIndex(skill)
+ * (1 arg); lvl = isHeroUnit(CASTER) ? (s8)my+(s8)add : 1; total =
+ * getActiveSkillDetailDataTotalCounter(skill, lvl). Escribe el struct
+ * recibido del TARGET (arg2, no arg1): target[0x1a8+0xc*idx] = 1,
+ * +0x1ac = -1, +0x1b0 = total. QUIRK skills 0x37/0x38: 2 efectos
+ * (0xb4+0xb5 / 0xb4+0xb6) en (s16)target[0x92/0x94], dir (s8)[0x97],
+ * createEffectObject(a = 0xc*idx, dir). ERRATA §7.3: caster (arg1) solo
+ * alimenta isHeroUnit; los writes/coords van sobre arg2. */
+void combat_set_skill_affected_buff(CombatEnv *env,
+                                    const struct BladeEnv *benv,
+                                    const unsigned char *caster,
+                                    unsigned char *target, int skill);
+
+/* setSkillAllAffectedBuff @0x57958: buff de area. rec =
+ * skill_tbl0x12[skill*0x12]: mult s16@+6, modo u8@+8, w s16@+0xa,
+ * h s16@+0xc, tipo u16@+0xe. x/y del unit + mult*dir_tbl[dir*2(+1)]
+ * (dir = (u8)unit[0x97]); modo 0 -> setHitNewPos. tipo 0 ->
+ * searchCloseTargetInsideRange(unit, x, y, w, h, (s8)modo) ->
+ * setSkillAffectedBuff(unit, target, skill). tipo 1 -> itera el pool
+ * (a6 s16@0xa6: 1 -> unitIndex/counts[0]; resto -> +0xa0/counts[1];
+ * filtro u[0] > 0x7f y (s8)u[0x96] == 4): modo 0 ->
+ * closeUnitBetweenPoint(x, y, w, h, ux, uy); modo 1 -> withinRange(x, y,
+ * ux, uy) <= w*w; resto -> sin loop (ERRATA §7.4: no es paridad, modo
+ * >= 2 no aplica nada). skill_tbl0x12 NULL = no-op. */
+void combat_set_skill_all_affected_buff(CombatEnv *env,
+                                        const struct BladeEnv *benv,
+                                        const unsigned char *unit, int skill);
+
+/* setSkillBuff @0x57b18: dispatch. rec = skill_use_tbl[skill*0x1a];
+ * slot = getUnitUseBuffIndex((s8)rec[4], skill). ERRATA §7.5 (gate
+ * invertido): rec[0] == 1 -> SALIR (el asm hace beq al epilogo); igual
+ * con type == 0. total = getActiveSkillDetailDataTotalCounter(skill,
+ * lvl) con lvl = isHeroUnit ? (s8)my+(s8)add : 1. type 3 ->
+ * setSkillAllAffectedBuff; type 1 -> base[0x160/0x164/0x168];
+ * type 2 -> base[0xdc/0xe0/0xe4] (base = unit + 0xc*slot). */
+void combat_set_skill_buff(CombatEnv *env, const struct BladeEnv *benv,
+                           unsigned char *unit, int skill);
+
+/* getPlusAbilityByBuf @0x58018: lvl = isHeroUnit ? (s8)my+(s8)add : 1
+ * (lvl <= 0 con hero -> 0). buf 0x2c/0x2f..0x32/0x35: gate
+ * checkActivatedSkillBuff(unit, buf); buf 0x51..0x53: gate
+ * (int)u[0x1c] <= 0x28*(int)u[0x20]/0x64 (hipotesis 40% HP); resto -> 0.
+ * Si pasa el gate -> getSkillDetailDataValue(buf, lvl). */
+int combat_get_plus_ability_by_buf(CombatEnv *env,
+                                   const struct BladeEnv *benv,
+                                   const unsigned char *unit, int buf);
+
+/* drawHeroBuffIcon @0x57e50 (arg2 r1 sin uso en el asm): recorre los 22
+ * skills de skill_icon_pos_tbl; type == 3 -> dibuja si el byte activo
+ * del struct afectado (unit[0x1a8+0xc*idx]) != 0; type 1..2 ->
+ * checkActivatedSkillBuff; resto -> lvl (s8)my+(s8)add > 0 y (int)
+ * u[0x1c] <= 0x28*(int)u[0x20]/0x64. Dibujo via hook grp_draw_sub_image:
+ * ERRATA §10.5 — COLUMNA vertical: (x=2, y=0x41+0x14*drawn, 0x12, 0x12,
+ * img = *(u32*)(skill_icon_img+8), sx=sy=a8=0). */
+void combat_draw_hero_buff_icon(CombatEnv *env, const unsigned char *unit,
+                                int arg2);
+
+/* drawMonsterBuffIcon @0x57f20: recolecta hasta 22 indices i de
+ * skill_icon_pos_tbl con type 3 (byte activo) o 1..2
+ * (checkActivatedSkillBuff); type <= 0 NO se muestra (sin rama de nivel).
+ * Dibujo: x0 = (s16)u[0x92] - field_scroll_x + 1 - 9*n;
+ * y0 = (s16)u[0x94] - field_scroll_y - 0x3c; por icono
+ * grp_draw_sub_image(x0 + 0x14*i, y0, 0x12, 0x12, img,
+ * sx = 0x12*buffer[i], 0, 0). */
+void combat_draw_monster_buff_icon(CombatEnv *env, const unsigned char *unit);
+
+/* setSummonAffectedBuff @0x5867c: idx = getUnitAffectedBuffIndex(0x3c);
+ * llama getBladeSkill(4) con resultado SIN uso (confirmado en asm
+ * @0x5868e); escribe target[0x1a8+0xc*idx] = 1, +0x1ac = -1,
+ * +0x1b0 = total. */
+void combat_set_summon_affected_buff(CombatEnv *env,
+                                     const struct BladeEnv *benv,
+                                     unsigned char *target, int total);
+
+/* setSummonBuff @0x586b8: buff del summon del blade. hero = primera
+ * entrada de unitIndex; rec fijo = skill_tbl0x12[85*0x12] (offset
+ * 0x3f6): alcance u16@+0, modo u16@+2 (u8 en uso), w s16@+4, h s16@+6,
+ * tipo u16@+8. getBladeSkill(4) <= 0 -> nada. x/y = hero[0x92/0x94] +
+ * alcance*dir_tbl[dir*2(+1)] (dir = (u8)hero[0x97]); modo u8 0 ->
+ * setHitNewPos. tipo 0 -> searchCloseTargetInsideRange ->
+ * setSummonAffectedBuff(hero, target, total); tipo 1 -> mismo bucle de
+ * pool que setSkillAllAffectedBuff (modo 0 close / modo 1 within <=
+ * w*w); resto nada. ERRATA §11.1: el bl de getBladeSkill es @0x586fc
+ * -> 0x58608 (no 0x586cc). */
+void combat_set_summon_buff(CombatEnv *env, const struct BladeEnv *benv,
+                            int total);
 
 #endif

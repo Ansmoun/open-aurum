@@ -27,7 +27,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | SAVE/LOAD/DATOS | 55 | 48 | 1 | 1 | 2 |
 | COMBATE/SKILLS | 100 | 71 | 0 | 0 | 0 |
 | BOSS | 13 | 11 | 0 | 0 | 0 |
-| BUFFS | 27 | 12 | 0 | 3 | 0 |
+| BUFFS | 27 | 27 | 0 | 0 | 0 |
 | EFECTOS/PARTICULAS | 30 | 7 | 0 | 1 | 0 |
 | UNIDADES/PROGRESION | 117 | 68 | 0 | 1 | 0 |
 | ITEMS (DB/INTERFAZ) | 54 | 28 | 1 | 0 | 0 |
@@ -326,36 +326,36 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5ccb4 | 0x6ccb4 | `spawnBossMonster` | PORTADA | boss.h, bossanim.h, bossanim_tables.h … |
 | 0x5cd68 | 0x6cd68 | `updateBossUnit` | PORTADA | boss.c, boss.h, main.c … |
 
-### BUFFS — 27 funciones (portadas 12, faltantes 0, entendidas sin port 15)
+### BUFFS — 27 funciones (portadas 27, faltantes 0, entendidas sin port 0)
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x577ec | 0x677ec | `checkActivatedSkillBuff` | PORTADA | combat.c, combat.h, move.c |
 | 0x4a71c | 0x5a71c | `clearDialogBuffer` | PORTADA | dialog.c, dialog.h, rayapp.c |
-| 0x6e33c | 0x7e33c | `createBackBuffer` | ENTENDIDO | contract_render §1 (u242: FBO helper — glCheckFramebufferStatusOES(GL_FRAMEBUFFER_OES)==0x8cd5 o __android_log_print(4, "AurumBladeEX", msg, ...) + exit(0x41000); glViewport(0, 0, w, h) + GL_SetCurrentBuffer 0x6e1f0(2, w, h); SIN callers BL — patrón vtable render como u192/u239, no reclasificar OMITIDA red unilateralmente) |
+| 0x6e33c | 0x7e33c | `createBackBuffer` | PORTADA (u-BM5.79: boot.c/boot.h boot_create_back_buffer; errata §1: status==0x8cd5 -> glClear(0x4100)+GL_SetCurrentBuffer(2,a2,a3); fallo -> log KEY_STR_1940 y RETURN, SIN exit) | contract_render §1 (u242: FBO helper — glCheckFramebufferStatusOES(GL_FRAMEBUFFER_OES)==0x8cd5 o __android_log_print(4, "AurumBladeEX", msg, ...) + exit(0x41000); glViewport(0, 0, w, h) + GL_SetCurrentBuffer 0x6e1f0(2, w, h); SIN callers BL — patrón vtable render como u192/u239, no reclasificar OMITIDA red unilateralmente) |
 | 0x6e280 | 0x7e280 | `createTempBuffer` | PORTADA | boot.c |
-| 0x6e180 | 0x7e180 | `deleteBackBuffer` | ENTENDIDO | contract_render §1 (u242: if(arg!=0): GL_DestroyTexture 0x6cc84(*(0x79e84)=buf 0x1ec178), glDeleteRenderbuffersOES(1,&buf)+buf=0, glDeleteFramebuffersOES(1,&fbo 0x1ec17c)+fbo=0; SIN callers BL) |
-| 0x6e1b8 | 0x7e1b8 | `deleteTempBuffer` | ENTENDIDO | contract_render §1 (u242: clon byte a byte de deleteBackBuffer con los buffers TEMP: temp_render 0x1ec170 (slot 0x79e8c) y temp_frame 0x1ec174 (slot 0x79e90); SIN callers BL) |
-| 0x57e50 | 0x67e50 | `drawHeroBuffIcon` | ENTENDIDO | docs/contract_combate.md §10.5 (u160, sin port) |
-| 0x57f20 | 0x67f20 | `drawMonsterBuffIcon` | ENTENDIDO | docs/contract_combate.md §10.6 (u160, sin port) |
-| 0x58018 | 0x68018 | `getPlusAbilityByBuf` | ENTENDIDO | docs/contract_combate.md §10.2 (u160, sin port) |
+| 0x6e180 | 0x7e180 | `deleteBackBuffer` | PORTADA (u-BM5.79: boot.c/boot.h boot_delete_back_buffer; errata §1: GL_DestroyTexture recibe el ARG de la funcion, no *(0x79e84)) | contract_render §1 (u242: if(arg!=0): GL_DestroyTexture 0x6cc84(*(0x79e84)=buf 0x1ec178), glDeleteRenderbuffersOES(1,&buf)+buf=0, glDeleteFramebuffersOES(1,&fbo 0x1ec17c)+fbo=0; SIN callers BL) |
+| 0x6e1b8 | 0x7e1b8 | `deleteTempBuffer` | PORTADA (u-BM5.79: boot.c/boot.h boot_delete_temp_buffer, gemela del back con celdas temp_render/temp_frame) | contract_render §1 (u242: clon byte a byte de deleteBackBuffer con los buffers TEMP: temp_render 0x1ec170 (slot 0x79e8c) y temp_frame 0x1ec174 (slot 0x79e90); SIN callers BL) |
+| 0x57e50 | 0x67e50 | `drawHeroBuffIcon` | PORTADA (u-BM5.79: combat.c/combat.h combat_draw_hero_buff_icon; errata §10.5: COLUMNA vertical x=2, y=0x41+0x14*drawn) |
+| 0x57f20 | 0x67f20 | `drawMonsterBuffIcon` | PORTADA (u-BM5.79: combat.c/combat.h combat_draw_monster_buff_icon; fila horizontal x0+0x14*i con sx=0x12*idx) |
+| 0x58018 | 0x68018 | `getPlusAbilityByBuf` | PORTADA (u-BM5.79: combat.c/combat.h combat_get_plus_ability_by_buf; gates 0x2c/0x2f-0x32/0x35 activado y 0x51-0x53 hp<=40%) |
 | 0x56a84 | 0x66a84 | `getUnitAffectedBuffIndex` | PORTADA | combat.c, combat.h |
 | 0x56a54 | 0x66a54 | `getUnitUseBuffIndex` | PORTADA | combat.c, combat.h |
 | 0x6ba6c | 0x7ba6c | `initBuffStruct` | PORTADA | mystat.c, skill.c, skill.h |
-| 0x56982 | 0x66982 | `initUnitAffectedBuff` | ENTENDIDO | docs/contract_combate.md §8.7 (u159, sin port) |
+| 0x56982 | 0x66982 | `initUnitAffectedBuff` | PORTADA (u-BM5.79: combat.c/combat.h combat_init_unit_affected_buff, 4 structs @+0x1a8) |
 | 0x569a0 | 0x669a0 | `initUnitAllBuffInfo` | PORTADA | mystat.c, mystat.h |
-| 0x56948 | 0x66948 | `initUnitUseBuff` | ENTENDIDO | docs/contract_combate.md §8.7 (u159, sin port) |
+| 0x56948 | 0x66948 | `initUnitUseBuff` | PORTADA (u-BM5.79: combat.c/combat.h combat_init_unit_use_buff, 11 structs @+0xdc) |
 | 0x4a77c | 0x5a77c | `loadDialogBuffer` | PORTADA | dialog.c, dialog.h, main.c … |
 | 0x6b24c | 0x7b24c | `makeTempDataBuffer` | PORTADA | save.c (save_make_temp_data_buffer, u124), save.h |
 | 0x6b200 | 0x7b200 | `makeWriteDataBuffer` | PORTADA (u123: save.c/save.h save_make_write_data_buffer; cur = *(int*)(net+0x12414) @0x6b210; dst = net+cur+0xc14 @0x6b212-1e; n = off-cur @0x6b216; si n>0x3eb @0x6b220-2: memcpy(net+0x24,dst,0x3ec) + cursor+=0x3ec @0x6b22c-3a; si no: memcpy(net+0x24,dst,n) + cursor=off @0x6b224-8; retorna dst (memcpy); caller bl 0x20ab8/0x20b1e (makeDataPacket u123)) | save.c, save.h |
-| 0x577d4 | 0x677d4 | `readDataBuff` | ENTENDIDO | docs/contract_combate.md §10.4 (u160, sin port) |
-| 0x57838 | 0x67838 | `setSkillAffectedBuff` | ENTENDIDO | docs/contract_combate.md §7.3 (u158, sin port) |
-| 0x57958 | 0x67958 | `setSkillAllAffectedBuff` | ENTENDIDO | docs/contract_combate.md §7.4 (u158, sin port) |
-| 0x57b18 | 0x67b18 | `setSkillBuff` | ENTENDIDO | docs/contract_combate.md §7.5 (u158, sin port) |
-| 0x5867c | 0x6867c | `setSummonAffectedBuff` | ENTENDIDO | docs/contract_combate.md §11.2 (u161, sin port) |
-| 0x586b8 | 0x686b8 | `setSummonBuff` | ENTENDIDO | docs/contract_combate.md §11.1 (u161, sin port) |
+| 0x577d4 | 0x677d4 | `readDataBuff` | PORTADA (ERRATA u-BM5.79: ya estaba portada en save.c como save_read_data_buff; fila desactualizada) |
+| 0x57838 | 0x67838 | `setSkillAffectedBuff` | PORTADA (u-BM5.79: combat.c/combat.h combat_set_skill_affected_buff; errata §7.3: writes/coords sobre arg2 target, caster solo alimenta isHeroUnit) |
+| 0x57958 | 0x67958 | `setSkillAllAffectedBuff` | PORTADA (u-BM5.79: combat.c/combat.h combat_set_skill_all_affected_buff; errata §7.4: modo >= 2 sale antes del loop) |
+| 0x57b18 | 0x67b18 | `setSkillBuff` | PORTADA (u-BM5.79: combat.c/combat.h combat_set_skill_buff; errata §7.5: gate INVERTIDO, rec[0]==1 SALE) |
+| 0x5867c | 0x6867c | `setSummonAffectedBuff` | PORTADA (u-BM5.79: combat.c/combat.h combat_set_summon_affected_buff; errata §11.1: getBladeSkill(4) con resultado descartado) |
+| 0x586b8 | 0x686b8 | `setSummonBuff` | PORTADA (u-BM5.79: combat.c/combat.h combat_set_summon_buff; errata §11.2: rec fijo en offset 0x3f6 de skill_tbl0x12, NO 85*0x12) |
 | 0x6ba7a | 0x7ba7a | `updateBuffStruct` | PORTADA | skill.c, skill.h |
 | 0x57dd8 | 0x67dd8 | `updateSkillBuff` | PORTADA | skill.c, skill.h |
-| 0x577bc | 0x677bc | `writeDataBuff` | ENTENDIDO | docs/contract_combate.md §10.3 (u160, sin port) |
+| 0x577bc | 0x677bc | `writeDataBuff` | PORTADA (ERRATA u-BM5.79: ya estaba portada en save.c como save_write_data_buff; fila desactualizada) |
 
 ### EFECTOS/PARTICULAS — 45 funciones (portadas 13, faltantes 0, entendidas sin port 32)
 > REV. BRAVO 2026-12-15 ([C04]): el trazado del clúster 0x66b58..0x67158

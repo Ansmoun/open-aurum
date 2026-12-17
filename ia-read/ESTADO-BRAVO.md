@@ -2909,3 +2909,75 @@ lecturas PT_LOAD):
   base + ASAN+UBSan; el ASAN cazó un desbordamiento real del log y un
   índice de touch mal modelado, ambos corregidos). Suite completa
   191/191; make 0 warnings.
+
+## u-BM5.79 (reloj ~230min, 2026-12-17) — BUFFS: clúster de buffs de skill (contract_combate §7.3-7.5, §8.7, §10.2, §10.5-10.6, §11) + buffers de render GLES (contract_render §1): bloque 27/27, CERRADO
+- Cierre del bloque BUFFS: las 15 funciones que quedaban ENTENDIDO-sin-
+  port pasan a PORTADAS (13 portadas nuevas en esta unidad + 2 erratas
+  de fila: readDataBuff/writeDataBuff YA estaban portadas en save.c
+  como save_read_data_buff/save_write_data_buff; filas de
+  SUBSISTEMAS desactualizadas, corregidas). Censo del bloque: 27/27
+  PORTADAS, 0 faltantes, 0 entendidas sin port.
+- Buffs de skill en port/src/combat.{h,c} (u-BM5.79): initUnitUseBuff
+  0x56948 / initUnitUseSummon 0x56964 / initUnitAffectedBuff 0x56982
+  (regiones del unit stride 0xc: +0xdc x11, +0x160 x6, +0x1a8 x4;
+  initBuffStruct 0x6ba6c ya portada en mystat.c);
+  setSkillAffectedBuff 0x57838; setSkillAllAffectedBuff 0x57958;
+  setSkillBuff 0x57b18 (dispatch tipos 1/2/3 sobre las regiones +0x160/
+  +0xdc o area); getPlusAbilityByBuf 0x58018; drawHeroBuffIcon 0x57e50;
+  drawMonsterBuffIcon 0x57f20; setSummonAffectedBuff 0x5867c;
+  setSummonBuff 0x586b8. El nivel del caster sale de mySkillLevel
+  *(0x895ec) / addSkillLevel *(0x897ec) (campos enemy_skill_detail_add/
+  _base del CombatEnv; el asm no revisa NULL); el total de
+  getActiveSkillDetailDataTotalCounter 0x6772c (blade.c, ya portada)
+  y el valor de getSkillDetailDataValue 0x6757c (blade.c, ya portada).
+- Buffers de render GLES en port/src/boot.{h,c} (u-BM5.79): tipo
+  BootRenderBuffers + createBackBuffer 0x6e33c (boot_create_back_buffer),
+  deleteBackBuffer 0x6e180 y deleteTempBuffer 0x6e1b8
+  (boot_delete_back_buffer/boot_delete_temp_buffer sobre
+  boot_delete_buffer_pair). Hooks GLES/JNI inyectables (jni_create_
+  bitmap_image, gl_make_texture, gen/bind/delete framebuffers y
+  renderbuffers, framebuffer_texture2d, check_framebuffer_status,
+  gl_clear, log_print, set_current_buffer); NULL = paso omitido. El
+  handle de textura viaja por la cadena doble **(int**)img_obj igual
+  que el asm (gl_make_texture escribe *(*(obj))).
+- ERRATAS contract_combate.md (verificadas con capstone fresco):
+  (1) §7.3 setSkillAffectedBuff: el caster (arg1) SOLO alimenta
+  isHeroUnit; los writes del struct y las coords de los efectos van
+  sobre arg2 (target). (2) §7.5 setSkillBuff: gate INVERTIDO —
+  rec[0]==1 SALE (beq al epilogo @0x57b2c); el contrato decia "si != 1
+  no entra". (3) §7.4/§11 setSkillAllAffectedBuff tipo 1: modo >= 2
+  sale ANTES del loop (@0x57a56-5e), no es paridad de search.
+  (4) §10.5 drawHeroBuffIcon: dibujo en COLUMNA vertical (x=2,
+  y=0x41+0x14*drawn), no en fila. (5) §11.1: el bl de getBladeSkill es
+  @0x586fc -> 0x58608 (no 0x586cc) y su resultado en
+  setSummonAffectedBuff se descarta (confirmado @0x5868e).
+  (6) NUEVA §11.2: el record fijo de setSummonBuff esta en el offset
+  0x3f6 de skill_tbl0x12 (literales 0x58874/0x5887c/0x58880; alcance
+  u16 @0x3f6, modo @0x3f8, w s16 @0x3fa, h @0x3fc, tipo @0x3fe), NO en
+  85*0x12 = 0x5fa como decia el contrato (0x3f6 no es multiplo de
+  0x12; fila "85" era una deduccion errónea).
+- ERRATAS contract_render.md §1 (verificadas con capstone fresco):
+  (1) createBackBuffer: gate INVERTIDO y SIN exit — status==0x8cd5 ->
+  glClear(0x4100) + GL_SetCurrentBuffer(2,a2,a3); status!=0x8cd5 ->
+  __android_log_print(4, "KEY_STR_1940"@0x72320, "버퍼 생성 실패!!!\n"
+  @0x77568) y RETURN; el contrato decia exit(0x41000) en el fallo y
+  "si != 1 no entra". (2) deleteBack/TempBuffer: GL_DestroyTexture
+  recibe el ARG de la función (r1->r0 @0x6e18c), no *(0x79e84).
+  (3) Anchors delete: los literales 0xbcf4/0xbce4 (back) y 0xbcc4/
+  0xbcb4 (temp) resuelven a .data 0x7eb84-0x7eb92 SIN reubicacion
+  (fichero 0xd342d341...), modelados como las celdas gemelas del
+  create (hipótesis ya marcada en el contrato).
+- Golden: tests/buffs_golden.c (hooks que emiten tokens: E/F efectos,
+  D draw, J/M/T/GF/BF/GR/BR/FT/CS/DR/DF/CL/L/SC render) + tests/
+  buffs_test.py (espejo Python INDEPENDIENTE insn a insn): 31 casos —
+  init, sab x4 (QUIRK 0x37/0x38 con efectos, no-heroe, 0x39/0x3a),
+  saa x4 (search tipo 0, loop modo 1, modo 2 sin loop [errata §7.4],
+  lista enemiga), sb x4 (dispatch 3 con efectos, gate invertido
+  [errata §7.5], tipos 2 y 1), gpab x8 (gates 0x51-0x53 con hp,
+  0x2c/0x35 activados, heroe lvl<=0), heroicon (rama de nivel, 7
+  iconos en columna), monicon (4 iconos con sx=0x12*i), summon x3
+  (search tipo 0 con alcance 2/25 y loop tipo 1 modo 1), render x6
+  (create ok/fallo con log, deletes back/temp/ambos, arg 0). 62
+  checks OK en 2 configs (cc base + ASAN+UBSan). Suite completa
+  192/192; make 0 warnings. Layout del pool sintético: el id u[0] ES
+  el indice del pool (units + id*0x1e0), slots 5/6/7/0x85.

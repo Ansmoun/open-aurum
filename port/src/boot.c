@@ -738,3 +738,85 @@ int boot_get_logo_status(const int *g)
 {
     return (int8_t)(uint8_t)*g;
 }
+
+/* --- u-BM5.79: buffers de render GLES (contract_render §1, u242) ---
+ * Ver boot.h para contratos, erratas y el mapa de celdas/hooks. --- */
+
+void boot_create_back_buffer(BootRenderBuffers *rb, void *img_obj,
+                             int a2, int a3)
+{
+    unsigned int tex;
+
+    if (!rb)
+        return;
+    tex = rb->jni_create_bitmap_image
+              ? (unsigned int)rb->jni_create_bitmap_image(rb->ud, a2, a3)
+              : 0;                       /* bl 0x1cbd8 @0x6e348 */
+    if (rb->gl_make_texture)
+        rb->gl_make_texture(rb->ud, img_obj, (int)tex); /* bl 0x6c8a8 */
+    if (rb->gen_framebuffers) {          /* @0x6e358-62 */
+        rb->gen_framebuffers(rb->ud, 1, &rb->back_frame);
+    }
+    if (rb->bind_framebuffer)            /* @0x6e362-8 */
+        rb->bind_framebuffer(rb->ud, 0x8d40, rb->back_frame);
+    if (rb->gen_renderbuffers) {         /* @0x6e36c-8 */
+        rb->gen_renderbuffers(rb->ud, 1, &rb->back_render);
+    }
+    if (rb->bind_renderbuffer)           /* @0x6e378-80 */
+        rb->bind_renderbuffer(rb->ud, 0x8d41, rb->back_render);
+    if (rb->framebuffer_texture2d) {     /* @0x6e380-92: tex = *(*(img_obj));
+                                          * el hook gl_make_texture del port
+                                          * escribe el handle en
+                                          * **(int**)img_obj (cadena doble
+                                          * del asm, fiel) */
+        unsigned int handle =
+            *(const unsigned int *)(const void *)*(const void **)img_obj;
+
+        rb->framebuffer_texture2d(rb->ud, 0x8d40, 0x8ce0, 0xde1, handle, 0);
+    }
+    if (rb->check_framebuffer_status) {  /* @0x6e392-a0 */
+        int st = rb->check_framebuffer_status(rb->ud, 0x8d40);
+
+        if (st == 0x8cd5) {              /* COMPLETE @0x6e39c-3ae */
+            if (rb->gl_clear)
+                rb->gl_clear(rb->ud, 0x82 << 7);        /* 0x4100 @0x6e3ae-b2 */
+            if (rb->set_current_buffer)  /* bl 0x6e1f0 @0x6e3bc */
+                rb->set_current_buffer(rb->ud, 2, a2, a3);
+        } else if (rb->log_print) {      /* @0x6e39e-a8: log y RETURN */
+            rb->log_print(rb->ud, 4, "KEY_STR_1940",
+                          "\xeb\xb2\x84\xed\x8d\xbc \xec\x83\x9d\xec\x84\xb1"
+                          " \xec\x8b\xa4\xed\x8c\xa8!!!\n");
+        }
+    }
+}
+
+static void boot_delete_buffer_pair(BootRenderBuffers *rb, int arg,
+                                    unsigned int *render, unsigned int *frame)
+{
+    if (arg == 0)                        /* @0x6e182-4 */
+        return;
+    if (rb->gl_destroy_texture)
+        rb->gl_destroy_texture(rb->ud, arg);            /* bl 0x6cc84 */
+    if (rb->delete_renderbuffers) {     /* blx 0x1af44 @0x6e196 */
+        rb->delete_renderbuffers(rb->ud, 1, render);
+    }
+    *render = 0;                        /* str r5(0) @0x6e19a */
+    if (rb->delete_framebuffers) {      /* blx 0x1af50 @0x6e1a6 */
+        rb->delete_framebuffers(rb->ud, 1, frame);
+    }
+    *frame = 0;                         /* str r5(0) @0x6e1aa */
+}
+
+void boot_delete_back_buffer(BootRenderBuffers *rb, int arg)
+{
+    if (!rb)
+        return;
+    boot_delete_buffer_pair(rb, arg, &rb->back_render, &rb->back_frame);
+}
+
+void boot_delete_temp_buffer(BootRenderBuffers *rb, int arg)
+{
+    if (!rb)
+        return;
+    boot_delete_buffer_pair(rb, arg, &rb->temp_render, &rb->temp_frame);
+}

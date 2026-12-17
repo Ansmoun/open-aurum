@@ -122,4 +122,59 @@ const char *boot_get_platform_version(void);
 void boot_set_logo_status(int *g, int v);
 int boot_get_logo_status(const int *g);
 
+/* --- u-BM5.79: buffers de render GLES (contract_render §1, u242) ---
+ * createBackBuffer @0x6e33c (172 B) + deleteBackBuffer @0x6e180 (56 B) +
+ * deleteTempBuffer @0x6e1b8 (56 B). Las 3 SIN callers BL (blsweep 0,
+ * patrón vtable-callback; NO reclasificar OMITIDA red unilateralmente).
+ * Globals (celdas u32; slots .got verificados con pyelftools:
+ * 0x79e84->0x1ec178 back_render, 0x79e88->0x1ec17c back_frame,
+ * 0x79e8c->0x1ec170 temp_render, 0x79e90->0x1ec174 temp_frame).
+ * ERRATA §1.2/§1 intro: el gate del status es AL REVÉS y sin exit —
+ * status == 0x8cd5 (COMPLETE) -> glClear(0x4100, no 0x41000; callee
+ * glClear @PLT 0x1acd4, no exit) + GL_SetCurrentBuffer(2, a2, a3);
+ * status != 0x8cd5 -> __android_log_print(4, "KEY_STR_1940" @0x72320,
+ * "버퍼 생성 실패!!!\n" @0x77568) y RETURN sin clear ni SetCurrentBuffer.
+ * ERRATA §1.3: GL_DestroyTexture recibe el ARG de la función, no
+ * *(0x79e84). OJO anchors delete: los lits 0xbcf4/0xbce4 (back) y
+ * 0xbcc4/0xbcb4 (temp) resuelven a .data 0x7eb84-0x7eb92 (sin
+ * reubicación, fichero 0xd342d341...): se modelan como las celdas
+ * gemelas del create (hipótesis, el contrato ya la marcaba). */
+typedef struct BootRenderBuffers {
+    unsigned int back_render;    /* 0x1ec178 */
+    unsigned int back_frame;     /* 0x1ec17c */
+    unsigned int temp_render;    /* 0x1ec170 */
+    unsigned int temp_frame;     /* 0x1ec174 */
+    void *ud;
+    /* hooks GLES/JNI (NULL = el paso se omite; en el binario son PLT) */
+    int (*jni_create_bitmap_image)(void *ud, int a, int b); /* 0x1cbd8 */
+    void (*gl_make_texture)(void *ud, void *img_obj, int handle); /* 0x6c8a8 */
+    void (*gl_destroy_texture)(void *ud, int handle);       /* 0x6cc84 */
+    void (*gen_framebuffers)(void *ud, int n, unsigned int *cell);
+    void (*bind_framebuffer)(void *ud, int target, unsigned int name);
+    void (*gen_renderbuffers)(void *ud, int n, unsigned int *cell);
+    void (*bind_renderbuffer)(void *ud, int target, unsigned int name);
+    void (*framebuffer_texture2d)(void *ud, int target, int attachment,
+                                  int textarget, unsigned int tex, int level);
+    int (*check_framebuffer_status)(void *ud, int target);
+    void (*delete_renderbuffers)(void *ud, int n, unsigned int *cell);
+    void (*delete_framebuffers)(void *ud, int n, unsigned int *cell);
+    void (*gl_clear)(void *ud, int mask);
+    void (*log_print)(void *ud, int prio, const char *tag, const char *msg);
+    void (*set_current_buffer)(void *ud, int mode, int w, int h); /* 0x6e1f0 */
+} BootRenderBuffers;
+
+/* createBackBuffer @0x6e33c: JNI_CreateBitmapImage(a2, a3) ->
+ * GL_MakeTexture(img_obj, ret) (en el port, el hook escribe el handle
+ * en *(int*)img_obj; el asm lo lee como *(*(img_obj)) para
+ * glFramebufferTexture2DOES). Tras el status: ver errata arriba. */
+void boot_create_back_buffer(BootRenderBuffers *rb, void *img_obj,
+                             int a2, int a3);
+
+/* deleteBackBuffer @0x6e180 / deleteTempBuffer @0x6e1b8 (gemelas byte a
+ * byte): arg == 0 -> nada; si no, GL_DestroyTexture(arg) +
+ * deleteRenderbuffers(1, &render) + render = 0 + deleteFramebuffers(1,
+ * &frame) + frame = 0 (back o temp segun la función). */
+void boot_delete_back_buffer(BootRenderBuffers *rb, int arg);
+void boot_delete_temp_buffer(BootRenderBuffers *rb, int arg);
+
 #endif

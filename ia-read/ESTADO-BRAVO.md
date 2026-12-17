@@ -2622,3 +2622,25 @@ lecturas PT_LOAD):
   barajas, 2 sanidades de secuencia exacta.
 - Suite completa 187/187, make all 0 warnings. Matriz: fila 0x4ac54 →
   1:1+golden (raydlg.c/h, pendiente rayapp.c, COORD). **B3 CERRADO 3/3**.
+
+## u-BM5.72 (reloj ~17min, 2026-12-17) — checkDefenseMode: trazado de cierre, pendiente RESUELTO (no-op confirmado)
+- Verificación insn-a-insn propia (no heredada): 0x53bb4 = `bx lr` puro
+  (bytes 70 47 @0x53bb4; 0x53bb0-0x53bb3 = cola del literal pool de
+  initDefenseMode 0x53b04). BL-sweep completo del .text con capstone:
+  EXACTAMENTE 4 callers — updateMissile @0x53d34 (tras play(0xc,0)),
+  hitSwordAttack @0x53fea (tras play(0xc,0) de muerte por espada),
+  checkMoreFieldSpawn @0x556d0 (epílogo, antes de pop), goBackTownHero
+  @0x55ec0 (epílogo). Los 4 son funciones ya porteadas; un no-op no exige
+  nada en el port (fila ASM-VERIFICACION 623 "1:1 | -" CONFIRMADA).
+- CORRECCIÓN del cierre 16-dic (ESTADO-BRAVO, u-BM5.70): el supuesto
+  "checkDefenseMode real @0x53bb8 (~0x330 B, con setGameStatus/play/
+  particle)" era una IDENTIFICACIÓN ERRÓNEA — 0x53bb8 (dynsym, 0x34c B,
+  Ghidra 0x63bb8) es updateMissile, YA PORTADA 1:1+golden por ALFA
+  (docs/ASM-VERIFICACION.md fila 0x53bb8, tests/skill_test.py; caller
+  único @0x55bb2 en st1). No existe cuerpo real de checkDefenseMode: la
+  función entera es la veneer de 2 insns.
+- Consecuencia: la "deuda presentación" anotada en port/src/combat.c:536
+  se reduce a setPopupInfo (checkDefenseMode no aporta comportamiento).
+  combat.c es carril de ALFA/COORD: no se toca; anotado aquí.
+- Pendiente #2 de la cola rev.8: CERRADO (verificación, sin cambios de
+  código). Suite 187/187 sin cambios.

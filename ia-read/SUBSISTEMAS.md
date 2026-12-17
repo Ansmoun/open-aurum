@@ -25,7 +25,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | TIENDA/ALQUIMIA/CRAFT | 36 | 34 | 2 | 0 | 0 |
 | MENU IN-GAME | 16 | 12 | 0 | 4 | 0 |
 | SAVE/LOAD/DATOS | 55 | 48 | 1 | 1 | 2 |
-| COMBATE/SKILLS | 100 | 76 | 0 | 0 | 0 |
+| COMBATE/SKILLS | 100 | 78 | 0 | 0 | 0 |
 | BOSS | 13 | 11 | 0 | 0 | 0 |
 | BUFFS | 27 | 27 | 0 | 0 | 0 |
 | EFECTOS/PARTICULAS | 45 | 45 | 0 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 0 | 2 | 0 |
-| **TOTAL** | **1507** | **680** | **0** | **327** | **167** |
+| **TOTAL** | **1507** | **682** | **0** | **327** | **167** |
 
 > REV. u-BM5.80: el total pasa de 1492 a 1507 (los 1492 del INDEX.txt + las
 > 15 funciones del cluster 0x66b58..0x67ad0 que la REV. BRAVO 2026-12-15
@@ -207,7 +207,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x496b8 | 0x596b8 | `writeDataLong` | PORTADA | save.c `save_write_data_long` (u116) |
 | 0x49428 | 0x59428 | `writeDataShort` | PORTADA | save.c `save_write_data_short` (entrada STALE: ya estaba portada, verificado u116) |
 
-### COMBATE/SKILLS — 100 funciones (portadas 76, faltantes 0, entendidas sin port 24)
+### COMBATE/SKILLS — 100 funciones (portadas 78, faltantes 0, entendidas sin port 22)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -302,7 +302,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x46bd4 | 0x56bd4 | `updateCriticalPrint` | PORTADA | hud.c, hud.h |
 | 0x46734 | 0x56734 | `updateDamagePrint` | PORTADA | hud.c, hud.h |
 | 0x57268 | 0x67268 | `updateGolemCanonPos` | PORTADA | skill.c, skill.h, main.c |
-| 0x525ec | 0x625ec | `updateGrenade` | ENTENDIDO | docs/contract_combate.md §14.1 (u164, sin port) |
+| 0x525ec | 0x625ec | `updateGrenade` | PORTADA | combat.c (combat_update_grenade, u-BM5.82; golden tests/grenadewtype_test.py; erratas §14.0/§14.1: equipItemInven = *(0x795c0), currentWeaponType = *(0x799a4); 1er arg de closeUnitBetweenPoint es la x; avance con signo s8; re-target con fallback sub[2]/sub[4] si target==0; slots +0x18/+0x1c modelados u32 1-based) |
 | 0x57170 | 0x67170 | `updateMeteorPos` | PORTADA | skill.c, skill.h, main.c |
 | 0x53bb8 | 0x63bb8 | `updateMissile` | PORTADA | rayapp.c, skill.c, skill.h |
 | 0x57354 | 0x67354 | `updateShurikenAttakPos` | PORTADA | skill.c, skill.h, main.c |
@@ -472,7 +472,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x238cc | 0x338cc | `dropUnit` | PORTADA | cutscene.c, cutscene.h, event.c … |
 | 0x4e0f4 | 0x5e0f4 | `dropValidCheck` | PORTADA | drop.c, drop.h |
 | 0x4ee08 | 0x5ee08 | `getAutoLootState` | PORTADA (u290: drop.c drop_get_auto_loot + drop_auto_loot 0x1101e1; golden droptick_test) | drop.c, drop.h |
-| 0x5b338 | 0x6b338 | `getCurrentWeaponType` | ENTENDIDO | docs/contract_combate.md §14.2 (u164, sin port) |
+| 0x5b338 | 0x6b338 | `getCurrentWeaponType` | PORTADA | combat.c (combat_get_current_weapon_type, u-BM5.82; golden tests/grenadewtype_test.py; errata §14.2: s1==2 devuelve 2 SIN mirar style2 y style2==3 devuelve 0 — el contrato inventaba style2 in {2,3} -> 4) |
 | 0x4e7f8 | 0x5e7f8 | `getDropItem` | PORTADA (u291: drop.c drop_get_item + DropGetEnv con globals inyectados verificados en ELF; CORRECCIONES §16.1: gate solo id==-1, putItemToInven(id,1,(s8)rec[0x10]), GEM llena consume el drop sin dar gema, getWeaponItemType==-1 consume sin copia, mod del ret 3/4 sobre rec[+0x18] % 0xdc; golden dropget_test 13 escenarios con stubs) | drop.c, drop.h |
 | 0x5b44c | 0x6b44c | `getEnemyType` | PORTADA | blade.c, rayapp.c, reward.c … |
 | 0x5fd74 | 0x6fd74 | `getExp` | PORTADA | event.c, levelup.c, levelup.h … |

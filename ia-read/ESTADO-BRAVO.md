@@ -3114,3 +3114,66 @@ lecturas PT_LOAD):
   especificado: tok() inline en la llamada consume tokens en orden
   indefinido).
 - Deuda A5 (getEffectTotalFrame): SIN CAMBIO.
+
+## u-BM5.82 (2026-12-17) — clúster granada + arma actual (contract_combate §14, 2 fns)
+
+- Port 1:1 (trazado capstone fresco insn a insn, fase0_dis) de las 2
+  funciones del sub-bloque §14: updateGrenade 0x525ec en
+  port/src/combat.{h,c} (combat_update_grenade + CombatGrenadeEnv con
+  hooks setShake 0x48124, getEffectTotalFrame 0x60ee4,
+  createEffectObject 0x67a44, hitTargetByLauncher 0x47b56, getRandom
+  0x60990) y getCurrentWeaponType 0x5b338 (combat_get_current_weapon_
+  type + CombatWTypeEnv con hooks weaponStyle 0x638c0, freeAttack,
+  setWeaponIndex, loadAttack 0x66ebc). Bloque COMBATE/SKILLS: 78/100
+  portadas (SUBSISTEMAS.md actualizado, TOTAL 682).
+- ERRATAS contract_combate.md §14 (6, verificadas con capstone fresco
+  y literales GOT resueltos con pyelftools crudo + anchor 0x79eb4 +
+  globals.md): §14.0 (1) equipItemInven = *(0x795c0) = 0x11e872 (no
+  0x79ea8); (2) currentWeaponType = *(0x799a4) = 0x7d040 (no 0x79ec4);
+  heroID = *(0x794a4) = 0x11c5a1. §14.1 (3) el primer argumento de
+  closeUnitBetweenPoint en el fallback es la x de la granada (sub[2]
+  es el 5º arg, no el 1º); (4) los deltas del avance se multiplican
+  con signo (s8)rec[4]/(s8)rec[5] (no u8); (5) el re-target sin
+  target usa getTargetDirection(x+0xf, y+0xf, sub[2], sub[4]) — el
+  contrato omitia el fallback cuando target == 0. §14.2 (6) la rama
+  s1 == 2 devuelve 2 SIN mirar style2 (el contrato inventaba
+  "style2 in {2,3} -> 4") y style2 == 3 devuelve 0 (no estaba en el
+  contrato); la combinacion real: tX<0 -> 0xff; s1==-1 -> 0xff;
+  s1==2 -> 2; style2==3 -> 0; s1 in {0,1} -> a2==0xff ? s1 :
+  (s1==1 ? 4 : (style2==1 ? 4 : 3)); resto -> 0xff.
+- Nota de modelado: los slots de 4 B del record de granada (0x24 B)
+  que en ARM guardan punteros a unidad (+0x18 target historico,
+  +0x1c target fijo) se modelan en el port como u32 1-based (0 =
+  null) resueltos con env->units[slot-1]; punteros de 8 B solaparian
+  campos del record. Convencion ya usada en u-BM5.81 para imagenes.
+- BUG REAL corregido en helper ya portado: skill_get_target_direction
+  0x60da2 (skill.c) usaba desplazamiento ARITMETICO para la rama
+  x2 == x1, pero el asm usa lsrs (LOGICO): con dy < 0 y x2 == x1 el
+  binario devuelve 4 y el port devolvia -4 ((dy>>31)<<2). Corregido
+  (return (dy < 0) ? 4 : 0) y espejo actualizado en tests/skill_test.
+  Detectado por el trazado insn a insn de la unidad, no por la suite
+  (el caso no estaba cubierto).
+- Golden: tests/grenadewtype_golden.c (driver stdin: gr/unit/ut2/
+  count2/tgt18/tgt1c/dy/eq/it/cur/hero/st/call g|w/dump/tmp/lbc; los
+  tgt18/tgt1c escriben u32 slot+1; hooks emiten SH/ETF/CEO/HTL/R y
+  F/S/L/TX/TY/REC/TGT/WT/LBC; stubs openimgs/audio) + tests/
+  grenadewtype_test.py (espejo Python INDEPENDIENTE insn a insn):
+  7 casos — granada-hit (explota por tabla 2 con skip de status 4,
+  orden exacto de hooks, record liberado, lbc = 1), granada-timer
+  (0x1e vs 0x1f, unidad muerta saltada), granada-target (+0x1c con
+  target muerto limpiado a 0 y fallback al barrido de caja),
+  granada-avance (historial +0x12/+0x14, desplazamiento con signo y
+  directions, re-target con y sin target + rand), granada-inactiva,
+  arma-estilos (8 combinaciones del mapeo incluidas las erratas) y
+  arma-update (free old + set + load con old >= 0; old < 0 sin
+  free; igual sin recarga). OK en 2 configs (cc -O2 base +
+  ASAN+UBSan sin diagnosticos). Suite completa 195/195; make -C port
+  all 0 warnings. pycodestyle OK.
+- Leccion de la iteracion del golden (refuerzo de la de u-BM5.81):
+  el orden de evaluacion no especificado de C tambien aplica a la
+  ASIGNACION compuesta dirs[atoi(tok())] = atoi(tok()) (el binario
+  consumia los tokens en orden inverso al esperado) y atoi() volvio
+  a truncar "0xff" en cur; REGLA: en drivers C, SIEMPRE strtol(tok(),
+  0, 0) en locales con nombre, nunca tok() inline en expresiones con
+  mas de una lectura.
+- Deuda A5 (getEffectTotalFrame): SIN CAMBIO.

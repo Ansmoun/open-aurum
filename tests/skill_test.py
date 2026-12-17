@@ -62,7 +62,7 @@ class SkillEnv:
     def get_target_direction(self, x1, y1, x2, y2):
         dy = y2 - y1
         if x2 == x1:
-            return (dy >> 31) << 2 if dy < 0 else 0
+            return 4 if dy < 0 else 0
         if x2 - x1 < 1:
             if dy < 1:
                 return 3 - (1 if dy == 0 else 0)

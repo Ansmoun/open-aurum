@@ -77,7 +77,7 @@ int skill_get_target_direction(int x1, int y1, int x2, int y2)
     int dy = y2 - y1;
 
     if (x2 == x1)
-        return (dy >> 31) << 2;
+        return (dy < 0) ? 4 : 0;    /* lsrs #31 + lsls #2 @0x60daa-c */
     if (x2 - x1 < 1) {
         if (dy < 1)
             return 3 - (int)(dy == 0);

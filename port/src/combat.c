@@ -2249,3 +2249,216 @@ int combat_get_element_damage_type(int d1, int d2, int d3, int d4,
         return (d4 > 0) ? 2 : 0;         /* lsrs/lsls @0x476d2-d8 */
     }
 }
+
+/* ===== Clúster granada + arma actual (u-BM5.82, contract_combate §14)
+ * ===== */
+
+static const unsigned char *gren_unit(const CombatGrenadeEnv *env,
+                                      unsigned int slot)
+{
+    return (slot && env->units) ? env->units[slot - 1] : 0;
+}
+
+/* updateGrenade @0x525ec: tick de las granadas en vuelo. Ver
+ * combat.h para el detalle insn a insn y las erratas del contrato. */
+void combat_update_grenade(const CombatGrenadeEnv *env)
+{
+    int off;
+
+    if (!env->grenades)
+        return;
+    for (off = 0; off != 0x48; off += 0x24) {
+        unsigned char *rec = env->grenades + off;       /* r4/r7 */
+        int hit;
+        int i;
+        int n;
+        const unsigned char *const *table2;
+        const unsigned char *target;
+        int x;
+        int y;
+        int dir;
+
+        if (rec[0] == 0)
+            continue;                  /* b 0x527de @0x5260a */
+        *(unsigned short *)(rec + 0x12) =
+            *(const unsigned short *)(rec + 0xe);       /* @0x52610-14 */
+        *(unsigned short *)(rec + 0x14) =
+            *(const unsigned short *)(rec + 0x10);      /* @0x52616-1a */
+        *(unsigned short *)(rec + 0xe) =
+            *(const unsigned short *)(rec + 6);         /* @0x5261c-1e */
+        *(unsigned short *)(rec + 0x10) =
+            *(const unsigned short *)(rec + 8);         /* @0x52620-2 */
+        x = rd_s16(rec, 6);
+        y = rd_s16(rec, 8);
+
+        /* Detección de impacto: tabla 2 de unidades (unitIndex+0xa0,
+         * count[1] entradas), sale al primer hit. */
+        hit = 0;
+        table2 = (const unsigned char *const *)env->unit_table2;
+        n = env->unit_count ? (signed char)env->unit_count[1] : 0;
+        for (i = 0; i < n && !hit; i++) {               /* @0x5267a */
+            const unsigned char *u;
+            int d;
+
+            u = table2[i];                              /* ldm r6! @0x52634 */
+            if (!u)
+                break;
+            if ((signed char)u[0x96] == 4)
+                continue;                               /* beq 0x52670 */
+            d = combat_within_range(x, y, rd_s16(u, 0x92),
+                                    rd_s16(u, 0x94) - 0x14);
+            if (d <= 0x270)                             /* adcs @0x52666-e */
+                hit = 1;
+        }
+
+        /* Objetivo fijo (+0x1c) o barrido de caja si no hay. */
+        target = gren_unit(env,
+                           *(const unsigned int *)(rec + 0x1c));
+                                                        /* @0x52696 */
+        if (!hit) {
+            if (target) {
+                if ((signed char)target[0x96] == 4) {
+                    *(unsigned int *)(rec + 0x1c) = 0;  /* @0x526aa */
+                } else if (combat_within_range(
+                               x, y,
+                               rd_s16(target, 0x92),
+                               rd_s16(target, 0x94) - 0x14) <= 0x270) {
+                    hit = 1;                            /* ble 0x526f8 */
+                }
+            } else if (combat_close_unit_between_point(
+                           x, y, 0x26, 0x26,
+                           rd_s16(rec, 0xa), rd_s16(rec, 0xc)) != 0) {
+                hit = 1;                                /* @0x526f4-f8 */
+            }
+        }
+
+        rec[1] = (unsigned char)(rec[1] + 1);           /* @0x526fa-702 */
+        if ((signed char)rec[1] > 0x1e || hit) {        /* bgt/beq */
+            int total;
+            int ex = rd_s16(rec, 6);
+            int ey = rd_s16(rec, 8);
+
+            if (env->set_shake)
+                env->set_shake(env->ud, 2, 4);          /* bl 0x48124 */
+            if (env->tmp_x)
+                *env->tmp_x = (short)ex;                /* @0x52728 */
+            if (env->tmp_y)
+                *env->tmp_y = (short)ey;                /* @0x52730 */
+            total = env->effect_total_frame
+                        ? env->effect_total_frame(env->ud, 0x18)
+                        : 0;                            /* bl 0x66b58 */
+            if (env->create_effect_object)
+                env->create_effect_object(env->ud, ex, ey, 1, 0,
+                                          0x18, total); /* bl 0x66c64 */
+            if (env->hit_target_by_launcher)
+                env->hit_target_by_launcher(env->ud, ex, ey, 0x1081,
+                        (void *)gren_unit(env,
+                                  *(const unsigned int *)(rec + 0x18)));
+                                            /* bl 0x52560 @0x52754 */
+            rec[0] = 0;                                 /* @0x5275c */
+            if (env->launcher_bullet_count)
+                *env->launcher_bullet_count = 1;        /* @0x52764 */
+            continue;                                   /* b 0x527de */
+        }
+
+        /* Avance: velocidad * directionResult[dir*2 / dir*2+1]. */
+        dir = (signed char)rec[3];
+        *(unsigned short *)(rec + 6) = (unsigned short)(
+            rd_u16(rec, 6) +
+            (signed char)rec[4] * (int)env->directions[dir * 2]);
+        *(unsigned short *)(rec + 8) = (unsigned short)(
+            rd_u16(rec, 8) +
+            (signed char)rec[5] * (int)env->directions[dir * 2 + 1]);
+        rec[2] = (unsigned char)(rec[2] - 1);           /* @0x52796-9e */
+        if ((signed char)rec[2] >= 0)
+            continue;                                   /* bpl 0x527de */
+
+        target = gren_unit(env,
+                           *(const unsigned int *)(rec + 0x1c));
+                                                        /* @0x527a8 */
+        if (target) {
+            dir = skill_get_target_direction(
+                x + 0xf, y + 0xf,
+                rd_s16(target, 0x92), rd_s16(target, 0x94));
+        } else {
+            dir = skill_get_target_direction(
+                x + 0xf, y + 0xf,
+                rd_s16(rec, 0xa), rd_s16(rec, 0xc));    /* fallback */
+        }
+        rec[3] = (unsigned char)dir;                    /* @0x527d2 */
+        rec[2] = (unsigned char)(env->rand
+                                     ? env->rand(2) + 1
+                                     : 1);              /* bl 0x6baf4 */
+    }
+}
+
+/* getCurrentWeaponType @0x5b338: estilo de ataque combinado de las dos
+ * armas equipadas. Ver combat.h para la combinación exacta y las
+ * erratas del contrato. */
+int combat_get_current_weapon_type(const CombatWTypeEnv *env)
+{
+    int a1;
+    int a2;
+    int s1;
+    int r4;
+
+    if (!env->weapon_style || !env->equip || !env->item_data)
+        return -1;     /* hooks sin cablear: desviación documentada */
+    {
+        int t1 = rd_s16(env->equip, 0x13e);
+
+        a1 = (t1 >= 0) ? env->item_data[t1 * 9] : 0xff; /* @0x5b344-56 */
+    }
+    {
+        int t2 = rd_s16(env->equip, 0x1a8);
+
+        a2 = (t2 >= 0) ? env->item_data[t2 * 9] : 0xff; /* @0x5b358-6c */
+    }
+    s1 = env->weapon_style((signed char)a1);            /* bl 0x638c0 */
+    if (s1 == -1) {                                     /* beq 0x5b3d0 */
+        r4 = 0xff;
+    } else {
+        s1 = env->weapon_style((signed char)a1);        /* @0x5b384 */
+        if (s1 == 2) {
+            r4 = 2;                                     /* @0x5b38c */
+        } else if (env->weapon_style((signed char)a2) == 3) {
+            r4 = 0;                                     /* @0x5b398-424 */
+        } else {
+            s1 = env->weapon_style((signed char)a1);    /* @0x5b39e */
+            if (s1 == 0 || s1 == 1) {
+                r4 = s1;                                /* @0x5b3b0 */
+                if (a2 != 0xff) {                       /* adds r7,#1 */
+                    if (s1 == 1) {
+                        r4 = 4;                         /* @0x5b3be-cc */
+                    } else {
+                        r4 = (env->weapon_style((signed char)a2)
+                              == 1) ? 4 : 3;            /* @0x5b3c0-ca */
+                    }
+                }
+            } else {
+                r4 = 0xff;                              /* b 0x5b3d0 */
+            }
+        }
+    }
+    {
+        int old = env->current ? (signed char)*env->current : -1;
+
+        if ((signed char)r4 == old)
+            return r4;                                  /* beq 0x5b436 */
+        if (r4 == 0xff) {                               /* 0x5b3d0 */
+            if (old >= 0 && env->free_attack)
+                env->free_attack(env->ud,
+                                 (signed char)env->hero_id[0] * 5 + old);
+            return r4;                                  /* b 0x5b41e */
+        }
+        if (old >= 0 && env->free_attack)
+            env->free_attack(env->ud,
+                             (signed char)env->hero_id[0] * 5 + old);
+        if (env->set_weapon_index)
+            env->set_weapon_index(env->ud,
+                                  (signed char)env->hero_id[0] * 5 + r4);
+        if (env->load_attack)
+            env->load_attack(env->ud);                  /* bl 0x66ebc */
+    }
+    return r4;
+}

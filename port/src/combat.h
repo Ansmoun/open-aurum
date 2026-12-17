@@ -566,3 +566,96 @@ void combat_set_summon_buff(CombatEnv *env, const struct BladeEnv *benv,
  *   @0x51fa4. */
 int combat_get_element_damage_type(int d1, int d2, int d3, int d4,
                                    int elem);
+
+/* ===== Clúster granada + arma actual (u-BM5.82, contract_combate §14)
+ * — 1:1 con trazado capstone fresco (fase0_dis 0x525ec..0x527f0 y
+ * 0x5b338..0x5b436). ===== */
+
+/* Slots GOT §14.0 verificados con pyelftools crudo (addends
+ * R_ARM_GLOB_DAT; ERRATAS del contrato: equipItemInven vive en
+ * *(0x795c0), no 0x79ea8; currentWeaponType en *(0x799a4), no
+ * 0x79ec4; los valores 0x11e872 / 0x7d040 sí son correctos): */
+typedef struct CombatGrenadeEnv {
+    unsigned char *grenades;           /* *(0x799ac) = 0x10feec,
+                                        * 2 records de 0x24 */
+    unsigned char *const *unit_table2; /* (*(0x79318)) + 0xa0:
+                                        * entradas = ptr a unidad */
+    const unsigned char *unit_count;   /* *(0x794c4); count[1] = byte +1 */
+    short *tmp_x;                      /* *(0x79b68) tmpGrenadeX */
+    short *tmp_y;                      /* *(0x79b6c) tmpGrenadeY */
+    int *launcher_bullet_count;        /* *(0x79a70) */
+    const signed char *directions;     /* *(0x79490) directionResult */
+    /* Los punteros a unidad del record (+0x18/+0x1c) son slots de 4 B
+     * en el ARM; el port los modela como u32 1-based (0 = null) que se
+     * resuelven con units[slot-1] — desviación de representación, el
+     * layout 0x24 del record queda intacto. */
+    unsigned char *const *units;
+
+    void *ud;
+    void (*set_shake)(void *ud, int a, int b);           /* 0x48124 */
+    int (*effect_total_frame)(void *ud, int type);       /* 0x66b58 */
+    void (*create_effect_object)(void *ud, int x, int y, int a,
+                                 int dir, int type, int frames);
+                                       /* 0x66c64; asm: (x, y, 1, 0,
+                                        * 0x18, total) — ERRATA §14.1:
+                                        * r3=0, [sp]=0x18, [sp+4]=total */
+    void (*hit_target_by_launcher)(void *ud, int x, int y, int arg,
+                                   void *target);        /* 0x52560 */
+    int (*rand)(int n);                /* getRandom [0, n) */
+} CombatGrenadeEnv;
+
+/* updateGrenade @0x525ec (0x204 B): tick de las granadas en vuelo
+ * (2 records de 0x24). Campos: +0 activo, +1 timer, +2 pasos, +3 dir,
+ * +4/+5 vel (s8), +6 x, +8 y (s16), +0xe/0x10/0x12/0x14 historial
+ * (s16), +0x18 y +0x1c ptrs objetivo. Por record:
+ *   activo == 0 -> siguiente; historial: +0x12 = +0xe, +0x14 = +0x10,
+ *   +0xe = x, +0x10 = y; impacto: tabla 2 de unidades (count[1]) con
+ *   unit[0x96] == 4 skip y withinRange(x, y, u[0x92], u[0x94]-0x14)
+ *   <= 0x270 (negativo cuenta como hit, adcs @0x52666); si no,
+ *   target (+0x1c): si target[0x96] == 4 -> +0x1c = 0, si no mismo
+ *   withinRange; sin target: closeUnitBetweenPoint(x, y, 0x26, 0x26,
+ *   sub[2], sub[4]) != 0 (ERRATA §14.1: el 1er arg es x, no sub[0]).
+ *   timer++ siempre; (s8)timer > 0x1e o hit -> explota: setShake(2,4),
+ *   tmpX/tmpY = x/y, total = getEffectTotalFrame(0x18),
+ *   createEffectObject(x, y, 1, 0, 0x18, total),
+ *   hitTargetByLauncher(x, y, 0x1081, *(rec+0x18)), +0 = 0,
+ *   launcherBulletCount = 1. Avance: x += (s8)+4 *
+ *   directionResult[dir*2]; y += (s8)+5 * directionResult[dir*2+1]
+ *   (ERRATA §14.1: signos s8 y fuente de la tabla, no "(u8)+4");
+ *   +2--; si (s8)+2 < 0: dir = getTargetDirection(x+0xf, y+0xf,
+ *   target[0x92/0x94] o sub[2]/sub[4] si +0x1c == 0 — ERRATA: el
+ *   contrato omitía el fallback) y +2 = getRandom(2)+1. */
+void combat_update_grenade(const CombatGrenadeEnv *env);
+
+typedef struct CombatWTypeEnv {
+    const unsigned char *equip;        /* *(0x795c0) = 0x11e872;
+                                        * +0x13e / +0x1a8 s16 arma 1/2 */
+    const unsigned char *item_data;    /* *(0x792e0) = 0xeeaf0;
+                                        * stride 9, +0 u8 tipo */
+    unsigned char *current;            /* *(0x799a4) = 0x7d040 (u8) */
+    const unsigned char *hero_id;      /* *(0x794a4) = 0x11c5a1 */
+
+    int (*weapon_style)(int id);       /* getItemWeaponStyle 0x638c0 */
+    void (*free_attack)(void *ud, int wi);   /* freeAttackEffectImages
+                                              * 0x67038 */
+    void (*set_weapon_index)(void *ud, int v); /* setWeaponEffectDataIndex
+                                                * 0x66d50 */
+    void (*load_attack)(void *ud);     /* loadAttackEffectImages 0x66ebc */
+    void *ud;
+} CombatWTypeEnv;
+
+/* getCurrentWeaponType @0x5b338 (0xfe B): estilo combinado de las dos
+ * armas equipadas. t1/t2 = (s16)equip[+0x13e]/[+0x1a8]; aX = tX >= 0 ?
+ * ITEM_DATA[tX*9] : 0xff. s1 = weaponStyle((s8)a1):
+ *   -1            -> r4 = 0xff (rama free-only);
+ *   2             -> 2 (ERRATA §14.2: SIN mirar style2, el contrato
+ *                    inventaba "style2 ∈ {2,3} -> 4");
+ *   style2 == 3   -> 0 (ERRATA: no estaba en el contrato);
+ *   0 o 1         -> a2 == 0xff ? s1 : (s1 == 1 ? 4 :
+ *                    (style2 == 1 ? 4 : 3)) (ERRATA: el contrato
+ *                    decía "style1 == 0 -> 0" sin condições);
+ *   resto         -> 0xff (rama free-only).
+ * Update: si (s8)r4 != (s8)*current: free(heroID[0]*5 + old) si
+ * old >= 0; set(heroID[0]*5 + r4); load(). Rama 0xff: solo free si
+ * old >= 0, sin set/load. Retorna (s8)r4. */
+int combat_get_current_weapon_type(const CombatWTypeEnv *env);

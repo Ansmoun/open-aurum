@@ -171,6 +171,39 @@ Golden tests/itemselectpopup_test.py + itemselectpopup_golden.c
 checks OK. Verificacion: suite 192 corridas verde, make all 0 warnings.
 
 
+## u527 (2026-12-17) — setNewUnitAndItem portado 1:1 + golden
+
+unitpool_set_new_unit_and_item (0x4d76c, 0x1f6 B, pool 0x4d964-0x4d9b0)
+en unitpool.c/unitpool.h; asm re-verificado insn a insn contra
+contract_unidades §8, los 18 slots GOT verificados mecanicamente
+(pyelftools: base r4 = 0x79eb4 via lit 0x2c734 @0x4d964; selectUnitId
+0x79860, heroID 0x794a4, heroStr1 0x79708, CLASS_BASE_STAT_DATA
+0x79a9c, heroVit1 0x79720, heroInt1 0x79718, heroDex1 0x79710,
+ITEM_EQUIP_AVAILABLE_DATA 0x79aa0, heroItemEquipAvailable 0x795a4,
+ITEM_EQUIP_DETAIL_DATA 0x79aa4, heroItemEquipDetail 0x795a8,
+CLASS_BASE_ITEM_DATA 0x79aa8, mainItemInven 0x792e8, mainInvenMaxSize
+0x792f8, currentSavePos 0x7927c, cutSceneEffectAlpha 0x79480,
+cutSceneEffectColor 0x79484, cutSceneEffectAlphaValue 0x79488).
+Contrato §8 CONFIRMADO sin erratas: stats base orden ASM STR,VIT,INT,
+DEX (el doc ya lo fija); QUIRK inversion de flags (v==0 -> 1, v==1 ->
+0, otro sin cambio) en los 17 flags step 3 y en equip-detail [cls]/
+[cls+3]; equipo inicial: rec[+0] -> slot 3 SIN gate, rec[+4] -> slot 6
+con gate id>=0, freeMyShield (0x59084, confirmado en contract_items §2)
+corre SIEMPRE fuera del gate del armor (0x4d89c), rec[+2] -> slot 4 y
+rec[+6] -> slot 1 con gate. Cada bloque: putItemToInven(id,1,0) +
+searchItemIdx(mainItemInven, (s8)mainInvenMaxSize[0], id) + wearItem
+(hero, idx, slot). Cierre: resetMyStat, hero[0x1c]=hero[0x20],
+hero[0x24]=hero[0x28], setHeroStartPos, initRankingScore((s8)
+currentSavePos[0]) [red OMITIDA], loadGemDataFromFile, shareLoadData
+[red OMITIDA, retorno ignorado], initUnitAllBuffInfo, cutscene
+alpha=1/color=0/alphaValue=0xff. Hooks P/W/S/R/H/K/G/L/B + addNewUnit
+via UnitPoolEnv real (u65). Golden tests/setnewunitanditem_test.py +
+setnewunitanditem_golden.c (6 clases + n_used/seeds/pool casi lleno):
+11 casos OK. Verificacion: suite 193 corridas verde, make all
+(rebuild completo) 0 warnings. Frontera cuartel: sin avisos nuevos
+para ALFA (solo ACKs DELTA A-101..A-115 ya conocidos).
+
+
 JORNADA 2026-12-16 (2a sesion, arranque UTC; reloj por /tmp/jornada_inicio)
 — U-F0.116 [C11] + Fase 2 [C05] + [C07]. Rama `agent/alfa` = main `7e286bb`
 (fast-forward). Corroboracion de arranque: make all + make rayapp 0

@@ -137,4 +137,84 @@ typedef struct SpawnMyUnitEnv {
 
 void unitpool_spawn_my_unit(const SpawnMyUnitEnv *env);
 
+/* setNewUnitAndItem @0x4d76c (0x1f6 B, fin 0x4d962; pool 0x4d964-0x4d9b0;
+ * caller updateGamePlaying @0x5577c): creacion del heroe en partida nueva
+ * (contract_unidades §8, u527).
+ *   1. hero = addNewUnit(0, 0) @0x4d772 (r0 = r1 = 0).
+ *   2. heroID (0x11c5a1) = (byte)selectUnitId (0x10ee00) @0x4d78a; el
+ *      resto de la funcion usa cls = (s8)heroID @0x4d78e-92.
+ *   3. Stats base: CLASS_BASE_STAT_DATA (0x100460), records 0xc por clase
+ *      @0x4d794: rec[+0] -> heroStr1 (0x11c59c), rec[+6] -> heroVit1
+ *      (0x11c58a), rec[+4] -> heroInt1 (0x11c590), rec[+2] -> heroDex1
+ *      (0x11c596), todos halfwords (orden de escritura del ASM
+ *      0x4d79c-0x4d7ba: STR, VIT, INT, DEX).
+ *   4. heroItemEquipAvailable (0x11c4e1): 17 flags, step 3 @0x4d7c6-e4;
+ *      v = ITEM_EQUIP_AVAILABLE_DATA (0x1ea104)[cls + k*3] @0x4d7ca;
+ *      QUIRK @0x4d7cc-d4: v == 0 escribe 1, v == 1 escribe 0, otro valor
+ *      no cambia (invierte el flag).
+ *   5. heroItemEquipDetail (0x11c4df): [0] = invert(ITEM_EQUIP_DETAIL_DATA
+ *      (0x100496)[cls]) @0x4d7ea-0x4d802 y [1] = invert([cls+3])
+ *      @0x4d806-0x4d81e, misma inversion 0<->1.
+ *   6. Equipo inicial: CLASS_BASE_ITEM_DATA (0xed3ea), records 0xe; cada
+ *      bloque = putItemToInven(id, 1, 0) @0x65178 + searchItemIdx(
+ *      mainItemInven (0x123b4a), (s8)mainInvenMaxSize[0], id) @0x62784 +
+ *      wearItem(hero, idx, slot) @0x5fa70:
+ *      rec[+0] -> slot 3 SIN gate @0x4d82e-58; rec[+4] -> slot 6 con gate
+ *      id >= 0 @0x4d86a; freeMyShield(hero) @0x4d89c corre SIEMPRE (esta
+ *      fuera del gate del armor, antes del shield); rec[+2] -> slot 4 con
+ *      gate @0x4d8b0; rec[+6] -> slot 1 con gate @0x4d8ee.
+ *   7. resetMyStat(hero) @0x4d91e; hero[0x1c] = hero[0x20] y
+ *      hero[0x24] = hero[0x28] (HP/MP = max) @0x4d922-28; setHeroStartPos()
+ *      @0x4d92a.
+ *   8. initRankingScore((s8)currentSavePos (0x110a20)[0]) @0x4d936 (red,
+ *      OMITIDA); loadGemDataFromFile() @0x4d93a; shareLoadData() @0x4d93e
+ *      (red, OMITIDA, retorno ignorado); initUnitAllBuffInfo(hero)
+ *      @0x4d944.
+ *   9. Cutscene fade @0x4d94e-0x4d95e: cutSceneEffectAlpha (0x106995) = 1
+ *      (byte), cutSceneEffectColor (0x106990) = 0 (word),
+ *      cutSceneEffectAlphaValue (0x10698c) = 0xff (halfword).
+ * Anchors GOT (base r4 = 0x79eb4 via lit 0x2c734 @0x4d964, 18 slots
+ * verificados mecanicamente): selectUnitId 0x79860, heroID 0x794a4,
+ * heroStr1 0x79708, CLASS_BASE_STAT_DATA 0x79a9c, heroVit1 0x79720,
+ * heroInt1 0x79718, heroDex1 0x79710, ITEM_EQUIP_AVAILABLE_DATA 0x79aa0,
+ * heroItemEquipAvailable 0x795a4, ITEM_EQUIP_DETAIL_DATA 0x79aa4,
+ * heroItemEquipDetail 0x795a8, CLASS_BASE_ITEM_DATA 0x79aa8,
+ * mainItemInven 0x792e8, mainInvenMaxSize 0x792f8, currentSavePos
+ * 0x7927c, cutSceneEffectAlpha 0x79480, cutSceneEffectColor 0x79484,
+ * cutSceneEffectAlphaValue 0x79488. */
+typedef struct SetNewUnitAndItemEnv {
+    const UnitPoolEnv *pool;
+    const unsigned char *select_unit_id;      /* 0x10ee00 */
+    unsigned char *hero_id;                   /* 0x11c5a1 */
+    unsigned short *hero_str1;                /* 0x11c59c */
+    unsigned short *hero_dex1;                /* 0x11c596 */
+    unsigned short *hero_int1;                /* 0x11c590 */
+    unsigned short *hero_vit1;                /* 0x11c58a */
+    const unsigned char *class_base_stat;     /* 0x100460, records 0xc */
+    const unsigned char *equip_available;     /* 0x1ea104 */
+    unsigned char *hero_equip_available;      /* 0x11c4e1, 17 flags */
+    const unsigned char *equip_detail;        /* 0x100496 */
+    unsigned char *hero_equip_detail;         /* 0x11c4df, 2 flags */
+    const unsigned char *class_base_item;     /* 0xed3ea, records 0xe */
+    const unsigned char *main_item_inven;     /* 0x123b4a */
+    const unsigned char *main_inven_max_size; /* 0x123b48, (s8)[0] */
+    const unsigned char *current_save_pos;    /* 0x110a20 */
+    unsigned char *cut_scene_alpha;           /* 0x106995 */
+    unsigned int *cut_scene_color;            /* 0x106990 */
+    unsigned short *cut_scene_alpha_value;    /* 0x10698c */
+    void (*put_item_to_inven)(int id, int count, int a2);      /* 0x65178 */
+    int (*search_item_idx)(const unsigned char *arr, int max, int id);
+                                                              /* 0x62784 */
+    void (*wear_item)(unsigned char *unit, int idx, int slot); /* 0x5fa70 */
+    void (*free_my_shield)(unsigned char *unit);               /* 0x59084 */
+    void (*reset_my_stat)(unsigned char *u);                   /* 0x5d174 */
+    void (*set_hero_start_pos)(void);                          /* 0x58db4 */
+    void (*init_ranking_score)(int pos);                     /* 0x1dce8 */
+    void (*load_gem_data_from_file)(void);                   /* 0x4d510 */
+    int (*share_load_data)(void);                            /* 0x4d668 */
+    void (*init_unit_all_buff_info)(unsigned char *u);       /* 0x569a0 */
+} SetNewUnitAndItemEnv;
+
+void unitpool_set_new_unit_and_item(const SetNewUnitAndItemEnv *env);
+
 #endif

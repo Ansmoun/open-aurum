@@ -529,3 +529,89 @@ void unitpool_spawn_my_unit(const SpawnMyUnitEnv *env)
     *env->cool_time_total = 0x12c;                          /* 0x5ba6c */
     *env->cool_time = 0x12c;                                /* 0x5ba6e */
 }
+
+/* setNewUnitAndItem @0x4d76c (contract_unidades §8, u527): traza completa
+ * en unitpool.h. Los hooks reproducen las llamadas del ASM en el mismo
+ * orden y con los mismos argumentos; los retornos ignorados en el
+ * original (putItemToInven, wearItem, freeMyShield, shareLoadData) se
+ * ignoran aqui tambien. */
+static void snuai_wear_rec(const SetNewUnitAndItemEnv *env,
+                           unsigned char *hero, int cls, int off, int slot)
+{
+    const unsigned char *rec =
+        env->class_base_item + cls * 0xe + off;      /* muls/lsls @0x4d824 */
+    int id = (short)((unsigned)rec[0] | ((unsigned)rec[1] << 8));
+    int idx;
+
+    env->put_item_to_inven(id, 1, 0);                /* bl 0x65178 */
+    idx = env->search_item_idx(env->main_item_inven,
+                               (signed char)env->main_inven_max_size[0],
+                               id);                  /* bl 0x62784 */
+    env->wear_item(hero, idx, slot);                 /* bl 0x5fa70 */
+}
+
+void unitpool_set_new_unit_and_item(const SetNewUnitAndItemEnv *env)
+{
+    unsigned char *hero = unitpool_add_new_unit(env->pool, 0, 0);
+                                                    /* bl 0x46df8 @0x4d772 */
+    int cls;
+    const unsigned char *rec;
+    int off;
+
+    *env->hero_id = *env->select_unit_id;           /* strb @0x4d78a */
+    cls = (signed char)*env->hero_id;               /* lsls/asrs @0x4d78e-92 */
+    rec = env->class_base_stat + cls * 0xc;         /* muls r2,r7,r2 */
+    *env->hero_str1 = (unsigned short)(rec[0] | (rec[1] << 8));
+                                                    /* strh @0x4d7a0 */
+    *env->hero_vit1 = (unsigned short)(rec[6] | (rec[7] << 8));
+                                                    /* strh @0x4d7a8 */
+    *env->hero_int1 = (unsigned short)(rec[4] | (rec[5] << 8));
+                                                    /* strh @0x4d7b0 */
+    *env->hero_dex1 = (unsigned short)(rec[2] | (rec[3] << 8));
+                                                    /* strh @0x4d7ba */
+    for (off = 0; off != 0x33; off += 3) {          /* 0x4d7c6-0x4d7e4 */
+        unsigned char v = env->equip_available[cls + off];
+        unsigned char *dst = env->hero_equip_available + off / 3;
+
+        if (v == 0)
+            *dst = 1;                               /* @0x4d7d0-d2 */
+        else if (v == 1)
+            *dst = 0;                               /* @0x4d7da-dc */
+    }
+    {
+        unsigned char v = env->equip_detail[cls];   /* ldrb @0x4d7ea */
+
+        if (v == 0)
+            env->hero_equip_detail[0] = 1;          /* @0x4d7fc-802 */
+        else if (v == 1)
+            env->hero_equip_detail[0] = 0;          /* @0x4d7f4-fa */
+        v = env->equip_detail[cls + 3];             /* ldrb [r1,#3] */
+        if (v == 0)
+            env->hero_equip_detail[1] = 1;          /* @0x4d818-1e */
+        else if (v == 1)
+            env->hero_equip_detail[1] = 0;          /* @0x4d810-16 */
+    }
+    snuai_wear_rec(env, hero, cls, 0, 3);           /* sin gate @0x4d82e */
+    if ((short)((unsigned)env->class_base_item[cls * 0xe + 4] |
+                ((unsigned)env->class_base_item[cls * 0xe + 5] << 8)) >= 0)
+        snuai_wear_rec(env, hero, cls, 4, 6);       /* armor @0x4d868-96 */
+    env->free_my_shield(hero);                      /* bl 0x59084 @0x4d89c */
+    if ((short)((unsigned)env->class_base_item[cls * 0xe + 2] |
+                ((unsigned)env->class_base_item[cls * 0xe + 3] << 8)) >= 0)
+        snuai_wear_rec(env, hero, cls, 2, 4);       /* shield @0x4d8ac-da */
+    if ((short)((unsigned)env->class_base_item[cls * 0xe + 6] |
+                ((unsigned)env->class_base_item[cls * 0xe + 7] << 8)) >= 0)
+        snuai_wear_rec(env, hero, cls, 6, 1);       /* helmet @0x4d8ea-18 */
+    env->reset_my_stat(hero);                       /* bl 0x5d174 @0x4d91e */
+    *(int *)(hero + 0x1c) = *(int *)(hero + 0x20);  /* 0x4d922-24 */
+    *(int *)(hero + 0x24) = *(int *)(hero + 0x28);  /* 0x4d926-28 */
+    env->set_hero_start_pos();                      /* bl 0x58db4 @0x4d92a */
+    env->init_ranking_score(
+        (signed char)env->current_save_pos[0]);     /* bl 0x1dce8 @0x4d936 */
+    env->load_gem_data_from_file();                 /* bl 0x4d510 @0x4d93a */
+    (void)env->share_load_data();                   /* bl 0x4d668 @0x4d93e */
+    env->init_unit_all_buff_info(hero);             /* bl 0x569a0 @0x4d944 */
+    *env->cut_scene_alpha = 1;                      /* strb @0x4d94e */
+    *env->cut_scene_color = 0;                      /* str @0x4d956 */
+    *env->cut_scene_alpha_value = 0xff;             /* strh @0x4d95e */
+}

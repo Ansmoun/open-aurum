@@ -518,7 +518,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x28d90 | 0x38d90 | `setLogoStatus` | PORTADA | boot.c |
 | 0x5fda8 | 0x6fda8 | `setMyStat` | PORTADA | levelup.h, main.c, move.c … |
 | 0x5a870 | 0x6a870 | `setNewTarget` | PORTADA | enemyai.c, enemyai.h |
-| 0x4d76c | 0x5d76c | `setNewUnitAndItem` | ENTENDIDO | contract_unidades §8 |
+| 0x4d76c | 0x5d76c | `setNewUnitAndItem` | PORTADA (u527: unitpool_set_new_unit_and_item en unitpool.c/unitpool.h; hero=addNewUnit(0,0), heroID=(byte)selectUnitId, stats base 0xc records 0x100460 -> heroStr1/Vit1/Int1/Dex1 (orden ASM STR,VIT,INT,DEX), 17 flags equip-available con QUIRK inversion 0<->1, equip-detail [cls]/[cls+3] invertidos, equipo inicial CLASS_BASE_ITEM records 0xe: rec+0->slot 3 SIN gate, rec+4->slot 6 gate>=0, freeMyShield SIEMPRE (fuera del gate armor, 0x4d89c), rec+2->slot 4 gate, rec+6->slot 1 gate; resetMyStat + HP/MP=max + setHeroStartPos; initRankingScore((s8)currentSavePos[0]) [red OMITIDA] + loadGemDataFromFile + shareLoadData [red OMITIDA] + initUnitAllBuffInfo; cutscene alpha=1/color=0/alphaValue=0xff; 18 slots GOT verificados (base 0x79eb4, pools 0x4d964-0x4d9ac); golden tests/setnewunitanditem_test.py 11 casos, hooks P/W/S/R/H/K/G/L/B) | unitpool.c, unitpool.h, tests/setnewunitanditem_test.py |
 | 0x59724 | 0x69724 | `setNpcUnitType` | PORTADA | npc.h, unitpool.c, unitpool.h |
 | 0x5975c | 0x6975c | `setOurUnitType` | PORTADA | npc.h, unitpool.c, unitpool.h |
 | 0x1d32c | 0x2d32c | `setRegistExperience` | ENTENDIDO | contract_unidades §1 |

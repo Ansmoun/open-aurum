@@ -241,6 +241,48 @@ unsigned combat_close_unit_between_point(int px, int py, int w, int h,
 /* closeUnitBetween @0x57b52: distancia^2 entre dos unidades (0x92/0x94). */
 int combat_close_unit_between(const unsigned char *a, const unsigned char *b);
 
+/* closeUnitBetweenO @0x57b22 / closeUnitBetweenUP @0x57cd0 (contract_combate
+ * §12.3/§12.4, u540): 1 si radio^2 >= (u[0x92]-x)^2 + (u[0x94]-y)^2 (truco
+ * adcs del original: carry de cmp rad2,d2 + bits de signo). Cuerpos
+ * IDENTICOS byte a byte en el binario (duplicado/alias historico, §12.4):
+ * una sola implementacion con dos simbolos. */
+unsigned combat_close_unit_between_o(const unsigned char *u, int x, int y,
+                                     int radius);
+unsigned combat_close_unit_between_up(const unsigned char *u, int x, int y,
+                                      int radius);
+
+/* getElementDamageType @0x57698 (contract_combate §6.4, u541 — verificado
+ * insn a insn): u8 segun el 5o arg ((s8)elem, leido del stack @0x4769c).
+ * Mapeo cruzado: elem 1 -> 3 si d1<0; 2 -> 1 si d3<0; 3 -> 4 si d2<0;
+ * 4 -> 2 si d4<0; resto 0. */
+unsigned combat_get_element_damage_type(int d1, int d2, int d3, int d4,
+                                        int elem);
+
+/* Clúster imágenes de combate (contract_combate §6.1-6.3, u541):
+ * freeCombatEffectImgs @0x604d0 (17 entradas step 4 sobre
+ * *(GOT 0x79968) = 0x11c62c: GL_DestroyTexture 0x6cc84 + entrada = 0;
+ * anchors verificados con bytes crudos: lit @0x604fc base 0x604dc ->
+ * 0x79968, lit @0x60500 base 0x604f8 -> 0x79458), freeSkillIconImgs
+ * @0x60638 (3 entradas sobre *(GOT 0x797dc) = 0x11c5e0) y
+ * loadSkillIconImgs @0x605f4 (i 0..2: si slot vacio, sprintf(tmpBuffer,
+ * "res/img/skillicon/skillicon_%d.png" @0x773b3, i) + createImage
+ * 0x60280(&slot, tmpBuffer)). Ambos frees terminan con
+ * *g_nFreeMemory (0x10670c, via slot 0x79458) = 0. */
+typedef struct CombatImgEnv {
+    void **combat_effect_img;   /* *(GOT 0x79968) */
+    void **skill_icon_img;      /* *(GOT 0x797dc) */
+    unsigned int *free_memory;  /* *(GOT 0x79458) -> 0x10670c */
+    char *tmp_buffer;           /* *(GOT 0x7922c) */
+    const char *skillicon_fmt;  /* rodata 0x773b3 */
+
+    void (*gl_destroy_texture)(void *tex);              /* 0x6cc84 */
+    void (*create_image)(void **out, const char *path); /* 0x60280 */
+} CombatImgEnv;
+
+void combat_free_effect_imgs(const CombatImgEnv *env);
+void combat_free_skill_icon_imgs(const CombatImgEnv *env);
+void combat_load_skill_icon_imgs(const CombatImgEnv *env);
+
 /* setHitNewPos @0x673e8: dirs 2/6 intercambian w/h; luego centra la caja. */
 void combat_set_hit_new_pos(int *x, int *y, int *w, int *h, int dir);
 
@@ -426,5 +468,265 @@ void combat_skill_hit_unit(CombatEnv *env, const struct BladeEnv *benv,
  * de dir_tbl sobre px/py, [3]/[4] w/h, [6] arg de fly; SFX play(0xd/0xe/0xf)
  * por hero (0/3, 1/4, 2). Tablas NULL = neutro. */
 void combat_hit_weapon_attack(CombatEnv *env);
+
+/* drawCriticalPrint @0x48c50 (u544, contract_combate §5.2): records de
+ * 0xc de criticalPrint (0x110024 via GOT 0x79970, 10 entradas, fin
+ * +0x78). Hooks de handles crudos (patron DropDrawEnv u538). */
+typedef struct CombatPrintEnv {
+    const unsigned char *field_map;      /* *(GOT 0x79420) */
+    const unsigned char *critical_print; /* *(GOT 0x79970) -> 0x110024 */
+    void *const *combat_effect_img;      /* *(GOT 0x79968) */
+
+    void (*set_shake)(int a, int b);                    /* 0x48124 */
+    void (*create_particle)(int x, int y, int a3, int a4, int a5);
+                                                        /* 0x67b50 */
+    void (*grp_set_scale)(int n);                       /* 0x69240 */
+    void (*grp_set_alpha)(int a);                       /* 0x69230 */
+    void (*grp_draw_image_ex)(void *img, int x, int y, int a4, int a5,
+                              int a6);                  /* 0x69736 */
+    void (*draw_image_number)(unsigned int v, int x, int y, int a4,
+                              int a5, int a6, int a7, int a8);
+                                                        /* 0x6084c */
+} CombatPrintEnv;
+
+void combat_draw_critical_print(const CombatPrintEnv *env);
+
+/* drawDamagePrint @0x467c8 (u545, contract_combate §5.1): switch de 16
+ * casos (jumptable uhi @0x46812) sobre 20 records de 0xc de damagePrint
+ * (*(0x79eb4 + 0x78) = 0x11009c). Hooks de handles crudos. */
+typedef struct DamagePrintEnv {
+    unsigned char *damage_print;         /* records 0x11009c, 20 x 0xc */
+    const unsigned char *field_map;      /* *(0x79eb4 - 0xa94 = 0x79420) */
+    void *const *game_playing_img;       /* *(0x79eb4 - 0xbe0 = 0x792d4) */
+    void *const *combat_effect_img;      /* *(0x79eb4 - 0x54c = 0x79968) */
+
+    void (*grp_set_color)(int c);                       /* 0x69228 */
+    void (*grp_set_scale)(int n);                       /* 0x69240 */
+    void (*grp_set_alpha)(int a);                       /* 0x69230 */
+    void (*draw_image_number)(unsigned int v, int x, int y, int a4,
+                              int a5, int a6, int a7, int a8);
+                                                        /* 0x6084c */
+    void (*grp_draw_sub_image_ex)(int x, int y, int w, int h, void *img,
+                                  int srcx, int srcy, int p8, int p9,
+                                  int p10);             /* 0x69668 */
+    void (*grp_draw_subimage)(int x, int y, int w, int h, void *img,
+                              int srcy, int a7, int a8, int a9);
+                                                        /* 0x69618 */
+    void (*grp_draw_image)(void *img, int x, int y, int a4, int a5);
+                                                        /* 0x6964a */
+    void (*grp_draw_image_ex)(void *img, int x, int y, int a4, int a5,
+                              int a6);                  /* 0x69736 */
+} DamagePrintEnv;
+
+void combat_draw_damage_print(DamagePrintEnv *env);
+
+/* drawGrenade @0x4b5a8 (u546, contract_combate §5.3): 2 records de 0x24
+ * en grenadeSlot (*(0x799ac) = 0x10feec). */
+typedef struct GrenadeDrawEnv {
+    const unsigned char *grenade_slot;   /* *(GOT 0x799ac) -> 0x10feec */
+    const unsigned char *field_map;      /* *(GOT 0x79420) */
+    const unsigned int *game_counter;    /* *(GOT 0x79250) -> 0x1ea100 */
+    void *const *effect_image;           /* *(GOT 0x79a3c) m_cEffectImage */
+
+    void (*grp_draw_image)(void *img, int x, int y, int a4, int a5);
+                                                        /* 0x6964a */
+} GrenadeDrawEnv;
+
+void combat_draw_grenade(const GrenadeDrawEnv *env);
+
+/* drawMissile @0x4b620 (u547, contract_combate §5.4): 10 records de 0x14
+ * en missileData (*(GOT 0x79a38) = 0x1106d0; el §5.4 decía 0x79a34,
+ * errata). directPoint (*(GOT 0x7935c) = 0x1119fc; el §5.4 decía
+ * 0x79358) y gamePlayingImg (*(GOT 0x792d4) = 0x11c670; el §5.4 decía
+ * 0x793DC). Hooks de handles crudos. */
+typedef struct MissileDrawEnv {
+    const unsigned char *missile_data;   /* *(GOT 0x79a38) -> 0x1106d0 */
+    const unsigned char *direct_point;   /* *(GOT 0x7935c) -> 0x1119fc */
+    const unsigned char *field_map;      /* *(GOT 0x79420) -> 0x116508 */
+    void *const *game_playing_img;       /* *(GOT 0x792d4) -> 0x11c670 */
+
+    void (*grp_set_color)(int c);                       /* 0x69228 */
+    void (*grp_draw_subimage)(int x, int y, int w, int h, void *img,
+                              int a6, int a7, int a8, int a9);
+                                                        /* 0x69618 */
+} MissileDrawEnv;
+
+void combat_draw_missile(const MissileDrawEnv *env);
+
+/* updateGrenade @0x525ec (u548, contract_combate §14.1): tick de las
+ * 2 granadas (0x24 bytes) de grenadeSlot (*(GOT 0x799ac) = 0x10feec).
+ * Historial +0x10/+0x12/+0x14, deteccion de impacto sobre la lista de
+ * unidades (unitIndex (*(GOT 0x79318) = 0x11181c) + 0xa0, entradas = punteros
+ * crudos a record de unidad; count = (s8)unitCounts[1], GOT 0x794c4 ->
+ * 0x111818), objetivo crudo en rec[+0x1c] y rec[+0x18] = arg fly de
+ * hitTargetByLauncher. Hooks de handles crudos. */
+typedef struct GrenadeUpdateEnv {
+    unsigned char *grenade_slot;         /* *(GOT 0x799ac) -> 0x10feec */
+    const unsigned char *unit_index;     /* *(GOT 0x79318) -> 0x11181c */
+    const unsigned char *unit_counts;    /* *(GOT 0x794c4) -> 0x111818 */
+    int *tmp_grenade_x;                  /* *(GOT 0x79b68) */
+    int *tmp_grenade_y;                  /* *(GOT 0x79b6c) */
+    int *launcher_bullet_count;          /* *(GOT 0x79a70) */
+    const signed char *dir_result;       /* *(GOT 0x79490), 2 s8 por dir */
+    const struct EffectState *effects;   /* getEffectTotalFrame 0x66b58 */
+
+    void (*set_shake)(int a, int b);                    /* 0x48124 */
+    void (*create_effect_object)(int px, int py, int a, int dir,
+                                 int type, int frames); /* 0x66c64 */
+    void (*hit_target_by_launcher)(int px, int py, int range2, int fly);
+                                                        /* 0x52560 */
+    int (*get_random)(int n);                           /* 0x6baf4 */
+} GrenadeUpdateEnv;
+
+void combat_update_grenade(const GrenadeUpdateEnv *env);
+
+/* callBossReadyAttackEffect @0x5caa0 (u549, contract_combate §10.1):
+ * efecto de preparacion de ataque del boss (solo tipo 0x72; v0 de
+ * getBossDataValue @0x5becc con idx = 3*bossSkillNum + 7, slot
+ * *(GOT 0x79c7c) = 0x11c444). Hooks de handles crudos. */
+typedef struct BossReadyEnv {
+    const int *boss_skill_num;           /* *(GOT 0x79c7c) -> 0x11c444 */
+    const struct EffectState *effects;   /* getEffectTotalFrame 0x66b58 */
+
+    void (*create_effect_object)(int px, int py, int flag, int dir,
+                                 int type, int frames); /* 0x66c64 */
+    int (*get_boss_data_value)(int boss_id, int fase, int idx);
+                                                        /* 0x5becc */
+} BossReadyEnv;
+
+void combat_call_boss_ready_attack_effect(const unsigned char *boss,
+                                          int arg2,
+                                          const BossReadyEnv *env);
+
+/* createSkillScreenEffect @0x56ad8 (u550, contract_habilidades §7.1):
+ * elige la fila del skill ((u32)unit[+4], ldr word) en SKILL_DATA
+ * (*(GOT 0x79bd4) = 0xd91a5, 3 s8 de ids) y escanea su fila de
+ * START_FRAME (*(GOT 0x79bd8) = 0xd9196, 3x5 s8); byte < 0 = RETURN
+ * inmediato (bmi, el §7.1 decia "siguiente fila"). Al match de frame,
+ * idx = fila*5 + col: color = colorset[(s8)grid[idx]] (colorset
+ * *(GOT 0x79bdc) = 0x7d864, grid *(GOT 0x79be0) = 0xd9178), alpha =
+ * (s16)alpha[idx] (*(GOT 0x79be4) = 0xd915a), total = (s8)total[idx]
+ * (*(GOT 0x79be8) = 0xd9187) y setScreenEffect(0, 0, color, alpha,
+ * total) @0x67904. Errata: los slots SI van por GOT (el §7.1 decia
+ * "rodata sin GOT"). */
+typedef struct SkillScreenEffectEnv {
+    const signed char *skill_data;       /* *(GOT 0x79bd4) -> 0xd91a5 */
+    const signed char *start_frame;      /* *(GOT 0x79bd8) -> 0xd9196 */
+    const int *colorset;                 /* *(GOT 0x79bdc) -> 0x7d864 */
+    const signed char *color_grid;       /* *(GOT 0x79be0) -> 0xd9178 */
+    const short *alpha_data;             /* *(GOT 0x79be4) -> 0xd915a */
+    const signed char *total_data;       /* *(GOT 0x79be8) -> 0xd9187 */
+
+    void (*set_screen_effect)(int tipo, int modo, int color, int nivel,
+                              int duracion);            /* 0x67904 */
+} SkillScreenEffectEnv;
+
+void combat_create_skill_screen_effect(const unsigned char *unit, int frame,
+                                       const SkillScreenEffectEnv *env);
+
+/* createSkillEffect @0x56b5c (u550, contract_habilidades §7.2):
+ * r7 = (u8)unit[+0x30] (contador circular de 10 handles);
+ * createSkillScreenEffect(unit, frame) @0x56b78; skill = (u32)unit[+4];
+ * si skill == 3 o 0x14 -> r7 = 0. Loop i 0..0x27: f = (s8)FRAME_DATA
+ * [skill*0x28+i] (*(GOT 0x79bec) = 0xdc634), f < 0 = RETURN (bmi);
+ * type = (s16)TYPE_DATA[skill*0x28+i] (*(GOT 0x79bf0) = 0xdb284);
+ * si (s8)unit[+0xd] > 0, skipMakeEffect(skill, type) @0x56a9c != 0
+ * salta; tipos 0x7b/0x7c espejados por bit0 de (u8)unit[+0xc];
+ * moving = (s8)MOVING[i] (*(GOT 0x79bf4) = 0xd9ed4): <= 1 -> total =
+ * (s16)HIT_DATA[skill*0x12] - f (*(GOT 0x79bf8) = 0xd9a66), si no ->
+ * getEffectTotalFrame(type); view = (u8)VIEW_DATA[i] (*(GOT 0x79bfc) =
+ * 0xda8ac); createEffectObject(*(u32)unit[+0x20], *(u32)unit[+0x24],
+ * view, (s8)unit[+0xc], type, total) — orden real (el contrato decia
+ * "view, total, type"); handle < 0 = RETURN; si (MOVING[i] & 1) == 0
+ * guarda handle en unit[((s8)r7+0xc)*4+4] (gate real, el contrato
+ * decia "arg3[i]&1"); r7 == 9 -> 0, si no r7++; unit[+0x30] = (u8)r7. */
+typedef struct SkillEffectEnv {
+    const signed char *frame_data;       /* *(GOT 0x79bec) -> 0xdc634 */
+    const short *type_data;              /* *(GOT 0x79bf0) -> 0xdb284 */
+    const signed char *moving_data;      /* *(GOT 0x79bf4) -> 0xd9ed4 */
+    const short *hit_data;               /* *(GOT 0x79bf8) -> 0xd9a66 */
+    const unsigned char *view_data;      /* *(GOT 0x79bfc) -> 0xda8ac */
+    const struct EffectState *effects;   /* 0x66b58 / 0x56a9c */
+
+    void (*create_skill_screen_effect)(const unsigned char *unit, int frame);
+                                                        /* 0x56ad8 */
+    int (*create_effect_object)(int px, int py, int flag, int dir,
+                                int type, int frames);  /* 0x66c64 */
+} SkillEffectEnv;
+
+void combat_create_skill_effect(unsigned char *unit, int frame,
+                                const SkillEffectEnv *env);
+
+/* setSkillAffectedBuff @0x57838 (u551, contract_combate §7.3): aplica el
+ * buff de la skill a target: idx = getUnitAffectedBuffIndex(arg0, skill)
+ * (0x56a84, hook; < 0 = return); lvl = isHeroUnit(arg0) (0x58d48, hook;
+ * el ASM pasa arg0, no target) ? (s8)mySkillLevel[skill]
+ * (*(GOT 0x795ec) = 0x11c37f) + (s8)addSkillLevel[skill]
+ * (*(GOT 0x797ec) = 0x11c31d) : 1; total = getActiveSkillDetailDataTotal
+ * Counter(skill, lvl) (0x5772c, hook); base = target + 0xc*idx:
+ * base[+0x1a8] = 1, *(int*)(base+0x1ac) = -1, *(int*)(base+0x1b0) =
+ * total. Quirk skills 0x37/0x38: FX visual con coords (s16)target[+0x92]
+ * / +0x94 y dir (s8)target[+0x97], flag 1: 0x37 -> total(0xb4) + total
+ * (0xb5); 0x38 -> total(0xb4) + total(0xb6); getEffectTotalFrame 0x66b58
+ * via EffectState. */
+typedef struct SkillAffectedBuffEnv {
+    const signed char *my_skill_level;   /* *(GOT 0x795ec) -> 0x11c37f */
+    const signed char *add_skill_level;  /* *(GOT 0x797ec) -> 0x11c31d */
+    const struct EffectState *effects;   /* getEffectTotalFrame 0x66b58 */
+
+    int (*get_unit_affected_buff_index)(const unsigned char *arg0, int skill);
+                                                        /* 0x56a84 */
+    int (*is_hero_unit)(const unsigned char *u);        /* 0x58d48 */
+    int (*get_total_counter)(int skill, int lvl);       /* 0x5772c */
+    int (*create_effect_object)(int px, int py, int flag, int dir,
+                                int type, int frames); /* 0x66c64 */
+} SkillAffectedBuffEnv;
+
+void combat_set_skill_affected_buff(const unsigned char *arg0,
+                                    unsigned char *target, int skill,
+                                    const SkillAffectedBuffEnv *env);
+
+/* writeDataBuff @0x577bc + readDataBuff @0x577d4 (u552, §10.2): serial
+ * del registro de buff {u8 activo, s32 +4, s32 +8}. Write: boolean
+ * (u8)rec[0] (0x498ec), int rec[+4] y rec[+8] (0x49470). Read: rec[0] =
+ * (u8)readBoolean (0x49c38), rec[+4] = rec[+8] = readInt (0x49a94). */
+typedef struct DataBuffWriteEnv {
+    void (*write_boolean)(int v);        /* 0x498ec */
+    void (*write_int)(int v);            /* 0x49470 */
+} DataBuffWriteEnv;
+
+typedef struct DataBuffReadEnv {
+    int (*read_boolean)(void);           /* 0x49c38 */
+    int (*read_int)(void);               /* 0x49a94 */
+} DataBuffReadEnv;
+
+void combat_write_data_buff(const unsigned char *rec,
+                            const DataBuffWriteEnv *env);
+void combat_read_data_buff(unsigned char *rec,
+                           const DataBuffReadEnv *env);
+
+/* getPlusAbilityByBuf @0x58018 (u553, contract_combate §10.2): bonus de
+ * ability por buf. hero = isHeroUnit(unit) (0x58d48, hook): si hero,
+ * lvl = (s8)mySkillLevel[buf] (*(GOT 0x795ec) = 0x11c37f) +
+ * (s8)addSkillLevel[buf] (*(GOT 0x797ec) = 0x11c31d) y lvl <= 0 ->
+ * return 0; si no hero lvl = 1. buf ∈ {0x2c, 0x2f..0x32, 0x35} ->
+ * checkActivatedSkillBuff(unit, buf) (0x577ec, hook) != 0 -> return
+ * getSkillDetailDataValue(buf, lvl) (0x5757c, hook); buf ∈
+ * {0x51..0x53} -> si (u32)unit[+0x1c] <= 0x28*(u32)unit[+0x20]/0x64
+ * (uidivmod 0x6e9b8; r0 = 0 antes del cmp @0x5807e) -> return
+ * getSkillDetailDataValue(buf, lvl); otros buf -> 0. */
+typedef struct PlusAbilityEnv {
+    const signed char *my_skill_level;   /* *(GOT 0x795ec) -> 0x11c37f */
+    const signed char *add_skill_level;  /* *(GOT 0x797ec) -> 0x11c31d */
+
+    int (*is_hero_unit)(const unsigned char *u);        /* 0x58d48 */
+    int (*check_activated_skill_buff)(const unsigned char *u, int skill);
+                                                        /* 0x577ec */
+    int (*get_skill_detail_data_value)(int skill, int lvl);
+                                                        /* 0x5757c */
+} PlusAbilityEnv;
+
+int combat_get_plus_ability_by_buf(const unsigned char *unit, int buf,
+                                   const PlusAbilityEnv *env);
 
 #endif

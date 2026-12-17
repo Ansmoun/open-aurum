@@ -177,5 +177,91 @@ typedef struct DropGetEnv {
 
 int drop_get_item(DropRecord *rec, int arg2, DropGetEnv *env);
 
+/* drawDropItem @0x4eb48 (Thumb, fin 0x4ed8a, pool 0x4ed8c; caller drawMap
+ * @0x23c38; contract_unidades §7, u538 — verificado insn a insn con
+ * capstone + pool crudo):
+ *   Bucle sobre stDropItem (drop_array): 15 records x 0x54 (cota literal
+ *   0x4ec @0x4edc8, verificado). Skip id == -1 (ldrsh [rec]).
+ *   Blink de expiracion: si (int)rec->+0x18 <= 0x13 solo dibuja cuando
+ *   g_nGameCounter & 1 (slot 0x79250, lsls #0x1f + bmi). OJO: el skip
+ *   (y el skip por id == -1) salta TAMBIEN el decremento de anim del
+ *   tail (b 0x4ed72) — la anim solo corre en records dibujados.
+ *   sx = rec->+4 - (s16)fieldMap[0x519e]; sy = rec->+8 - (s16)fieldMap[0x51a0]
+ *   (ldrsh, scrolls de camara).
+ *   Ramas por id (CORRECCIONES u538 al contrato):
+ *     - id == -2 (oro): sprintf(tmpBuffer, "%d %s" @0x75b40, rec->+0xc,
+ *       getLocalizedString("KEY_STR_190" @0x75b09)); sombra = *(GOT
+ *       0x79af0) — slot NO listado en el contrato, global itemShadow
+ *       cargada de res/img/shadow/shadow_sitem.png (loader 0x60288,
+ *       fmt @0x772c2); icono = *(gamePlayingImg + 0xe4) = gpi[0x39] —
+ *       UNA deref (el "[+0xfc]->" del contrato sobra: el +0xfc es del
+ *       cupon); color de etiqueta fijo 0xf7f1ed (pool @0x4edb8,
+ *       verificado). FillBox oro: x = sx + (id - len/2) — el asm
+ *       reutiliza id (-2) como offset de centrado (equivale a
+ *       sx - len/2 - 2).
+ *     - id == 0x311 (cupon, literal @0x4edbc): icono = *(gamePlayingImg +
+ *       0xfc + 0x18) = gpi[0x45] — UNA deref, no "[+0xfc]->+0x18".
+ *     - item normal: icono = itemIconImg[(s8)ITEM_DATA[id*9+8]] (el <<2
+ *       del contrato es el stride del array de punteros), sub-y =
+ *       (s8)ITEM_DATA[id*9+3] * 0x12; color de etiqueta =
+ *       getItemStrColor((s8)rec->+0x10) — el byte f10 (= ITEM_DATA
+ *       [id*9+1] al crear el drop, ldrb @0x4eb82), NO (s8)id.
+ *   Etiqueta (ambas ramas): withinRange(hero+0x92, hero+0x94, rec->+4,
+ *   rec->+8) <= 0x384 -> SetColor(0), SetAlpha(0x64), FillBox(x, sy,
+ *   len+4, 0x10, 0, 0), SetColor(texto), GL_DrawString(texto, sx, sy+2, 1).
+ *   Anim de recogida (tail 0x4ed44, solo records dibujados): t =
+ *   rec->+0x14; rec->+0x14 = t-1; si < 0 -> wrap 0x19; si <= 2 ->
+ *   GRP_DrawImage(gpi[0xa - t], sx, sy, 4, sp0=1) con t = valor ORIGINAL.
+ * Anchors (verificados): GOT base r6 = 0x79eb4 (lit 0x2b360 @0x4ed8c,
+ * base 0x4eb54); slots: stDropItem 0x79ab4, g_nGameCounter 0x79250,
+ * fieldMap 0x79420, gamePlayingImg 0x792d4, itemShadow 0x79af0,
+ * itemIconImg 0x792dc, ITEM_DATA 0x792e0, tmpBuffer 0x7922c. */
+typedef struct DropDrawEnv {
+    const unsigned char *field_map;       /* *(GOT 0x79420) */
+    void *const *game_playing_img;        /* *(GOT 0x792d4) */
+    void *item_shadow;                    /* *(GOT 0x79af0) */
+    void *const *item_icon_img;           /* *(GOT 0x792dc) */
+    const unsigned char *item_data;       /* *(GOT 0x792e0), records 9B */
+    char *tmp_buffer;                     /* *(GOT 0x7922c) 0x10675c */
+    const unsigned int *game_counter;     /* *(GOT 0x79250) */
+    const char *key_str_190;              /* rodata 0x75b09 */
+    const char *gold_fmt;                 /* rodata 0x75b40 "%d %s" */
+
+    const char *(*loc_str)(const char *key);              /* 0x1cc74 */
+    int (*get_image_string_length)(const char *s);        /* 0x61e64 */
+    void (*grp_draw_image)(void *img, int x, int y, int a3, int a4);
+                                                          /* 0x6964a */
+    void (*grp_draw_subimage)(int x, int y, int w, int h, void *img,
+                              int sub_y, int a7, int a8, int a9);
+                                                          /* 0x69618 */
+    void (*grp_set_color)(int c);                         /* 0x69228 */
+    void (*grp_set_alpha)(int a);                         /* 0x69230 */
+    void (*grp_fill_box)(int x, int y, int w, int h, int a5, int a6);
+                                                          /* 0x69370 */
+    void (*gl_draw_string)(const char *s, int x, int y, int flag);
+                                                          /* 0x6c414 */
+    int (*get_item_str_color)(int c);                     /* 0x29b40 */
+    int (*within_range)(int x1, int y1, int x2, int y2);  /* 0x47ad8 */
+} DropDrawEnv;
+
+void drop_draw_item(unsigned char *hero, const DropDrawEnv *env);
+
+/* setAutoLootState @0x4edcc (Thumb, fin 0x4edd4; contract_unidades §1,
+ * u534): r0 -> byte m_bAutoLoot 0x1101e1 (anchor verificado: lit
+ * 0x2ad22 @0x4edd8, base 0x4edd2 -> slot 0x79af4 -> 0x1101e1).
+ * Callers: initDropItem @0x4eddc, checkAutoLootItem @0x4f08e,
+ * removeCopyItem @0x62dae, putItemToInven @0x651f2, +0x1 @0x119705. */
+void drop_set_auto_loot_state(int v);
+
+/* initDropItem @0x4eddc (Thumb, fin 0x4edfe; caller initFunction
+ * @0x22746, contract_unidades §1, u534): NO es un memset completo del
+ * array — por record de 0x54 escribe SOLO el halfword +0x00 = -1
+ * (strh @0x4edf0, sentinela "slot vacio") y el word +0x1c = -1 (str
+ * @0x4edf2); 15 records (cota 0x4ec, literal @0x4ee04 = 15*0x54);
+ * termina con setAutoLootState(0) (bl 0x4edcc @0x4edfa). Anchor
+ * stDropItem: lit 0x2accc @0x4ee00, base 0x4ede8 -> 0x79ab4 ->
+ * 0x1101e4 (verificado). */
+void drop_init_drop_item(void);
+
 #endif
 

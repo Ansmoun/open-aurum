@@ -411,3 +411,103 @@ int drop_get_item(DropRecord *rec, int arg2, DropGetEnv *env)
     }
     return picked;
 }
+
+/* setAutoLootState @0x4edcc (contract_unidades §1, u534): verificado
+ * insn a insn contra tools/fase0_dis.py 0x4edcc 0x4edd6. */
+void drop_set_auto_loot_state(int v)
+{
+    drop_auto_loot = (unsigned char)v;              /* strb @0x4edd2 */
+}
+
+/* initDropItem @0x4eddc (contract_unidades §1, u534): verificado insn
+ * a insn contra tools/fase0_dis.py 0x4eddc 0x4ee00. */
+void drop_init_drop_item(void)
+{
+    int i;
+
+    for (i = 0; i < 0x4ec; i += 0x54) {             /* 0x4edec-f6 */
+        unsigned char *rec = (unsigned char *)drop_array + i;
+
+        *(short *)rec = -1;                         /* strh @0x4edf0 */
+        *(int *)(rec + 0x1c) = -1;                  /* str @0x4edf2 */
+    }
+    drop_set_auto_loot_state(0);                    /* bl 0x4edcc @0x4edfa */
+}
+
+/* drawDropItem @0x4eb48 (u538; contract_unidades §7 con correcciones
+ * anotadas in situ — ver cabecera en drop.h). */
+void drop_draw_item(unsigned char *hero, const DropDrawEnv *env)
+{
+    DropRecord *rec = drop_array;
+    unsigned int off;
+    int i;
+
+    for (i = 0, off = 0; off < 0x4ec; i++, off += 0x54, rec++) {
+        short id = (short)rec->id;
+        int sx, sy, len;
+
+        if (id == -1)
+            continue;
+        if ((int)rec->f18 <= 0x13 && !(*env->game_counter & 1u))
+            continue;
+        sx = (int)rec->px - (int)*(const short *)(env->field_map + 0x519e);
+        sy = (int)rec->py - (int)*(const short *)(env->field_map + 0x51a0);
+        if (id == -2) {
+            sprintf(env->tmp_buffer, env->gold_fmt, rec->count,
+                    env->loc_str(env->key_str_190));
+            len = env->get_image_string_length(env->tmp_buffer);
+            env->grp_draw_image(env->item_shadow, sx, sy - 2, 4, 0);
+            env->grp_draw_subimage(sx - 8, sy - 0xf, 0x10, 0xf,
+                                   env->game_playing_img[0xe4 / 4], 0,
+                                   0, 0, 0);
+            if (env->within_range(
+                    (int)*(const short *)(hero + 0x92),
+                    (int)*(const short *)(hero + 0x94),
+                    (int)rec->px, (int)rec->py) <= 0x384) {
+                env->grp_set_color(0);
+                env->grp_set_alpha(0x64);
+                env->grp_fill_box(sx + ((int)id - (len >> 1)), sy,
+                                  len + 4, 0x10, 0, 0);
+                env->grp_set_color(0xf7f1ed);
+                env->gl_draw_string(env->tmp_buffer, sx, sy + 2, 1);
+            }
+        } else {
+            len = env->get_image_string_length(rec->name);
+            env->grp_draw_image(env->item_shadow, sx, sy - 2, 4, 0);
+            if (id == 0x311) {
+                env->grp_draw_image(env->game_playing_img[0x114 / 4],
+                                    sx, sy, 4, 0);
+            } else {
+                void *icon = env->item_icon_img[
+                    (signed char)env->item_data[(int)id * 9 + 8]];
+                int sub_y =
+                    (signed char)env->item_data[(int)id * 9 + 3] * 0x12;
+                env->grp_draw_subimage(sx - 9, sy - 0x12, 0x12, 0x12,
+                                       icon, sub_y, 0, 0, 0);
+            }
+            if (env->within_range(
+                    (int)*(const short *)(hero + 0x92),
+                    (int)*(const short *)(hero + 0x94),
+                    (int)rec->px, (int)rec->py) <= 0x384) {
+                env->grp_set_color(0);
+                env->grp_set_alpha(0x64);
+                env->grp_fill_box(sx - (len >> 1) - 2, sy, len + 4,
+                                  0x10, 0, 0);
+                env->grp_set_color(
+                    env->get_item_str_color((signed char)rec->f10));
+                env->gl_draw_string(rec->name, sx, sy + 2, 1);
+            }
+        }
+        {
+            int t = (int)rec->f14;
+            int t2 = t - 1;
+            rec->f14 = (unsigned int)t2;
+            if (t2 < 0) {
+                rec->f14 = 0x19;
+            } else if (t2 <= 2) {
+                env->grp_draw_image(env->game_playing_img[0xa - t],
+                                    sx, sy, 4, 1);
+            }
+        }
+    }
+}

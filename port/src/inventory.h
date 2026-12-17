@@ -608,6 +608,12 @@ int inven_equip_limit_value(int item_id, int kind);
  * decia "skill devuelve el id" — binario manda). Sin match -> 0. */
 int inven_check_quickslot_item(int id, const unsigned char *quickslot);
 
+/* checkRegistQuickSlotSkill @0x29974 (u543, contract_combate §2.1): scan
+ * de 8 records de 0xa de la tabla 0x106f0c; 1 si existe rec con
+ * (s8)rec[0] == 3 y (s16)rec[2] == skill_id. */
+int inven_check_regist_quickslot_skill(int skill_id,
+                                       const unsigned char *quickslot);
+
 /* ---- u284: stripItemInven + stripItem --------------------------------- */
 
 /* Entorno de los strip (globals del juego + hooks de la capa visual,
@@ -682,3 +688,68 @@ void inven_set_auto_loot_state(int v);
  * 0x792e8 guardan punteros directos a los globals (NO son
  * bKey/keyCode). Caller: updateDrawWar paso 8 @0x559d4. */
 void inven_check_auto_loot_item(void);
+
+/* ---- u520: useSlot @ELF 0x4f450..0x4f582 ------------------------------ */
+
+/* Entorno de inven_use_slot (patron InvenUseItemEnv): globals del juego
+ * inyectables para el golden + hooks a sistemas externos + registro de
+ * llamadas. Slots GOT medidos insn a insn (u520): quickSlot
+ * *(0x795c4) = 0x10ff9e (stride 0xa), ITEM_DATA *(0x792e0) = 0xeeaf0
+ * (9 B/id), SKILL_DATA *(0x795cc) = 0xe339e (stride 0x1a, cooltime u16
+ * @+6), g_bSpawnUnit *(0x79450) = 0x10fedc, currentFieldMap *(0x79324)
+ * = 0x110efe (s16), unitIndex *(0x79318) = 0x11181c (solo rama scroll),
+ * mainItemInven *(0x792e8) = 0x123b4a y su byte de tamaño bajo la MISMA
+ * celda *(0x792f8) = 0x123b48 ((s8) leido). */
+typedef struct InvenUseSlotEnv {
+    const unsigned char *quickslot;    /* records de 0xa: +0 tipo, +2 id,
+                                        * +4 count, +6/+8 cooltime u16 */
+    const unsigned char *item_data;    /* ITEM_DATA: kind = (s8)[9*id] */
+    const unsigned char *skill_data;   /* SKILL_DATA: cooltime u16 @+6 */
+    unsigned char *g_b_spawn_unit;     /* toggle del slot 9 */
+    const int16_t *current_field_map;  /* rama scroll: mapa == 0 */
+    const void *const *unit_index;     /* rama scroll: useItem recibe
+                                        * **unit_index (QUIRK del asm:
+                                        * la rama generica recibe ctx) */
+    const void *inven_base;            /* mainItemInven (records 0x6a) */
+    const unsigned char *inven_size;   /* (s8)*ptr = max slot */
+    int (*can_i_save)(void);                       /* @0x34614 */
+    int (*check_can_use_skill_map)(void);          /* @0x4f440 */
+    int (*use_skill)(void *unit, int skill);       /* @0x57674 */
+    int (*item_use_first_idx)(const void *inven,   /* @0x65344 */
+                              int max, int id);
+    int (*use_item)(int id, const void *unit, int n); /* @0x63150 */
+    void (*set_quickslot_cooltime)(int slot);      /* @0x4f318 */
+    void (*set_simple_info)(const char *msg);      /* @0x4bf24 */
+    void (*reset_slot_sum)(int slot);              /* @0x284cc */
+    /* registro para golden (en orden de llamada) */
+    int cis_count, last_cis;                       /* canISave */
+    int ccusm_count, last_ccusm;                   /* checkCanUseSkillMap */
+    int us_count, last_us_skill, last_us_ret;      /* useSkill */
+    int ufi_count, last_ufi_max, last_ufi_id, last_ufi_ret;
+    int ui_count, last_ui_id, last_ui_n, last_ui_ret; /* useItem */
+    int sqc_count, last_sqc_slot;                  /* setQuickSlotCooltime */
+    int ssi_count;                                 /* setSimpleInfo */
+    const char *last_ssi;
+    int rss_count, last_rss_slot;                  /* resetSlotSum */
+} InvenUseSlotEnv;
+
+/* Strings rodata citadas por setSimpleInfo (pc-rel verificadas u520):
+ * KEY_STR_1994 @0x76183 (fallo de uso del scroll), KEY_STR_1996
+ * @0x76143 (canISave==0 o mapa 0 con el scroll 0x309) y el literal
+ * coreano "- 사용 실패 -" @0x7717c (fallo generico, pool 0x4f5b0). */
+#define INVEN_USESLOT_STR_1994  "KEY_STR_1994"
+#define INVEN_USESLOT_STR_1996  "KEY_STR_1996"
+#define INVEN_USESLOT_STR_FAIL  "- \xec\x82\xac\xec\x9a\xa9 \xec\x8b\xa4\xed\x8c\xa8 -"
+
+/* useSlot @ELF 0x4f450..0x4f582 (u520, capstone insn a insn; contract
+ * events §24.3 con DOS correcciones binarias): gate (s8)unit[0x96]==4;
+ * slot 9 = toggle g_bSpawnUnit; t = (s16)rec[2] < 0 o cooltime
+ * (s16)rec[6] > 0 -> salida temprana SIN resetSlotSum; type 3 = skill
+ * (checkCanUseSkillMap + useSkill + cooltime rec[6]=rec[8]=
+ * SKILL_DATA[0x1a*t+6]*0xa); type 0 = item (kind = (s8)ITEM_DATA[9*t]:
+ * 0x18 scroll con canISave/mapa/KEY_STR_1994/1996 y useItem(t,
+ * **unit_index, -1); resto useItem(t, unit, idx)); otros tipos solo
+ * resetSlotSum. CORRECCION 1 al contrato: itemUseFirstIdx @0x65344
+ * recibe (inven base, (s8)max, id), no (t, max). CORRECCION 2: la rama
+ * generica llama useItem(t, ctx=unit, idx) @0x4f528-2e, no *unitIndex. */
+void inven_use_slot(void *unit, int slot, InvenUseSlotEnv *env);

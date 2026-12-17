@@ -418,6 +418,22 @@ void save_save_option(SaveCtx *s);
  * hace de FILE_LoadNSData). Hooks NULL -> se omite la llamada. */
 void save_load_option(SaveCtx *s);
 
+/* Registro de experiencia (contract_unidades §1, u534):
+ *   - save_regist_experience = byte m_bRegistExperience @0x1066ae
+ *     (slot GOT 0x7923e).
+ *   - setRegistExperience @0x1d32c: strb r0 -> 0x1066ae. Callers:
+ *     initFunction @0x22780, loadOption @0x4f18c.
+ *   - getRegistExperience @0x1d33c: ldrb 0x1066ae. Caller: saveOption
+ *     @0x499a6.
+ *   - checkExperienceNotRegist @0x1d34c: SIEMPRE return 0 (stub
+ *     movs r0,#0; bx lr) — rama "experiencia no registrada" de UI
+ *     desactivada; callers fcn.000267b4 +0x732, gameMenuPaint
+ *     @0x4213a/@0x42302. */
+extern unsigned char save_regist_experience;   /* 0x1066ae */
+void save_set_regist_experience(int v);        /* 0x1d32c */
+int save_get_regist_experience(void);          /* 0x1d33c */
+int save_check_experience_not_regist(void);    /* 0x1d34c */
+
 /* writeDataQuickSlot @0x49458: ldrsb [r0] -> byte; ldrsh [r0,#2] ->
  * short (9->3 bytes totales). */
 void save_write_data_quickslot(SaveCtx *s, const int8_t *qs);
@@ -811,5 +827,67 @@ void save_make_temp_data_buffer(SaveCtx *s, int off);
  * net[4/8/0xc] y llama al trio de tiempos; epilogo @0x2250c.
  * Guard net NULL -> no-op (defensivo port-only). */
 void save_handle_read_data(SaveCtx *s);
+
+/* ===== u522: cluster gemas — escritura (contract_inventario §1.1-§1.5,
+ * trazado u171 re-verificado insn a insn 2026-12-17) =====
+ * myGEM llega como puntero (slot GOT 0x79400 -> 0x110ae8 en el
+ * binario); buf/pos son los compartidos (slots 0x7945c/0x79460 =
+ * SaveCtx.buf/pos). */
+
+/* addGem @0x49cd0: *my_gem += n; si el resultado > 0x3e8 (0xfa<<2)
+ * -> *my_gem = 0x3e8 (cap). QUIRK: retorna la suma SIN cap (r0 no se
+ * toca en el store del cap @0x49ce4). */
+int save_add_gem(int32_t *my_gem, int n);
+
+/* fakeSaveGemData @0x49cec: espejo CRUDO de myGEM en "shareGData":
+ * buf = malloc(0x3e8), pos = 4, writeDataInt(myGEM) (sin ruido ni
+ * ofuscacion), FILE_SaveNSData("shareGData", buf, 4), MC_knlFree.
+ * Sin retorno observable. */
+void save_fake_save_gem_data(SaveCtx *s, int32_t *my_gem);
+
+/* saveGemData2File @0x4cdd0: persistencia ofuscada en "bladex.png":
+ * buf = malloc(0x3e8), pos = 8, 3 pares (byte (s8)getRandom(0x64) +
+ * int: myGEM+0x2f4, myGEM+0xed, myGEM-0xaa-0xff) + byte de ruido final
+ * (pos = 24; el contrato u171 decia "4 pares": son 3 pares + 1 byte),
+ * encapData(buf, pos), FILE_SaveNSData("bladex.png", buf, pos),
+ * MC_knlFree, fakeSaveGemData; return 1. */
+int save_save_gem_data_2_file(SaveCtx *s, int32_t *my_gem);
+
+/* saveTempGemFile @0x4ce7c: copia temporal en "tempdata": buf =
+ * malloc(0x400), memset(buf, 0, 0x400), pos = 8, bucle i = 2..0x3f:
+ * i == 0x3c -> writeDataInt((myGEM + 0x603) << 1) (queda en el offset
+ * 0xf0 del payload), resto -> writeDataInt(getRandom(myGEM + 0x5c7));
+ * encapData(buf, pos), FILE_SaveNSData("tempdata", buf, pos),
+ * MC_knlFree; return 1. */
+int save_save_temp_gem_file(SaveCtx *s, int32_t *my_gem);
+
+/* saveGemData @0x4cf0c: saveGemData2File + saveTempGemFile en ese
+ * orden; retorna el r0 del segundo (1). Callers bl verificados u171:
+ * 0x229c8/0x229d6, 0x232e0, 0x3e624, 0x4d416, 0x4d52a, 0x4d5b0,
+ * 0x4e890, 0x5623c, 0x564e6. */
+int save_save_gem_data(SaveCtx *s, int32_t *my_gem);
+
+/* loadGemDataFromFile @0x4d510 (u523): 1 si cargo myGEM de
+ * "bladex.png", 0 si no. Fichero EXISTE (raw MC_fsIsExist == 0;
+ * aqui file_exist != 0) -> re-graba saveGemData y return 0 (errata
+ * del quirk en contract_inventario §1.6). No existe -> malloc(0x3e8),
+ * pos=8, FILE_LoadNSData + size + decapData; decap 0 o consistentia
+ * rota (v1 = i1-0x2f4, v2 = i2, v3 = i3+0xaa+0xff; v1==v3 y
+ * v2-0xed==v1) -> myGEM=0 + saveGemData + free + warning + return 0;
+ * consistente -> myGEM=v1 + free + return 1. 4 readDataByte de ruido
+ * descartados. show_warning = showGemDataChangeWarning @0x6c0c4
+ * (NULL -> no-op). */
+int save_load_gem_data_from_file(SaveCtx *s, int32_t *my_gem,
+                                 void (*show_warning)(void));
+
+/* loadTempGemFile @0x4d5d8 (u523): myGEM del "tempdata" de sesion.
+ * No existe (raw != 0) -> return -1. Existe -> malloc(0x400)+memset,
+ * pos=8, FILE_LoadNSData + size + decapData; decap != 0 (OK; errata
+ * en §1.7, que tenia las ramas invertidas) -> pos=0xf0,
+ * candidato = (readDataInt >> 1) - 0x603, free, return candidato;
+ * decap 0 (fallo) -> setGamePlayStatus(1) + setGameStatusGameMenu
+ * (0x18) + free + return 0. Caller startGameInit 0x229b6-d0: si el
+ * retorno != myGEM -> myGEM = 0 + saveGemData + warning. */
+int save_load_temp_gem_file(SaveCtx *s);
 
 #endif

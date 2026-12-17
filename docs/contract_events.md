@@ -1581,6 +1581,22 @@ CORRECCIÓN u253 (contract_hud §16, casos 0/3/11): el orden real de
 useItem es `useItem(t = itemId, *unitIndex, n/idx)` (r0 = id, r1 = unit,
 r2 = n) — confirmado aquí insn-a-insn; §16 decía el orden invertido.
 
+**CORRECCIONES u520 (2026-12-17, re-trazado capstone insn-a-insn para el
+port; el binario manda):** (1) `itemUseFirstIdx` @0x65344 recibe TRES
+args: (base de mainItemInven = *(GOT 0x792e8) = 0x123b4a, (s8)*
+*(GOT 0x792f8) = 0x123b48, id=t) — esta §24.3 omitía la base (r0 se
+carga @0x4f4ea con `ldr r0,[r4,r3]`); escanea de atrás hacia adelante y
+devuelve (u8) índice o 0xff. (2) La rama NO-scroll llama
+`useItem(t, ctx, idx)` @0x4f528-2e (r1 = r7 = el ctx de entrada, que es
+la unit), NO *unitIndex — solo la rama scroll (kind 0x18) pasa
+**(GOT 0x79318) = *unitIndex @0x4f500 con n=-1. (3) La vía de item solo
+se alcanza con type==(s8)rec[0]==0 exacto (@0x4f4b2-4: beq 0x4f4bc);
+tipos != 0/3 caen a resetSlotSum sin consumir; el test `cmp r3,#3`
+@0x4f4b6/b 0x4f548 es inalcanzable (type 3 ya saltó @0x4f4a8). (4) El
+gate de scroll compara t con el LITERAL 0x309 @0x4f4d0 (no GOT). Port:
+inventory.c `inven_use_slot` (u520), golden tests/useslot_test.py 515
+checks.
+
 ## 25. Virtual pad: drawVirtualPad / drawVirtualPad4iPad / virtualPadTouch / virtualPad4iPadTouch — u258 (CERRADOS trazado 1:1, sin port)
 
 Imágenes vía gamePlayingImg (0x11c670, GOT 0x792d4), offsets byte sobre la

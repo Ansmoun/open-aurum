@@ -529,3 +529,332 @@ void unitpool_spawn_my_unit(const SpawnMyUnitEnv *env)
     *env->cool_time_total = 0x12c;                          /* 0x5ba6c */
     *env->cool_time = 0x12c;                                /* 0x5ba6e */
 }
+
+/* setNewUnitAndItem @0x4d76c (contract_unidades §8, u527): traza completa
+ * en unitpool.h. Los hooks reproducen las llamadas del ASM en el mismo
+ * orden y con los mismos argumentos; los retornos ignorados en el
+ * original (putItemToInven, wearItem, freeMyShield, shareLoadData) se
+ * ignoran aqui tambien. */
+static void snuai_wear_rec(const SetNewUnitAndItemEnv *env,
+                           unsigned char *hero, int cls, int off, int slot)
+{
+    const unsigned char *rec =
+        env->class_base_item + cls * 0xe + off;      /* muls/lsls @0x4d824 */
+    int id = (short)((unsigned)rec[0] | ((unsigned)rec[1] << 8));
+    int idx;
+
+    env->put_item_to_inven(id, 1, 0);                /* bl 0x65178 */
+    idx = env->search_item_idx(env->main_item_inven,
+                               (signed char)env->main_inven_max_size[0],
+                               id);                  /* bl 0x62784 */
+    env->wear_item(hero, idx, slot);                 /* bl 0x5fa70 */
+}
+
+void unitpool_set_new_unit_and_item(const SetNewUnitAndItemEnv *env)
+{
+    unsigned char *hero = unitpool_add_new_unit(env->pool, 0, 0);
+                                                    /* bl 0x46df8 @0x4d772 */
+    int cls;
+    const unsigned char *rec;
+    int off;
+
+    *env->hero_id = *env->select_unit_id;           /* strb @0x4d78a */
+    cls = (signed char)*env->hero_id;               /* lsls/asrs @0x4d78e-92 */
+    rec = env->class_base_stat + cls * 0xc;         /* muls r2,r7,r2 */
+    *env->hero_str1 = (unsigned short)(rec[0] | (rec[1] << 8));
+                                                    /* strh @0x4d7a0 */
+    *env->hero_vit1 = (unsigned short)(rec[6] | (rec[7] << 8));
+                                                    /* strh @0x4d7a8 */
+    *env->hero_int1 = (unsigned short)(rec[4] | (rec[5] << 8));
+                                                    /* strh @0x4d7b0 */
+    *env->hero_dex1 = (unsigned short)(rec[2] | (rec[3] << 8));
+                                                    /* strh @0x4d7ba */
+    for (off = 0; off != 0x33; off += 3) {          /* 0x4d7c6-0x4d7e4 */
+        unsigned char v = env->equip_available[cls + off];
+        unsigned char *dst = env->hero_equip_available + off / 3;
+
+        if (v == 0)
+            *dst = 1;                               /* @0x4d7d0-d2 */
+        else if (v == 1)
+            *dst = 0;                               /* @0x4d7da-dc */
+    }
+    {
+        unsigned char v = env->equip_detail[cls];   /* ldrb @0x4d7ea */
+
+        if (v == 0)
+            env->hero_equip_detail[0] = 1;          /* @0x4d7fc-802 */
+        else if (v == 1)
+            env->hero_equip_detail[0] = 0;          /* @0x4d7f4-fa */
+        v = env->equip_detail[cls + 3];             /* ldrb [r1,#3] */
+        if (v == 0)
+            env->hero_equip_detail[1] = 1;          /* @0x4d818-1e */
+        else if (v == 1)
+            env->hero_equip_detail[1] = 0;          /* @0x4d810-16 */
+    }
+    snuai_wear_rec(env, hero, cls, 0, 3);           /* sin gate @0x4d82e */
+    if ((short)((unsigned)env->class_base_item[cls * 0xe + 4] |
+                ((unsigned)env->class_base_item[cls * 0xe + 5] << 8)) >= 0)
+        snuai_wear_rec(env, hero, cls, 4, 6);       /* armor @0x4d868-96 */
+    env->free_my_shield(hero);                      /* bl 0x59084 @0x4d89c */
+    if ((short)((unsigned)env->class_base_item[cls * 0xe + 2] |
+                ((unsigned)env->class_base_item[cls * 0xe + 3] << 8)) >= 0)
+        snuai_wear_rec(env, hero, cls, 2, 4);       /* shield @0x4d8ac-da */
+    if ((short)((unsigned)env->class_base_item[cls * 0xe + 6] |
+                ((unsigned)env->class_base_item[cls * 0xe + 7] << 8)) >= 0)
+        snuai_wear_rec(env, hero, cls, 6, 1);       /* helmet @0x4d8ea-18 */
+    env->reset_my_stat(hero);                       /* bl 0x5d174 @0x4d91e */
+    *(int *)(hero + 0x1c) = *(int *)(hero + 0x20);  /* 0x4d922-24 */
+    *(int *)(hero + 0x24) = *(int *)(hero + 0x28);  /* 0x4d926-28 */
+    env->set_hero_start_pos(env->pool, env->next_field_map);
+                                                    /* bl 0x58db4 @0x4d92a (u530) */
+    env->init_ranking_score(
+        (signed char)env->current_save_pos[0]);     /* bl 0x1dce8 @0x4d936 */
+    env->load_gem_data_from_file();                 /* bl 0x4d510 @0x4d93a */
+    (void)env->share_load_data();                   /* bl 0x4d668 @0x4d93e */
+    env->init_unit_all_buff_info(hero);             /* bl 0x569a0 @0x4d944 */
+    *env->cut_scene_alpha = 1;                      /* strb @0x4d94e */
+    *env->cut_scene_color = 0;                      /* str @0x4d956 */
+    *env->cut_scene_alpha_value = 0xff;             /* strh @0x4d95e */
+}
+
+/* newGameUnit @0x58c80 (contract_unidades §3, u529): traza completa en
+ * unitpool.h. El store de 0xa en +0x8c es WORD en el asm (str), no
+ * byte. */
+void unitpool_new_game_unit(unsigned char *u, int type,
+                            unsigned char *combo_count)
+{
+    *(int *)(u + 0x14) = 1;                         /* 0x58c8a */
+    *(int *)(u + 0x18) = 1;                         /* 0x58c8c */
+    *(int *)(u + 0x1c) = 1;                         /* 0x58c8e */
+    *(int *)(u + 0x20) = 1;                         /* 0x58c90 */
+    *(int *)(u + 0x24) = 1;                         /* 0x58c92 */
+    *(int *)(u + 0x28) = 1;                         /* 0x58c94 */
+    u[0x11] = 0;                                    /* strb @0x58c96 */
+    u[0x2c] = 1;                                    /* 0x58c9a */
+    u[0x2d] = 1;                                    /* 0x58c9c */
+    u[0x2e] = 0;                                    /* 0x58c9e */
+    u[0x83] = 9;                                    /* 0x58ca2 */
+    *(int *)(u + 0x88) = 0;                         /* str @0x58ca8 */
+    *(int *)(u + 0x8c) = 0xa;                       /* str WORD @0x58caa */
+    u[0x96] = 0;                                    /* 0x58cac */
+    u[0x97] = 0;                                    /* 0x58cae */
+    u[0xc8] = 0xff;                                 /* 0x58cb4 */
+    *combo_count = 0;                               /* strb @0x58cbc */
+    u[0] = (unsigned char)type;                     /* strb @0x58cbe */
+    *(short *)(u + 0x90) = 1;                       /* strh @0x58cc4 */
+    *(int *)(u + 0xc0) = 0;                         /* 0x58ccc */
+    *(int *)(u + 0xc4) = 0;                         /* 0x58cce */
+}
+
+/* setHeroStartPos @0x58db4 (contract_unidades §3, u530): verificado
+ * insn a insn contra tools/fase0_dis.py 0x58db4 0x58de8. */
+void unitpool_set_hero_start_pos(const UnitPoolEnv *pool,
+                                 short *next_field_map)
+{
+    unsigned char *hero = pool->units +
+        (size_t)*(unsigned int *)pool->unit_index * 0x1e0;
+                                                    /* ldr [GOT 0x79318] @0x58dbc-be */
+    *(short *)(hero + 0x92) = 0x120;                /* strh @0x58dc4 */
+    *(short *)(hero + 0x94) = 0x1c2;                /* strh @0x58dca */
+    hero[0x97] = 4;                                 /* strb @0x58dd0 */
+    *next_field_map = 1;                            /* strh @0x58dda */
+}
+
+/* loadFieldEnemy @0x47ab8 (contract_unidades §3, u531): verificado
+ * insn a insn contra tools/fase0_dis.py 0x47ab8 0x47b00. */
+void unitpool_load_field_enemy(unsigned char *board)
+{
+    int i;
+
+    for (i = 0; i != 0x12c; i += 0xa)               /* 0x47abc-ce */
+        *(short *)(board + 0x523e + i) = 0;         /* strh @0x47aca */
+}
+
+/* setAllUnitPosition @0x474a0 (contract_unidades §3, u531): verificado
+ * insn a insn contra tools/fase0_dis.py 0x474a0 0x475d4. En el port,
+ * cada entrada de unit_index es el indice del record x0x1e0 sobre
+ * units (patron de delete_group_unit). */
+void unitpool_set_all_unit_position(const SetAllUnitPositionEnv *env)
+{
+    const UnitPoolEnv *pool = env->pool;
+    unsigned char *board = env->board;
+    unsigned int *list = (unsigned int *)pool->unit_index;
+    unsigned char *hero = pool->units + (size_t)list[0] * 0x1e0;
+    int i;
+    int x;
+    int y;
+
+    for (i = 0; i < (signed char)pool->unit_counts[2]; i++) {
+                                                    /* ldrsb @0x474fa */
+        unsigned char *rec = pool->units +
+            (size_t)list[0x50 + i] * 0x1e0;         /* r5 = r4+0x140 @0x474b6 */
+
+        unitpool_set_unit_map_obj_position(pool,
+            unitpool_c_pto((int)*(short *)(rec + 0x92)),
+            unitpool_c_pto((int)*(short *)(rec + 0x94)),
+            (unsigned char)(signed char)rec[0], 1); /* bl 0x235d0 @0x474ee */
+    }
+    for (i = 0; i < (signed char)pool->unit_counts[1]; i++) {
+                                                    /* ldrsb @0x47546 */
+        unsigned char *rec = pool->units +
+            (size_t)list[0x28 + i] * 0x1e0;         /* r5 = r4+0xa0 @0x47506 */
+
+        unitpool_set_unit_map_obj_position(pool,
+            unitpool_c_pto((int)*(short *)(rec + 0x92)),
+            unitpool_c_pto((int)*(short *)(rec + 0x94)),
+            (unsigned char)(signed char)rec[0], 1); /* bl 0x235d0 @0x4753e */
+    }
+    env->check_gate_pos(hero);                      /* bl 0x47364 @0x4754e */
+    if (*(short *)(hero + 0x92) >= 0) {             /* ldrsh/cmp @0x4755a-c */
+        x = unitpool_c_pto((int)*(short *)(hero + 0x92));
+        y = unitpool_c_pto((int)*(short *)(hero + 0x94));
+    } else {
+        x = (signed char)board[0x5155] >> 1;        /* ldrsb/asrs @0x4758c-92 */
+        y = (signed char)board[0x5156] >> 1;        /* ldrsb/asrs @0x4758e-9a */
+    }
+    unitpool_drop_unit(pool, (unsigned)x, (unsigned)y,
+                       (int)(signed char)hero[0], 1);
+                                                    /* bl 0x238cc @0x4759e */
+    env->put_event(board, 2, 0,
+                   unitpool_c_pto((int)*(short *)(hero + 0x92)),
+                   unitpool_c_pto((int)*(short *)(hero + 0x94)));
+                                                    /* bl 0x245dc @0x475c6 */
+}
+
+/* clearFieldAllUnit @0x47a54 (contract_unidades §3, u532): verificado
+ * insn a insn contra tools/fase0_dis.py 0x47a54 0x47ab8. La semantica
+ * del contrato estaba invertida (ver unitpool.h). */
+void unitpool_clear_field_all_unit(int mode, const UnitPoolEnv *pool,
+                                   void (*return_unit_to_pool)(
+                                       unsigned char *rec))
+{
+    unsigned int *list = (unsigned int *)pool->unit_index;
+    int flag = mode >= 1;                           /* subs/sbcs @0x47a58-5a */
+    int g;
+
+    for (g = 0; g != 3; g++) {
+        int j;
+        int count;
+
+        if (g == 0 && flag == 0)                    /* 0x47a66-74 */
+            continue;
+        count = (signed char)pool->unit_counts[g];  /* ldrsb @0x47a8e */
+        for (j = 0; j < count; j++) {
+            unsigned char *rec = pool->units +
+                (size_t)list[g * 0x28 + j] * 0x1e0; /* ldr [r4,r3] @0x47a76-8 */
+
+            return_unit_to_pool(rec);               /* bl 0x46d64 @0x47a7a */
+        }
+        pool->unit_counts[g] = 0;                   /* strb @0x47a96 */
+    }
+    *(unsigned int *)pool->spawn_unit_out = 0;      /* str @0x47aa8 */
+}
+
+/* removeUnitFromGroup @0x47d78 (contract_unidades §2, u533): verificado
+ * insn a insn contra tools/fase0_dis.py 0x47d78 0x47dd4. */
+void unitpool_remove_unit_from_group(const UnitPoolEnv *pool, int group,
+                                     int slot, int do_return_unit,
+                                     void (*return_unit_to_pool)(
+                                         unsigned char *rec))
+{
+    unsigned int *list = (unsigned int *)pool->unit_index;
+    unsigned int count;
+    int j;
+
+    if (do_return_unit != 0) {                      /* cmp/beq @0x47d82-4 */
+        unsigned char *rec = pool->units +
+            (size_t)list[group * 0x28 + slot] * 0x1e0;
+
+        return_unit_to_pool(rec);                   /* bl 0x46d64 @0x47d94 */
+    }
+    count = pool->unit_counts[group];               /* ldrb @0x47da4 */
+    for (j = slot + 1; j < (signed char)count; j++) {
+                                                    /* 0x47dc0-c8 */
+        list[group * 0x28 + j - 1] = list[group * 0x28 + j];
+                                                    /* str @0x47dbe */
+    }
+    pool->unit_counts[group] = (unsigned char)(count - 1);
+                                                    /* strb ip-1 @0x47dce */
+}
+
+/* searchUnit @0x491e4 (contract_unidades §2, u536): verificado insn a
+ * insn contra tools/fase0_dis.py 0x491e4 0x4921c. */
+unsigned char *unitpool_search_unit(const UnitPoolEnv *env, int type)
+{
+    unsigned char *base = env->units;               /* directPoint 0x7935c */
+    int i;
+
+    for (i = 0; i != 0x28; i++) {                   /* 0x491f0-0x49216 */
+        unsigned char *rec = base + i * 0x1e0;
+        short t = *(short *)(rec + 2);              /* ldrh @0x491f0 */
+
+        if ((int)t <= 0xe)                          /* cmp/bgt @0x491f6-fa */
+            t = 0;
+        if ((int)t == type)                         /* cmp r4,r0 @0x49200 */
+            return rec;                             /* base + i*0x1e0 */
+    }
+    return 0;                                       /* movs r0,#0 @0x49218 */
+}
+
+/* searchUnitByPos @0x49220 (contract_unidades §2, u536): verificado
+ * insn a insn contra tools/fase0_dis.py 0x49220 0x49266. */
+unsigned char *unitpool_search_unit_by_pos(const UnitPoolEnv *env,
+                                           int x, int y)
+{
+    unsigned char *base = env->units;
+    int i;
+
+    for (i = 0; i != 0x28; i++) {                   /* 0x49234-52 */
+        unsigned char *rec = base + i * 0x1e0;
+
+        if (unitpool_c_pto((int)*(short *)(rec + 0x92)) == x &&
+            unitpool_c_pto((int)*(short *)(rec + 0x94)) == y)
+            return rec;                             /* 0x4925a-62 */
+    }
+    return 0;                                       /* 0x49256 */
+}
+
+/* setGameReadyStatus @0x479e0 (contract_unidades §2, u536): verificado
+ * insn a insn contra tools/fase0_dis.py 0x479e0 0x479f2. */
+void unitpool_set_game_ready_status(const UnitPoolEnv *env, int v)
+{
+    *env->gplay_ready_status = (unsigned char)v;    /* strb @0x479e6 */
+}
+
+/* checkAndRemoveWarUnitToTarget @0x47088 (u540; contract_combate §12.1,
+ * verificado insn a insn contra tools/fase0_dis.py 0x47088 0x470b8). */
+void unitpool_check_and_remove_war_unit_to_target(
+    const UnitPoolEnv *pool,
+    void (*return_unit_to_pool)(unsigned char *rec))
+{
+    unsigned int *list = (unsigned int *)pool->unit_index;
+    int count = (signed char)pool->unit_counts[1];  /* ldrsb [r4,#1] @0x470aa */
+    int i;
+
+    for (i = 0; i < count; i++) {
+        unsigned char *rec = pool->units +
+            (size_t)list[0x28 + i] * 0x1e0;         /* +0xa0, ldr @0x470a2 */
+
+        return_unit_to_pool(rec);                   /* bl 0x46d64 @0x470a4 */
+    }
+    pool->unit_counts[1] = 0;                       /* strb @0x470b2 */
+}
+
+/* destroyMonster @0x49338 (u540; contract_combate §12.5, verificado insn
+ * a insn contra tools/fase0_dis.py 0x49338 0x49368). */
+void unitpool_destroy_monster(const UnitPoolEnv *pool,
+                              void (*set_unit_status)(unsigned char *u,
+                                                      int st))
+{
+    unsigned int *list = (unsigned int *)pool->unit_index;
+    int count = (signed char)pool->unit_counts[1];  /* ldrsb [r4,#1] @0x4935c */
+    int i;
+
+    for (i = 1; (signed char)(i & 0xff) < count; i = (i + 1) & 0xff) {
+                                                    /* r5 u8 wrap @0x49356-8 */
+        unsigned char *rec = pool->units +
+            (size_t)list[0x28 + i] * 0x1e0;         /* ldm r6! @0x4934c */
+
+        set_unit_status(rec, 4);                    /* bl 0x58df0 @0x49350 */
+    }
+}

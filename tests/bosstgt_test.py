@@ -10,12 +10,15 @@ El espejo se calcula desde el ASM, no desde el C del port:
   unit_idx (@0x23864, s16 @units+idx*0x1e0+0xa6) es 1 -> exige
   y>0/x>0/x<w-1/y<h-1 (@0x2386a..80); occ==-1 -> 1 (@0x23884 adds+beq);
   occ==unit_idx -> 1 (@0x2388c); occ==0x7f -> 0 (@0x23892); tipo de occ
-  (@0x238a6) == 2 -> 0 (@0x238aa); resto: sbcs @0x238b0 = carry de
-  cmp tipo,#2 => (u32)tipo > 2 (el 5o arg se cancela en la resta).
+  (@0x238a6) == 2 -> 0 (@0x238aa); COLA CORREGIDA en u542: el sbcs
+  @0x238b0 usa el carry del subs r3,r0,#1 previo (@0x238ae, C = dir!=0),
+  que pisa el carry del cmp tipo,#2 -> retorno (strict != 0); el tipo
+  solo veta por igualdad (beq). La hipotesis u295a "(u32)tipo > 2" era
+  incorrecta. El unico caller (moveBoss2Target @0x5cca4) pasa 0.
   Corrige el QUIRK del pdc (contract_combate §15.2: occ==0x7f -> 0, y
   las lecturas son unit_idx/occ, no y*480). occ < -1 lee la guardia a
   cero previa al pool (units+occ*0x1e0+0xa6 con occ negativo en el
-  binario): tipo 0 -> (u32)0 > 2 = 0.
+  binario): tipo 0, no vetado -> cola (strict != 0).
 - setBossTargetArea @0x5cb34: e = bossArea + bossAreaIndex*4; x=e[0],
   y=e[1]; x += getRandom(e[2]) @0x5cb58, y += getRandom(e[3])
   @0x5cb60; setNewTarget(u, 2, (s16)x, (s16)y, -1) @0x5cb78.
@@ -80,7 +83,7 @@ class BossRng:
         return r
 
 
-def boss_check_pos(board, units, x, y, unit_idx):
+def boss_check_pos(board, units, x, y, unit_idx, strict=0):
     """checkPositionMoveBoss @0x23810 (desde el ASM)."""
     if y < 0 or x < 0:
         return 0
@@ -102,11 +105,11 @@ def boss_check_pos(board, units, x, y, unit_idx):
     if occ == 0x7F:
         return 0
     if occ < -1:
-        return 0            # guardia a cero: tipo 0 -> (u32)0 > 2 = 0
+        return 1 if strict else 0    # guardia a cero: tipo 0, no vetado
     t = rd16(units[occ], 0xA6)
     if t == 2:
         return 0
-    return 1 if ((t & 0xFFFFFFFF) > 2) else 0
+    return 1 if strict else 0
 
 
 def boss_sta(env, u, area, aidx, rng):
@@ -131,7 +134,7 @@ def boss_m2t(env, u, rng):
             return 0
         tx = ct.c_div(rd16(u, 0xA2), 18)
         ty = ct.c_div(rd16(u, 0xA4), 18)
-        ok = boss_check_pos(env.board, env.units, tx, ty, s8(u[0]))
+        ok = boss_check_pos(env.board, env.units, tx, ty, s8(u[0]), 0)
         return 1 if ok <= 0 else 0
     return 1
 
@@ -204,7 +207,9 @@ def mirror(scenario):
             out.append("M2T %d" % r)
         elif cmd == "cm":
             out.append("CM %d" % boss_check_pos(env.board, env.units,
-                                                args[0], args[1], args[2]))
+                                                args[0], args[1], args[2],
+                                                args[3] if len(args) > 3
+                                                else 0))
         elif cmd == "dump":
             out.append(dump_mirror(env))
         out.extend(env.rnglog)

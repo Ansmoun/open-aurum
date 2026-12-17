@@ -76,12 +76,12 @@ Estructura central: array de unidades en **directPoint (0x1119fc)** — 40 recor
 Grupos (corroborado aquí): `unitIndex (0x11181c)` = u32[3 grupos × 40], stride de grupo **0xa0**; `unitIndexCount (0x111818)` = byte[3] (grupo 0 = nuestros, 1 = enemigos, 2 = NPC/otros).
 
 ### clearFieldAllUnit — 0x47a54 (Thumb)
-- Args: (mode). flag = `mode >= 1` (`subs r3,r0,#1; sbcs r0,r3` — verificado con capstone).
-- Bucle de 3 grupos (stride 0xa0): si es el grupo 0 y flag != 0 → se preserva; si no: `returnUnitToPool(unitIndex[g][j])` para j < `(s8)unitIndexCount[g]` (ldrsb), luego `unitIndexCount[g] = 0` (byte).
+- Args: (mode). flag = `mode >= 1` (`subs r3,r0,#1; sbcs r0,r3` — verificado con capstone; ojo: r0 sigue siendo `mode` en el sbcs).
+- Bucle de 3 grupos (stride 0xa0): **CORRECCION u532 (semántica invertida en esta línea)**: el grupo 0 se limpia cuando flag != 0 y se PRESERVA cuando flag == 0 (`bne 0x47a72` → bloque de borrado 0x47a82; `b 0x47a74` → salta a 0x47a98). El texto previo decía "si es el grupo 0 y flag != 0 → se preserva" — invertido. Callers corroboran: `updateGamePlaying` @0x55798 pasa mode=0 (preserva al grupo propio, limpia enemigos/NPC), `updateLoad` @0x22c8e pasa mode=1 (borra los 3 grupos). Si no: `returnUnitToPool(unitIndex[g][j])` para j < `(s8)unitIndexCount[g]` (ldrsb, leído UNA vez antes del bucle), luego `unitIndexCount[g] = 0` (byte).
 - Termina: `spawnUnit (0x110020) = 0`.
 - Anchors (verificados): unitIndex lit 0x318b6 @0x47aac, base 0x47a62 → slot **0x79318**; unitIndexCount lit 0x31a3a @0x47ab0, base 0x47a8a → slot **0x794c4**; spawnUnit lit 0x31edc @0x47ab4, base 0x47aa8 → slot **0x79984 → 0x110020**.
 - Callers: `setLoadType` +0x62, `updateLoad` @0x22c8e, `updateGamePlaying` @0x55798.
-- Semántica: `mode != 0` limpia solo enemigos/NPC; `mode == 0` limpia los 3 grupos.
+- Semántica: **CORRECCION u532 (invertida)** — `mode == 0` limpia SOLO enemigos/NPC (preserva el grupo 0/nuestros); `mode != 0` limpia los 3 grupos.
 
 ### loadFieldEnemy — 0x47ab8 (Thumb)
 - Args: (board*). Pone a 0 treinta halfwords: `for i in 0..29: *(s16*)(board + 0x523e + i*0xa) = 0` (literal directo 0x523e @0x47ad4 verificado; stride 0xa, cota 0x12c = 0x96<<1).
@@ -95,10 +95,10 @@ Grupos (corroborado aquí): `unitIndex (0x11181c)` = u32[3 grupos × 40], stride
 - Anchors (verificados): unitIndex lit 0x31e6c @0x475d0, base 0x474ac → slot **0x79318**; unitIndexCount lit 0x3200e @0x475d4, base 0x474b6 → slot **0x794c4**; literales de board 0x5155/0x5156 @0x475d8/@0x475dc.
 - Callers: `runCutScene` +0x53a, `updateGamePlaying` +0xfc, `createEventBoss` @0x5c014.
 
-### newGameUnit — 0x58c80 (Thumb)
+### newGameUnit — 0x58c80 (Thumb) — PORTADA u529 (unitpool_new_game_unit)
 - Args: (unit*, type). Inicializa un record de unidad nuevo:
   - words +0x14, +0x18, +0x1c, +0x20, +0x24, +0x28 = 1 (seis flags de capa/estado activos); byte +0x11 = 0.
-  - bytes +0x2c = 1, +0x2d = 1, +0x2e = 0; byte +0x83 = 9; word +0x88 = 0, byte +0x8c = 0xa, bytes +0x96 = 0, +0x97 = 0; byte +0xc8 = 0xff.
+  - bytes +0x2c = 1, +0x2d = 1, +0x2e = 0; byte +0x83 = 9; word +0x88 = 0, **WORD +0x8c = 0xa** (CORRECCION u529: el contrato decía "byte +0x8c = 0xa", pero el asm hace `str r5,[r4,#4]` @0x58caa — store de WORD que también deja a 0 los bytes +0x8d/+0x8e/+0x8f), bytes +0x96 = 0, +0x97 = 0; byte +0xc8 = 0xff.
   - byte +0x00 = type (arg2); halfword +0x90 = 1; words +0xc0 y +0xc4 = 0.
   - `comboCount (0x11c48c) = 0` (byte) — anchor: lit 0x20f70 @0x58cd4, base 0x58cbc → slot **0x79c2c → 0x11c48c** (verificado).
 - Caller: `updateLoad` +0xba.
@@ -134,11 +134,11 @@ Grupos (corroborado aquí): `unitIndex (0x11181c)` = u32[3 grupos × 40], stride
 
 ### resetJoyPad4iPad — 0x4fa8c (Thumb)
 - Si `isPad()` (byte `g_bScreenScale (0x1ec180)` != 0): inicializa EN PARALELO `joypadData (0x10fe1c)` y `JOYPAD_DATA (0x10fe7c)` con la misma tabla de valores pero offsets propios de cada struct (QUIRK: layouts no idénticos, p.ej. el campo SCRHEIGHT−0x2d cae en +0x10 de joypadData y +0x1c de JOYPAD_DATA).
-- Tabla: +0 = 0x50 (byte); +4 = SCRHEIGHT−0x50; +8 = 1; +0xc = SCRWIDTH−0x3c; SCRHEIGHT−0x2d (ver arriba); +0x18 = SCRWIDTH−0xe6; 1 en +0x14/+0x20/+0x2c/+0x38/+0x44/+0x50/+0x5c; +0x24 = SCRWIDTH−0xa8; +0x28 = SCRHEIGHT−0x32; +0x30 = SCRWIDTH−0x93; +0x34 = SCRHEIGHT−0x69; +0x3c = SCRWIDTH−0x69; +0x40 = SCRHEIGHT−0x93; +0x48 = SCRWIDTH−0x32; +0x4c = SCRHEIGHT−0xa8; +0x54 = SCRWIDTH−0x32; +0x58 = SCRHEIGHT−0xd4; el resto de 1s como arriba. Los bytes "1" son las escalas que consume resetJoyPadTouchdata4iPad.
+- Tabla: +0 = 0x50 (**CORRECCION u535: store WORD `str` @0x4faa6-8, no byte**); +4 = SCRHEIGHT−0x50; +8 = 1; +0xc = SCRWIDTH−0x3c; SCRHEIGHT−0x2d (ver arriba); +0x18 = SCRWIDTH−0xe6; 1 en +0x14/+0x20/+0x2c/+0x38/+0x44/+0x50/+0x5c; +0x24 = SCRWIDTH−0xa8; +0x28 = SCRHEIGHT−0x32; +0x30 = SCRWIDTH−0x93; +0x34 = SCRHEIGHT−0x69; +0x3c = SCRWIDTH−0x69; +0x40 = SCRHEIGHT−0x93; +0x48 = SCRWIDTH−0x32; +0x4c = SCRHEIGHT−0xa8; +0x54 = SCRWIDTH−0x32; +0x58 = SCRHEIGHT−0xd4; el resto de 1s como arriba. Los bytes "1" son las escalas que consume resetJoyPadTouchdata4iPad. **Añadido u535 (store completo verificado): JOYPAD_DATA +0x10 = SCRHEIGHT−0x3c** (`str r5,[r3,#0x10]` @0x4fac4), no listado antes.
 - Termina `loadJoypadFromFile()` (sobreescribe si existe "joypadData" guardado). Caller: `initGamePlaying` @0x5399c.
 
 ### resetJoyPadTouchdata4iPad — 0x4fb5c (Thumb)
-- Rellena `joypadTouchData (0x10fddc)`: 8 botones × par (w,h) en +0x00..+0x3e; cada tamaño = `calcScaledSize(GL_GetImage*([gamePlayingImg (0x11c670)+0xfc] o [+0x78]/[+0x50]/[+0x7c]), joypadData[+8/+0x14/+0x20/+0x2c/+0x38/+0x44/+0x50/+0x5c])`.
+- Rellena `joypadTouchData (0x10fddc)`: 8 botones × par (w,h) en +0x00..+0x3e; cada tamaño = `calcScaledSize(GL_GetImage*([gamePlayingImg (0x11c670)+0xfc] o [+0x78]/[+0x50]/[+0x7c]), joypadData[+8/+0x14/+0x20/+0x2c/+0x38/+0x44/+0x50/+0x5c])`. **CORRECCION u535 (punteros exactos, verificados insn a insn):** los pares leen `gamePlayingImg[0x47]` (= `*(gpi+0x11c)`, es `[gpi+0xfc]+0x20`), `[0x1e]` y `[0x14]`; tras `adds r6,#4` @0x4fbc6 los pares 4-8 leen `gamePlayingImg[0x20]` (= `*(gpi+0x80)`, el "+0x7c" es relativo al puntero YA incrementado). Los getters GL_GetImage* son 0x6cc9a = `[img+0x14]` (width) y 0x6cc9e = `[img+0x18]` (height).
 - Callers: `gameMenuPaint` @0x42746, `controlCustomTouch` @0x50376/0x5040c, `loadPlayingImgs` @0x60430.
 
 ## §5 Serialización de unidad (save/load)
@@ -199,6 +199,14 @@ Caller: `drawMap` @0x23c38. Arg: (unit* hero) — se usa solo para el gate de et
 - Anim de recogida: `rec->+0x14 (word)` decrementa; si `< 0` → wrap a 0x19 (25); si `<= 2` → frames de parpadeo `GRP_DrawImage(gamePlayingImg[(0xa - r2) << 2], sx, sy, 4, sp0=1)`.
 - Anchors (TODOS verificados): GOT base r6 = **0x79eb4** (lit 0x2b360 @0x4ed8c, base 0x4eb54); slots: stDropItem 0x79ab4, g_nGameCounter 0x79250, fieldMap 0x79420, gamePlayingImg 0x792d4, itemIconImg 0x792dc, ITEM_DATA 0x792e0, tmpBuffer 0x7922c.
 - Estructura del record stDropItem (0x54): +0x00 id (s16; -1 vacío, -2 oro), +0x04 x (word), +0x08 y (word), +0x0c cantidad (word), +0x10 id byte, +0x14 anim counter (word), +0x18 expiración (word), +0x22 nombre (string).
+- CORRECCIONES u538 (portado 1:1, verificado con capstone + pool crudo + strings):
+  1. **Sombra**: el slot GOT es **0x79af0** (lit 0xfffffc3c @0x4eda4; `ldr r0,[r3]` @0x4ebd8/0x4ec74), no 0x792d4 — faltaba en la lista de anchors. Es la global itemShadow, cargada de `res/img/shadow/shadow_sitem.png` por el loader 0x60288 (bl @0x60310, fmt @0x772c2; el vecino 0x7998c carga shadow_normal.png).
+  2. **Icono oro**: UNA deref — `*(gamePlayingImg + 0xe4)` = `gpi[0x39]` (adds r3,#0xe4; ldr @0x4ebf0-f2). El `[+0xfc]->` del contrato sobra: el +0xfc pertenece al cupón.
+  3. **Icono cupón**: UNA deref — `*(gamePlayingImg + 0xfc + 0x18)` = `*(gpi + 0x114)` = `gpi[0x45]` (adds r3,#0xfc; ldr [r3,#0x18] @0x4ec90-92), no `[+0xfc]->+0x18` (dos derefs).
+  4. **Color de texto item normal/cupón**: `getItemStrColor((s8)rec->+0x10)` — byte f10 (ldrb @0x4eb82, sp+0x3c; = ITEM_DATA[id*9+1] al crear el drop), NO `(s8)id` (ldr [sp,#0x3c] @0x4ed28).
+  5. **FillBox oro**: `x = sx + (id - len/2)` — el asm reutiliza el registro de id (-2) como offset de centrado (subs r0,r2,r0 con r2=[sp+0x20]=id @0x4ec3e); equivale a `sx - len/2 - 2` (rama normal @0x4ed18-1a).
+  6. Los skips (id == -1 @0x4eb68 y blink @0x4eb80) saltan TAMBIÉN el tail de anim (b 0x4ed72): la anim solo corre en records dibujados. El frame de parpadeo usa `t` = valor ORIGINAL de rec->+0x14 (antes del decremento).
+  7. Strings verificados: "KEY_STR_190" @0x75b09, "%d %s" @0x75b40; color fijo 0xf7f1ed = pool @0x4edb8 (ldr r0,[pc,#0x164] @0x4ec52); campo cupón 0x311 = pool @0x4edbc.
 
 ## §8 Creación del héroe (nueva partida)
 
@@ -310,10 +318,51 @@ Coordenadas de los rects de selectHeroTouch (§11) consistentes con este dibujo:
 ## PENDIENTES
 
 
-## 16. createNewUnitImage 0x434e4 (152 B) — u244 (CERRADO trazado 1:1, sin port)
+## 16. createNewUnitImage 0x434e4 (152 B) — u244 / CORREGIDO y PORTADO u539
 
 dynsym #1303 (0x434e5, 152 B). Creador de texturas sub-imagen a partir
-de un recurso de atlas.
+de un recurso de atlas. **CORRECCION u539 (capstone insn-a-insn)**: el
+trazado u244 de abajo invirtió los args y leyó mal el count; la
+semántica correcta (coincide con `docs/c05_fase2_retrazado.md:3524`):
+
+```
+createNewUnitImage(img /*r0*/, res /*r1*/, texOut /*r2*/):
+FILE_GetResourceData 0x6c20c(res /*r1 de entrada*/, &buf /*sp[0x24]*/) @0x434f4;
+T     = UTIL_ByteToInt 0x6bd74(buf, 0);       @0x434fc  (BE s32 @buf[0] —
+                                               es el OFFSET del header, NO el count)
+count = UTIL_ByteToShort 0x6bd9e(buf, T);     @0x43506  → sp[0xc] (cota del bucle, BE s16)
+cw    = UTIL_ByteToShort(buf, T+2);           @0x43510  → sp[0x10] (celda X)
+ch    = UTIL_ByteToShort(buf, T+4);           @0x4351a  → sp[0x14] (celda Y)
+tabla = buf + T + 6;                           @0x4351e (r5)
+for (i = 0; i < count; i++) {                  @0x43522-72
+    w_i = UTIL_ByteToShort(buf, tabla+0);      @0x43528  → r6
+    h_i = UTIL_ByteToShort(buf, tabla+2);      @0x43532  → sp[0x18]
+    __aeabi_idivmod 0x6ea94(i, 5) @0x4353c → r1 = i%5;
+    r2 = (i%5) * sp[0x10] (cw)                 @0x43548  → sp[0x1c]
+    __aeabi_idiv 0x6e9b8(i, 5) @0x4354e → r0 = i/5;
+    GL_CreateSubTextureByImage 0x6cab4(
+        r0 = texOut — AVANZA 4 por sprite (adds r7,#4 @0x4356a), se pasa
+             el PUNTERO al slot, no el valor;
+        r1 = img (el r0 de entrada, ldr [sp,#8] @0x43554);
+        r2 = sp[0x1c] = (i%5)*cw;
+        r3 = sp[0x14] * (i/5) = ch*(i/5)       @0x4355a;
+        sp[0] = w_i, sp[4] = h_i)              @0x43566;
+    tabla += 4;                                @0x43544
+}
+MC_knlFree 0x6bfc4(buf);                        @0x43574 (r0 = buf, ldr @0x4356e)
+```
+
+Es decir: rejilla de 5 columnas — sprite i en ((i%5)*cw, (i/5)*ch) con
+tamaño (w_i, h_i) leído del recurso. Erratas del trazado u244 original
+(dejado abajo como registro): llamaba "n" al ByteToInt y lo usaba de
+count (el count real es el primer s16 del header en buf+T); invertía
+r0/r1 (el recurso es r1, no r0; el img va a GL_ como r1); y citaba
+ambiguamente la fórmula de sy. 10 callers bl @0x436fa, 0x438fa,
+0x43af8, 0x43d18, 0x43f56, ... (openPaint/gameMenu región 0x43xxx).
+Port: `atlas_create_new_unit_image` en atlas.c/h (u539, hooks FILE_/
+UTIL_/GL_/MC_); golden tests/createnewunitimage_test.py 4 casos.
+
+--- trazado u244 original (con erratas, ver arriba) ---
 
 ```
 createNewUnitImage(res /*r0*/, img /*r1*/, texOut /*r2*/):

@@ -67,6 +67,38 @@ static void remove_unit_position(const UnitPoolEnv *pool, int tx, int ty,
         board[tx * 0x33 + ty + 0x472c] = 0xff;
 }
 
+/* clearUnitPosition @0x23624: libera todo el grid de ocupacion
+ * (board[0x472c + 0x33*i + j] = 0xff). w = (s8)board[0x5155] se lee UNA
+ * vez (ip) antes de las pasadas; h = (s8)board[0x5156] se relee en cada
+ * iteracion exterior. QUIRK verificado con capstone (u537): el bucle
+ * exterior corre DOS pasadas identicas (r2 = 2, subs/beq de salida), no
+ * es artefacto de r2dec. */
+void move_clear_unit_position(unsigned char *board)
+{
+    int w = (signed char)board[0x5155];
+    for (int pass = 0; pass < 2; pass++) {
+        int base = 0;
+        for (int i = 0; i < w; i++, base += 0x33) {
+            int h = (signed char)board[0x5156];
+            for (int j = 0; j < h; j++)
+                board[0x472c + base + j] = 0xff;
+        }
+    }
+}
+
+/* resetMapBoard @0x2366c: coord del board en bytes (+0x5155 x / +0x5156 y)
+ * y copia pixel-sync en halfwords pre-multiplicadas por 18 (+0x5158 /
+ * +0x515a). Termina llamando a clearUnitPosition. Literales directos
+ * 0x5155/0x5156/0x5158/0x515a @0x2368c..0x23698 verificados (u537). */
+void move_reset_map_board(unsigned char *board, int x, int y)
+{
+    board[0x5155] = (unsigned char)x;
+    board[0x5156] = (unsigned char)y;
+    *(short *)(board + 0x5158) = (short)(0x12 * x);
+    *(short *)(board + 0x515a) = (short)(0x12 * y);
+    move_clear_unit_position(board);
+}
+
 /* checkPositionMove @0x2369c (colision sin ocupantes-propio, para el probe
  * del siguiente tile). Devuelve 1 = transitable.
  *   ty<0 || tx<0 || tx>=w || ty>=h            -> 0

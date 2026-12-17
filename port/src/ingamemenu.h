@@ -88,6 +88,8 @@
 
 #include <stdint.h>
 
+#include "optiontouch.h"
+
 #define INGAMEMENU_S1_LEN 0xb0   /* checks de plantilla: offsets 0x00..0xae */
 
 typedef struct InGameMenu InGameMenu;
@@ -271,6 +273,18 @@ struct InGameMenu {
     int scroll_start_y2;         /* 0x10eaf0 m_nScrollStartY2 */
     int scroll_start_y;          /* 0x10eaf8 m_nScrollStartY (setDraw
                                   * ItemInfoStartY @0x29e04) */
+    int item_info_total_line;    /* 0x10eaf4 m_nItemInfoTotalLine
+                                  * (getItemInfoTotalLine @0x2d968,
+                                  * u194) */
+    int item_info_scroll_memo;   /* 0x10e97c: memoria del scroll entre
+                                  * aperturas del popup de selección
+                                  * (pareja 0x10e978/0x10e97c; aquí
+                                  * solo se ESCRIBE 0x10e97c cuando
+                                  * t->[0x14] == 1, u526) */
+    int item_info_scroll_memo2;  /* 0x10e980: igual, para el popup v2
+                                  * (tercero del trío 0x10e978/7c/80;
+                                  * se ESCRIBE cuando t->[0x14] == 1,
+                                  * str [r3,#8] @0x2dee2, u528) */
 
     int send_gift_inven_index;   /* 0x106404 m_nSendGiftInvenIndex */
     uint8_t send_gift_phone_idx; /* 0x106473 m_bySendGiftPhoneNumberIndex */
@@ -353,6 +367,28 @@ struct InGameMenu {
                                   * confirm @0x358b0 y touch @0x360da
                                   * con r0 = (s8)cur residual del
                                   * ldrsb/extension de signo) */
+
+    /* inyectables/hooks de bladeSimpleInfoKey @0x32c9c /
+     * bladeSimpleInfoTouch @0x32d48 (u524). bKey/kc = bkey_1066f8/
+     * keycode_1066f4; idx2/idx = g_10ea3d/g_10ea3e; selectBlade =
+     * g_7d808; bladeLevel = g_11bc09; SCRHEIGHT = scrheight. */
+    uint8_t *blade_points;         /* *(0x79590): bladePoints, acceso
+                                    * [idx*3 + (s8)idx2] (CORRECCION
+                                    * §2.3 u524: el asm suma (s8)idx2,
+                                    * no idx — el quirk "stride 4" de
+                                    * u153 es errata) */
+    /* hooks touch (getTouchEvent 0x22e24 / readyTouchPress 0x22d60 /
+     * closePointToRect 0x22fac) */
+    const void *(*get_touch_event)(void);  /* struct touch del motor:
+                                            * x @+0, y @+4, estado @+0x14
+                                            * (int); u524/u525 solo leen
+                                            * x/y (OptionTouchPoint),
+                                            * u526 lee +0x14 */
+    int (*ready_touch_press)(void);
+    int (*close_point_to_rect)(int px, int py, int x, int y, int w,
+                               int h);
+    void (*set_item_select_index)(int v);  /* @0x282f8 (u526) */
+    void (*free_tmp_item_inven)(void);     /* @0x638dc (u526) */
 
     /* string rodata que el original pasa a setPopupInfo @0x308ae
      * (pool 0x30910 + pc): "KEY_STR_1955" en ELF 0x75ed2. */
@@ -464,6 +500,90 @@ int ingamemenu_get_selected_button_type(const int *g);
 /* changeInGameMenu @0x3cbb0 (1:1): state = nuevo estado, init = 2o arg. */
 void ingamemenu_change(InGameMenu *m, int state, int init);
 
+/* bladeSimpleInfoKey @0x32c9c (u524, 1:1 asm; CORRECCIONES a contract
+ * combate §2.3: kc 0x35 entra al MISMO dispatch 0x32cc8 que -5 (el
+ * reparto seleccionar/subir-nivel lo hace idx2, no la tecla); el
+ * offset de bladePoints es idx*3 + (s8)idx2, no idx*4). Con
+ * (s8)bladeLevel[idx] <= 1 solo play(0x1b). */
+void ingamemenu_bladesimpleinfo_key(InGameMenu *m);
+
+/* bladeSimpleInfoTouch @0x32d48 (u524, 1:1 asm; hipotesis de §2.4
+ * resuelta: rect = (0x136, SCRHEIGHT-0x41, 0x64, 0x23) contra
+ * (t.x, t.y)). */
+void ingamemenu_bladesimpleinfo_touch(InGameMenu *m);
+
+/* statUpgradeTouch @0x30cb0 (u525): touch del reparto de puntos.
+ * Loop 1 celdas STR/DEX/INT/VIT (cap (s16)399, gasta 1 punto y suma
+ * al pendiente), boton A copia pendientes->temp, boton B confirma:
+ * heroX1 = tempHeroX y devuelve puntos la diff (s16)heroX1-(s16)tempHeroX. */
+void ingamemenu_stat_upgrade_touch(InGameMenu *m);
+
+/* itemSelectPopupKey @0x2db30 (u526, 1:1 asm): teclado del popup de
+ * selección de item. Scrolls solo con totalLine > 3 (rango
+ * [0x7a-0x14*L, 0x3e]); -3/-4 ciclan el cursor 0x10ea4f con cnt
+ * (s8)0x11c941 y resetean scroll a 0x3e; -5 confirma sin reset;
+ * -0x10 cierra con freeTmpItemInven + play(0x1c,0). */
+void ingamemenu_item_select_popup_key(InGameMenu *m);
+
+/* itemSelectPopupTouch @0x2dc50 (u526, 1:1 asm; CORRECCIONES a
+ * contract_items §3: el rect Cerrar es (SCRWIDTH-0x1e, y=ret del rect
+ * fila2 = 0 — quirk de registro, el contrato decía screen_b-0x1e); el
+ * rect Página-5 usa ejes intercambiados (screen_b-0x4f, screen_a-0x96);
+ * Página-5 con (s8)sel <= 4 escribe (u8)[sp+0x14] = ret del rect
+ * Confirmar (siempre 0 en este camino); Página+5 con sel == cnt-1
+ * escribe 0x84 (byte bajo del ptr 0x1ec184 — BUG del binario,
+ * reproducido tal cual). */
+void ingamemenu_item_select_popup_touch(InGameMenu *m);
+
+/* itemSelectPopupTouch2 @0x2deb4 (ELF, Thumb, fin 0x2e0d2; pool
+ * 0x2e0d4-0x2e0ea; único caller gameMenuPaint 0x420b8 @0x42224, u221):
+ * gemelo v2 de la función anterior (contract_items §4, u528).
+ *   - setItemSelectIndex(-1) preventivo @0x2deca-d0; si t->[0x14] == 1
+ *     escribe start_y en 0x10e980 (slot propio de v2, trío
+ *     0x10e978/7c/80 — str [r3,#8] @0x2dee2, base 0x10e978 via add pc).
+ *   - 7 rects (r2,r3,[sp],[sp+4] = x,y,w,h):
+ *     fila 1 info (0x14, S2+0xa, 0xf0, 0x1e) @0x2df08 — CORRECCION
+ *     u528: x = 0x14 fijo (r2 se reasigna a 0x14 @0x2df06 tras leer
+ *     S2; el contrato decía x = screen_b) y h = 0x1e (el contrato
+ *     decía 0xf0×0x14); scroll abajo min(startY+0x14, 0x3e) con gate
+ *     L > 3 (L = [sp+0x10], ret de getItemInfoTotalLine 0x2d968).
+ *     fila 2 info (0x14, S2+0x28, 0xf0, 0x1e) @0x2df34, ret ->
+ *     [sp+0xc]; scroll arriba: floor = 0x7a - 0x14*L; floor <
+ *     startY-0x14 -> startY-0x14, si no floor.
+ *     Cerrar (SCRWIDTH-0x1e, r3 = ret fila2 = 0, 0x1e, 0x1e)
+ *     @0x2df70 — mismo quirk de y que v1 (el contrato decía
+ *     y = screen_b); setPopupType(ret) + freeTmpItemInven +
+ *     play(0x1c, ret).
+ *     Confirmar (0x5a, S2+0x5d, 0x64, 0x1e) @0x2df9c, ret ->
+ *     [sp+0xc]; setItemSelectIndex((s8)*0x10ea4f) +
+ *     setSelectedButtonType(0x11).
+ *     Página -5 (r14 = ret Confirmar = 0, 0x55, 0x1e, 0x28) @0x2dfc8
+ *     — CORRECCION u528: w/h = 0x1e/0x28 (el contrato decía 0x28×
+ *     0x1e); gate (s8)cnt <= 0 sin coda; ramas: sel == 0 -> cnt-1
+ *     (el contrato lo omite, mismo caso que §3), (s8)sel <= 4 ->
+ *     (u8)[sp+0xc] = ret Confirmar (= 0, quirk igual que v1), si no
+ *     sel-5; coda setDrawItemInfoStartY(0x3e).
+ *     Página +5 (0xe6, 0x55, 0x28, 0x28) @0x2e010 — CORRECCION
+ *     u528: h = 0x28 (el contrato decía 0x1e); gate (s8)cnt <= 0 sin
+ *     coda; sel == cnt-1 -> (u8)[sp+0x10] = L (total_line — CORREC-
+ *     CION u528: el contrato afirmaba que [sp+0x10] contiene 0, pero
+ *     contiene el ret de getItemInfoTotalLine leído en el prólogo
+ *     @0x2dec2; la "intención 0" de §3.2.3 queda SIN confirmar por
+ *     este camino); (s8)sel+4 >= cnt-1 -> cnt-1; si no sel+5; coda.
+ *     Grid 5 celdas (0x19 + 0x2d*i, S2-0x71, 0x28, 0x23) @0x2e07e;
+ *     el store del hit es INCONDICIONAL en cada celda (str @0x2e086,
+ *     sin guard de primer hit — con rects disjuntos 0x2d > 0x28 es
+ *     equivalente) → gana el ÚLTIMO hit; (u8)hit > 4 -> out sin
+ *     coda; gate (s8)cnt <= 0 sin coda; gate adicional (s8)sel <= 0
+ *     sin coda @0x2e0a2; divisor EXPLICITO r6 = 5 (r6 queda en 5 al
+ *     salir del bucle, adds r1,r6 @0x2e0aa antes de __divsi3
+ *     0x6e9b8 — a diferencia del quirk de §3); sel' = (u8)(q*5+hit);
+ *     clamp (s8)sel' < (s8)cnt; coda.
+ *   Anchors (base r5 = 0x79eb4 via lit @0x2e0d4, verificados):
+ *   S2 0x79214, SCRWIDTH 0x791f8, sel 0x79638->0x10ea4f,
+ *   cnt 0x796d8->0x11c941; par de scroll 0x10e978 via add pc. */
+void ingamemenu_item_select_popup_touch2(InGameMenu *m);
+
 /* inGameMenuCharInfoKey @0x40738 (Ghidra; ELF 0x30738), unidad 2. */
 void ingamemenu_charinfo_key(InGameMenu *m);
 
@@ -514,5 +634,54 @@ void ingamemenu_equipitem_touch(InGameMenu *m);
  * 0x11ebc4 y toggle de vista 0xdd08e. */
 void ingamemenu_stash_key(InGameMenu *m);
 void ingamemenu_stash_touch(InGameMenu *m);
+
+/* Layout de joypad iPad (contract_unidades §4, u535). Globals del
+ * original modeladas en JoyPadEnv:
+ *   joypadData 0x10fe1c y JOYPAD_DATA 0x10fe7c — arrays de words (el
+ *     ASM escribe con str, WORD); joypadTouchData 0x10fddc — 8 pares
+ *     (w,h) de u32; gamePlayingImg 0x11c670 — array de punteros a
+ *     imagen (width en +0x14, height en +0x18, getters GL_GetImage*
+ *     0x6cc9a/0x6cc9e); SCRWIDTH/SCRHEIGHT (0x1ec190/0x1ec194, via
+ *     doble indirección GOT). */
+typedef struct JoyPadEnv {
+    unsigned int *joypad_data;       /* 0x10fe1c */
+    unsigned int *joypad_data2;      /* 0x10fe7c */
+    unsigned int *joypad_touch_data; /* 0x10fddc */
+    unsigned int *const *game_playing_img; /* 0x11c670 */
+    int scr_width;                   /* 0x1ec190 */
+    int scr_height;                  /* 0x1ec194 */
+    void (*load_joypad_from_file)(void); /* 0x49e30 */
+    int (*calc_scaled_size)(int size, int scale); /* 0x4fa5c */
+} JoyPadEnv;
+
+/* resetJoyPad4iPad @0x4fa8c (Thumb, fin 0x4fb4a; caller initGamePlaying
+ * @0x5399c, contract_unidades §4, u535): gate isPad() bl 0x6c090
+ * (ldrb de g_bScreenScale 0x1ec180) != 0. CORRECCION u535: el store
+ * inicial de 0x50 es WORD (str @0x4faa6/0x4faa8), no byte. Tabla
+ * completa (word offsets, ambos structs en paralelo):
+ *   común:  +0=0x50, +4=SCH-0x50, +8=1, +0xc=SCW-0x3c, +0x14=1,
+ *           +0x18=SCW-0xe6, +0x20=1, +0x24=SCW-0xa8, +0x28=SCH-0x32,
+ *           +0x2c=1, +0x30=SCW-0x93, +0x34=SCH-0x69, +0x38=1,
+ *           +0x3c=SCW-0x69, +0x40=SCH-0x93, +0x44=1, +0x48=SCW-0x32,
+ *           +0x4c=SCH-0xa8, +0x50=1, +0x54=SCW-0x32, +0x58=SCH-0xd4,
+ *           +0x5c=1
+ *   quirk:  joypadData +0x10 = SCH-0x2d; JOYPAD_DATA +0x10 = SCH-0x3c
+ *           y +0x1c = SCH-0x2d (joypadData +0x1c no se escribe).
+ * Termina loadJoypadFromFile() bl 0x49e30 @0x4fb46 (hook). */
+void ingamemenu_reset_joypad_4_ipad(const JoyPadEnv *env);
+
+/* resetJoyPadTouchdata4iPad @0x4fb5c (Thumb, fin 0x4fc56; callers
+ * gameMenuPaint @0x42746, controlCustomTouch @0x50376/0x5040c,
+ * loadPlayingImgs @0x60430, contract_unidades §4, u535). 8 pares
+ * (w,h) = calcScaledSize(GL_GetImageW/H(img), joypadData[+8 k]):
+ *   CORRECCION u535: los punteros de imagen exactos son
+ *   gamePlayingImg[0x47] (= *(gpi+0x11c), par 1), [0x1e] (par 2),
+ *   [0x14] (par 3) y — tras adds r6,#4 @0x4fbc6 — [0x20] (= *(gpi+
+ *   0x80), pares 4-8); el contrato decía "+0xfc/+0x78/+0x50/+0x7c" a
+ *   secas. Getters: [img+0x14] (0x6cc9a) / [img+0x18] (0x6cc9e).
+ *   Escalas: joypadData +8, +0x14, +0x20, +0x2c, +0x38, +0x44,
+ *   +0x50, +0x5c (las "1" del layout). Destino: touch +0x00..+0x3c
+ *   (u32). calcScaledSize = paperdoll_calc_scaled_size @0x4fa5c. */
+void ingamemenu_reset_joypad_touchdata_4_ipad(const JoyPadEnv *env);
 
 #endif

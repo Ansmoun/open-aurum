@@ -293,7 +293,7 @@ drawBladeSimpleInfo, bladeSimpleInfoKey, bladeSimpleInfoTouch.
 | 0x79550 | 0x11bc09 | bladeLevel (u8[?] por blade, idx directo) |
 | 0x79568 | 0x7d686 | BLADE_NAME (rodata, strings, stride 0x40 (<<6) y 0x39) |
 | 0x7958c | 0x7d808 | selectBlade (u8) |
-| 0x79590 | (bss) | bladePoints (u8 por blade, ACCESO stride 4 — quirk §2.3) |
+| 0x79590 | (bss) | bladePoints (u8 por blade, ACCESO idx*3 + (s8)idx2 — CORRECCIÓN §2.3, antes "stride 4") |
 | 0x795c4 | 0x106f0c | tabla quickslots (bss, filas 0xa: u8 tipo + s16 id — §2.1) |
 | 0x796f0 | 0x10ea3e | inGameMenuSelectIdx (u8) |
 | 0x796fc | 0x10ea3d | inGameMenuSelectIdx2 (u8) |
@@ -313,9 +313,13 @@ getBladeSkillValue (0x584c4, PORTADA), setPopupType 0x29e14, play 0x58a20,
 getTouchEvent 0x22e24, readyTouchPress 0x22d60, closePointToRect 0x22fac,
 sprintf 0x1ad34, __aeabi_idiv.
 
-### 2.1 checkRegistQuickSlotSkill(skillId) — ELF 0x29974 / G 0x39974
+### 2.1 checkRegistQuickSlotSkill(skillId) — ELF 0x29974 / G 0x39974 — u543 (PORTADA)
 
-ASM 0x29974..0x2999c. Devuelve u8.
+ASM 0x29974..0x2999c. Devuelve u8. PORTADA u543 en inventory.c/h como
+`inven_check_regist_quickslot_skill(skill_id, quickslot)` (misma tabla
+que checkQuickSlotItem §17.0 de contract_hud); golden
+tests/quickslot_test.py extendido (831 checks). Contrato verificado
+insn a insn SIN erratas.
 
 Recorre 8 filas de `*(0x795c4)` (0x106f0c, .bss llenada en runtime;
 fila 0xa bytes): `tipo = (s8)row[0]`; si `tipo == 3` y
@@ -394,20 +398,26 @@ ASM 0x32c9c..0x32d48. Caller: gameMenuPaint @0x422ba.
 
 1. `bKey = *(u8*)0x1066f8` (via 0x79254); si 0 → exit.
 2. `kc = *(int*)0x1066f4` (keyCode, via 0x79258):
-   - `kc == -5` → rama seleccionar (3).
-   - `kc+5 > 0`: si `kc == 0x30` ('0') → cerrar; si `kc == 0x35` ('5')
-     → rama subir nivel (4); resto → exit.
+   - `kc == -5 || kc == 0x35` → bloque 0x32cc8 (CORRECCIÓN u524:
+     `adds #5` beq @0x32cb2 y `cmp #0x35` beq @0x32cc6 caen AMBOS en
+     0x32cc8; el reparto seleccionar/subir-nivel lo hace `idx2 == 3`
+     dentro del bloque, NO la tecla; antes se decía "0x35 → rama
+     subir nivel").
+   - `kc+5 > 0`: si `kc == 0x30` ('0') → cerrar; resto → exit.
    - `kc+5 < 0`: si `kc == -0x10` → cerrar; resto → exit.
 3. Cerrar (0x32d16): `setPopupType(0)` (0x29e14); `play(0x1c, 0)`.
-4. Seleccionar (0x32cc8): `idx2 = *(u8*)0x10ea3d`;
+4. Bloque 0x32cc8: `idx2 = *(u8*)0x10ea3d`;
    `idx = *(u8*)0x10ea3e` (inGameMenuSelectIdx, via 0x796f0);
    - `idx2 == 3` → `*(u8*)0x7d808 = idx` (selectBlade, via 0x7958c);
      `setPopupType(0)`; `play(0x1b, 0)`.
    - `idx2 != 3` (0x32cea) → subir nivel:
      `base = *(0x79550)` (bladeLevel, 0x11bc09); `lvl = base[idx]`;
      si `lvl > 1`: `pts = *(0x79590)` (bladePoints);
-     `pts[idx*4] += 1` — QUIRK: bladePoints con STRIDE 4
-     (offset idx*4: `r5 = idx*2 + idx; r1 = r5 + idx`); `base[idx] -= 1`.
+     `pts[idx*3 + (s8)idx2] += 1` — CORRECCIÓN u524 (errata del
+     "quirk stride 4"): asm @0x32d04-08
+     `lsls r5,r2,#1; adds r5,r5,r2; adds r1,r5,r1` donde
+     r1 = (s8)idx2 desde 0x32cd0 → offset = idx*3 + (s8)idx2
+     (el doc u153 leyó el último add como +idx); `base[idx] -= 1`.
      `play(0x1b, 0)`.
 
 ### 2.4 bladeSimpleInfoTouch() — ELF 0x32d48 / G 0x42d48
@@ -419,8 +429,9 @@ ASM 0x32d48..0x32da4. Caller: gameMenuPaint @0x422b6.
 3. `y = *(int*)0x1ec18c - 0x41` (SCRHEIGHT-65, via 0x79200);
    `closePointToRect(t.x, t.y, 0x136, y, 0x64, 0x23)` (0x22fac) —
    rect x=0x136, y=SCRHEIGHT-0x41, w=0x64, h=0x23 (botón "elegir").
-   HIPÓTESIS del mapeo arg→rect según orden de args del primitivo
-   (verificar al portear).
+   RESUELTO u524: orden de args confirmado (t.x, t.y, 0x136,
+   SCRHEIGHT-0x41, 0x64, 0x23); r2 = 0x9b<<1 = 0x136,
+   r3 = SCRHEIGHT-0x41.
 4. Si dentro: `idx = *(u8*)0x10ea3e`;
    `*(u8*)0x7d808 = idx` (selectBlade, via 0x7958c);
    `setPopupType(0)`; `play(0x1b, press=0)`.
@@ -705,101 +716,129 @@ lit&0xffff; u156 corrigió varias filas de §2/§3/§4 por esto).
 | 0x79eb0 | 0x11009c | damagePrint (array de records 0xc, 0xf0/0xc = 20 entradas) |
 | 0x79970 | 0x110024 | criticalPrint (array de records 0xc, 0x78/0xc = 10 entradas) |
 | 0x7941c | 0x1d649c | canvas del suelo compuesto 1024×1024 u16 (CORREGIDO u204: NO es fieldMap/alias — el word en reposo del slot es 0x1d649c, buffer .bss; ver contract_map §3 Globals) |
-| 0x79eac | 0x10feec | grenadeSlot (2 records de 0x24) |
+| 0x799ac | 0x10feec | grenadeSlot (2 records de 0x24) |
 | 0x79250 | 0x1ea100 | g_nGameCounter (int) |
 | 0x79a3c | 0x1303c4 | m_cEffectImage (tabla de imágenes; ver §1.0) |
 | 0x79968 | 0x11c62c | combatEffectImg (tabla; +0x10, +0x14, +0x38 imgs) |
 | 0x792d4 | 0x11c670 | gamePlayingImg |
 | 0x79420 | 0x116508 | fieldMap (struct; +0x519e s16 scroll X, +0x51a0 s16 scroll Y; UNIQUE slot, corregido u204) |
-| 0x79a34 | 0x1106d0 | missileData (10 records de 0x14) |
-| 0x79358 | 0x1119fc | directPoint (celdas; +0xa4 + idx*0x1e0, s16 @+2) |
-| 0x793dc | 0x11c670 | gamePlayingImg (alias, drawMissile) |
+| 0x79a38 | 0x1106d0 | missileData (15 records de 0x14; el 0x79a34 del trazado u156 era errata, corregido u547) |
+| 0x7935c | 0x1119fc | directPoint (celdas; +0xa4 + idx*0x1e0, s16 @+2; el 0x79358 del trazado u156 era errata, corregido u547) |
+| 0x792d4 | 0x11c670 | gamePlayingImg (drawMissile usa este slot; el 0x793dc del trazado u156 era errata, corregido u547) |
 
-Corrección: missileData slot = 0x4b62a + 0x2e40a = 0x79A34 → 0x1106d0.
-directPoint (drawMissile): lit 0x2dd0e, add r3,pc @0x4b646 → base
-0x4b64a → slot 0x79358 → 0x1119fc.
+Corrección (u547): missileData slot = 0x4b62e + 0x2e40a = 0x79A38 →
+0x1106d0 (add rX,pc → base insn+4). directPoint (drawMissile): lit
+0x2dd0e, add r3,pc @0x4b64a → base 0x4b64e → slot 0x7935c → 0x1119fc.
+gamePlayingImg (drawMissile): lit 0x2dc70, add r2,pc @0x4b660 → base
+0x4b664 → slot 0x792d4 → 0x11c670.
 
 Primitivos nuevos: drawImageNumber 0x6084c, GRP_SetAlphaTable 0x69240,
 setShake, createParticleObject, __aeabi_idivmod 0x6ea94,
 __gnu_thumb1_case_uhi 0x6e9a4.
 
-### 5.1 drawDamagePrint() — ELF 0x467c8 / G 0x567c8
+### 5.1 drawDamagePrint() — ELF 0x467c8 / G 0x567c8 — u545 (PORTADA, 6 correcciones)
 
-ASM 0x467c8..0x46b60. Anchor 0x79eb4 (add r1,pc @0x467d0, base
-0x467d4 + 0x336e0). Bucle de 20 records de 0xc sobre damagePrint
-(0x11009c): fin en r7 == damagePrint+0xf0 (0x46b42..0x46b4c).
+ASM 0x467c8..0x46b60. Bucle de 20 records de 0xc sobre damagePrint
+(0x11009c): fin en r7 == damagePrint+0xf0 (0x46b42..0x46b4c). PORTADA
+u545 en combat.c/h como `combat_draw_damage_print(DamagePrintEnv*)`
+(hooks de handles crudos); golden tests/dmgprint_test.py (70 casos).
+Anchor verificado: r1 = 0x79eb4 (lit 0x336e0 @0x46a68, add @0x467d0);
+damagePrint = *(0x79eb4 + 0x78) (lit 0xfffffab8 @0x46a6c); fieldMap =
+*(0x79eb4 - 0xa94 = 0x79420); gamePlayingImg = *(0x79eb4 - 0xbe0 =
+0x792d4) (lit 0xfffff420 @0x46a84); combatEffectImg = *(0x79eb4 - 0x54c
+= 0x79968) (lit 0xfffffab4 @0x46a90/0x46b64). Cámara u16 con resta
+truncada a u16 y sxth en cada uso. Jumptable uhi @0x46812 verificada
+word a word (los 16 targets del contrato son correctos).
 
-Record: +0 u8 tipo (<0 = fin/skip), +2 s16 x, +4 s16 y, +6 u8 subtipo,
-+8 u32 valor/param.
+Record: +0 u8 tipo (<0 o >0xf = skip; A DIFERENCIA de §5.2 aquí
+tipo == 0 SÍ dibuja), +2 s16 x, +4 s16 y, +6 u8 subtipo, +8 u32 valor.
 
-Común: `x = (s16)rec[2] - *(s16*)(fieldMap+0x519e)`;
-`y = (s16)rec[4] - *(s16*)(fieldMap+0x51a0)` (0x467ec..0x46806).
+CORRECCIONES u545 (re-traza capstone insn a insn):
+a. **Tipos 12/13 NO llevan bloque extra**: son SetColor(0xe8bb00 /
+   0x12c709) + draw común (0x468e6-ec; el contrato los enviaba al
+   bloque 0x468bc). El bloque extra es EXCLUSIVO de los casos 14 y 15.
+b. **Bloque extra** (0x468bc..0x468e4): GRP_DrawSubImageEX(x - 0x1e, y,
+   0xb, 0xb, gamePlayingImg[0], 0x8b, 0, 3, 4, 0) — r3 = 0xb (h), no
+   0x8b; el img es gamePlayingImg[0] (ldr r3,[r3] @0x468ca, no el slot
+   directo) y la firma real es (x, y, w, h, img, srcx, srcy, p8, p9,
+   p10). El número previo: drawImageNumber(valor, x-0xf, y, 3, sp0=4,
+   0, 3, 0) — r3 = 3, sp0 = 4 (el contrato no especificaba).
+c. **Caso 0**: la tabla del bl 0x69240 es GRP_SetScale (no "alpha"):
+   {8→5, 7→0xf, 6→0xa, 5→8, 4→5, resto→0}. Con sub <= 2 el
+   `strh rec[4] -= 6` MUTA el record persistente (0x11009c) pero el
+   draw usa el y YA cargado (r5 @0x467f4): efecto diferido al
+   siguiente frame — el port replica la escritura. SetAlpha(0x28*
+   (sub+1)) para sub <= 2 (incluye sub < 0) y SetAlpha(0xc8) para
+   sub 3..4. El draw final tiene sp0 = 0 (no el 4 del común: el
+   `b 0x46956` @0x46956 salta el `str r3,[sp]` @0x46850).
+d. **Caso 8**: GRP_DrawImageEX(img, x, y, 4, 7, 1) — r3 = 4 y el 7 va
+   en sp0 (el contrato decía "r3=7/sp: 4,1"). idx = {7:1, 6:2, 5:3,
+   4:4, resto:5} sobre combatEffectImg; SetAlpha(0xc8) para sub > 3
+   (alcanzado por 4/5/6/7 vía 0x46a3e) y SetAlpha(0x32*sub) para
+   sub <= 3 (muls SIGNED: sub < 0 da alpha negativa).
+e. **Caso 9**: la cruz usa SIEMPRE y ± ox (la 1ª rama es (x-ox, y-ox),
+   no (x-ox, y)) y las 4 ramas traen srcy propio (0, 0xc, 0x18, 0x25)
+   con tamaños (0xc,0xc)x2, (0xd,0xc), (0xa,0xc) y spc=4; img =
+   combatEffectImg[0xe] ([r5,#0x38]). Skip si (s8)sub <= 4 y sub
+   impar (bit0 del byte).
+f. **Casos 2/4**: GRP_DrawSubImage(x, y, 0x2f, 0x15,
+   gamePlayingImg[4], sp4 = 0x2f en el caso 2 y 0 en el 4) — el
+   contrato no distinguía el sp4.
 
-Switch tipo (0..0xf, tabla uhi @0x46812, targets = 0x46812 + 2*off,
-verificado word a word):
-
-| tipo | target | efecto |
-|---|---|---|
-| 0 | 0x468EE | alpha table por rec[6] (5/0xf/0xa/8/0/5 para 8/7/6/5/otros/4, bl 0x69240 @0x46914); si rec[6]<=2: rec[4]-=6 y SetAlpha((rec[6]+1)*0x28) (0x69230); si rec[6]==3..4: SetAlpha(0xc8); luego draw común |
-| 1 | 0x46832 | SetColor(0xff0000) → draw común |
-| 2 | 0x46958 | icono: img = *(gamePlayingImg?? — no: *(combatEffectImg?? ver abajo)) ... |
-| 3 | 0x46B42 | SKIP (sin draw) |
-| 4 | 0x46994 | como 2 con args sp distintos |
-| 5 | 0x46838 | SetColor(0xff00) → draw común |
-| 6 | 0x4685E | SetColor(0xff) → draw común |
-| 7 | 0x469D2 | GRP_DrawImage(x, y, ?, 0, sp0 = *(combatEffectImg+0x14)) |
-| 8 | 0x46A08 | efecto crítico: switch rec[6] (7→idx1, 6→idx2, 5→idx3, 4→idx4, <=3→alpha 0x32*rec[6] idx5, >3→alpha 0xc8 idx5); img = *(combatEffectImg_base + idx*4) con base = *(0x79968) (via anchor-0x54c, lit 0xfffffab4 @0x46a90); GRP_DrawImageEX(img, x, y, 7, sp: 4, 1) @0x46a62 |
-| 9 | 0x46A94 | cruz 4 DrawSubImage alrededor: ox = 2*(0xa - rec[6]); (x-ox,y,0xc,0xc), (x-ox,y+ox,0xc,0xc), (x+ox,y-ox,0xd,0xc), (x+ox,y+ox,0xa,0xc); img = *(*(0x79968)+0x38); skips si rec[6]<=4 && rec[6]&1 |
-| 10 | 0x46862 | SetColor(lit@0x46a7c = 0x499aff) → draw común |
-| 11 | 0x46866 | SetColor(lit@0x46a80 = 0xf03845) → draw común |
-| 12 | 0x4687C | draw número + bloque extra común (ver abajo) |
-| 13 | 0x4687E | ídem (cae al mismo bloque 0x46880) |
-| 14 | 0x4686A | SetColor(0x499aff) + bloque extra |
-| 15 | 0x46894 | SetColor(0xf03845) + variante propia 0x46896..0x468b8 |
-
-Draw común (0x4683c..0x46858): `drawImageNumber(*(u32*)(rec+8), x, y, 4,
-sp: 4, 0, 3, 0)` (bl 0x6084c).
-
-Bloque extra de casos 12/13/14 (0x468bc..0x468e0): tras el número,
-`r0 = x - 0x1e`; `GRP_DrawSubImageEX(x-0x1e, y, 0xb, 0x8b, sp0 =
-*(gamePlayingImg), sp4 = 4, ...)` (bl 0x69668) — recorte fijo de la
-imagen de juego (nombre del tipo de daño).
-
-Casos 2/4 (0x46958..0x469ce): `base = *(gamePlayingImg slot?? — ldr
-[sp+0x20]+lit 0xfffff420 → 0x792d4 gamePlayingImg)`; alpha
-0x32*rec[6]+0x37 si rec[6]<=2 (0x69230); `img = *(base+0x10)`;
-`GRP_DrawSubImage(x, y, 0x2f, 0x15, img, 0, 0, 0, 0)` vía 0x46b3e
-(bl 0x69618). Caso 7 usa `img = *(base+0x14)` y GRP_DrawImage
-(bl 0x6964a @0x46a02).
+Sin cambios: draw común de 1/5/6/10/11/12/13 = drawImageNumber(valor,
+x, y, 4, sp0=4, sp4=0, sp8=3, spc=0) tras el SetColor del caso;
+SetAlpha(0x32*sub + 0x37) si sub <= 2 en los casos 2/4/7 (muls
+signed); caso 7 usa gamePlayingImg[5] ([r5,#0x14]) y GRP_DrawImage
+(bl 0x6964a) con r3=0, sp0=0.
 
 QUIRK: los casos 2/4/7 leen gamePlayingImg (0x792d4), NO
 combatEffectImg — el "icono" viene de la imagen de juego en +0x10/0x14.
 
-### 5.2 drawCriticalPrint() — ELF 0x48c50 / G 0x58c50
+### 5.2 drawCriticalPrint() — ELF 0x48c50 / G 0x58c50 — u544 (PORTADA, 4 correcciones)
 
-ASM 0x48c50..0x48d24. Anchor 0x79eb4 (add r4,pc @0x48c56, base 0x48c5a
-+ 0x30d16). Bucle de 10 records de 0xc sobre criticalPrint (0x110024),
-fin en +0x78 (0x48d16..0x48d1c).
+ASM 0x48c50..0x48d20. Bucle de 10 records de 0xc sobre criticalPrint
+(0x110024), fin en +0x78 (0x48d16..0x48d1c). PORTADA u544 en combat.c/h
+como `combat_draw_critical_print(const CombatPrintEnv*)` (hooks de
+handles crudos, patrón DropDrawEnv); golden tests/critprint_test.py
+(15 casos). Anchor CORREGIDO: NO es el universal 0x79eb4 — literal
+0x30d16 @0x48d24 con `add r4,pc` @0x48c56 (base 0x48c5a) → GOT slot
+0x79970 (→ 0x110024; §5.0 ya lo listaba).
 
-Record: +0 u8 tipo (>=0 dibuja), +2 s16 x, +4 s16 y, +6 u8 subtipo,
-+8 u32 valor.
+Record: +0 u8 tipo, +2 s16 x, +4 s16 y, +6 u8 subtipo, +8 u32 valor.
 
-1. `x = (s16)rec[2] - *(s16*)(fieldMap+0x519e)`; `y = (s16)rec[4] -
-   *(s16*)(fieldMap+0x51a0)` (via 0x7941c/0x116508).
-2. Si `tipo == 0` y `rec[6] == 9`: `setShake(7, 5)`;
-   `createParticleObject(x, y, 1, 0, sp0=0)` (0x48c8c..0x48ca4).
-3. `scale = 0xa - rec[6]`; `GRP_SetScale(scale)`; si scale > 6 →
-   `GRP_SetAlpha(0x96)`.
-4. `x2 = x - 0x2d` (0x48cc8..0x48ccc); `img = *(combatEffectImg(0x79968))`
-   (lit 0x30c90 @0x48d34, add @0x48cd4 → base 0x48cd8);
-   `icon = *(img + scale*2)` — QUIRK: índice scale*2 sobre el array
-   (0x48cda..0x48cdc);
-   `GRP_DrawImageEX(icon, x2, y, 4, sp: 0, 0)` (bl 0x69736).
-5. `GRP_SetScale(5)`; si scale > 6 → SetAlpha(0x96);
-   `drawImageNumber(*(u32*)(rec+8), x2, y, 4, sp: 3, 0, 0, 0)`
-   (r3=3 var_8h; 0x48cf8..0x48d14).
+CORRECCIONES u544 (re-traza capstone insn a insn):
+1. **Solo tipo == 0 dibuja**: `bmi` @0x48c66 salta tipo < 0 y el
+   `cmp r5,#0; bne` @0x48c7e-80 salta TODO tipo != 0 (el contrato
+   decía ">= 0 dibuja"; el tipo actúa como flag de activo).
+2. **El -0x2d es sobre Y, no sobre X**: x' = (s16)((u16)rec[2] -
+   camx) @0x48cc0-c2; y' = (s16)((u16)rec[4] - camy) - 0x2d
+   @0x48cc4-cc (el `str r3,[sp,#0x14]` @0x48ccc sobrescribe el y
+   crudo que había en [sp+0x14]).
+3. **El icono es combatEffectImg[0]**: `ldr r0,[r3]` @0x48cdc SIN
+   offset de registro. El QUIRK "índice scale*2 sobre el array" del
+   trazado u156 es en realidad la cuenta r2 = (scale - scale*4) << 1
+   = -6*scale @0x48cd0-da, que es el OFFSET Y del icono:
+   GRP_DrawImageEX(icon, x', y' - 6*scale, 4, 0, 0) (bl 0x69736
+   @0x48cec).
+4. **drawImageNumber @0x6084c con r3 = 4**: (valor, x', y', 4, sp0=0,
+   sp4=0, sp8=3, spc=0) — el `movs r3,#3` @0x48d00 va a [sp+8]
+   (@0x48d06), no a r3; el contrato decía "r3=3 var_8h".
+
+Sin cambios: subtipo (s8)rec[6] == 9 → setShake(7,5) (bl 0x48124) +
+createParticleObject((s16)rec[2], (s16)rec[4], 1, 0, 0) (bl 0x67b50,
+r3/sp0 = tipo = 0); scale = 0xa - subtipo; GRP_SetScale(scale)
+(0x69240) con GRP_SetAlpha(0x96) (0x69230) si scale > 6, repetido con
+GRP_SetScale(5) antes del número; cámara ldrh u16 de fieldMap
+(GOT 0x79420, literal 0x307ae @0x48d28 → el 0x7941c del trazado u156
+era errata) +0x519e/+0x51a0.
 
 ### 5.3 drawGrenade() — ELF 0x4b5a8 / G 0x5b5a8
+
+(u546 PORTADO: `combat_draw_grenade` en port/src/combat.{c,h}, golden
+tests/grenadedraw_test.py. Verificado insn-a-insn 0x4b5a8..0x4b606; el
+% de g_nGameCounter es SIGNED via __aeabi_idivmod — resto con signo del
+dividendo — y las cámaras son ldrsh SIN truncado u16 posterior, a
+diferencia de los prints §5.1/5.2.)
 
 ASM 0x4b5a8..0x4b620. Anchor 0x79eb4 (add r5,pc @0x4b5ae, base 0x4b5b2
 + 0x2e3fa).
@@ -818,33 +857,40 @@ Por record: si `rec[0] != 0` y `(s8)rec[1] > 2`:
 
 ### 5.4 drawMissile() — ELF 0x4b620 / G 0x5b620
 
-ASM 0x4b620..0x4b6e4. Anchor 0x79eb4 (add r4,pc @0x4b626, base 0x4b62a
-+ 0x2e40a).
+(u547 PORTADO: `combat_draw_missile` en port/src/combat.{c,h}, golden
+tests/missiledraw_test.py. Verificado insn-a-insn 0x4b620..0x4b6d4 con
+literales crudos. ERRATAS del trazado original, corregidas: el slot de
+missileData es 0x79a38 — 0x4b62e + 0x2e40a; add r4,pc → base insn+4 —
+no 0x79a34; directPoint es 0x7935c (0x4b64e + 0x2dd0e), no 0x79358;
+gamePlayingImg es 0x792d4 (0x4b664 + 0x2dc70) → 0x11c670, no 0x793DC;
+son 15 records de 0x14 (0x12c/0x14 = 15), no 10; el y -= 0x12 es parte
+del setup de argumentos ANTES del bl, no "tras el draw".)
+
+ASM 0x4b620..0x4b6e4. Anchor 0x79eb4 (add r4,pc @0x4b62a, base 0x4b62e
++ 0x2e40a = 0x79a38).
 
 `GRP_SetColor(0xff0000)` al inicio (0xff<<16, 0x4b62c..0x4b632).
 
-Bucle: 10 records de 0x14 en missileData (0x1106d0 via 0x79a34): r5 =
-0..0x12c step 0x14 (0x4b6c8..0x4b6d6).
+Bucle: 15 records de 0x14 en missileData (0x1106d0 via 0x79a38): r5 =
+0..0x12c step 0x14 (0x4b6c8..0x4b6d0).
 
 Por record (r1 = missileData + r5):
 1. `id = (s16)rec[0]`; si `id + 0x64 == 0` (id == -0x64 = libre) →
-   skip (0x4b63c..0x4b642).
-2. `celda = directPoint(0x1119fc via 0x79358) + ((s16)rec[0xa]*16 -
+   skip (0x4b63c..0x4b640).
+2. `celda = directPoint(0x1119fc via 0x7935c) + ((s16)rec[0xa]*16 -
    (s16)rec[0xa])*32 + 0xa4` — o sea
    `directPoint + (rec[0xa]<<4 - rec[0xa])<<5 + 0xa4`
-   (0x4b644..0x4b662: r2 = rec[0xa]<<4; r2 -= rec[0xa]; r2 <<= 5;
-   r3 += r2; r3 += 0xa4); `r6 = (s16)celda[+2]`.
-3. Si `r6 == 0` (0x4b666): `x = (s16)rec[+2] - *(s16*)(fieldMap+0x519e)`;
-   `y = (s16)rec[+4] - *(s16*)(fieldMap+0x51a0) - 0x12`;
-   `img = *(gamePlayingImg(0x11c670 via 0x792d4?? add @0x4b668 base
-   0x4b66c + 0x2dc70 = 0x793DC) + 0xe8)`; — corrección: slot missile
-   gamePlayingImg = 0x4b66c + 0x2dc70 = 0x793DC → 0x11c670;
-   `GRP_DrawSubImage(img, x, y, 0x10, 0x10, sp: ...)` con
-   sp[8]=r6=0, sp[0xc]=1, sp[0x10]=0, r3 = 0x10?? (0x4b66a..0x4b698).
-4. Si `r6 != 0` (0x4b66a rama else 0x4b69c..0x4b698): igual pero
-   x = (s16)rec[+2] - scrollX (sin rec[+2]?? usa rec[2] s16: ldrsh
-   r6,[r1,#2]), y ídem, sp[8]=0, sp[0xc]=1, sp[0x10]=1, r2 = 0x10.
-5. Tras el draw: y -= 0x12 aplicado en ambas ramas (r1 -= 0x12).
+   (0x4b644..0x4b656); `r6 = (s16)celda[+2]` (0x4b65a).
+3. Si `r6 == 0` (0x4b668): `x = (s16)rec[+2] - *(s16*)(fieldMap+0x519e)`;
+   `y = (s16)rec[+4] - *(s16*)(fieldMap+0x51a0) - 0x12` (el -= 0x12 en
+   0x4b690, antes del bl);
+   `img = *(gamePlayingImg(0x11c670 via 0x792d4) + 0xe8)` (0x4b684);
+   `GRP_DrawSubImage 0x69618(img, x, y, r2=0x10, r3=0x10, sp0=img,
+   sp4=0x10, sp8=0, sp0xc=1, sp0x10=1)` (0x4b686..0x4b698).
+4. Si `r6 != 0` (0x4b66a rama else 0x4b69a..0x4b6c2): mismas x/y de
+   rec[2]/rec[4] (ldrsh) e img; `GRP_DrawSubImage(img, x, y, 0x10,
+   0x10, sp0=img, sp4=0, sp8=0, sp0xc=1, sp0x10=1)` — única diferencia
+   con la rama 3: sp4 = 0 en vez de 0x10.
 
 QUIRK: la celda de directPoint se indexa con rec[0xa] (tile objetivo)
 y el tipo de proyectil viene de celda[+2] (r6): 0 → variante de imagen
@@ -1193,6 +1239,14 @@ s8).
 
 ### 10.1 callBossReadyAttackEffect(boss, arg2) — ELF 0x5caa0 / G 0x6caa0
 
+(u549 PORTADO: `combat_call_boss_ready_attack_effect` en
+port/src/combat.{c,h} con BossReadyEnv — hooks createEffectObject
+0x66c64 y getBossDataValue 0x5becc (via boss_data_value de bossanim.c),
+getEffectTotalFrame via EffectState; golden tests/bossready_test.py,
+7 casos. Verificado insn a insn 0x5caa0..0x5cb2e: anchor literal
+0x1d1d0 @0x5cb30, base 0x5caac → 0x79c7c ✓. El orden del createEffect
+es (x, y, flag, dir, type, total) — mismo layout corregido en §7.2/u548.)
+
 Efecto de preparación de ataque del boss. Caller: updateBossUnit
 @+0xb0 (0x5cd68, PORTADA).
 
@@ -1342,7 +1396,12 @@ Limpia el tablero de ocupación de unidades. Caller: resetMapBoard
 0x33/fila), por col j < board[+0x5156]: board[0x472c + 0x33*i + j] =
 0xff (libre). QUIRK: el pdc muestra el bucle exterior con r2 = 2
 (dos pasadas idénticas sobre el mismo buffer) — posible capa perdida
-por r2dec; re-verificar con capstone al portear.
+por r2dec; re-verificar con capstone al portear. CORRECCION u537
+(capstone, portado): las DOS pasadas son REALES — `movs r2,#2`
+@0x23628, `subs r2,#1; cmp; beq pop` @0x23652-0x23656; idempotente
+(escribe 0xff dos veces). w = (s8)board[+0x5155] se lee UNA vez
+(mov ip,r6 @0x2362c, nunca re-leído); h = (s8)board[+0x5156] se
+re-lee en cada iteración exterior (ldrsb @0x2364c).
 
 ### 12.3 closeUnitBetweenO(unit, x, y, radio) — ELF 0x47b22 / G 0x57b22
 
@@ -1442,11 +1501,26 @@ verificados con capstone (updateGrenade sobre el anchor universal
 | 0x792e0 | 0xeeaf0 | ITEM_DATA (stride 9; +0 u8 tipo) (u164) |
 | 0x79ec4 | 0x7d040 | currentWeaponType (u8) (u164) |
 
-(Los demás slots son heredados: 0x79eac grenadeSlot, 0x79318
+(Los demás slots son heredados: 0x799ac grenadeSlot (errata §5.0 corregida en u546), 0x79318
 unitIndex, 0x794c4 unitIndexCount, 0x79490 directionResult, 0x794a4
 heroID.)
 
 ### 14.1 updateGrenade() — ELF 0x525ec / G 0x625ec
+
+(u548 PORTADO: `combat_update_grenade` en port/src/combat.{c,h} con
+GrenadeUpdateEnv (hooks de handles crudos; lista de unidades del env
+con ENTRADAS = PUNTEROS crudos a record de unidad — ldm + uso directo,
+a diferencia de hitTargetByLauncher que indexa), golden
+tests/grenadeupd_test.py, 7 casos. CORRECCIONES/precisiones: (1) vel y
+es (s8)rec[+5] (ldrsb), no (u8); (2) createEffectObject real = (x, y,
+r2=1, r3=0, sp0=0x18, sp4=total) — el "(1, total, 0x18, 0)" del
+trazado mezclaba el orden; (3) el -0x14 de la cámara de impacto aplica
+TAMBIÉN en la rama del objetivo (ldrsh + subs #0x14); (4) historial:
++0x12 = sub[+6] (x del tick anterior, copiada ANTES de refrescar
+sub[+6] = rec[+6]), +0x14 = +0x10, +0x10 = sub[0] (y actual).
+DEPENDENCIA CORREGIDA: getTargetDirection 0x60da2 (G 0x70da2) — el dx
+== 0 usa lsrs (shift lógico → +4 si dy < 0); el port devolvía -4
+(shift aritmético de C), corregido en skill.c + skill_test.)
 
 Tick de las granadas en vuelo. Caller: updateGamePlaying @+0x4a0.
 grenadeSlot 0x10feec: 2 records de 0x24. Por record (r4 = base,
@@ -1509,7 +1583,7 @@ verificados con capstone.
 | 0x799a0 | 0x11c448 | bossHitStatus (u8[4], init 0xe) (u165) |
 | 0x79c74 | 0x11c450 | bossArea (16 s16: {315, 0x78, 0x46, 0x46} x4) (u165) |
 | 0x79c78 | 0x11c44c | bossAreaIndex (init -1) (u165) |
-| 0x7935c | 0x1119fc | directPoint (alias del slot 0x79358 de §5.0) (u165) |
+| 0x7935c | 0x1119fc | directPoint (slot canónico; §5.0 corregido en u547) (u165) |
 
 (0x79c7c bossSkillNum ya en §10.0.) Anchors: initEventBoss
 (adds @0x5bd64/0x5bd78/0x5be9a/0x5bea2, base 0x5bd68 / 0x5be9e);
@@ -1544,23 +1618,30 @@ Inicializa el estado del boss de evento. Caller: createEventBoss
 3. bossAreaIndex = -1; bossSkillNum = -1 (@0x5be94..0x5bea6, cola
    incondicional — también para idx > 5).
 
-### 15.2 checkPositionMoveBoss(board, x, y, arg4, dir) — ELF 0x23810 / G 0x33810
+### 15.2 checkPositionMoveBoss(board, x, y, arg4, dir) — ELF 0x23810 / G 0x33810 — u542 (RESUELTO, corrige u295a)
 
 Valida el movimiento del boss a la celda (x, y) del tablero. Caller:
-moveBoss2Target @0x5cca4. Tablero: +0x5155 u8 filas, +0x5156 u8 cols,
-celda = board + 0x33*x + y + 0x4728, unidad en celda[+4] (u8).
+moveBoss2Target @0x5cca4 (único BL a 0x23810, verificado por scan).
+Tablero: +0x5155 u8 filas, +0x5156 u8 cols, celda = board + 0x33*x + y
++ 0x4728, unidad en celda[+4] (u8). occ = (s8)unidad.
 - Fuera de rango (x < 0, y < 0, x >= filas o y >= cols) → 0.
-- celda libre (u == 0x7f) o u < 0 → 1.
-- Consulta directPoint (slot 0x7935c): dp = directPoint + 0xa4 +
-  y*480 (y*15<<5); (s16)dp[+2]:
-  - == 1 → si x > 0 e y > 0 re-checkea celda vecina (x < filas-1,
-    y < cols-1) antes de resolver.
-  - != 2 → resultado = sbcs con dir (var_4h): comparación
-    (dir - 1) que decide el retorno final.
-- Return 0/1 según esas ramas. QUIRK: la lógica fina de retorno
-  (0x23882..0x238b2) está mangled en el pdc (sbcs con arg de stack);
-  re-verificar con capstone al portear. El caller moveBoss2Target
-  (PORTADA) ya consume el resultado.
+- occ == 0xff → 1 (celda libre; @0x23884 adds r2,occ,#1 + beq).
+- occ ∈ [0,0x7e] y tipo de unit_idx (@0x23864, s16 @directPoint +
+  unit_idx*0x1e0 + 0xa6) == 1 → exige interior (y > 0, x > 0,
+  x < filas-1, y < cols-1; fallo → 0). occ == 0x7f u occ < 0 saltan
+  esta consulta (@0x23848 beq / @0x2384e bpl).
+- Cola común (@0x23888..0x238b2): occ == unit_idx → 1; occ == 0x7f → 0;
+  tipo de occ (@0x238a6, s16 @directPoint + occ*0x1e0 + 0xa6) == 2 → 0;
+  resto → retorno = carry del sbcs @0x238b0.
+- CORRECCIÓN u542 (re-traza capstone del epílogo; la hipótesis u295a
+  "sbcs = carry de cmp tipo,#2 → (u32)tipo > 2" era INCORRECTA): el
+  carry del sbcs r0,r3 viene del `subs r3, r0, #1` @0x238ae
+  INMEDIATAMENTE anterior, que pisa el carry del cmp @0x238a8. Con
+  r0 = (u8)dir (5º arg) y C = (dir != 0): r0 = dir - (dir-1) - !C = C.
+  Retorno final = (dir != 0); el tipo SOLO veta por igualdad (beq == 2).
+  El único caller pasa dir = 0 (@0x5cc7c movs r5,#0; @0x5cca2 str
+  [sp]) → la cola devuelve 0. Port: boss.c
+  boss_check_position_move_boss; espejo: tests/bosstgt_test.py.
 
 ### 15.3 createEventBoss — ELF 0x5bf4c — u296 (PORTADO)
 
@@ -2159,7 +2240,9 @@ drawInGameBagButton real: ver contract_hud §4 (u228).
 11. u165: jumptable de initEventBoss (¿áreas distintas por boss?,
     §15.1) y lógica fina de retorno de checkPositionMoveBoss (§15.2) —
     RESUELTO en u295 (§15.2) y u296 (§15.1: tablas por boss, no hay
-    "mismas coords"; ver §15.3 createEventBoss).
+    "mismas coords"; ver §15.3 createEventBoss). RE-RESUELTO en u542:
+    el retorno fino de §15.2 es (dir != 0) (sbcs con el carry del subs
+    dir-1 previo), no (u32)tipo > 2 como portó u295a.
 12. u166: conflicto de nombre en *slot 0x11c444 (bossSkillNum §10.1 vs
     myGEM §16.0) y *slot exactos de currentMainInvenSize/mainItemInven
     — resolver con relocations al portear.

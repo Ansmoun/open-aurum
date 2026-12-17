@@ -8,8 +8,11 @@
 #include "skill.h"
 #include "move.h"
 #include "blade.h"
+#include "effectstate.h"
 
 #include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
 
 /* --- helpers de lectura del record (short* del original) --- */
 
@@ -84,6 +87,34 @@ int combat_element_damage(int e1, int e2, int e3, int e4,
 int combat_within_range(int x1, int y1, int x2, int y2)
 {
     return (x1 - x2) * (x1 - x2) + (y1 - y2) * (y1 - y2);
+}
+
+/* closeUnitBetweenO @0x57b22 y closeUnitBetweenUP @0x57cd0 (u540; cuerpos
+ * identicos byte a byte, contract_combate §12.3/§12.4). Truco adcs fiel:
+ * carry de cmp rad2,d2 (unsigned) + signo de d2 (lsrs #31) + signo de
+ * rad2 (asrs #31), truncado a u8. */
+static unsigned close_unit_between_impl(const unsigned char *u, int x,
+                                        int y, int radius)
+{
+    int dx = (int)*(const short *)(u + 0x92) - x;
+    int dy = (int)*(const short *)(u + 0x94) - y;
+    int d2 = dx * dx + dy * dy;
+    int rad2 = radius * radius;
+    unsigned carry = (unsigned)rad2 >= (unsigned)d2 ? 1u : 0u;
+
+    return (unsigned char)(((unsigned)d2 >> 31) + (rad2 >> 31) + carry);
+}
+
+unsigned combat_close_unit_between_o(const unsigned char *u, int x, int y,
+                                     int radius)
+{
+    return close_unit_between_impl(u, x, y, radius);
+}
+
+unsigned combat_close_unit_between_up(const unsigned char *u, int x, int y,
+                                      int radius)
+{
+    return close_unit_between_impl(u, x, y, radius);
 }
 
 /* hitElementDamage @0x57664 (ELF 0x47664): dano elemental x3 segun el
@@ -1856,4 +1887,714 @@ tail_end:
         if (env->skill_gate_byte && *pb < 0x80)
             *env->skill_gate_byte = 0x14;
     }
+}
+
+/* getElementDamageType @0x47698 (u541; contract_combate §6.4, verificado
+ * insn a insn: tabla uqi @0x476b0 = 02 08 0c 11, signos via asrs/ands
+ * @0x476b4-d8). */
+unsigned combat_get_element_damage_type(int d1, int d2, int d3, int d4,
+                                        int elem)
+{
+    switch ((signed char)elem) {
+    case 1:
+        return d1 < 0 ? 3u : 0u;                /* ands r5,signo @0x476bc */
+    case 2:
+        return d3 < 0 ? 1u : 0u;                /* lsrs #0x1f @0x476c4 */
+    case 3:
+        return d2 < 0 ? 4u : 0u;                /* lsls #2 @0x476cc-cc */
+    case 4:
+        return d4 < 0 ? 2u : 0u;                /* lsls #1 @0x476d6-d8 */
+    default:
+        return 0u;                              /* bhi 0x476da */
+    }
+}
+
+/* freeCombatEffectImgs @0x604d0 (u541; contract_combate §6.1, verificado
+ * insn a insn contra tools/fase0_dis.py 0x604d0 0x60502). */
+void combat_free_effect_imgs(const CombatImgEnv *env)
+{
+    int i;
+
+    for (i = 0; i != 17; i++) {                 /* off 0..0x44 step 4 */
+        void **slot = env->combat_effect_img + i;
+
+        if (*slot) {
+            env->gl_destroy_texture(*slot);     /* bl 0x6cc84 @0x604e4 */
+            *slot = 0;                          /* str r7(0) @0x604e8 */
+        }
+    }
+    *env->free_memory = 0;                      /* str @0x604f8 */
+}
+
+/* freeSkillIconImgs @0x60638 (u541; contract_combate §6.2, verificado
+ * insn a insn contra tools/fase0_dis.py 0x60638 0x60662). */
+void combat_free_skill_icon_imgs(const CombatImgEnv *env)
+{
+    int i;
+
+    for (i = 0; i != 3; i++) {                  /* off 0..0xc step 4 */
+        void **slot = env->skill_icon_img + i;
+
+        if (*slot) {
+            env->gl_destroy_texture(*slot);     /* bl 0x6cc84 @0x6064c */
+            *slot = 0;                          /* str r7(0) @0x60650 */
+        }
+    }
+    *env->free_memory = 0;                      /* str @0x60660 */
+}
+
+/* loadSkillIconImgs @0x605f4 (u541; contract_combate §6.3, verificado
+ * insn a insn contra tools/fase0_dis.py 0x605f4 0x6062a). */
+void combat_load_skill_icon_imgs(const CombatImgEnv *env)
+{
+    int i;
+
+    for (i = 0; i != 3; i++) {                  /* cmp #3 @0x60626 */
+        void **slot = env->skill_icon_img + i;  /* lsls #2 @0x605fe */
+
+        if (!*slot) {
+            sprintf(env->tmp_buffer, env->skillicon_fmt, i);
+                                                    /* blx sprintf @0x60618 */
+            env->create_image(slot, env->tmp_buffer);
+                                                    /* bl 0x60280 @0x60620 */
+        }
+    }
+}
+
+/* drawCriticalPrint @0x48c50 (Thumb 0x48c50..0x48d20, verificado
+ * insn-a-insn con capstone en u544; contract_combate §5.2 con 4
+ * CORRECCIONES anotadas abajo). Bucle de 10 records de 0xc sobre
+ * criticalPrint (*(GOT 0x79970) = 0x110024; el anchor del contrato
+ * "0x79eb4" era generico: el literal 0x30d16 @0x48d24 con add r4,pc
+ * @0x48c56 da base 0x48c5a -> slot 0x79970), fin rec == base + 0x78.
+ * Camara: ldrh u16 de fieldMap (+0x519e x / +0x51a0 y, GOT 0x79420).
+ *   1. CORRECCION (1): solo tipo == 0 dibuja — bmi @0x48c66 salta
+ *      tipo < 0 y el `cmp r5,#0; bne` @0x48c7e-80 salta TODO tipo != 0
+ *      (el contrato decia ">= 0 dibuja").
+ *   2. subtipo (s8)rec[6] == 9 -> setShake(7,5) (bl 0x48124) +
+ *      createParticleObject((s16)rec[2], (s16)rec[4], 1, 0, 0)
+ *      (bl 0x67b50; r3/sp0 = tipo = 0).
+ *   3. scale = 0xa - subtipo; GRP_SetScale(scale) (0x69240); si
+ *      scale > 6 -> GRP_SetAlpha(0x96) (0x69230).
+ *   4. CORRECCION (2): el -0x2d es sobre Y, no sobre X — x' =
+ *      (s16)((u16)rec[2] - camx) @0x48cc0-c2; y' = (s16)((u16)rec[4] -
+ *      camy) - 0x2d @0x48cc4-cc (str [sp,#0x14] sobrescribe el y crudo).
+ *   5. CORRECCION (3): el icono es combatEffectImg[0] (ldr r0,[r3]
+ *      @0x48cdc SIN offset de registro); el QUIRK "indice scale*2" del
+ *      contrato es la cuenta r2 = (scale - scale*4) << 1 = -6*scale,
+ *      que es el OFFSET Y del icono: GRP_DrawImageEX(icon, x', y' -
+ *      6*scale, 4, 0, 0) (bl 0x69736 @0x48cec).
+ *   6. GRP_SetScale(5); si scale > 6 -> GRP_SetAlpha(0x96).
+ *   7. CORRECCION (4): drawImageNumber @0x6084c con r3 = 4 (el
+ *      contrato decia "r3=3 var_8h"): (valor u32 rec[8], x', y', 4,
+ *      sp0 = 0, sp4 = 0, sp8 = 3, spc = 0) — el 3 va en sp+8
+ *      (@0x48d06 str r3,[sp,#8] con r3 = 3).
+ */
+void combat_draw_critical_print(const CombatPrintEnv *env)
+{
+    const unsigned char *rec = env->critical_print;
+    const unsigned char *end = rec + 0x78;
+    int cam_x = *(const unsigned short *)(env->field_map + 0x519e);
+    int cam_y = *(const unsigned short *)(env->field_map + 0x51a0);
+
+    for (; rec != end; rec += 0xc) {         /* @0x48d16..0x48d1c */
+        int tipo = (signed char)rec[0];      /* @0x48c60-64 */
+
+        if (tipo < 0 || tipo != 0)           /* bmi @0x48c66 + bne @0x48c80 */
+            continue;
+        int x16 = (short)(rec[2] | (rec[3] << 8));
+        int y16 = (short)(rec[4] | (rec[5] << 8));
+        int sub = (signed char)rec[6];       /* ldrsb @0x48c84 */
+
+        if (sub == 9) {                      /* @0x48c86-88 */
+            env->set_shake(7, 5);            /* movs r0,#7 / r1,#5 */
+            env->create_particle(x16, y16, 1, tipo, tipo);
+        }                                    /* ldrsh r0/r1 @0x48c94-98 */
+        int scale = 0xa - sub;               /* @0x48ca8-aa */
+        env->grp_set_scale(scale);
+        if (scale > 6)                       /* ble @0x48cb4 */
+            env->grp_set_alpha(0x96);
+        int x = (short)(((unsigned short)rec[2] |
+                         ((unsigned short)rec[3] << 8)) - cam_x);
+        int y = (short)(((unsigned short)rec[4] |
+                         ((unsigned short)rec[5] << 8)) - cam_y) - 0x2d;
+        env->grp_draw_image_ex(env->combat_effect_img[0], x,
+                               y - 6 * scale, 4, 0, 0);
+        env->grp_set_scale(5);               /* movs r0,#5 @0x48cf0 */
+        if (scale > 6)                       /* ble @0x48cf8 */
+            env->grp_set_alpha(0x96);
+        env->draw_image_number(*(const unsigned int *)(rec + 8), x, y,
+                               4, 0, 0, 3, 0);
+    }
+}
+
+/* drawDamagePrint @0x467c8 (Thumb 0x467c8..0x46b60, verificado
+ * insn-a-insn con capstone en u545; contract_combate §5.1). Bucle de 20
+ * records de 0xc sobre damagePrint (*(0x79eb4 + 0x78) = 0x11009c; lit
+ * 0x336e0 @0x46a68 + 0xfffffab8 @0x46a6c verificados), fin base + 0xf0.
+ * Camara: u16 de fieldMap (slot 0x79eb4 - 0xa94 = 0x79420) +0x519e/
+ * +0x51a0, resta truncada a u16 y sxth en cada uso. Switch tipo 0..0xf
+ * (jumptable uhi @0x46812 verificada word a word; tipo < 0 o > 0xf ->
+ * siguiente record; NO hay skip de tipo != 0 como en criticalPrint).
+ * Draw comun (casos 1,5,6,10,11,12,13): drawImageNumber(valor, x, y, 4,
+ * sp0=4, sp4=0, sp8=3, spc=0) tras el SetColor del caso.
+ * CORRECCIONES a §5.1 (u545):
+ *   (a) tipos 12/13 NO llevan bloque extra: son SetColor(0xe8bb00 /
+ *       0x12c709) + draw comun (0x468e6-ec; el contrato los mandaba al
+ *       bloque 0x468bc). El bloque extra (0x468bc..0x468e4) es
+ *       exclusivo de los casos 14 y 15.
+ *   (b) bloque extra: GRP_DrawSubImageEX(x - 0x1e, y, 0xb, 0xb,
+ *       gamePlayingImg[0], 0x8b, 0, 3, 4, 0) — r3 = 0xb (h), no 0x8b;
+ *       el img es gamePlayingImg[0] (ldr r3,[r3] @0x468ca) y la firma
+ *       real es (x, y, w, h, img, srcx, srcy, p8, p9, p10).
+ *   (c) caso 0: la tabla 0x69240 es GRP_SetScale (no "alpha"):
+ *       {8->5, 7->0xf, 6->0xa, 5->8, 4->5, resto->0}; con sub <= 2 el
+ *       strh rec[4] -= 6 MUTA el record persistente (0x11009c) pero el
+ *       draw usa el y ya cargado (r5 @0x467f4): efecto diferido al
+ *       proximo frame, replicado con la misma escritura; SetAlpha(
+ *       0x28*(sub+1)) para sub <= 2 y SetAlpha(0xc8) para sub 3..4;
+ *       draw con sp0 = 0 (no el 4 del comun: el b 0x46956 salta el
+ *       str r3,[sp] @0x46850).
+ *   (d) caso 8: GRP_DrawImageEX(img, x, y, 4, 7, 1) — r3 = 4 y el 7 va
+ *       en sp0 (el contrato decia "r3=7/sp: 4,1"). idx = {7:1, 6:2,
+ *       5:3, 4:4, resto:5} sobre combatEffectImg; SetAlpha(0x32*sub)
+ *       con sub <= 3 (muls signed: sub < 0 da alpha negativa) y
+ *       SetAlpha(0xc8) en los demas (0x46a3e, alcanzado por 4/5/6/7 y
+ *       sub > 3).
+ *   (e) caso 9: la cruz usa SIEMPRE y +-ox (d1: (x-ox, y-ox); el
+ *       contrato decia (x-ox, y)) y las 4 ramas traen srcy propio
+ *       (0, 0xc, 0x18, 0x25) con tamanos (0xc,0xc)x2, (0xd,0xc),
+ *       (0xa,0xc) y spc=4; img = combatEffectImg[0xe].
+ *   (f) casos 2/4: GRP_DrawSubImage(x, y, 0x2f, 0x15,
+ *       gamePlayingImg[4], sp4 = 0x2f en el caso 2 y 0 en el 4) —
+ *       el contrato no distinguia el sp4.
+ */
+void combat_draw_damage_print(DamagePrintEnv *env)
+{
+    unsigned char *rec = env->damage_print;
+    unsigned char *end = rec + 0xf0;
+    int camx = *(const unsigned short *)(env->field_map + 0x519e);
+    int camy = *(const unsigned short *)(env->field_map + 0x51a0);
+
+    for (; rec != end; rec += 0xc) {         /* @0x46b42..0x46b4c */
+        int tipo = (signed char)rec[0];      /* @0x467e0-4 */
+
+        if (tipo < 0 || (unsigned int)tipo > 0xf)
+            continue;                        /* bpl/b @0x467e6-8, bls */
+        int x = (short)(((rec[2] | (rec[3] << 8)) - camx) & 0xffff);
+        int y = (short)(((rec[4] | (rec[5] << 8)) - camy) & 0xffff);
+        int sub_u = rec[6];
+        int sub = (signed char)sub_u;
+        unsigned int val = *(const unsigned int *)(rec + 8);
+        void *const *gpi = env->game_playing_img;
+        void *const *cei = env->combat_effect_img;
+
+        switch (tipo) {                      /* jt uhi @0x46812 */
+        case 0: {                            /* 0x468ee */
+            int sc = 5;
+            if (sub_u != 8) {
+                if (sub == 7)
+                    sc = 0xf;
+                else if (sub == 6)
+                    sc = 0xa;
+                else if (sub == 5)
+                    sc = 8;
+                else if (sub == 4)
+                    sc = 5;
+                else
+                    sc = 0;
+            }
+            env->grp_set_scale(sc);          /* bl 0x69240 @0x46914 */
+            if (sub <= 2) {                  /* cmp #2 / bgt @0x4691e-20 */
+                unsigned yv = (unsigned)(rec[4] | (rec[5] << 8));
+                yv = (yv - 6) & 0xffff;      /* strh @0x46928 */
+                rec[4] = (unsigned char)yv;
+                rec[5] = (unsigned char)(yv >> 8);
+                env->grp_set_alpha(0x28 * (sub + 1));
+            } else if (sub <= 4) {           /* cmp #4 / bgt @0x46934-6 */
+                env->grp_set_alpha(0xc8);
+            }
+            env->draw_image_number(val, x, y, 4, 0, 0, 3, 0);
+            break;                           /* b 0x46956 -> bl 0x46858 */
+        }
+        case 1:                              /* 0x46832 */
+            env->grp_set_color(0xff0000);
+            env->draw_image_number(val, x, y, 4, 4, 0, 3, 0);
+            break;
+        case 2: {                            /* 0x46958 */
+            if (sub <= 2)
+                env->grp_set_alpha(0x32 * sub + 0x37);
+            env->grp_draw_subimage(x, y, 0x2f, 0x15, gpi[4], 0x2f, 0,
+                                   0, 0);
+            break;
+        }
+        case 4: {                            /* 0x46994 */
+            if (sub <= 2)
+                env->grp_set_alpha(0x32 * sub + 0x37);
+            env->grp_draw_subimage(x, y, 0x2f, 0x15, gpi[4], 0, 0, 0, 0);
+            break;
+        }
+        case 5:                              /* 0x46838 */
+            env->grp_set_color(0xff00);
+            env->draw_image_number(val, x, y, 4, 4, 0, 3, 0);
+            break;
+        case 6:                              /* 0x4685e */
+            env->grp_set_color(0xff);
+            env->draw_image_number(val, x, y, 4, 4, 0, 3, 0);
+            break;
+        case 7: {                            /* 0x469d2 */
+            if (sub <= 2)
+                env->grp_set_alpha(0x32 * sub + 0x37);
+            env->grp_draw_image(gpi[5], x, y, 0, 0);
+            break;
+        }
+        case 8: {                            /* 0x46a08 */
+            int idx = 5;
+            if (sub_u == 7)
+                idx = 1;
+            else if (sub == 6)
+                idx = 2;
+            else if (sub == 5)
+                idx = 3;
+            else if (sub == 4)
+                idx = 4;
+            if (sub > 3)
+                env->grp_set_alpha(0xc8);    /* 0x46a3e (4/5/6/7 y >3) */
+            else
+                env->grp_set_alpha(0x32 * sub);
+            env->grp_draw_image_ex(cei[idx], x, y, 4, 7, 1);
+            break;
+        }
+        case 9: {                            /* 0x46a94 */
+            if (sub <= 4 && (sub_u & 1))
+                break;                       /* lsls #0x1f / bmi @0x46a9e */
+            int ox = (0xa - sub) * 2;        /* @0x46aa2-6 */
+            void *img = cei[0xe];            /* [r5,#0x38] @0x46acc */
+            env->grp_draw_subimage(x - ox, y - ox, 0xc, 0xc, img, 0,
+                                   0, 4, 0);
+            env->grp_draw_subimage(x - ox, y + ox, 0xc, 0xc, img, 0xc,
+                                   0, 4, 0);
+            env->grp_draw_subimage(x + ox, y - ox, 0xd, 0xc, img, 0x18,
+                                   0, 4, 0);
+            env->grp_draw_subimage(x + ox, y + ox, 0xa, 0xc, img, 0x25,
+                                   0, 4, 0);
+            break;
+        }
+        case 10:                             /* 0x46862 */
+            env->grp_set_color(0x499aff);
+            env->draw_image_number(val, x, y, 4, 4, 0, 3, 0);
+            break;
+        case 11:                             /* 0x46866 */
+            env->grp_set_color(0xf03845);
+            env->draw_image_number(val, x, y, 4, 4, 0, 3, 0);
+            break;
+        case 12:                             /* 0x468e6 */
+            env->grp_set_color(0xe8bb00);
+            env->draw_image_number(val, x, y, 4, 4, 0, 3, 0);
+            break;
+        case 13:                             /* 0x468ea */
+            env->grp_set_color(0x12c709);
+            env->draw_image_number(val, x, y, 4, 4, 0, 3, 0);
+            break;
+        case 14:                             /* 0x4686a */
+            env->grp_set_color(0x499aff);
+            env->draw_image_number(val, x - 0xf, y, 3, 4, 0, 3, 0);
+            env->grp_draw_sub_image_ex(x - 0x1e, y, 0xb, 0xb, gpi[0],
+                                       0x8b, 0, 3, 4, 0);
+            break;
+        case 15:                             /* 0x46894 */
+            env->grp_set_color(0xf03845);
+            env->draw_image_number(val, x - 0xf, y, 3, 4, 0, 3, 0);
+            env->grp_draw_sub_image_ex(x - 0x1e, y, 0xb, 0xb, gpi[0],
+                                       0x8b, 0, 3, 4, 0);
+            break;
+        default:
+            break;                           /* tipo 3: skip @0x46b42 */
+        }
+    }
+}
+
+/* drawGrenade @0x4b5a8 (Thumb 0x4b5a8..0x4b606, verificado insn-a-insn
+ * con capstone en u546; contract_combate §5.3). 2 records de 0x24 en
+ * grenadeSlot (*(GOT 0x799ac) = 0x10feec; lit 0x2e3fa @0x4b608, add
+ * @0x4b5ae base 0x4b5b2). Por record: rec[0] != 0 (u8) y
+ * (s8)rec[1] > 2 (ldrsb + ble @0x4b5be-c0). frame = (int)*g_nGameCounter
+ * (*(GOT 0x79250) = 0x1ea100; lit 0x2dc84 @0x4b60c) % 3 via
+ * __aeabi_idivmod 0x6ea94 (SIGNED: resto con signo del dividendo); img
+ * = m_cEffectImage (*(GOT 0x79a3c; lit 0x2e46c @0x4b610))[frame + 0x37].
+ * Coords: x = (s16)rec[+6] - (s16)fieldMap[0x519e], y = (s16)rec[+8] -
+ * (s16)fieldMap[0x51a0] (ldrsh AMBOS lados, SIN truncado posterior —
+ * a diferencia de los prints §5.1/5.2 que usan ldrh u16). GRP_DrawImage
+ * 0x6964a(img, x, y, 4, sp0 = 1). Contrato §5.3 sin erratas de fondo;
+ * solo precisar el slot grenadeSlot = 0x799ac (la tabla §5.0 dice
+ * 0x79eac, errata; zone.h ya lo tenia bien). */
+void combat_draw_grenade(const GrenadeDrawEnv *env)
+{
+    for (int off = 0; off != 0x48; off += 0x24) {   /* @0x4b600-4 */
+        const unsigned char *rec = env->grenade_slot + off;
+
+        if (rec[0] == 0)                 /* @0x4b5b6-8 */
+            continue;
+        if ((signed char)rec[1] <= 2)    /* @0x4b5be-c0 */
+            continue;
+        int rem = (int)*env->game_counter % 3;   /* idivmod @0x4b5d2 */
+        void *img = env->effect_image[rem + 0x37];
+        int x = (short)*(const short *)(rec + 6) -
+                (short)*(const short *)(env->field_map + 0x519e);
+        int y = (short)*(const short *)(rec + 8) -
+                (short)*(const short *)(env->field_map + 0x51a0);
+        env->grp_draw_image(img, x, y, 4, 1);    /* bl 0x6964a @0x4b5fc */
+    }
+}
+
+void combat_draw_missile(const MissileDrawEnv *env)
+{
+    env->grp_set_color(0xff0000);                /* bl 0x69228 @0x4b62c */
+    for (unsigned int off = 0; off != 0x12c; off += 0x14) {
+        const unsigned char *rec = env->missile_data + off;
+
+        if ((short)*(const short *)rec + 0x64 == 0)   /* @0x4b63e-40 */
+            continue;
+        int t = (short)*(const short *)(rec + 0xa);
+        const unsigned char *celda = env->direct_point +
+                                     ((t << 4) - t) * 0x20 +
+                                     0xa4;       /* @0x4b64c-56 */
+        int r6 = (short)*(const short *)(celda + 2);  /* @0x4b65a */
+        int cam_x = (short)*(const short *)(env->field_map + 0x519e);
+        int cam_y = (short)*(const short *)(env->field_map + 0x51a0);
+        void *img = env->game_playing_img[0xe8 / 4];  /* *(gpi+0xe8) */
+        int x = (short)*(const short *)(rec + 2) - cam_x;
+        int y = (short)*(const short *)(rec + 4) - cam_y - 0x12;
+                                                             /* @0x4b690/b2 */
+        if (r6 == 0)                              /* @0x4b668 */
+            env->grp_draw_subimage(x, y, 0x10, 0x10, img, 0x10, 0, 1, 1);
+                                                                     /* 0x4b66c-98 */
+        else
+            env->grp_draw_subimage(x, y, 0x10, 0x10, img, 0, 0, 1, 1);
+                                                                     /* 0x4b69a-c2 */
+    }
+}
+
+void combat_update_grenade(const GrenadeUpdateEnv *env)
+{
+    for (int off = 0; off != 0x48; off += 0x24) {   /* @0x527de-ec */
+        unsigned char *rec = env->grenade_slot + off;
+        unsigned char *sub = rec + 8;
+
+        if (rec[0] == 0)                 /* @0x52604-0a */
+            continue;
+        *(unsigned short *)(rec + 0x12) = *(unsigned short *)(sub + 6);
+        *(unsigned short *)(rec + 0x14) = *(unsigned short *)(rec + 0x10);
+        *(unsigned short *)(sub + 6) = *(unsigned short *)(rec + 6);
+        *(unsigned short *)(rec + 0x10) = *(unsigned short *)(sub + 0);
+                                                             /* @0x52610-22 */
+        int hit = 0;
+        int n = (signed char)env->unit_counts[1];
+        const uintptr_t *list = (const uintptr_t *)(env->unit_index + 0xa0);
+        for (int i = 0; i < n; i++) {        /* @0x52632-90 */
+            const unsigned char *u = (const unsigned char *)list[i];
+            int d;
+
+            if ((signed char)u[0x96] == 4)
+                continue;
+            d = combat_within_range(
+                (short)*(const short *)(rec + 6),
+                (short)*(const short *)(sub + 0),
+                (short)*(const short *)(u + 0x92),
+                (short)*(const short *)(u + 0x94) - 0x14);
+            /* adcs @0x5266c-6e: hit si d < 0 o (u32)0x270 >= (u32)d */
+            if ((int)((unsigned)d >> 31) +
+                ((unsigned)0x270 >= (unsigned)d)) {
+                hit = 1;
+                break;
+            }
+        }
+        if (!hit) {                          /* @0x52692-f8 */
+            unsigned char *tgt = *(unsigned char **)(rec + 0x1c);
+
+            if (tgt) {
+                if ((signed char)tgt[0x96] == 4)
+                    *(unsigned char **)(rec + 0x1c) = (unsigned char *)0;
+                else if (combat_within_range(
+                             (short)*(const short *)(rec + 6),
+                             (short)*(const short *)(sub + 0),
+                             (short)*(const short *)(tgt + 0x92),
+                             (short)*(const short *)(tgt + 0x94) - 0x14)
+                         <= 0x270)           /* ble @0x526d4 */
+                    hit = 1;
+            } else if (combat_close_unit_between_point(
+                           (short)*(const short *)(rec + 6),
+                           (short)*(const short *)(sub + 0),
+                           0x26, 0x26,
+                           (short)*(const short *)(sub + 2),
+                           (short)*(const short *)(sub + 4)) != 0) {
+                hit = 1;                     /* @0x526f4-8 */
+            }
+        }
+        unsigned int timer = (unsigned int)(unsigned char)(rec[1] + 1);
+        rec[1] = (unsigned char)timer;       /* @0x526fa-702 */
+        if ((int)(signed char)timer > 0x1e || hit) {   /* @0x52708-e */
+            int x = (short)*(const short *)(rec + 6);
+            int y = (short)*(const short *)(sub + 0);
+            int total;
+
+            env->set_shake(2, 4);            /* bl 0x48124 @0x52714 */
+            *env->tmp_grenade_x = x;         /* @0x52728 */
+            *env->tmp_grenade_y = y;         /* @0x52730 */
+            total = (int)effectstate_total_frame(env->effects, 0x18);
+                                                             /* bl 0x66b58 */
+            env->create_effect_object(x, y, 1, 0, 0x18, total);
+                                                             /* bl 0x66c64 */
+            env->hit_target_by_launcher(x, y, 0x1081,
+                (int)*(unsigned int *)(rec + 0x18));
+                                                             /* bl 0x52560 */
+            rec[0] = 0;                      /* @0x5275e */
+            *env->launcher_bullet_count = 1; /* @0x52764 */
+        } else {                             /* avanza @0x52768-de */
+            int dir = (signed char)rec[3];
+            int velx = (signed char)rec[4];
+            int vely = (signed char)rec[5];
+            unsigned int nx = (unsigned int)*(unsigned short *)(rec + 6) +
+                (unsigned int)(velx *
+                    (signed char)env->dir_result[dir * 2]);
+            unsigned int ny = (unsigned int)*(unsigned short *)(sub + 0) +
+                (unsigned int)(vely *
+                    (signed char)env->dir_result[dir * 2 + 1]);
+            unsigned int pasos;
+            unsigned char *tgt;
+            int x2, y2, nd;
+
+            *(unsigned short *)(rec + 6) = (unsigned short)nx;
+            *(unsigned short *)(sub + 0) = (unsigned short)ny;
+                                                             /* @0x5277e-94 */
+            pasos = (unsigned int)(unsigned char)(rec[2] - 1);
+            rec[2] = (unsigned char)pasos;   /* @0x52796-9e */
+            if ((signed char)pasos < 0) {    /* bpl @0x527a2 */
+                tgt = *(unsigned char **)(rec + 0x1c);
+                if (tgt) {
+                    x2 = (short)*(const short *)(tgt + 0x92);
+                    y2 = (short)*(const short *)(tgt + 0x94);
+                } else {
+                    x2 = (short)*(const short *)(sub + 2);
+                    y2 = (short)*(const short *)(sub + 4);
+                }
+                nd = skill_get_target_direction(
+                    (short)*(const short *)(rec + 6) + 0xf,
+                    (short)*(const short *)(sub + 0) + 0xf, x2, y2);
+                                                             /* bl 0x60da2 */
+                rec[3] = (unsigned char)nd;  /* @0x527d2 */
+                rec[2] = (unsigned char)(env->get_random(2) + 1);
+                                                             /* @0x527d4-dc */
+            }
+        }
+    }
+}
+
+void combat_call_boss_ready_attack_effect(const unsigned char *boss,
+                                          int arg2,
+                                          const BossReadyEnv *env)
+{
+    int type16 = (short)*(const short *)(boss + 2);
+    int v0 = env->get_boss_data_value(type16, (signed char)boss[0],
+                                      *env->boss_skill_num * 3 + 7);
+                                                             /* bl 0x5becc */
+    int x, y, dir, total;
+
+    if (type16 != 0x72)                  /* @0x5cabc-be */
+        return;
+    if (v0 == 0x23 && arg2 == 1) {       /* @0x5cac0-cc */
+        x = (short)*(const short *)(boss + 0x92);
+        y = (short)*(const short *)(boss + 0x94) + 0x3c;
+        dir = (signed char)boss[0x97];
+        total = (int)effectstate_total_frame(env->effects, 0x14);
+                                                             /* bl 0x66b58 */
+        env->create_effect_object(x, y, 0, dir, 0x14, total);
+                                                             /* bl 0x66c64 */
+    } else if (v0 == 0x24 && (arg2 == 5 || arg2 == 2)) {
+                                                             /* @0x5caf8-fe */
+        x = (short)*(const short *)(boss + 0x92) - 0x3c;
+        y = (short)*(const short *)(boss + 0x94) - 0x73;
+        dir = (signed char)boss[0x97];
+        total = (int)effectstate_total_frame(env->effects, 0x5b);
+                                                             /* bl 0x66b58 */
+        env->create_effect_object(x, y, 1, dir, 0x5b, total);
+                                                             /* bl 0x66c64 */
+    }
+}
+
+void combat_create_skill_screen_effect(const unsigned char *unit, int frame,
+                                       const SkillScreenEffectEnv *env)
+{
+    int skill = *(const int *)(unit + 4);                /* ldr @0x56ae8 */
+    int fila, col, idx, color_idx, color, alpha, total;
+
+    for (fila = 0; fila < 3; fila++) {                   /* @0x56af4 */
+        if ((int)env->skill_data[fila] == skill)
+            break;                                       /* @0x56b02 */
+    }
+    if (fila == 3)                                       /* @0x56b06 */
+        return;
+    for (col = 0; col < 5; col++) {                      /* @0x56b14 */
+        int b = (signed char)env->start_frame[fila * 5 + col];
+                                                             /* ldrsb */
+        if (b < 0)                                           /* bmi 0x56b28 */
+            return;
+        if (b == frame)                                      /* @0x56b2c */
+            break;
+    }
+    if (col == 5)                                        /* @0x56b34 */
+        return;
+    idx = fila * 5 + col;                                /* @0x56b36 */
+    color_idx = (signed char)env->color_grid[idx];       /* ldrsb 0x56b3c */
+    color = env->colorset[color_idx];                    /* ldr <<2 */
+    alpha = (short)env->alpha_data[idx];                 /* ldrsh 0x56b4e */
+    total = (signed char)env->total_data[idx];           /* ldrsb 0x56b52 */
+    env->set_screen_effect(0, 0, color, alpha, total);   /* bl 0x67904 */
+}
+
+void combat_create_skill_effect(unsigned char *unit, int frame,
+                                const SkillEffectEnv *env)
+{
+    int r7 = (unsigned char)unit[0x30];                  /* ldrb 0x56b60 */
+    int skill, i;
+
+    env->create_skill_screen_effect(unit, frame);        /* bl 0x56b78 */
+    skill = *(const int *)(unit + 4);                    /* ldr 0x56b84 */
+    if (skill == 3 || skill == 0x14)                     /* @0x56b88 */
+        r7 = 0;
+    for (i = 0; i < 0x28; i++) {                         /* @0x56ba2 */
+        int f = (signed char)env->frame_data[skill * 0x28 + i];
+                                                             /* ldrsb 0x56bb4 */
+        int type, total, view, handle;
+
+        if (f < 0)                                       /* bmi 0x56c76 */
+            return;
+        if (f != frame)                                  /* @0x56bc2 */
+            continue;
+        type = (short)env->type_data[skill * 0x28 + i];  /* ldrsh 0x56bb6 */
+        if ((signed char)unit[0xd] > 0 &&                /* ldrsb 0x56bbc */
+            effectstate_skip_make_effect(env->effects, skill, type) != 0)
+                                                             /* bl 0x56a9c */
+            continue;
+        if (type == 0x7b &&                              /* @0x56c6e */
+            ((unsigned char)unit[0xc] & 1) != 0)         /* ldrb sp0x14 */
+            continue;
+        if (type == 0x7c &&                              /* @0x56bde */
+            ((unsigned char)unit[0xc] & 1) == 0)
+            continue;
+        total = (signed char)env->moving_data[skill * 0x28 + i];
+                                                             /* ldrsb 0x56bb8 */
+        if (total <= 1)                                  /* @0x56bfe */
+            total = (short)env->hit_data[skill * 0x12] - f;
+                                                             /* ldrsh 0x56c04 */
+        else
+            total = (int)effectstate_total_frame(env->effects, type);
+                                                             /* bl 0x66b58 */
+        view = (unsigned char)env->view_data[skill * 0x28 + i];
+                                                             /* ldrb 0x56c22 */
+        handle = env->create_effect_object(
+            *(const int *)(unit + 0x20), *(const int *)(unit + 0x24),
+            view, (signed char)unit[0xc], type, total);  /* bl 0x66c64 */
+        if (handle < 0)                                  /* blt 0x56c38 */
+            return;
+        if ((env->moving_data[skill * 0x28 + i] & 1) == 0) {
+                                                             /* ands 0x56c40 */
+            int off = ((signed char)r7 + 0xc) * 4;
+                                                             /* lsls 0x56c48 */
+            *(int *)(unit + off + 4) = handle;           /* str 0x56c4e */
+        } else {
+            continue;                                    /* bne 0x56c66 */
+        }
+        if ((signed char)r7 == 9)                        /* cmp 0x56c52 */
+            r7 = 0;                                      /* adds 0x56c5e */
+        else
+            r7 = (unsigned char)(r7 + 1);                /* 0x56c56 */
+        unit[0x30] = (unsigned char)r7;                  /* strb 0x56c60 */
+    }
+}
+
+void combat_set_skill_affected_buff(const unsigned char *arg0,
+                                    unsigned char *target, int skill,
+                                    const SkillAffectedBuffEnv *env)
+{
+    int idx = env->get_unit_affected_buff_index(arg0, skill);
+                                                             /* bl 0x56a84 */
+    int lvl, total, x, y, dir;
+
+    if (idx < 0)                                         /* bge 0x5784a */
+        return;
+    lvl = 1;                                             /* movs r1,#1 */
+    if (env->is_hero_unit(arg0) != 0) {                  /* bl 0x58d48 */
+        lvl = (int)env->my_skill_level[skill] +
+              (int)env->add_skill_level[skill];          /* ldrsb+adds */
+    }
+    total = env->get_total_counter(skill, lvl);          /* bl 0x5772c */
+    idx *= 0xc;                                          /* muls 0x57874 */
+    target[idx + 0x1a8] = 1;                             /* strb 0x57884 */
+    *(int *)(target + idx + 0x1ac) = -1;                 /* str 0x5788e */
+    *(int *)(target + idx + 0x1b0) = total;              /* str 0x57890 */
+    if (skill != 0x37 && skill != 0x38)                  /* 0x57892-98 */
+        return;
+    x = (short)*(const short *)(target + 0x92);
+    y = (short)*(const short *)(target + 0x94);
+    dir = (signed char)target[0x97];
+    env->create_effect_object(x, y, 1, dir, 0xb4,
+                              (int)effectstate_total_frame(env->effects,
+                                                           0xb4));
+                                                             /* 0x578ba-ce */
+    env->create_effect_object(x, y, 1, dir, skill == 0x37 ? 0xb5 : 0xb6,
+                              (int)effectstate_total_frame(env->effects,
+                                                           skill == 0x37 ?
+                                                           0xb5 : 0xb6));
+                                                             /* 0x5793e-48 */
+}
+
+void combat_write_data_buff(const unsigned char *rec,
+                            const DataBuffWriteEnv *env)
+{
+    env->write_boolean((int)rec[0]);                     /* bl 0x498ec */
+    env->write_int(*(const int *)(rec + 4));             /* bl 0x49470 */
+    env->write_int(*(const int *)(rec + 8));             /* bl 0x49470 */
+}
+
+void combat_read_data_buff(unsigned char *rec,
+                           const DataBuffReadEnv *env)
+{
+    rec[0] = (unsigned char)env->read_boolean();         /* bl 0x49c38 */
+    *(int *)(rec + 4) = env->read_int();                 /* bl 0x49a94 */
+    *(int *)(rec + 8) = env->read_int();                 /* bl 0x49a94 */
+}
+
+int combat_get_plus_ability_by_buf(const unsigned char *unit, int buf,
+                                   const PlusAbilityEnv *env)
+{
+    int lvl = 1;                                         /* movs r6,#1 */
+    int kind;
+    unsigned thr;
+
+    if (env->is_hero_unit(unit) != 0) {                  /* bl 0x58d48 */
+        lvl = (int)env->my_skill_level[buf] +
+              (int)env->add_skill_level[buf];            /* ldrsb 0x58030 */
+        if (lvl <= 0)                                    /* ble 0x5803e */
+            return 0;
+    }
+    if (buf == 0x35 || buf == 0x2c ||                    /* 0x58040-54 */
+        (unsigned)(buf - 0x2f) <= 3)
+        kind = 0;
+    else if ((unsigned)(buf - 0x51) <= 2)                /* 0x58056-5e */
+        kind = 1;
+    else
+        return 0;                                        /* movs 0x5808e */
+    if (kind == 0) {                                     /* 0x58060 */
+        if (env->check_activated_skill_buff(unit, buf) == 0)
+                                                             /* bl 0x577ec */
+            return 0;
+        return env->get_skill_detail_data_value(buf, lvl);
+                                                             /* bl 0x5757c */
+    }
+    thr = *(const unsigned *)(unit + 0x20) * 0x28 / 0x64u;
+                                                             /* blx 0x6e9b8 */
+    if (*(const unsigned *)(unit + 0x1c) > thr)          /* bgt 0x58082 */
+        return 0;
+    return env->get_skill_detail_data_value(buf, lvl);   /* bl 0x5757c */
 }

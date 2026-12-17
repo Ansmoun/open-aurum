@@ -32,6 +32,10 @@ myGEM (0x110ae8, slot 0x79400) += n; si myGEM > 0xfa<<2 = 1000 (0x3e8) →
 myGEM = 1000 (cap). Callers: pendiente de grep al portear (el pdc no lista
 XREF de llamada).
 
+**CORRECCION u522** (portado 1:1 en save.c `save_add_gem`): el retorno
+r0 es la suma SIN cap (el store del cap @0x49ce4 escribe 0x3e8 en
+memoria pero no toca r0).
+
 ### 1.2 saveGemData() — ELF 0x4cf0c / G 0x5cf0c
 
 Wrapper: saveGemData2File() (§1.3) + saveTempGemFile() (§1.4), en ese orden.
@@ -53,6 +57,10 @@ Persistencia ofuscada de myGEM en "bladex.png":
    r2=0).
 4. FILE_SaveNSData("bladex.png", saveArray, writePoint) @0x6c214;
    MC_knlFree(buf) @0x6bfc4; fakeSaveGemData() (§1.5) @0x4ce64; return 1.
+
+**CORRECCION u522** (portado 1:1 en save.c `save_save_gem_data_2_file`):
+son 3 pares + 1 byte de ruido FINAL @0x4ce46 (pos = 8 + 3*5 + 1 = 24),
+no "4 pares"; verificado insn a insn 0x4cdd0..0x4ce6a.
 
 ### 1.4 saveTempGemFile() — ELF 0x4ce7c / G 0x5ce7c
 
@@ -77,12 +85,25 @@ del símbolo C++ residual "_Z15fakeSaveGemDatav" (rodata). HIPÓTESIS de rol:
 fichero espejo/compartido para verificación externa o anti-tamper —
 verificar al portear.
 
+**CORRECCION u522** (portado 1:1 en save.c `save_fake_save_gem_data`;
+slots verificados con pools: r5=writePoint 0x79460 @0x49d2c,
+r4=saveArray 0x7945c @0x49d30): writePoint=4 hace que writeDataInt
+escriba el int en buf[4..7], pero FILE_SaveNSData("shareGData", buf, 4)
+guarda buf[0..3] — los 4 primeros bytes SIN escribir (malloc sin init).
+El fichero NO contiene myGEM: es un fake/señuelo REAL (coherente con el
+nombre del símbolo), no un espejo legible.
+
 ### 1.6 loadGemDataFromFile() — ELF 0x4d510 / G 0x5d510
 
 Retorna 1 si cargó myGEM de "bladex.png", 0 si no:
 1. Si MC_fsIsExist("bladex.png", 1) != 0 → saveGemData() (re-guarda el
    valor actual) y return 0. QUIRK verificado con capstone (beq @0x4d526):
    SOLO carga si el fichero NO existe; si existe, conserva y re-guarda.
+   **ERRATA u523** (portado 1:1 en save.c `save_load_gem_data_from_file`):
+   con la semantica cruda de MC_fsIsExist (0 ⇔ existe), beq @0x4d526 salta
+   a la carga cuando r0 == 0, es decir cuando el fichero EXISTE. El paso 1
+   es el correcto (no existe → re-guarda + return 0); la frase del quirk
+   está invertida.
 2. Si no existe: buf = malloc(0x3e8); writePoint = 8; saveArray = buf;
    FILE_LoadNSData("bladex.png", buf, 0x3e8); FILE_GetNSDataSize;
    decapData(buf, size). Si decap falla → return 0 sin tocar myGEM.
@@ -107,6 +128,14 @@ Recupera myGEM del tempdata de sesión; retorna el valor (o −1):
    - decap != 0 (fichero alterado/caído el encap) → writePoint = 0xf0
      (offset del int real, §1.4); readDataInt(); candidato =
      (i >> 1) − 0x603; free; return candidato.
+   **ERRATA u523** (portado 1:1 en save.c `save_load_temp_gem_file`;
+   verificado contra bne @0x4d62a y caller startGameInit 0x229b6-d0):
+   las etiquetas están INVERTIDAS — decapData retorna 1 en exito, y el
+   bne @0x4d62a (r4 != 0) lleva a la rama del candidato. Correcto:
+   decap != 0 (OK) → candidato = (i >> 1) − 0x603; decap == 0 (fallo) →
+   setGamePlayStatus(1) + setGameStatusGameMenu(0x18) + return 0. Solo
+   asi el caller cuadra: candidato == myGEM cargado de bladex.png →
+   continúa sin warning.
 3. Caller verificado (startGameInit @0x229b6..0x229d0): r0 =
    loadTempGemFile(); si r0 != myGEM actual → myGEM = r5 (HIPÓTESIS: r5 = 0,
    reset; verificar al portear) + saveGemData() + showGemDataChangeWarning().

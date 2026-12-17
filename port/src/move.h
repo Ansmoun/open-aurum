@@ -44,6 +44,15 @@ typedef struct MoveEnv {
 /* getRotateDirection @0x60dfe: (dir + step) con aritmetica de char. */
 int move_rotate_direction(int dir, int step);
 
+/* clearUnitPosition @0x23624: libera el grid de ocupacion entero
+ * (0xff), dos pasadas identicas (quirk verificado con capstone). */
+void move_clear_unit_position(unsigned char *board);
+
+/* resetMapBoard @0x2366c: w/h en bytes +0x5155/+0x5156 y copia
+ * pre-multiplicada x18 en halfwords +0x5158/+0x515a; termina con
+ * clearUnitPosition. Caller: loadMap @0x25c48. */
+void move_reset_map_board(unsigned char *board, int x, int y);
+
 /* checkPositionMove @0x2369c: 1 = transitable (flags del tile == 0, con
  * margen de borde interior para enemigos sobre ocupantes con bit7). */
 int move_check_position_move(const unsigned char *board,

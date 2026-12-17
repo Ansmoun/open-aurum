@@ -155,3 +155,30 @@ uint8_t *atlas_sprite(const Atlas *a, int idx, int *w, int *h)
     *w = sw; *h = sh;
     return out;
 }
+
+/* createNewUnitImage @0x434e4 (u539; ver contract_unidades §16 corregido y
+ * cabecera en atlas.h). */
+void atlas_create_new_unit_image(void *img, const void *res, void **tex_out,
+                                 const AtlasUnitImgEnv *env)
+{
+    void *buf = NULL;
+    int t, count, cw, ch, i, off;
+    const unsigned char *ubuf;
+
+    env->file_get_resource_data(res, &buf);
+    ubuf = buf;
+    t = env->byte_to_int(ubuf, 0);
+    count = env->byte_to_short(ubuf, t);
+    cw = env->byte_to_short(ubuf, t + 2);
+    ch = env->byte_to_short(ubuf, t + 4);
+    off = t + 6;
+    for (i = 0; i < count; i++) {
+        int w = env->byte_to_short(ubuf, off);
+        int h = env->byte_to_short(ubuf, off + 2);
+        env->create_sub_texture(tex_out, img, (i % 5) * cw, (i / 5) * ch,
+                                w, h);
+        off += 4;
+        tex_out++;
+    }
+    env->knl_free(buf);
+}

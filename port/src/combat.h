@@ -657,4 +657,33 @@ typedef struct SkillEffectEnv {
 void combat_create_skill_effect(unsigned char *unit, int frame,
                                 const SkillEffectEnv *env);
 
+/* setSkillAffectedBuff @0x57838 (u551, contract_combate §7.3): aplica el
+ * buff de la skill a target: idx = getUnitAffectedBuffIndex(arg0, skill)
+ * (0x56a84, hook; < 0 = return); lvl = isHeroUnit(arg0) (0x58d48, hook;
+ * el ASM pasa arg0, no target) ? (s8)mySkillLevel[skill]
+ * (*(GOT 0x795ec) = 0x11c37f) + (s8)addSkillLevel[skill]
+ * (*(GOT 0x797ec) = 0x11c31d) : 1; total = getActiveSkillDetailDataTotal
+ * Counter(skill, lvl) (0x5772c, hook); base = target + 0xc*idx:
+ * base[+0x1a8] = 1, *(int*)(base+0x1ac) = -1, *(int*)(base+0x1b0) =
+ * total. Quirk skills 0x37/0x38: FX visual con coords (s16)target[+0x92]
+ * / +0x94 y dir (s8)target[+0x97], flag 1: 0x37 -> total(0xb4) + total
+ * (0xb5); 0x38 -> total(0xb4) + total(0xb6); getEffectTotalFrame 0x66b58
+ * via EffectState. */
+typedef struct SkillAffectedBuffEnv {
+    const signed char *my_skill_level;   /* *(GOT 0x795ec) -> 0x11c37f */
+    const signed char *add_skill_level;  /* *(GOT 0x797ec) -> 0x11c31d */
+    const struct EffectState *effects;   /* getEffectTotalFrame 0x66b58 */
+
+    int (*get_unit_affected_buff_index)(const unsigned char *arg0, int skill);
+                                                        /* 0x56a84 */
+    int (*is_hero_unit)(const unsigned char *u);        /* 0x58d48 */
+    int (*get_total_counter)(int skill, int lvl);       /* 0x5772c */
+    int (*create_effect_object)(int px, int py, int flag, int dir,
+                                int type, int frames); /* 0x66c64 */
+} SkillAffectedBuffEnv;
+
+void combat_set_skill_affected_buff(const unsigned char *arg0,
+                                    unsigned char *target, int skill,
+                                    const SkillAffectedBuffEnv *env);
+
 #endif

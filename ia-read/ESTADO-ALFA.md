@@ -6844,3 +6844,22 @@ skillexec_test.py: 8 casos (SCR match, bmi return, skill ausente,
 reset r7 con skill 3, espejo 0x7b/0x7c bit0=1 y bit0=0,
 skipMakeEffect + handle negativo, moving impar + wrap r7 9→0).
 Suite 221 corridas, 0 fallos. Verificacion: make all 0 warnings.
+## u551 (2026-12-17) — setSkillAffectedBuff §7.3 portado 1:1 + golden 7 casos
+
+combat_set_skill_affected_buff (0x57838..0x57950) en combat.c/h con
+SkillAffectedBuffEnv: getUnitAffectedBuffIndex (0x56a84, hook, < 0 =
+return), isHeroUnit (0x58d48, hook — el ASM pasa arg0, no target:
+errata del §7.3 que decia "isHeroUnit(target)"), mySkillLevel
+*(GOT 0x795ec) = 0x11c37f + addSkillLevel *(GOT 0x797ec) = 0x11c31d
+(ldrsb s8; literales crudos verificados: pool @0x57950 = 0x21d8c y
+@0x57954 = 0x21f84 con pc = align-down(insn+4) — la regla align-UP
+del script falla cuando insn+4 no esta alineado), getTotalCounter
+(0x5772c, hook con (skill, lvl)). Buff: base = target + 0xc*idx,
+base[+0x1a8] = 1, *(int*)(base+0x1ac) = -1, *(int*)(base+0x1b0) =
+total. Quirk 0x37/0x38: FX(x, y, 1, (s8)target[+0x97], type, total)
+con x/y = (s16)target[+0x92]/+0x94; 0x37 → types 0xb4+0xb5, 0x38 →
+0xb4+0xb6, totales via getEffectTotalFrame (EffectState). Golden
+tests/skillbuff_golden.c + skillbuff_test.py: 7 casos (idx -1, no
+hero lvl 1, hero suma niveles, quirk 0x37, quirk 0x38, skill sin
+visual, niveles que envuelven a s8 + total negativo). Suite 228
+corridas, 0 fallos. Verificacion: make all 0 warnings.

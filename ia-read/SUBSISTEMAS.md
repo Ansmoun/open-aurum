@@ -348,7 +348,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6b24c | 0x7b24c | `makeTempDataBuffer` | PORTADA | save.c (save_make_temp_data_buffer, u124), save.h |
 | 0x6b200 | 0x7b200 | `makeWriteDataBuffer` | PORTADA (u123: save.c/save.h save_make_write_data_buffer; cur = *(int*)(net+0x12414) @0x6b210; dst = net+cur+0xc14 @0x6b212-1e; n = off-cur @0x6b216; si n>0x3eb @0x6b220-2: memcpy(net+0x24,dst,0x3ec) + cursor+=0x3ec @0x6b22c-3a; si no: memcpy(net+0x24,dst,n) + cursor=off @0x6b224-8; retorna dst (memcpy); caller bl 0x20ab8/0x20b1e (makeDataPacket u123)) | save.c, save.h |
 | 0x577d4 | 0x677d4 | `readDataBuff` | ENTENDIDO | docs/contract_combate.md §10.4 (u160, sin port) |
-| 0x57838 | 0x67838 | `setSkillAffectedBuff` | ENTENDIDO | docs/contract_combate.md §7.3 (u158, sin port) |
+| 0x57838 | 0x67838 | `setSkillAffectedBuff` | PORTADO | port/src/combat.c combat_set_skill_affected_buff (u551) + docs/contract_combate.md §7.3 + golden tests/skillbuff_test.py |
 | 0x57958 | 0x67958 | `setSkillAllAffectedBuff` | ENTENDIDO | docs/contract_combate.md §7.4 (u158, sin port) |
 | 0x57b18 | 0x67b18 | `setSkillBuff` | ENTENDIDO | docs/contract_combate.md §7.5 (u158, sin port) |
 | 0x5867c | 0x6867c | `setSummonAffectedBuff` | ENTENDIDO | docs/contract_combate.md §11.2 (u161, sin port) |

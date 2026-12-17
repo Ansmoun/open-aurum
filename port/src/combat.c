@@ -2512,3 +2512,39 @@ void combat_create_skill_effect(unsigned char *unit, int frame,
         unit[0x30] = (unsigned char)r7;                  /* strb 0x56c60 */
     }
 }
+
+void combat_set_skill_affected_buff(const unsigned char *arg0,
+                                    unsigned char *target, int skill,
+                                    const SkillAffectedBuffEnv *env)
+{
+    int idx = env->get_unit_affected_buff_index(arg0, skill);
+                                                             /* bl 0x56a84 */
+    int lvl, total, x, y, dir;
+
+    if (idx < 0)                                         /* bge 0x5784a */
+        return;
+    lvl = 1;                                             /* movs r1,#1 */
+    if (env->is_hero_unit(arg0) != 0) {                  /* bl 0x58d48 */
+        lvl = (int)env->my_skill_level[skill] +
+              (int)env->add_skill_level[skill];          /* ldrsb+adds */
+    }
+    total = env->get_total_counter(skill, lvl);          /* bl 0x5772c */
+    idx *= 0xc;                                          /* muls 0x57874 */
+    target[idx + 0x1a8] = 1;                             /* strb 0x57884 */
+    *(int *)(target + idx + 0x1ac) = -1;                 /* str 0x5788e */
+    *(int *)(target + idx + 0x1b0) = total;              /* str 0x57890 */
+    if (skill != 0x37 && skill != 0x38)                  /* 0x57892-98 */
+        return;
+    x = (short)*(const short *)(target + 0x92);
+    y = (short)*(const short *)(target + 0x94);
+    dir = (signed char)target[0x97];
+    env->create_effect_object(x, y, 1, dir, 0xb4,
+                              (int)effectstate_total_frame(env->effects,
+                                                           0xb4));
+                                                             /* 0x578ba-ce */
+    env->create_effect_object(x, y, 1, dir, skill == 0x37 ? 0xb5 : 0xb6,
+                              (int)effectstate_total_frame(env->effects,
+                                                           skill == 0x37 ?
+                                                           0xb5 : 0xb6));
+                                                             /* 0x5793e-48 */
+}

@@ -3178,6 +3178,53 @@ lecturas PT_LOAD):
   mas de una lectura.
 - Deuda A5 (getEffectTotalFrame): SIN CAMBIO.
 
+## u-BM5.89 (2026-12-17) — updateAllSkillObject (contract_combate §8.1, 1 fn)
+
+- updateAllSkillObject @0x6b990 (0xca B, 0x6b990..0x6ba5a) portado en
+  skill.c/skill.h como `skill_update_all_objects(const SkillObjEnv
+  *env, const SkillFxEnv *fx)` (env SkillObjEnv + SkillFxEnv porque
+  updateSkill @0x57bc4 = port real skill_update_skill). Slots GOT
+  verificados con words crudos (anchor r5 = 0x6b99c + 0xe518 =
+  0x79eb4): contador *(0x79e40) -> 0x1e8a38 (active_count),
+  m_pstSkill *(0x79e3c) -> 0x1e8a3c (counts), flag *(0x79e44) ->
+  0x1e8a37 (flag_byte) — los tres ya eran campos de SkillObjEnv.
+- Errata §8.1 (1): el compact NO pone NULL — @0x6ba46-4c almacena el
+  INDICE i (str r1,[r3] con r1 = i) en m_pstSkill[i] y hace
+  contador--. El slot queda con el entero i como valor crudo.
+- Estructura 1:1: (1) tick con bound = contador VIVO re-leido en
+  CADA chequeo (@0x6b9d4-6 a [sp]); slot NULL -> RETURN de la funcion
+  entera (beq @0x6b9ae, ni sort ni compact); rec[0x28]++ y
+  updateSkill(rec) (bl 0x57bc4); si rec[0x28] >= rec[0x2c] ->
+  rec[0] = -1 (rsbs @0x6b9c8) y flag = 1. (2) flag == 0 -> return; si
+  no flag = 0. (3) sort: burbujeo estable ascendente por rec[0] con
+  bound = el ULTIMO contador vivo del tick ([sp], NO el snapshot);
+  swap si rec_i[0] < rec_j[0] re-leyendo el slot i en cada paso
+  (@0x6ba12-20). (4) compact con bound = SNAPSHOT del contador al
+  inicio ([sp+4] @0x6ba52), con contador-- vivo (@0x6ba46-4c).
+- Hallazgo de anchura de host: SkillObjEnv.counts es u32 (ABI
+  congelado por main.c:3800, cast (unsigned int *)) y trunca
+  punteros de 64 bits — el slot deref de updateAllSkillObject exige
+  vista puntero. Solucion SIN tocar main.c (COORD): nuevo campo
+  opcional SkillObjEnv.pst (unsigned char **, vista puntero de
+  m_pstSkill); skill_create_object lo mantiene si no es NULL y
+  skill_update_all_objects lo exige (guard neutral). counts u32
+  conserva el comportamiento previo en drivers skobj/skilleffect.
+- Golden: tests/updateallskill_golden.c (driver stdin: mk/cnt/flag/
+  slot/rec/upd/dump; hook CSE = createSkillEffect via updateSkill con
+  SkillFxEnv minimo — pool/moving_tbl/tbl0x12/skill_data NULL ->
+  solo el hook es observable; slots con "p<i>" = puntero al record i,
+  0 = NULL, entero = valor crudo) + tests/updateallskill_test.py
+  (espejo Python INDEPENDIENTE con la semantica exacta: bound vivo
+  por chequeo, retorno total con slot NULL, sort estable con bound
+  del ultimo tick, compact con snapshot e indice): 6 casos —
+  tick_normal, frame_fin (muerte por cnt >= dur), slot_null_corta
+  (return total con flag pre-puesto), flag_en_0_no_sort, sort_estable
+  (2 muertos preservan orden relativo) y compact_snapshot (2 muertos,
+  contador-- doble con bound snapshot). OK en 2 configs (cc -O2 base
+  + ASAN+UBSan sin diagnosticos). Suite completa 201/201; make -C
+  port all 0 warnings. pycodestyle OK.
+- Deuda A5 (getEffectTotalFrame): SIN CAMBIO.
+
 ## u-BM5.88 (2026-12-17) — callBossReadyAttackEffect (contract_combate §10.1, 1 fn)
 
 - Port 1:1 (trazado capstone fresco insn a insn, 0x5caa0..0x5cb2e,

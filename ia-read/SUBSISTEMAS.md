@@ -25,7 +25,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | TIENDA/ALQUIMIA/CRAFT | 36 | 34 | 2 | 0 | 0 |
 | MENU IN-GAME | 16 | 12 | 0 | 4 | 0 |
 | SAVE/LOAD/DATOS | 55 | 48 | 1 | 1 | 2 |
-| COMBATE/SKILLS | 100 | 93 | 0 | 0 | 0 |
+| COMBATE/SKILLS | 100 | 99 | 0 | 0 | 0 |
 | BOSS | 13 | 13 | 0 | 0 | 0 |
 | BUFFS | 27 | 27 | 0 | 0 | 0 |
 | EFECTOS/PARTICULAS | 45 | 45 | 0 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 0 | 2 | 0 |
-| **TOTAL** | **1507** | **706** | **0** | **327** | **167** |
+| **TOTAL** | **1507** | **712** | **0** | **327** | **167** |
 
 > REV. u-BM5.80: el total pasa de 1492 a 1507 (los 1492 del INDEX.txt + las
 > 15 funciones del cluster 0x66b58..0x67ad0 que la REV. BRAVO 2026-12-15
@@ -207,7 +207,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x496b8 | 0x596b8 | `writeDataLong` | PORTADA | save.c `save_write_data_long` (u116) |
 | 0x49428 | 0x59428 | `writeDataShort` | PORTADA | save.c `save_write_data_short` (entrada STALE: ya estaba portada, verificado u116) |
 
-### COMBATE/SKILLS — 100 funciones (portadas 93, faltantes 0, entendidas sin port 7) — las 7 filas de beams/lasers §1.5-1.9 eran duplicadas stale de EFECTOS (corregidas u-BM5.87)
+### COMBATE/SKILLS — 100 funciones (portadas 99, faltantes 0, entendidas sin port 1) — 12 filas stale corregidas u-BM5.87/u-BM5.89 (beams/lasers §1.5-1.9, frees/loads §1.1/§6/§18.4: duplicadas de EFECTOS/CARGA IMAGENES)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -243,9 +243,9 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x32da4 | 0x42da4 | `drawSkillSimpleInfo` | PORTADA | blade.c (blade_info_draw_skill_simple_info, u-BM5.84; golden tests/bladeinfo_test.py; erratas §3: titulo y fila nivel con nivel CRUDO (no lvlEff); selector de formula ACTIVA de ambas explicaciones = (s16)rec[+4] (no det[+4]); checks de locale via *(0x79de8) (no game_locale 0x793e8); [sp+8]=0xffffff en el titulo; sprintf de la explicacion con 2 args en activa sel!=0 y pasiva 0x58..0x60) |
 | 0x67190 | 0x77190 | `drawYellowFocusBeam` | PORTADA | effectobj.c (B-M5.6; fila duplicada de EFECTOS, corregida u-BM5.87) |
 | 0x475e0 | 0x575e0 | `elementDamage` | PORTADA | combat.c, combat.h |
-| 0x67038 | 0x77038 | `freeAttackEffectImages` | ENTENDIDO | docs/contract_combate.md §1.1 (u152, sin port) |
-| 0x604d0 | 0x704d0 | `freeCombatEffectImgs` | ENTENDIDO | docs/contract_combate.md §6.1 (u157, sin port) |
-| 0x60638 | 0x70638 | `freeSkillIconImgs` | ENTENDIDO | docs/contract_combate.md §6.2 (u157, sin port) |
+| 0x67038 | 0x77038 | `freeAttackEffectImages` | PORTADA | effectimg.c (effectimg_free_for_weapon; fila duplicada de EFECTOS, corregida u-BM5.89) |
+| 0x604d0 | 0x704d0 | `freeCombatEffectImgs` | PORTADA | zone.c (zone_free_combat_effect_imgs; fila duplicada de CARGA IMAGENES, corregida u-BM5.89) |
+| 0x60638 | 0x70638 | `freeSkillIconImgs` | PORTADA | zone.c (zone_free_skill_icon_imgs; fila duplicada, corregida u-BM5.89) |
 | 0x569b8 | 0x669b8 | `getActiveSkillDetailDataIndex` | PORTADA | blade.c, blade.h |
 | 0x5772c | 0x6772c | `getActiveSkillDetailDataTotalCounter` | PORTADA | blade.c, blade.h |
 | 0x575f0 | 0x675f0 | `getActiveSkillRequireMp` | PORTADA | blade.c, blade.h |
@@ -272,9 +272,9 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x46b68 | 0x56b68 | `initCriticalPrint` | PORTADA | hud.c, hud.h |
 | 0x46b80 | 0x56b80 | `initDamagePrint` | PORTADA | hud.c, hud.h |
 | 0x6b838 | 0x7b838 | `initSkillObject` | PORTADA | skill.c, skill.h |
-| 0x66ebc | 0x76ebc | `loadAttackEffectImages` | ENTENDIDO | docs/contract_combate.md §18.4 (u168, sin port) |
+| 0x66ebc | 0x76ebc | `loadAttackEffectImages` | PORTADA | effectimg.c (effectimg_load_for_weapon; fila duplicada de EFECTOS, corregida u-BM5.89) |
 | 0x6048c | 0x7048c | `loadCombatEffectImgs` | PORTADA | objdraw.c |
-| 0x605f4 | 0x705f4 | `loadSkillIconImgs` | ENTENDIDO | docs/contract_combate.md §6.3 (u157, sin port) |
+| 0x605f4 | 0x705f4 | `loadSkillIconImgs` | PORTADA | zone.c (zone_load_skill_icon_imgs; fila duplicada, corregida u-BM5.89) |
 | 0x56cd0 | 0x66cd0 | `makeSkillEffect` | PORTADA | skill.c, skill.h, main.c |
 | 0x51634 | 0x61634 | `normalHitUnit` | PORTADA | combat.c, combat.h, main.c … |
 | 0x4b4f8 | 0x5b4f8 | `putMissile` | PORTADA | combat.c, combat.h, rayapp.c … |
@@ -296,7 +296,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x48d38 | 0x58d38 | `setWeaponDamageEffect` | PORTADA | combat.c, combat.h, main.c |
 | 0x4ba0c | 0x5ba0c | `shootGrenade` | PORTADA | combat.h |
 | 0x52818 | 0x62818 | `skillHitUnit` | PORTADA | combat.c, combat.h, main.c |
-| 0x6b990 | 0x7b990 | `updateAllSkillObject` | ENTENDIDO | docs/contract_combate.md §8.1 (u159, sin port) |
+| 0x6b990 | 0x7b990 | `updateAllSkillObject` | PORTADA | skill.c `skill_update_all_objects`, skill.h (u-BM5.89) |
 | 0x56eb4 | 0x66eb4 | `updateBoomerangPos` | PORTADA | skill.c, skill.h, main.c |
 | 0x4be14 | 0x5be14 | `updateCombo` | PORTADA | combat.c, combat.h, main.c … |
 | 0x46bd4 | 0x56bd4 | `updateCriticalPrint` | PORTADA | hud.c, hud.h |

@@ -336,6 +336,85 @@ int skill_check_can_use_map(const SkillObjEnv *env)
     return env->can_use_map_byte ? env->can_use_map_byte[0] : 0;
 }
 
+/* updateAllSkillObject @0x6b990: Slots GOT (base 0x79eb4): contador
+ * *(0x79e40) -> 0x1e8a38 (SkillObjEnv.active_count), m_pstSkill
+ * *(0x79e3c) -> 0x1e8a3c (counts, array de PUNTEROS a records),
+ * flag *(0x79e44) -> 0x1e8a37 (flag_byte). En el host de 64 bits los
+ * slots se acceden via SkillObjEnv.pst (vista puntero de m_pstSkill;
+ * counts u32 mantiene el ABI de los drivers). Fases:
+ * 1) tick: i con bound = contador VIVO re-leido en cada chequeo
+ *    (@0x6b9d4-6 a [sp]); rec == NULL -> sale de la funcion entera;
+ *    rec[0x28]++, updateSkill(rec) (bl 0x57bc4) y si rec[0x28] >=
+ *    rec[0x2c] -> rec[0] = -1 (rsbs @0x6b9c8) y flag = 1.
+ * 2) flag == 0 -> return; si no flag = 0 (strb @0x6b9e8).
+ * 3) sort: burbujeo estable ascendente por rec[0] con bound = el
+ *    ultimo contador vivo del bucle 1 ([sp], NO el snapshot): para
+ *    cada i con rec_i[0] < 0, j de i+1 a bound-1 con swap si
+ *    rec_i[0] < rec_j[0] (re-leyendo el slot i en cada paso,
+ *    @0x6ba12-20).
+ * 4) compact con bound = SNAPSHOT del contador al inicio ([sp+4],
+ *    @0x6ba52): slot con rec[0] < 0 -> m_pstSkill[i] = i (el INDICE,
+ *    errata del contrato que decia NULL) y contador-- (@0x6ba46-4c). */
+void skill_update_all_objects(const SkillObjEnv *env,
+                              const SkillFxEnv *fx)
+{
+    unsigned char **base;
+    int snapshot, live, i;
+
+    if (!env || !env->pst || !env->active_count)
+        return;
+    base = env->pst;
+    snapshot = *env->active_count;
+    for (i = 0;; i++) {
+        unsigned char *rec;
+
+        live = *env->active_count;
+        if (i >= live)
+            break;
+        rec = base[i];
+        if (!rec)
+            return;
+        (*(int *)(rec + 0x28))++;
+        skill_update_skill(fx, rec);
+        if (*(int *)(rec + 0x28) >= *(int *)(rec + 0x2c)) {
+            *(int *)rec = -1;
+            if (env->flag_byte)
+                *env->flag_byte = 1;
+        }
+    }
+    if (env->flag_byte) {
+        if (!*env->flag_byte)
+            return;
+        *env->flag_byte = 0;
+    } else {
+        return;
+    }
+    for (i = 0; i < live; i++) {
+        unsigned char *pi = base[i];
+        int j;
+
+        if (*(int *)pi >= 0)
+            continue;
+        for (j = i + 1; j < live; j++) {
+            unsigned char *pj = base[j];
+
+            if (*(int *)pi < *(int *)pj) {
+                base[j] = pi;
+                base[i] = pj;
+                pi = pj;
+            }
+        }
+    }
+    for (i = 0; i < snapshot; i++) {
+        unsigned char *pi = base[i];
+
+        if (*(int *)pi < 0) {
+            base[i] = (unsigned char *)(size_t)i;
+            (*env->active_count)--;
+        }
+    }
+}
+
 /* hitTargetByLauncher @0x62560 (ELF 0x52560): recorre la lista de
  * enemigos (unitIndex + 0xa0, count = (s8)unitIndexCount[1]) y a cada
  * vivo ((s8)u[0] != -1, u[0x96] != 4) con withinRange(px,py,u) <=
@@ -555,6 +634,8 @@ unsigned char *skill_create_object(const SkillFxEnv *env, int x, int y,
     if (cnt < 0)
         return NULL;
     so->counts[cnt] = (unsigned int)(size_t)rec;
+    if (so->pst)
+        so->pst[cnt] = rec;
     cnt++;
     *so->active_count = cnt;
     if (cnt > 0x32)

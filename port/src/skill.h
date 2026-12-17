@@ -25,10 +25,13 @@
 
 typedef struct SkillObjEnv {
     unsigned char *pool;             /* *(0x89e38) -> 0x1e8b04 */
-    unsigned int *counts;            /* *(0x89e3c) -> 0x1e8a3c */
+    unsigned int *counts;            /* m_pstSkill *(0x79e3c) -> 0x1e8a3c */
     int *active_count;               /* *(0x89e40) -> 0x1e8a38 */
     unsigned char *flag_byte;        /* *(0x89e44) -> 0x1e8a37 */
     const unsigned char *can_use_map_byte; /* *(0x89afc) -> 0x11018c */
+    unsigned char **pst;             /* vista puntero de m_pstSkill para
+                                      * hosts de 64 bits (updateAllSkill
+                                      * Object); NULL en drivers u32. */
 } SkillObjEnv;
 
 typedef struct SkillEnv {
@@ -122,6 +125,7 @@ void skill_release_all_objects(const SkillObjEnv *env);
 int skill_current_count(const SkillObjEnv *env);
 unsigned int *skill_pst_objects(const SkillObjEnv *env);
 int skill_check_can_use_map(const SkillObjEnv *env);
+void skill_update_all_objects(const SkillObjEnv *env, const SkillFxEnv *fx);
 
 /* makeSkillEffect @0x66cd0 (u46). */
 int skill_multi_object_count(const SkillFxEnv *env, int skill);

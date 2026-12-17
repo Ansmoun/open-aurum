@@ -2576,3 +2576,49 @@ lecturas PT_LOAD):
   pequena descartada hoy por falta de tiempo; (4) respuesta de COORD
   a la PREGUNTA rayapp.c para trasladar raydlg.c a rayapp.c y cerrar
   B3 en destino.
+
+## u-BM5.71 (reloj ~16min, 2026-12-17) — PORT + golden drawDialog @0x4ac54 (B3 3/3 CERRADO)
+- Trazado insn-a-insn fresco (/tmp/bf3/drawdialog.asm, 329 insn; slots GOT
+  resueltos con relocs R_ARM_RELATIVE uno a uno; verificación cruzada con
+  c05_fase2_retrazado.md §41 u317, que ya había trazado la fila). 2 ERRATAS
+  de §41 corregidas: (1) 1er arg de drawCharString 0x624c4 =
+  dialogBlockDPTR[idx], NO 0xffffff (el cuerpo @0x624ce hace adds
+  r7,r0,#0 + ldrb r2,[r7,r3]: es el puntero a cadena); (2) la tabla §3 de
+  ia-read/B3-drawDialog-prep.md tenía aritmética de slots equivocada — la
+  buena (script) concuerda con §41: dialogueCounter 0x110938 (GOT 0x799e8),
+  &SCRWIDTH 0x1ec190 (0x791f8), dialogBlackFlag 0x110953 (0x79524),
+  &currentDialogNum 0x110870 (0x793ac), dialogHeadNumber 0x110954 (0x79a00),
+  baseImg 0x11c7b4 (0x792bc, == st_aux del box u-BM5.68), dialogSpotFlag
+  0x110952 (0x79528), dialogBlockDPTR 0x110874 (0x79a04), tempDialogLine
+  0x1109b8 (0x79a08), dialogMonologueEnd 0x110950 (0x799f0),
+  dialogueBlackCounter 0x110951 (0x799ec), dialogWidth 0x11093c (0x79438),
+  CX/CY 0x1ec188/0x1ec184 (0x79210/0x79214), g_cBackBuffer 0x1d64a8
+  (0x7947c), heroID 0x11c5a1 (0x794a4), dialogHeadImg 0x11085c (0x798bc),
+  dialogImgNumber 0x7d110 (0x796b0), cutSceneEffectGray 0x106994 (0x794f0),
+  dialogStartX/Y 0x110944/0x110940 (0x79430/0x79434), CHAR_NAME 0x102210
+  (0x797e0), &SCRHEIGHT 0x1ec18c (0x79200). Bloque de pantalla confirmado
+  con GL_SetCurrentBuffer 0x6e1f0 (ÚNICO writer: W→0x1ec190, H→0x1ec18c,
+  W>>1→0x1ec188, H>>1→0x1ec184).
+- PORT: raydlg_draw_dialog en port/src/raydlg.c/h (RayDlgDialogEnv: 23
+  campos de estado + 11 hooks + RayDlgBoxEnv embebido). La caja
+  drawGameUIDialogueBox 0x618ac va REAL via raydlg_draw_game_ui_dialogue_box
+  (u-BM5.68) con args (CX, SCRHEIGHT, SCRWIDTH, 0x64, 7, 0xe, 1) — orden
+  r1=SCRHEIGHT/r2=SCRWIDTH verificado insn (§41 CONFIRMADO en ese punto).
+  Quirks reproducidos: remap hero_id con cmp RAW para ==1 y (s8) para
+  ==2/==0 @0x4ad8e-98; a=(s8)dialogueBlackCounter con rama 5..0x23 sin
+  efecto y quirk 0x80→133 @0x4ad2c-3c; gate x!=0 del retrato y del +0x64
+  @0x4adf6/0x4ae60; head u16 >0x121 → cola; auto-escritura strh del buffer
+  @0x4ada4; cola común @0x4ad5a/0x4af12 idéntica. Hooks NULL = no-op
+  (patrón zone/raydlg); GRP_SetBufOPLevel 0x692b0 (dynsym real, gemelo
+  GRP_GetBufOPLevel 0x692c0) y GRP_BufferEffect 0x69968 (dynsym: escribe
+  struct *(GOT)+4/+8, SetScale(0), SetAlpha(0xff), SetFlipType(0))
+  documentados en el header — hook por ausencia de estado GRP en el port.
+- Golden: tests/raydlgdlg_golden.c + raydlgdlg_test.py (123 checks):
+  guard x4, rama A/B/C, monólogo con 3 anchos (div firmada), 0x6b/0x6e ×
+  8 valores de black-counter (incluye quirk 0x80→133 y sin-efecto 5..0x23),
+  remap 12 heads × 6 hero_id, modo gray 0/3/0xFF/2 (DrawImageEX vs
+  DrawImage), hnum 0x7f/0x80, img 0/5, quirk x==0, hooks NULL x4,
+  inner NULL (st_box se escribe igual), determinismo, ASAN+UBSan x5
+  barajas, 2 sanidades de secuencia exacta.
+- Suite completa 187/187, make all 0 warnings. Matriz: fila 0x4ac54 →
+  1:1+golden (raydlg.c/h, pendiente rayapp.c, COORD). **B3 CERRADO 3/3**.

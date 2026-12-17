@@ -67,6 +67,128 @@ typedef struct RayDlgCutsceneEnv {
     int log_n;
 } RayDlgCutsceneEnv;
 
+/* ---- u-BM5.71: drawDialog @0x4ac54 ------------------------------------- */
+
+/* Env de raydlg_draw_dialog. Todos los campos de estado son punteros a
+ * la memoria del driver (el binario los lee via slots GOT anclados en
+ * 0x79eb4; imagen R_ARM_RELATIVE verificada uno a uno):
+ *   dialogue_counter  *(0x110938)  GOT 0x799e8  int (guard > 0 -> return)
+ *   scrwidth          *(0x1ec190)  GOT 0x791f8  int (GL_SetCurrentBuffer)
+ *   dialog_black_flag *(0x110953)  GOT 0x79524  byte (rama A)
+ *   current_dialog_num *(0x110870) GOT 0x793ac  int (idx)
+ *   dialog_head_number (0x110954) GOT 0x79a00  s16[] (buffer de dialogo)
+ *   base_img           0x11c7b4    GOT 0x792bc  u32[] (+0x68 retrato,
+ *                                               +0x78 marco; == st_aux
+ *                                               del box u-BM5.68)
+ *   dialog_spot_flag  *(0x110952)  GOT 0x79528  byte (rama B)
+ *   dialog_block_dptr  (0x110874) GOT 0x79a04  u32[] (strings)
+ *   temp_dialog_line   (0x1109b8) GOT 0x79a08  u32 (store)
+ *   dialog_monologue_end *(0x110950) GOT 0x799f0 byte (store ret 0x624c4)
+ *   dialogue_black_counter *(0x110951) GOT 0x799ec byte (s8)
+ *   dialog_width      *(0x11093c)  GOT 0x79438  int
+ *   cx / cy           *(0x1ec188) / *(0x1ec184) GOT 0x79210/0x79214
+ *   scrheight         *(0x1ec18c)  GOT 0x79200  int
+ *   cback_buffer       (0x1d64a8)  GOT 0x7947c  int (deref -> arg)
+ *   hero_id           *(0x11c5a1)  GOT 0x794a4  byte
+ *   dialog_head_img    (0x11085c)  GOT 0x798bc  u32 (handle)
+ *   dialog_img_number *(0x7d110)   GOT 0x796b0  byte
+ *   cut_scene_effect_gray *(0x106994) GOT 0x794f0 byte (s8, modo 3)
+ *   dialog_start_x    *(0x110944)  GOT 0x79430  int
+ *   dialog_start_y    *(0x110940)  GOT 0x79434  int
+ *   char_name          0x102210    GOT 0x797e0  u8[] (stride 0x39)
+ * La caja 0x618ac va REAL via raydlg_draw_game_ui_dialogue_box (box;
+ * st_aux = base_img, el mismo slot GOT 0x792bc del binario).
+ * Hooks (patron zone/raydlg; NULL = no-op, el golden usa dobles que
+ * graban): draw_char_string 0x624c4 (devuelve u8), draw_text_image
+ * 0x622cc, get_image_prop 0x6bff2, set_font_type 0x6c278,
+ * set_bufop_level 0x692b0, buffer_effect 0x69968, draw_image 0x6964a,
+ * draw_image_ex 0x69736, draw_string 0x6c414, set_color 0x69228,
+ * fill_box 0x69370. */
+typedef struct RayDlgDialogEnv {
+    const int *dialogue_counter;
+    const int *scrwidth;
+    const unsigned char *dialog_black_flag;
+    const int *current_dialog_num;
+    short *dialog_head_number;   /* el binario hace strh self-write @0x4ada4 */
+    const unsigned int *base_img;
+    const unsigned char *dialog_spot_flag;
+    const unsigned char *const *dialog_block_dptr;
+    const unsigned char **temp_dialog_line;
+    unsigned char *dialog_monologue_end;
+    const signed char *dialogue_black_counter;
+    const int *dialog_width;
+    const int *cx;
+    const int *cy;
+    const int *scrheight;
+    const int *cback_buffer;
+    const unsigned char *hero_id;
+    const unsigned int *dialog_head_img;
+    const unsigned char *dialog_img_number;
+    const signed char *cut_scene_effect_gray;
+    const int *dialog_start_x;
+    const int *dialog_start_y;
+    const unsigned char *char_name;
+
+    void (*set_color)(unsigned int c);
+    void (*fill_box)(int x, int y, int w, int h, int align, int mode);
+    unsigned char (*draw_char_string)(const unsigned char *s, int x,
+                                      int y, int w, int font);
+    void (*set_font_type)(int t);
+    void (*draw_text_image)(const unsigned char *s, int x, int y,
+                            int w, int font);
+    void (*set_bufop_level)(int v);
+    void (*buffer_effect)(int id, int y, int w, int h, int a5, int buf);
+    void (*draw_image)(unsigned int img, int x, int y, int a4, int a5);
+    void (*draw_image_ex)(unsigned int img, int x, int y, int a4,
+                          int mode, int flag);
+    int (*get_image_prop)(unsigned int handle, int prop);
+    void (*draw_string)(const unsigned char *s, int x, int y, int font);
+
+    RayDlgBoxEnv box;           /* drawGameUIDialogueBox 0x618ac */
+} RayDlgDialogEnv;
+
+/* drawDialog @ELF 0x4ac54..0x4af16 (Thumb, dynsym sz 0x338; trazado
+ * insn-a-insn en u-BM5.71, coincide con c05_fase2_retrazado.md §41
+ * u317 salvo 2 erratas corregidas alli mismo: 1er arg de
+ * drawCharString = dialogBlockDPTR[idx] (no 0xffffff; verificado en el
+ * cuerpo 0x624c4: adds r7,r0 + ldrb [r7,r3]) y orden (CX, SCRHEIGHT,
+ * SCRWIDTH, 0x64) de la caja confirmado). Estructura:
+ *  - guard @0x4ac62-66: *dialogue_counter > 0 -> return.
+ *  - rama A (black != 0) @0x4ac90-96: set_color(0) + fill_box(0, 0,
+ *    SCRWIDTH, SCRHEIGHT, 0, 0); cae al bloque compartido con B.
+ *  - rama B (black == 0, spot != 0) @0x4acaa: set_color(0xffffff).
+ *  - compartido @0x4acb0-d66: *temp_dialog_line = DPTR[idx]; head =
+ *    (s16)head_number[idx]; head == 0x6a -> *dialog_monologue_end =
+ *    (u8)draw_char_string(*temp_dialog_line, CX - (dialog_width >> 1),
+ *    CY - 0x32, dialog_width, 0x14) -> tail; head 0x6b/0x6e ->
+ *    set_font_type(3), draw_text_image(*temp_dialog_line, CX - 0x6e,
+ *    CY - 0x19, 0xdc, 0x1e), set_font_type(1), a = (s8)
+ *    dialogue_black_counter: a > 0x23 -> a -= 0x23; a <= 4 -> a = 5-a;
+ *    5..0x23 -> sin efecto (tail); set_bufop_level(a);
+ *    buffer_effect(0, CY - 0xa, SCRWIDTH, 0x28, 5, *cback_buffer).
+ *  - tail A/B @0x4ad5a: draw_image(base_img[0x78/4], SCRWIDTH - 0x3c,
+ *    2, 0, 0).
+ *  - rama C (ambas flags 0) @0x4ad6c-af02: v = (u16)head_number[idx];
+ *    v > 0x121 -> tail; (s16)v <= 0xe -> remap por hero_id (raw == 1
+ *    -> 5; (s8) == 2 -> 0xa; (s8) == 0 -> 0; otro sin escritura) strh
+ *    self-write; head = (s16) re-leido; x = 0; head > 0xb -> x =
+ *    SCRWIDTH - prop(*dialog_head_img, 0) si handle != 0; si
+ *    dialog_img_number <= 0x7f y handle != 0: hh = prop(handle, 1) +
+ *    (x != 0 ? 0x64 : 0), y = SCRHEIGHT - hh, modo = (s8)
+ *    cut_scene_effect_gray: 3 -> draw_image_ex(handle, x, y, 0, 3, 0);
+ *    otro -> draw_image(handle, x, y, 0, 0); caja real
+ *    raydlg_draw_game_ui_dialogue_box(CX, SCRHEIGHT, SCRWIDTH, 0x64,
+ *    7, 0xe, 1); tw = prop(base_img[0x68/4], 0), th = prop(, 1); si
+ *    x != 0 -> x = SCRWIDTH - tw; y = SCRHEIGHT - 0x64 - th;
+ *    draw_image(base_img[0x68/4], x, y, 0, 1); set_color(0xf9c408);
+ *    set_font_type(2); draw_string(char_name + 0x39*head, x + tw/2,
+ *    y + th/2, 4); *temp_dialog_line = DPTR[idx]; set_color(0xefdcb0);
+ *    draw_text_image(*temp_dialog_line, dialog_start_x,
+ *    dialog_start_y - 6, dialog_width, 0x2d); set_font_type(1).
+ *  - cola comun C @0x4af06: draw_image(base_img[0x78/4], SCRWIDTH -
+ *    0x3c, 2, 0, 0). */
+void raydlg_draw_dialog(RayDlgDialogEnv *env);
+
 /* loadCutSceneImage @ELF 0x470c0..0x4719c (Thumb, verificado con
  * capstone en u-BM5.69; matriz fila 0x470c0/0x570c0 rayapp.c).
  * mode = (s16)*mode: 0 -> rama A, 1 -> rama B, otro -> return.

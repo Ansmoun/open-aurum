@@ -1359,6 +1359,14 @@ Re-trazado insn a insn con correcciones REALES al port (el binario manda):
   SetBufOPLevel/BufferEffect, GL_SetFontType/GL_DrawString,
   MC_grpGetImageProperty, drawCharString, drawTextImage,
   drawGameUIDialogueBox — todas dynsym.
+- **[CORRECCIÓN u-BM5.71, 2026-12-17]**: (1) el 1er arg de drawCharString
+  0x624c4 en el caso 0x6a es dialogBlockDPTR[idx], NO 0xffffff — esta
+  sección lo errató; verificado en el cuerpo de drawCharString (@0x624ce
+  adds r7,r0,#0; @0x624fc ldrb r2,[r7,r3]: lee bytes de la cadena). (2) El
+  orden (CX, SCRHEIGHT, SCRWIDTH, 0x64) de la caja 0x618ac está CONFIRMADO
+  insn a insn (@0x4ae2e-48: r1=*(0x1ec18c) SCRHEIGHT, r2=*(r6) SCRWIDTH).
+  Port 1:1 + golden 123 checks en port/src/raydlg.c (raydlg_draw_dialog),
+  ia-read/ESTADO-BRAVO.md u-BM5.71.
 - **Estado del port**: la fila ASM decía "1:1 | -" (pre-Fase 2, sobre-
   afirmación). El port renderiza el diálogo SOLO como adaptación
   funcional en rayapp.c:3700-3742 (panel fe_* propio, retrato

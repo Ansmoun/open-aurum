@@ -12,10 +12,17 @@
  *   s2f           save_save_gem_data_2_file -> "R <ret>"
  *   temp          save_save_temp_gem_file -> "R <ret>"
  *   sg            save_save_gem_data -> "R <ret>"
+ *   fx <b> <t>    flags file_exist (1 = existe) bladex.png/tempdata
+ *   blob <hh..>   contenido que devuelve FILE_LoadNSData
+ *   fsize <n>     tamano que devuelve FILE_GetNSDataSize
+ *   lgf           save_load_gem_data_from_file -> "R <ret>" + "V <gem>"
+ *   ltf           save_load_temp_gem_file -> "R <ret>"
  *
  * Tokens de traza (en orden de llamada):
  *   A <size>  mem_alloc · Z mem_free · G <ret> getRandom
  *   W <name> <size> <hex32> FILE_SaveNSData (hook ficticio)
+ *   M showGemDataChangeWarning · P <v> setGamePlayStatus
+ *   T <v> setGameStatusGameMenu
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -81,6 +88,54 @@ static int hk_save_ns(const char *name, const uint8_t *buf, int size)
     return 1;
 }
 
+static int g_fx_bladex, g_fx_temp;
+static unsigned char g_blob[0x400];
+static int g_blob_len, g_fsize;
+
+static int hk_exist(const char *name)
+{
+    if (strcmp(name, "bladex.png") == 0)
+        return g_fx_bladex;
+    if (strcmp(name, "tempdata") == 0)
+        return g_fx_temp;
+    return 0;
+}
+
+static int hk_load_ns(const char *name, uint8_t *buf)
+{
+    if (g_blob_len > 0)
+        memcpy(buf, g_blob, (size_t)g_blob_len);
+    (void)name;
+    return 1;
+}
+
+static int hk_ns_size(const char *name)
+{
+    (void)name;
+    return g_fsize;
+}
+
+static void hk_warning(void)
+{
+    log_add("M");
+}
+
+static void hk_sps(int v)
+{
+    char t[32];
+
+    snprintf(t, sizeof t, "P %d", v);
+    log_add(t);
+}
+
+static void hk_sgm(int v)
+{
+    char t[32];
+
+    snprintf(t, sizeof t, "T %d", v);
+    log_add(t);
+}
+
 int main(void)
 {
     char line[256];
@@ -90,6 +145,11 @@ int main(void)
     C.mem_free = hk_free;
     C.get_random = hk_rand;
     C.file_save_ns = hk_save_ns;
+    C.file_exist = hk_exist;
+    C.file_load_ns = hk_load_ns;
+    C.file_ns_size = hk_ns_size;
+    C.set_game_play_status = hk_sps;
+    C.set_game_status_game_menu = hk_sgm;
 
     while (fgets(line, sizeof line, stdin)) {
         char cmd[32];
@@ -127,6 +187,40 @@ int main(void)
             char t[64];
 
             int r = save_save_gem_data(&C, &my_gem);
+            snprintf(t, sizeof t, "R %d", r);
+            log_add(t);
+        } else if (strcmp(cmd, "fx") == 0) {
+            g_fx_bladex = (int)a;
+            sscanf(line, "%*s %*d %d", &g_fx_temp);
+        } else if (strcmp(cmd, "blob") == 0) {
+            const char *hex = strchr(line, ' ');
+            int i = 0;
+
+            g_blob_len = 0;
+            while (hex && hex[1] && hex[2]) {
+                unsigned int b;
+
+                if (sscanf(hex + 1, "%2x", &b) != 1)
+                    break;
+                g_blob[i++] = (unsigned char)b;
+                hex += 2;
+            }
+            g_blob_len = i;
+        } else if (strcmp(cmd, "fsize") == 0) {
+            g_fsize = (int)a;
+        } else if (strcmp(cmd, "lgf") == 0) {
+            char t[64];
+
+            int r = save_load_gem_data_from_file(&C, &my_gem,
+                                                 hk_warning);
+            snprintf(t, sizeof t, "R %d", r);
+            log_add(t);
+            snprintf(t, sizeof t, "V %d", (int)my_gem);
+            log_add(t);
+        } else if (strcmp(cmd, "ltf") == 0) {
+            char t[64];
+
+            int r = save_load_temp_gem_file(&C);
             snprintf(t, sizeof t, "R %d", r);
             log_add(t);
         }

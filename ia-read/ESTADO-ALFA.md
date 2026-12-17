@@ -85,6 +85,29 @@ byte-exactas de los 3 ficheros via hook file_save_ns): 67 checks OK.
 Verificacion: suite 188 corridas verde, make all 0 warnings.
 
 
+## u523 (2026-12-17) — clúster gemas-carga portado 1:1 + golden
+
+save_load_gem_data_from_file (0x4d510) y save_load_temp_gem_file
+(0x4d5d8) en save.c/save.h; asm re-verificado insn a insn contra
+contract_inventario §1.6/§1.7. DOS erratas del contrato anotadas in
+situ: (1) §1.6 quirk invertido — beq @0x4d526 carga cuando el fichero
+EXISTE (MC_fsIsExist raw 0 ⇔ existe); no-existe → re-guarda + return 0;
+(2) §1.7 ramas decap invertidas — decap != 0 es el OK (bne @0x4d62a →
+candidato (i>>1)−0x603 con lit 0x4d664 = −0x603), decap == 0 → restore
+(setGamePlayStatus(1) + setGameStatusGameMenu(0x18)) + return 0.
+Además el caller startGameInit 0x229a0-d0 verificado: r5 = raw
+MC_fsIsExist("bladex.png") → el reset del candidato escribe 0 REAL (la
+HIPÓTESIS "r5=0" de §1.7 queda confirmada). Semantica de ficheros
+coherente: saveGemData escribe SIEMPRE tempdata junto a bladex.png, y
+el candidato del tempdata reproduce myGEM → sin warning en arranque
+normal; tempdata ausente/roto → reset + warning (anti-tamper). Golden
+gemwrite_test ampliado (blobs bladex/tempdata construidos por el
+espejo, decap en python, casos existe/no-existe/decap-fallo/
+consistencia-rota/corto): 88 checks OK. Verificacion: suite 188
+corridas verde, make all 0 warnings. Clúster gemas u171 COMPLETO
+(8/8 funciones portadas entre u522 y u523).
+
+
 JORNADA 2026-12-16 (2a sesion, arranque UTC; reloj por /tmp/jornada_inicio)
 — U-F0.116 [C11] + Fase 2 [C05] + [C07]. Rama `agent/alfa` = main `7e286bb`
 (fast-forward). Corroboracion de arranque: make all + make rayapp 0

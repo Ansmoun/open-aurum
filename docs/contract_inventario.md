@@ -99,6 +99,11 @@ Retorna 1 si cargó myGEM de "bladex.png", 0 si no:
 1. Si MC_fsIsExist("bladex.png", 1) != 0 → saveGemData() (re-guarda el
    valor actual) y return 0. QUIRK verificado con capstone (beq @0x4d526):
    SOLO carga si el fichero NO existe; si existe, conserva y re-guarda.
+   **ERRATA u523** (portado 1:1 en save.c `save_load_gem_data_from_file`):
+   con la semantica cruda de MC_fsIsExist (0 ⇔ existe), beq @0x4d526 salta
+   a la carga cuando r0 == 0, es decir cuando el fichero EXISTE. El paso 1
+   es el correcto (no existe → re-guarda + return 0); la frase del quirk
+   está invertida.
 2. Si no existe: buf = malloc(0x3e8); writePoint = 8; saveArray = buf;
    FILE_LoadNSData("bladex.png", buf, 0x3e8); FILE_GetNSDataSize;
    decapData(buf, size). Si decap falla → return 0 sin tocar myGEM.
@@ -123,6 +128,14 @@ Recupera myGEM del tempdata de sesión; retorna el valor (o −1):
    - decap != 0 (fichero alterado/caído el encap) → writePoint = 0xf0
      (offset del int real, §1.4); readDataInt(); candidato =
      (i >> 1) − 0x603; free; return candidato.
+   **ERRATA u523** (portado 1:1 en save.c `save_load_temp_gem_file`;
+   verificado contra bne @0x4d62a y caller startGameInit 0x229b6-d0):
+   las etiquetas están INVERTIDAS — decapData retorna 1 en exito, y el
+   bne @0x4d62a (r4 != 0) lleva a la rama del candidato. Correcto:
+   decap != 0 (OK) → candidato = (i >> 1) − 0x603; decap == 0 (fallo) →
+   setGamePlayStatus(1) + setGameStatusGameMenu(0x18) + return 0. Solo
+   asi el caller cuadra: candidato == myGEM cargado de bladex.png →
+   continúa sin warning.
 3. Caller verificado (startGameInit @0x229b6..0x229d0): r0 =
    loadTempGemFile(); si r0 != myGEM actual → myGEM = r5 (HIPÓTESIS: r5 = 0,
    reset; verificar al portear) + saveGemData() + showGemDataChangeWarning().

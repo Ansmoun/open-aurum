@@ -851,4 +851,27 @@ int save_save_temp_gem_file(SaveCtx *s, int32_t *my_gem);
  * 0x4e890, 0x5623c, 0x564e6. */
 int save_save_gem_data(SaveCtx *s, int32_t *my_gem);
 
+/* loadGemDataFromFile @0x4d510 (u523): 1 si cargo myGEM de
+ * "bladex.png", 0 si no. Fichero EXISTE (raw MC_fsIsExist == 0;
+ * aqui file_exist != 0) -> re-graba saveGemData y return 0 (errata
+ * del quirk en contract_inventario §1.6). No existe -> malloc(0x3e8),
+ * pos=8, FILE_LoadNSData + size + decapData; decap 0 o consistentia
+ * rota (v1 = i1-0x2f4, v2 = i2, v3 = i3+0xaa+0xff; v1==v3 y
+ * v2-0xed==v1) -> myGEM=0 + saveGemData + free + warning + return 0;
+ * consistente -> myGEM=v1 + free + return 1. 4 readDataByte de ruido
+ * descartados. show_warning = showGemDataChangeWarning @0x6c0c4
+ * (NULL -> no-op). */
+int save_load_gem_data_from_file(SaveCtx *s, int32_t *my_gem,
+                                 void (*show_warning)(void));
+
+/* loadTempGemFile @0x4d5d8 (u523): myGEM del "tempdata" de sesion.
+ * No existe (raw != 0) -> return -1. Existe -> malloc(0x400)+memset,
+ * pos=8, FILE_LoadNSData + size + decapData; decap != 0 (OK; errata
+ * en §1.7, que tenia las ramas invertidas) -> pos=0xf0,
+ * candidato = (readDataInt >> 1) - 0x603, free, return candidato;
+ * decap 0 (fallo) -> setGamePlayStatus(1) + setGameStatusGameMenu
+ * (0x18) + free + return 0. Caller startGameInit 0x229b6-d0: si el
+ * retorno != myGEM -> myGEM = 0 + saveGemData + warning. */
+int save_load_temp_gem_file(SaveCtx *s);
+
 #endif

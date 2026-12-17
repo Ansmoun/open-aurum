@@ -2987,3 +2987,98 @@ int save_save_gem_data(SaveCtx *s, int32_t *my_gem)
     save_save_gem_data_2_file(s, my_gem);      /* bl @0x4cf0e */
     return save_save_temp_gem_file(s, my_gem); /* bl @0x4cf12 */
 }
+
+/* ===== u523: cluster gemas — carga (contract_inventario §1.6-§1.7)
+ * ===== Semantica cruda de MC_fsIsExist (0 <=> existe): el port usa el
+ * hook file_exist (wrapper JNI, != 0 si existe) con las ramas
+ * invertidas, igual que checkSaveFile/loadJoypadFromFile. */
+
+/* loadGemDataFromFile @0x4d510: retorna 1 si cargo myGEM de
+ * "bladex.png", 0 si no. Si el fichero EXISTE (raw == 0 @0x4d526)
+ * re-graba el valor actual (saveGemData @0x4d52a) y return 0 (errata
+ * del quirk en §1.6: se carga SOLO si existe, no al reves); si no
+ * existe: malloc(0x3e8), pos=8, FILE_LoadNSData, FILE_GetNSDataSize,
+ * decapData; decap 0 -> tail comun (myGEM=0, saveGemData, free,
+ * warning, return 0). decap OK: (readDataByte [ruido] + readDataInt)x3
+ * + byte de ruido final @0x4d58e (descartado): v1 = i1-0x2f4 (r6),
+ * v2 = i2 (sp+4), v3 = i3+0xaa+0xff (r4); v1==v3 Y v2-0xed==v1 ->
+ * myGEM = v1, free, return 1; si no -> myGEM=0, saveGemData, free,
+ * warning, return 0. */
+int save_load_gem_data_from_file(SaveCtx *s, int32_t *my_gem,
+                                 void (*show_warning)(void))
+{
+    uint8_t *buf;
+    int size;
+    int v1, v2, v3;
+
+    if (s->file_exist("bladex.png")) {         /* bl 0x6c00e @0x4d51c */
+        save_save_gem_data(s, my_gem);         /* bl 0x4cf0c @0x4d52a */
+        return 0;                              /* r4 = 0 @0x4d52e */
+    }
+    buf = s->mem_alloc(0x3e8);                 /* blx 0x1acb0 @0x4d536 */
+    s->buf = buf;                              /* str r0,[r4] @0x4d54c */
+    s->pos = 8;                                /* str r2,[r3] @0x4d54a */
+    s->file_load_ns("bladex.png", buf);        /* bl 0x6c220 @0x4d552 */
+    size = s->file_ns_size("bladex.png");      /* bl 0x6c240 @0x4d55a */
+    if (save_decap_data(buf, size) == 0) {     /* bl 0x4d4a0 @0x4d562 */
+        *my_gem = 0;                           /* str r4,[r5] @0x4d5ae */
+        save_save_gem_data(s, my_gem);         /* bl 0x4cf0c @0x4d5b0 */
+        s->mem_free(buf);                      /* bl 0x6bfc4 @0x4d5b6 */
+        if (show_warning)                      /* bl 0x6c0c4 @0x4d5ba */
+            show_warning();
+        return 0;
+    }
+    save_read_data_byte(s);                    /* ruido @0x4d56a */
+    v1 = (int)save_read_data_int(s) + (int)-0x2f4;   /* @0x4d56e-76 */
+    save_read_data_byte(s);                    /* ruido @0x4d576 */
+    v2 = (int)save_read_data_int(s);           /* sp+4 @0x4d57e */
+    save_read_data_byte(s);                    /* ruido @0x4d580 */
+    v3 = (int)save_read_data_int(s) + 0xaa + 0xff;   /* @0x4d584-8c */
+    save_read_data_byte(s);                    /* ruido final @0x4d58e */
+    if (v1 == v3 && v2 - 0xed == v1) {         /* @0x4d592-9c */
+        *my_gem = v1;                          /* str r6,[r5] @0x4d59e */
+        s->mem_free(buf);                      /* bl 0x6bfc4 @0x4d5a2 */
+        return 1;
+    }
+    *my_gem = 0;                               /* str r4,[r5] @0x4d5ae */
+    save_save_gem_data(s, my_gem);             /* bl 0x4cf0c @0x4d5b0 */
+    s->mem_free(buf);                          /* bl 0x6bfc4 @0x4d5b6 */
+    if (show_warning)                          /* bl 0x6c0c4 @0x4d5ba */
+        show_warning();
+    return 0;
+}
+
+/* loadTempGemFile @0x4d5d8: retorna myGEM del "tempdata" de sesion, 0
+ * si el encap cayo (rama restore), o -1 si el fichero NO existe (raw
+ * != 0 @0x4d5e8; errata en §1.7: decap != 0 es el OK -> candidato;
+ * decap == 0 es el fallo -> restore + return 0, verificado contra el
+ * bne @0x4d62a y el caller startGameInit 0x229b6-d0). */
+int save_load_temp_gem_file(SaveCtx *s)
+{
+    uint8_t *buf;
+    int size;
+    int32_t cand;
+    int32_t i;
+
+    if (s->file_exist("tempdata"))             /* bl 0x6c00e @0x4d5e2 */
+        return -1;                             /* rsbs r4 @0x4d652 */
+    buf = s->mem_alloc(0x400);                 /* blx 0x1acb0 @0x4d5ee */
+    memset(buf, 0, 0x400);                     /* blx 0x1ad10 @0x4d602 */
+    s->buf = buf;                              /* str r7,[r4] @0x4d610 */
+    s->pos = 8;                                /* str r3,[r5] @0x4d60e */
+    s->file_load_ns("tempdata", buf);          /* bl 0x6c220 @0x4d614 */
+    size = s->file_ns_size("tempdata");        /* bl 0x6c240 @0x4d61c */
+    if (save_decap_data(buf, size) != 0) {     /* bne 0x4d63a @0x4d62a */
+        s->pos = 0xf0;                         /* str r3,[r5] @0x4d63c */
+        i = (int32_t)save_read_data_int(s);    /* bl 0x49a94 @0x4d63e */
+        cand = (i >> 1) + (int32_t)-0x603;     /* asrs/adds @0x4d644-6 */
+        s->mem_free(buf);                      /* bl 0x6bfc4 @0x4d64a */
+        return cand;
+    }
+    if (s->set_game_play_status)               /* bl 0x22850 @0x4d62e */
+        s->set_game_play_status(1);
+    if (s->set_game_status_game_menu)          /* bl 0x29eac @0x4d634 */
+        s->set_game_status_game_menu(0x18);
+    s->mem_free(buf);                          /* bl 0x6bfc4 @0x4d64a */
+    return 0;
+}

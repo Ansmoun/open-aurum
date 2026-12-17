@@ -253,4 +253,42 @@ void unitpool_new_game_unit(unsigned char *u, int type,
 void unitpool_set_hero_start_pos(const UnitPoolEnv *pool,
                                  short *next_field_map);
 
+/* loadFieldEnemy @0x47ab8 (Thumb, fin 0x47ad0; caller
+ * updateGamePlaying +0xf0, contract_unidades §3, u531): pone a 0 los
+ * 30 halfwords de estado del campo enemigo.
+ *   - board + 0x523e + i*0xa, i en 0..0x12c paso 0xa (strh @0x47aca;
+ *     literal directa 0x523e @0x47ad4, sin GOT).
+ *   - stride 0xa, cota 0x12c = 0x96<<1 (lsls @0x47ac0). */
+void unitpool_load_field_enemy(unsigned char *board);
+
+/* setAllUnitPosition @0x474a0 (Thumb, fin 0x475cc, pool 0x475d0-0x475dc;
+ * callers runCutScene +0x53a, updateGamePlaying +0xfc, createEventBoss
+ * @0x5c014, contract_unidades §3, u531):
+ *   - Grupo 2 primero (unitIndex + 0x140, count (s8)unitIndexCount[2],
+ *     ldrsb @0x474fa), luego grupo 1 (unitIndex + 0xa0, count
+ *     (s8)unitIndexCount[1] @0x47546): por record
+ *     setUnitMapObjPosition(board, cPtO(rec+0x92), cPtO(rec+0x94),
+ *     (s8)rec[0], 1) — bl 0x235d0 @0x474ee/0x4753e.
+ *   - checkGatePos(unitIndex[0]) — bl 0x47364 @0x4754e (hook, no
+ *     portada).
+ *   - Heroe: si (s16)hero+0x92 >= 0 (@0x4755c, ldrsh) -> x = cPtO(+0x92),
+ *     y = cPtO(+0x94); si no -> x = (s8)board[0x5155] >> 1, y =
+ *     (s8)board[0x5156] >> 1 (literales directas 0x5155/0x5156
+ *     @0x475d8/@0x475dc, asrs #1). En ambos: dropUnit(board, x, y,
+ *     (s8)hero[0], 1) — bl 0x238cc @0x4759e.
+ *   - putEvent(board, 2, 0, cPtO(hero+0x92), cPtO(hero+0x94)) — bl
+ *     0x245dc @0x475c6, releendo +0x92/+0x94 DESPUES del dropUnit
+ *     (hook). Anchors verificados: unitIndex lit 0x31e6c @0x475d0
+ *     base 0x474ac -> 0x79318; unitIndexCount lit 0x3200e @0x475d4
+ *     base 0x474b6 -> 0x794c4. */
+typedef struct SetAllUnitPositionEnv {
+    const UnitPoolEnv *pool;
+    void *board;
+    void (*check_gate_pos)(unsigned char *hero);           /* 0x47364 */
+    void (*put_event)(void *board, int p1, int p2, int x, int y);
+                                                           /* 0x245dc */
+} SetAllUnitPositionEnv;
+
+void unitpool_set_all_unit_position(const SetAllUnitPositionEnv *env);
+
 #endif

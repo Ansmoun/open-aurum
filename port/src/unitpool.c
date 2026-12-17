@@ -659,3 +659,64 @@ void unitpool_set_hero_start_pos(const UnitPoolEnv *pool,
     hero[0x97] = 4;                                 /* strb @0x58dd0 */
     *next_field_map = 1;                            /* strh @0x58dda */
 }
+
+/* loadFieldEnemy @0x47ab8 (contract_unidades §3, u531): verificado
+ * insn a insn contra tools/fase0_dis.py 0x47ab8 0x47b00. */
+void unitpool_load_field_enemy(unsigned char *board)
+{
+    int i;
+
+    for (i = 0; i != 0x12c; i += 0xa)               /* 0x47abc-ce */
+        *(short *)(board + 0x523e + i) = 0;         /* strh @0x47aca */
+}
+
+/* setAllUnitPosition @0x474a0 (contract_unidades §3, u531): verificado
+ * insn a insn contra tools/fase0_dis.py 0x474a0 0x475d4. En el port,
+ * cada entrada de unit_index es el indice del record x0x1e0 sobre
+ * units (patron de delete_group_unit). */
+void unitpool_set_all_unit_position(const SetAllUnitPositionEnv *env)
+{
+    const UnitPoolEnv *pool = env->pool;
+    unsigned char *board = env->board;
+    unsigned int *list = (unsigned int *)pool->unit_index;
+    unsigned char *hero = pool->units + (size_t)list[0] * 0x1e0;
+    int i;
+    int x;
+    int y;
+
+    for (i = 0; i < (signed char)pool->unit_counts[2]; i++) {
+                                                    /* ldrsb @0x474fa */
+        unsigned char *rec = pool->units +
+            (size_t)list[0x50 + i] * 0x1e0;         /* r5 = r4+0x140 @0x474b6 */
+
+        unitpool_set_unit_map_obj_position(pool,
+            unitpool_c_pto((int)*(short *)(rec + 0x92)),
+            unitpool_c_pto((int)*(short *)(rec + 0x94)),
+            (unsigned char)(signed char)rec[0], 1); /* bl 0x235d0 @0x474ee */
+    }
+    for (i = 0; i < (signed char)pool->unit_counts[1]; i++) {
+                                                    /* ldrsb @0x47546 */
+        unsigned char *rec = pool->units +
+            (size_t)list[0x28 + i] * 0x1e0;         /* r5 = r4+0xa0 @0x47506 */
+
+        unitpool_set_unit_map_obj_position(pool,
+            unitpool_c_pto((int)*(short *)(rec + 0x92)),
+            unitpool_c_pto((int)*(short *)(rec + 0x94)),
+            (unsigned char)(signed char)rec[0], 1); /* bl 0x235d0 @0x4753e */
+    }
+    env->check_gate_pos(hero);                      /* bl 0x47364 @0x4754e */
+    if (*(short *)(hero + 0x92) >= 0) {             /* ldrsh/cmp @0x4755a-c */
+        x = unitpool_c_pto((int)*(short *)(hero + 0x92));
+        y = unitpool_c_pto((int)*(short *)(hero + 0x94));
+    } else {
+        x = (signed char)board[0x5155] >> 1;        /* ldrsb/asrs @0x4758c-92 */
+        y = (signed char)board[0x5156] >> 1;        /* ldrsb/asrs @0x4758e-9a */
+    }
+    unitpool_drop_unit(pool, (unsigned)x, (unsigned)y,
+                       (int)(signed char)hero[0], 1);
+                                                    /* bl 0x238cc @0x4759e */
+    env->put_event(board, 2, 0,
+                   unitpool_c_pto((int)*(short *)(hero + 0x92)),
+                   unitpool_c_pto((int)*(short *)(hero + 0x94)));
+                                                    /* bl 0x245dc @0x475c6 */
+}

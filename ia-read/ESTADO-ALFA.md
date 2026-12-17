@@ -273,6 +273,34 @@ checkDefenseMode 0x53bb4 en la rama type==6 — carril DELTA
 `bx lr` (no-op), asi que portar goBackTownHero desde su carril es
 trivial. Verificacion: suite 194 corridas verde, make all 0 warnings.
 
+## u531 (2026-12-17) — setAllUnitPosition + loadFieldEnemy portados 1:1 + golden
+
+unitpool_set_all_unit_position (0x474a0, fin 0x475cc, pool
+0x475d0-0x475dc) y unitpool_load_field_enemy (0x47ab8, fin 0x47ad0)
+en unitpool.c/unitpool.h; ambos re-verificados insn a insn contra
+contract_unidades §3 SIN erratas. loadFieldEnemy: 30 halfwords a 0 en
+board+0x523e+i*0xa (literal directa 0x523e @0x47ad4, sin GOT; cota
+0x12c = 0x96<<1). setAllUnitPosition: grupo 2 primero (unitIndex+
+0x140, count (s8)unitIndexCount[2] ldrsb @0x474fa) y luego grupo 1
+(+0xa0, ldrsb @0x47546) con setUnitMapObjPosition(board, cPtO(+0x92),
+cPtO(+0x94), (s8)rec[0], 1) portadas REALES (bl 0x235d0 @0x474ee/
+0x4753e); checkGatePos(unitIndex[0]) bl 0x47364 @0x4754e como hook
+(no portada); heroe: (s16)+0x92 >= 0 -> x/y = cPtO, si no -> x/y =
+(s8)board[0x5155]/[0x5156] >> 1 (literales directas @0x475d8/@0x475dc,
+asrs #1); dropUnit(board, x, y, (s8)hero[0], 1) real (bl 0x238cc
+@0x4759e); putEvent(board, 2, 0, cPtO(+0x92), cPtO(+0x94)) bl 0x245dc
+@0x475c6 como hook, RELEYENDO +0x92/+0x94 despues del dropUnit.
+Nota: putEvent = 0x245dc (vaddr) es correcto en contract_unidades §3;
+el 0x345dc de contract_events.md es la convencion offset (+0x10000),
+no errata. Anchors 0x79318 (lit 0x31e6c base 0x474ac) y 0x794c4 (lit
+0x3200e base 0x474b6) verificados mecanicamente. En el port, entradas
+de unit_index = indice x0x1e0 sobre units (patron delete_group_unit).
+Golden tests/setallunitposition_golden.c + setallunitposition_test.py
+(board 10x10, LCG, grupos con halfwords negativos, hero_neg para la
+rama fallback; dump FLD/COUNTS/INDEX/UNITS/BOARD con
+setUnitMapObjPosition/dropUnit corriendo reales): 12 casos OK.
+Verificacion: suite 195 corridas verde, make all 0 warnings.
+
 
 JORNADA 2026-12-16 (2a sesion, arranque UTC; reloj por /tmp/jornada_inicio)
 — U-F0.116 [C11] + Fase 2 [C05] + [C07]. Rama `agent/alfa` = main `7e286bb`

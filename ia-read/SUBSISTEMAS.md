@@ -431,7 +431,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5fd48 | 0x6fd48 | `checkLevelUp` | PORTADA | levelup.c, levelup.h |
 | 0x635b4 | 0x735b4 | `checkUseStatInit` | PORTADA | inventory.c (u145, inven_check_use_stat_init), inventory.h |
 | 0x4e038 | 0x5e038 | `clearDropItem` | ENTENDIDO (cuerpo) | docs/contract_combate.md §16.4 (u166, sin port); call-site zone.c @0x55792 ya cableado |
-| 0x47a54 | 0x57a54 | `clearFieldAllUnit` | ENTENDIDO | contract_unidades §3 |
+| 0x47a54 | 0x57a54 | `clearFieldAllUnit` | ENTENDIDO (PENDIENTE de portar: necesita returnUnitToPool 0x46d64 (12 frees + g_nFreeMemory=0), aún ENTENDIDO; contract_unidades §3) | — |
 | 0x23624 | 0x33624 | `clearUnitPosition` | ENTENDIDO | docs/contract_combate.md §12.2 (u162, sin port) |
 | 0x47b52 | 0x57b52 | `closeUnitBetween` | PORTADA | combat.c, combat.h |
 | 0x47b22 | 0x57b22 | `closeUnitBetweenO` | ENTENDIDO | docs/contract_combate.md §12.3 (u162, sin port) |
@@ -482,7 +482,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x58d48 | 0x68d48 | `isHeroUnit` | PORTADA | combat.c, combat.h, cutscene.h … |
 | 0x5b804 | 0x6b804 | `isThisPortalUnit` | PORTADA | minimap.c, minimap.h |
 | 0x5fca4 | 0x6fca4 | `levelUp` | PORTADA | levelup.c, levelup.h |
-| 0x47ab8 | 0x57ab8 | `loadFieldEnemy` | ENTENDIDO | contract_unidades §3 |
+| 0x47ab8 | 0x57ab8 | `loadFieldEnemy` | PORTADA (u531: unitpool_load_field_enemy en unitpool.c — 30 halfwords a 0 en board+0x523e+i*0xa, i en 0..0x12c paso 0xa; literal directa 0x523e @0x47ad4 sin GOT, verificado insn a insn; caller updateGamePlaying +0xf0; golden setallunitposition_test.py 12 casos, dump FLD) | unitpool.c, unitpool.h, tests/setallunitposition_golden.c, tests/setallunitposition_test.py |
 | 0x5a2b4 | 0x6a2b4 | `moveFieldUnitToTarget` | PORTADA | enemyai.c, enemyai.h |
 | 0x58c80 | 0x68c80 | `newGameUnit` | PORTADA (u529: unitpool_new_game_unit en unitpool.c; 6 words +0x14..+0x28=1, +0x11=0, +0x2c=1, +0x2d=1, +0x2e=0, +0x83=9, word +0x88=0, WORD +0x8c=0xa — CORRECCION u529: el contrato decía byte, el str limpia también +0x8d..+0x8f —, +0x96/0x97=0, +0xc8=0xff, u[0]=type, +0x90=1, +0xc0/+0xc4=0, comboCount 0x11c48c=0 via slot 0x79c2c doble indirección (lit 0x20f70 @0x58cd4, base 0x58cbc, verificado); caller updateLoad +0xba; golden tests/newgameunit_test.py 16 checks) | unitpool.c, unitpool.h, tests/newgameunit_test.py |
 | 0x4b3f0 | 0x5b3f0 | `nextAlert` | PORTADA | alert.c, alert.h, popup.c … |
@@ -505,7 +505,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x491e4 | 0x591e4 | `searchUnit` | ENTENDIDO | contract_unidades §2 |
 | 0x49220 | 0x59220 | `searchUnitByPos` | ENTENDIDO | contract_unidades §2 |
 | 0x3a7b0 | 0x4a7b0 | `selectHeroTouch` | ENTENDIDO | contract_unidades §11 (u188: trazado 1:1 completo, 4 rects, addNewUnit(idx*6,0) verificado, globals por .dynsym) |
-| 0x474a0 | 0x574a0 | `setAllUnitPosition` | ENTENDIDO | contract_unidades §3 |
+| 0x474a0 | 0x574a0 | `setAllUnitPosition` | PORTADA (u531: unitpool_set_all_unit_position en unitpool.c/h, SetAllUnitPositionEnv {pool, board, hooks check_gate_pos 0x47364 + put_event 0x245dc}; grupo 2 (unitIndex+0x140, count ldrsb [2]) luego grupo 1 (+0xa0, ldrsb [1]) con setUnitMapObjPosition(board, cPtO(+0x92), cPtO(+0x94), (s8)rec[0], 1) REALES; checkGatePos(unitIndex[0]) hook; héroe: (s16)+0x92>=0 -> cPtO, si no -> (s8)board[0x5155]>>1/(s8)board[0x5156]>>1 (literales directas @0x475d8/dc); dropUnit(...,1) real; putEvent(board,2,0,cPtO(+0x92),cPtO(+0x94)) hook releyendo tras dropUnit; anchors 0x79318/0x794c4 verificados; putEvent=0x245dc vaddr correcto en el contrato (0x345dc es la convención offset de contract_events, SIN errata); golden setallunitposition_test.py 12 casos con board+units completos) | unitpool.c, unitpool.h, tests/setallunitposition_golden.c, tests/setallunitposition_test.py |
 | 0x4edcc | 0x5edcc | `setAutoLootState` | ENTENDIDO | contract_unidades §1 |
 | 0x4e6ec | 0x5e6ec | `setDropItem` | PORTADA | drop.c, drop.h, reward.h |
 | 0x596f4 | 0x696f4 | `setEnemyUnitType` | PORTADA | unitpool.c, unitpool.h |

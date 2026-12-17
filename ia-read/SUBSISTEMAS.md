@@ -29,7 +29,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | BOSS | 13 | 13 | 0 | 0 | 0 |
 | BUFFS | 27 | 27 | 0 | 0 | 0 |
 | EFECTOS/PARTICULAS | 45 | 45 | 0 | 0 | 0 |
-| UNIDADES/PROGRESION | 117 | 68 | 0 | 1 | 0 |
+| UNIDADES/PROGRESION | 117 | 73 | 0 | 1 | 0 |
 | ITEMS (DB/INTERFAZ) | 54 | 28 | 1 | 0 | 0 |
 | INVENTARIO/EQUIPO | 67 | 28 | 0 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 8 | 2 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 0 | 2 | 0 |
-| **TOTAL** | **1507** | **689** | **0** | **327** | **167** |
+| **TOTAL** | **1507** | **694** | **0** | **327** | **167** |
 
 > REV. u-BM5.80: el total pasa de 1492 a 1507 (los 1492 del INDEX.txt + las
 > 15 funciones del cluster 0x66b58..0x67ad0 que la REV. BRAVO 2026-12-15
@@ -433,28 +433,28 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x676bc | 0x776bc | `drawBossMardukBeam` | PORTADA | effectobj.c (B-M5.6; errata §1.11 — sin tabla de tipos) |
 | 0x6776c | 0x7776c | `drawEffectObject` | PORTADA | effectobj.c (effectobj_draw; SIN dynsym — nombre por evidencia; 1:1 contract_combate §19.1 + fase0_efectos_particulas §8; golden tests/effectobj_test.py) |
 
-### UNIDADES/PROGRESION — 117 funciones (portadas 68, faltantes 0, entendidas sin port 49)
+### UNIDADES/PROGRESION — 117 funciones (portadas 73, faltantes 0, entendidas sin port 44)
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x5af28 | 0x6af28 | `addKill` | PORTADA | combat.c, combat.h, kill.c … |
 | 0x46df8 | 0x56df8 | `addNewUnit` | PORTADA | cutscene.c, cutscene.h, event.c … |
-| 0x47088 | 0x57088 | `checkAndRemoveWarUnitToTarget` | ENTENDIDO | docs/contract_combate.md §12.1 (u162, sin port) |
+| 0x47088 | 0x57088 | `checkAndRemoveWarUnitToTarget` | PORTADA | unitpool.c (unitpool_check_and_remove_war_unit_to_target, u-BM5.85; golden tests/fieldunits_test.py; returnUnitToPool 0x46d64 como hook; slots unit_index = indices en host) |
 | 0x4e078 | 0x5e078 | `checkDropObjOk` | PORTADA | drop.c, drop.h |
 | 0x1d34c | 0x2d34c | `checkExperienceNotRegist` | ENTENDIDO | contract_unidades §1 |
 | 0x5fd48 | 0x6fd48 | `checkLevelUp` | PORTADA | levelup.c, levelup.h |
 | 0x635b4 | 0x735b4 | `checkUseStatInit` | PORTADA | inventory.c (u145, inven_check_use_stat_init), inventory.h |
 | 0x4e038 | 0x5e038 | `clearDropItem` | ENTENDIDO (cuerpo) | docs/contract_combate.md §16.4 (u166, sin port); call-site zone.c @0x55792 ya cableado |
 | 0x47a54 | 0x57a54 | `clearFieldAllUnit` | ENTENDIDO | contract_unidades §3 |
-| 0x23624 | 0x33624 | `clearUnitPosition` | ENTENDIDO | docs/contract_combate.md §12.2 (u162, sin port) |
+| 0x23624 | 0x33624 | `clearUnitPosition` | PORTADA | unitpool.c (unitpool_clear_unit_position, u-BM5.85; golden tests/fieldunits_test.py; QUIRK §12.2 CONFIRMADO: bucle exterior DOS pasadas identicas, filas una vez +0x5155, cols por fila +0x5156, buffer +0x472c, 0x33/fila) |
 | 0x47b52 | 0x57b52 | `closeUnitBetween` | PORTADA | combat.c, combat.h |
-| 0x47b22 | 0x57b22 | `closeUnitBetweenO` | ENTENDIDO | docs/contract_combate.md §12.3 (u162, sin port) |
+| 0x47b22 | 0x57b22 | `closeUnitBetweenO` | PORTADA | unitpool.c (unitpool_close_unit_between_o, u-BM5.85; golden tests/fieldunits_test.py; truco adcs: 1 si radio^2 >= dist^2) |
 | 0x47ae8 | 0x57ae8 | `closeUnitBetweenP` | PORTADA | enemyai.c, rayapp.c |
 | 0x47cfc | 0x57cfc | `closeUnitBetweenPoint` | PORTADA | combat.c, combat.h |
-| 0x47cd0 | 0x57cd0 | `closeUnitBetweenUP` | ENTENDIDO | docs/contract_combate.md §12.4 (u162, sin port) |
+| 0x47cd0 | 0x57cd0 | `closeUnitBetweenUP` | PORTADA | unitpool.c (unitpool_close_unit_between_up, u-BM5.85; golden tests/fieldunits_test.py; duplicado byte a byte de closeUnitBetweenO — una impl, dos simbolos) |
 | 0x434e4 | 0x534e4 | `createNewUnitImage` | ENTENDIDO | contract_unidades §16 (u244: FILE_GetResourceData 0x6c20c → tabla s16 [n, fw, fh, (x,y)*n]; por sprite i<n: grid 5 col (idiv 5) + GL_CreateSubTextureByImage 0x6cab4; MC_knlFree 0x6bfc4 al final; 10 callers bl región 0x43xxx; fórmula exacta de sy citada por registros, A/B del golden en el port) |
 | 0x49088 | 0x59088 | `deleteGroupUnit` | PORTADA | cutscene.c, cutscene.h, enemyai.h … |
 | 0x4911c | 0x5911c | `deleteUnit` | PORTADA | boss.c, combat.h, enemyai.h … |
-| 0x49338 | 0x59338 | `destroyMonster` | ENTENDIDO | docs/contract_combate.md §12.5 (u162, sin port) |
+| 0x49338 | 0x59338 | `destroyMonster` | PORTADA | unitpool.c (unitpool_destroy_monster, u-BM5.85; golden tests/fieldunits_test.py; arg1 sin uso CONFIRMADO; entradas 1..n-1 de la lista tipo 1 con setUnitStatus(u,4) port real) |
 | 0x5ca54 | 0x6ca54 | `drawAlphaUnit` | ENTENDIDO | docs/contract_combate.md §13.3 (u163, sin port) |
 | 0x4eb48 | 0x5eb48 | `drawDropItem` | ENTENDIDO | contract_unidades §7 |
 | 0x3b07c | 0x4b07c | `drawHeroInfo` | ENTENDIDO | contract_unidades §10 (u188: trazado 1:1 completo, 3 tarjetas por heroInfo[0], slots GOT verificados, sin callers estáticos) |

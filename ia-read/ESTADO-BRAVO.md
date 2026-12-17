@@ -3178,6 +3178,45 @@ lecturas PT_LOAD):
   mas de una lectura.
 - Deuda A5 (getEffectTotalFrame): SIN CAMBIO.
 
+## u-BM5.85 (2026-12-17) — clúster unidades en campo (contract_combate §12, 5 fns)
+
+- Port 1:1 (trazado capstone fresco insn a insn) de las 5 funciones
+  del sub-bloque §12 en port/src/unitpool.{h,c}:
+  checkAndRemoveWarUnitToTarget 0x47088
+  (unitpool_check_and_remove_war_unit_to_target), clearUnitPosition
+  0x23624 (unitpool_clear_unit_position), closeUnitBetweenO 0x47b22 y
+  closeUnitBetweenUP 0x47cd0 (unitpool_close_unit_between_o/_up: una
+  sola implementación, dos símbolos) y destroyMonster 0x49338
+  (unitpool_destroy_monster). Hook nuevo en UnitPoolEnv:
+  return_unit_to_pool @0x46d64 (fn de 92 B sin port); setUnitStatus
+  usa el port real (unit_set_status). Bloque UNIDADES/PROGRESION:
+  73/117 portadas; TOTAL 694 (SUBSISTEMAS.md actualizado).
+- Anchors verificados con words crudos: 0x47092 + 0x32432 = 0x794c4
+  (unitIndexCount) y 0x4709e + 0x3227a = 0x79318 (unitIndex);
+  0x49344 + 0x2ffd4 = 0x79318 y 0x49348 + 0x3017c = 0x794c4;
+  clearUnitPosition sin GOT (0x5155 filas / 0x5156 cols / 0x472c
+  buffer, avance 0x33/fila). Cuerpos de closeUnitBetweenO/UP
+  idénticos byte a byte (verificado con raw bytes) — alias histórico.
+- Confirmaciones/erratas de trazado: (1) QUIRK §12.2 CONFIRMADO — el
+  bucle exterior corre DOS veces (r2 = 2, segunda pasada idéntica
+  sobre el mismo buffer, las filas se leen UNA vez en ip y las
+  columnas por fila); (2) §12.5 arg1 sin uso CONFIRMADO (r0 no se
+  toca en el binario); (3) destroyMonster recorre las entradas
+  1..count-1 de la lista tipo 1 con lectura post-incremento desde
+  unitIndex+0xa4 (la entrada 0 no se toca); (4) slots de unit_index
+  como ÍNDICES en el host (convención addNewUnit ya documentada).
+- Golden: tests/fieldunits_golden.c (driver stdin: cnt/ent/uw/ub/
+  rows/cols/cell/call c|p|o|u|m/dump; RET emite returnUnitToPool;
+  setUnitStatus observable vía dump +0x96/+0xac) +
+  tests/fieldunits_test.py (espejo Python INDEPENDIENTE): 4 casos —
+  check-remove (RET en orden + contador a 0 + idempotente),
+  clear-position (dos pasadas idempotentes), close-between (dentro/
+  fuera/borde exacto/radio 0) y destroy-monster (entrada 0 intacta,
+  contadores 0/1 sin efecto, arg ignorado). OK en 2 configs (cc -O2
+  base + ASAN+UBSan sin diagnósticos). Suite completa 197/197;
+  make -C port all 0 warnings. pycodestyle OK.
+- Deuda A5 (getEffectTotalFrame): SIN CAMBIO.
+
 ## u-BM5.84 (2026-12-17) — drawSkillSimpleInfo (contract_combate §3, 1 fn)
 
 - Port 1:1 (trazado capstone fresco insn a insn, 0x32da4..0x333f8

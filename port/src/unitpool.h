@@ -54,6 +54,7 @@ typedef struct UnitPoolEnv {
     unsigned char *pause_byte;
     /* hook de funcion grande aun no portada */
     void (*set_my_stat)(unsigned char *u, int is_enemy);
+    void (*return_unit_to_pool)(unsigned char *u); /* @0x46d64 */
 } UnitPoolEnv;
 
 short unitpool_c_pto(int px);
@@ -136,5 +137,20 @@ typedef struct SpawnMyUnitEnv {
 } SpawnMyUnitEnv;
 
 void unitpool_spawn_my_unit(const SpawnMyUnitEnv *env);
+
+/* ---- cluster unidades en campo (contract_combate §12, u162;
+ * u-BM5.85): checkAndRemoveWarUnitToTarget @0x47088,
+ * clearUnitPosition @0x23624, closeUnitBetweenO @0x47b22,
+ * closeUnitBetweenUP @0x47cd0, destroyMonster @0x49338. Los slots de
+ * unit_index guardan INDICES (u[0]) en el host (convencion de
+ * addNewUnit); closeUnitBetweenUP es duplicado byte a byte de
+ * closeUnitBetweenO (alias historico del binario). */
+void unitpool_check_and_remove_war_unit_to_target(const UnitPoolEnv *env);
+void unitpool_clear_unit_position(const UnitPoolEnv *env);
+int unitpool_close_unit_between_o(const unsigned char *unit, int x,
+                                  int y, int radio);
+int unitpool_close_unit_between_up(const unsigned char *unit, int x,
+                                   int y, int radio);
+void unitpool_destroy_monster(const UnitPoolEnv *env, int arg1);
 
 #endif

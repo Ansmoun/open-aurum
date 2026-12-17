@@ -529,3 +529,104 @@ void unitpool_spawn_my_unit(const SpawnMyUnitEnv *env)
     *env->cool_time_total = 0x12c;                          /* 0x5ba6c */
     *env->cool_time = 0x12c;                                /* 0x5ba6e */
 }
+
+/* ---- cluster unidades en campo (contract_combate §12, u162;
+ * u-BM5.85) ----
+ * Anchors verificados con words crudos: 0x47092 + 0x32432 = 0x794c4
+ * (unitIndexCount) y 0x4709e + 0x3227a = 0x79318 (unitIndex) en
+ * checkAndRemoveWarUnitToTarget; 0x49344 + 0x2ffd4 = 0x79318 y
+ * 0x49348 + 0x3017c = 0x794c4 en destroyMonster. clearUnitPosition
+ * no usa GOT: offsets directos filas +0x5155, cols +0x5156, buffer
+ * +0x472c (lit @0x23664), avance 0x33/fila. */
+
+/* checkAndRemoveWarUnitToTarget @0x47088: devuelve al pool las
+ * unidades de guerra de la lista tipo 1 (unitIndex + 0xa0) y pone el
+ * contador a 0. En el host los slots guardan indices (u[0]). */
+void unitpool_check_and_remove_war_unit_to_target(const UnitPoolEnv *env)
+{
+    const unsigned int *list = (const unsigned int *)
+                               (env->unit_index + 0xa0);
+    int i;
+    int n = (int)(signed char)env->unit_counts[1];  /* ldrsb @0x470aa */
+
+    for (i = 0; i < n; i++)
+        env->return_unit_to_pool(env->units +
+                                 (size_t)list[i] * 0x1e0);
+                                                       /* bl 0x46d64 */
+    env->unit_counts[1] = 0;                           /* strb @0x470b2 */
+}
+
+/* clearUnitPosition @0x23624: libera el tablero de ocupacion
+ * (board[0x472c + 0x33*i + j] = 0xff). QUIRK confirmado con capstone:
+ * el bucle exterior corre DOS veces (r2 = 2, segunda pasada identica
+ * sobre el mismo buffer, el contrato dudo de r2dec); las filas se
+ * leen UNA vez (ip @0x2362c) y las columnas por fila (@0x2364c). */
+void unitpool_clear_unit_position(const UnitPoolEnv *env)
+{
+    unsigned char *board = env->field_map;
+    int rows = (int)(signed char)board[0x5155];    /* ldrsb @0x2362a */
+    int pass = 2;                                  /* movs r2,#2 */
+    int i;
+
+    for (;;) {
+        for (i = 0; i < rows; i++) {
+            unsigned char *row = board + 0x472c + i * 0x33;
+            int cols = (int)(signed char)board[0x5156];
+            int j;
+
+            for (j = 0; j < cols; j++)
+                row[j] = 0xff;                     /* strb @0x2363c */
+        }
+        if (--pass == 0)                           /* subs r2 @0x23652 */
+            break;
+    }
+}
+
+/* closeUnitBetweenO @0x47b22 y closeUnitBetweenUP @0x47cd0: cuerpos
+ * identicos byte a byte (duplicado/alias historico); port como una
+ * sola implementacion con dos simbolos. 1 si radio^2 >= distancia^2
+ * (truco adcs: carry de cmp d1,d2 + bits de signo). */
+static int unitpool_close_unit_between_impl(const unsigned char *unit,
+                                            int x, int y, int radio)
+{
+    int dx = (int)*(const short *)(unit + 0x92) - x;
+    int dy = (int)*(const short *)(unit + 0x94) - y;
+    int d2 = dx * dx + dy * dy;                    /* muls @0x47b36/3c */
+    int d1 = radio * radio;                        /* muls @0x47b42 */
+    int r = (d2 >> 31) + (d1 >> 31);               /* lsrs/asrs #0x1f */
+
+    if ((unsigned)d1 >= (unsigned)d2)              /* cmp+adcs @0x47b48 */
+        r += 1;
+    return (int)(unsigned char)r;                  /* lsls/lsrs #0x18 */
+}
+
+int unitpool_close_unit_between_o(const unsigned char *unit, int x,
+                                  int y, int radio)
+{
+    return unitpool_close_unit_between_impl(unit, x, y, radio);
+}
+
+int unitpool_close_unit_between_up(const unsigned char *unit, int x,
+                                   int y, int radio)
+{
+    return unitpool_close_unit_between_impl(unit, x, y, radio);
+}
+
+/* destroyMonster @0x49338: marca las unidades de la lista tipo 1
+ * (entradas 1..count-1, lectura post-incremento desde unitIndex+0xa4)
+ * con estado 4. arg1 sin uso en el binario (QUIRK confirmado: r0 no
+ * se toca). */
+void unitpool_destroy_monster(const UnitPoolEnv *env, int arg1)
+{
+    const unsigned int *list = (const unsigned int *)
+                               (env->unit_index + 0xa4);
+    int i;
+    int n = (int)(signed char)env->unit_counts[1];  /* ldrsb @0x4935c */
+
+    (void)arg1;
+    for (i = 1; i < n; i++)
+        unit_set_status((UnitStat *)(env->units +
+                        (size_t)list[i - 1] * 0x1e0), 4,
+                        env->status_hooks, env->pause_byte);
+                                                       /* bl 0x58df0 */
+}

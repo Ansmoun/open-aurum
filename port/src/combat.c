@@ -86,6 +86,34 @@ int combat_within_range(int x1, int y1, int x2, int y2)
     return (x1 - x2) * (x1 - x2) + (y1 - y2) * (y1 - y2);
 }
 
+/* closeUnitBetweenO @0x57b22 y closeUnitBetweenUP @0x57cd0 (u540; cuerpos
+ * identicos byte a byte, contract_combate §12.3/§12.4). Truco adcs fiel:
+ * carry de cmp rad2,d2 (unsigned) + signo de d2 (lsrs #31) + signo de
+ * rad2 (asrs #31), truncado a u8. */
+static unsigned close_unit_between_impl(const unsigned char *u, int x,
+                                        int y, int radius)
+{
+    int dx = (int)*(const short *)(u + 0x92) - x;
+    int dy = (int)*(const short *)(u + 0x94) - y;
+    int d2 = dx * dx + dy * dy;
+    int rad2 = radius * radius;
+    unsigned carry = (unsigned)rad2 >= (unsigned)d2 ? 1u : 0u;
+
+    return (unsigned char)(((unsigned)d2 >> 31) + (rad2 >> 31) + carry);
+}
+
+unsigned combat_close_unit_between_o(const unsigned char *u, int x, int y,
+                                     int radius)
+{
+    return close_unit_between_impl(u, x, y, radius);
+}
+
+unsigned combat_close_unit_between_up(const unsigned char *u, int x, int y,
+                                      int radius)
+{
+    return close_unit_between_impl(u, x, y, radius);
+}
+
 /* hitElementDamage @0x57664 (ELF 0x47664): dano elemental x3 segun el
  * elemento ((s8) 5o arg; jump table via __gnu_thumb1_case_uqi):
  * 1 -> a*3, 2 -> c*3, 3 -> b*3, 4 -> d*3, resto 0. */

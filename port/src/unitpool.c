@@ -820,3 +820,41 @@ void unitpool_set_game_ready_status(const UnitPoolEnv *env, int v)
 {
     *env->gplay_ready_status = (unsigned char)v;    /* strb @0x479e6 */
 }
+
+/* checkAndRemoveWarUnitToTarget @0x47088 (u540; contract_combate §12.1,
+ * verificado insn a insn contra tools/fase0_dis.py 0x47088 0x470b8). */
+void unitpool_check_and_remove_war_unit_to_target(
+    const UnitPoolEnv *pool,
+    void (*return_unit_to_pool)(unsigned char *rec))
+{
+    unsigned int *list = (unsigned int *)pool->unit_index;
+    int count = (signed char)pool->unit_counts[1];  /* ldrsb [r4,#1] @0x470aa */
+    int i;
+
+    for (i = 0; i < count; i++) {
+        unsigned char *rec = pool->units +
+            (size_t)list[0x28 + i] * 0x1e0;         /* +0xa0, ldr @0x470a2 */
+
+        return_unit_to_pool(rec);                   /* bl 0x46d64 @0x470a4 */
+    }
+    pool->unit_counts[1] = 0;                       /* strb @0x470b2 */
+}
+
+/* destroyMonster @0x49338 (u540; contract_combate §12.5, verificado insn
+ * a insn contra tools/fase0_dis.py 0x49338 0x49368). */
+void unitpool_destroy_monster(const UnitPoolEnv *pool,
+                              void (*set_unit_status)(unsigned char *u,
+                                                      int st))
+{
+    unsigned int *list = (unsigned int *)pool->unit_index;
+    int count = (signed char)pool->unit_counts[1];  /* ldrsb [r4,#1] @0x4935c */
+    int i;
+
+    for (i = 1; (signed char)(i & 0xff) < count; i = (i + 1) & 0xff) {
+                                                    /* r5 u8 wrap @0x49356-8 */
+        unsigned char *rec = pool->units +
+            (size_t)list[0x28 + i] * 0x1e0;         /* ldm r6! @0x4934c */
+
+        set_unit_status(rec, 4);                    /* bl 0x58df0 @0x49350 */
+    }
+}

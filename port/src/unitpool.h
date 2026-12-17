@@ -361,4 +361,26 @@ unsigned char *unitpool_search_unit_by_pos(const UnitPoolEnv *env,
  * 0x31fca @0x479ec, base 0x479e6 -> slot 0x799b0 -> 0x1101e0. */
 void unitpool_set_game_ready_status(const UnitPoolEnv *env, int v);
 
+/* checkAndRemoveWarUnitToTarget @0x47088 (Thumb, fin 0x470b6;
+ * contract_combate §12.1, u540 — verificado insn a insn): devuelve al
+ * pool las unidades del grupo 1 (enemigos): for i < (s8)counts[1]:
+ * return_unit_to_pool(units + index[0x28+i]*0x1e0); al final
+ * counts[1] = 0. Anchors verificados (bytes crudos): lit 0x32432
+ * @0x470b8, base 0x47092 -> 0x794c4; lit 0x3227a @0x470bc, base
+ * 0x4709e -> 0x79318. Caller: updateLoad @+0x108. */
+void unitpool_check_and_remove_war_unit_to_target(
+    const UnitPoolEnv *pool,
+    void (*return_unit_to_pool)(unsigned char *rec));
+
+/* destroyMonster @0x49338 (Thumb, fin 0x49366; contract_combate §12.5,
+ * u540 — verificado insn a insn): marca con estado 4 las unidades del
+ * grupo 1 desde el SLOT 1 (ldm r6! con r6 = unitIndex + 0xa4, salta el
+ * slot 0): for i = 1; (s8)i < (s8)counts[1]; i++ (u8 wrap):
+ * set_unit_status(units + index[0x28+i]*0x1e0, 4). Anchors verificados
+ * (bytes crudos): lit @0x49368, base 0x49344 -> 0x79318; lit @0x4936c,
+ * base 0x49348 -> 0x794c4. Caller: updateBossUnit @+0x2b2. */
+void unitpool_destroy_monster(const UnitPoolEnv *pool,
+                              void (*set_unit_status)(unsigned char *u,
+                                                      int st));
+
 #endif

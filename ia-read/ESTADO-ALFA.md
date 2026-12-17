@@ -488,6 +488,28 @@ intentos de compilacion fallidos por "/*" dentro del comentario de
 bloque del header (errata conocida); corregido antes del commit.
 Verificacion: make all 0 warnings.
 
+## u540 (2026-12-17) — clúster contract_combate §12 portado 1:1 + golden (4 funciones)
+
+unitpool_check_and_remove_war_unit_to_target (0x47088) y
+unitpool_destroy_monster (0x49338) en unitpool.c/h;
+combat_close_unit_between_o (0x47b22) y combat_close_unit_between_up
+(0x47cd0) en combat.c/h. Verificacion insn-a-insn + anchors con bytes
+crudos: (1) checkAndRemoveWarUnitToTarget — grupo 1, for i <
+(s8)counts[1]: returnUnitToPool(units + index[0x28+i]*0x1e0), luego
+counts[1] = 0; slots 0x794c4/0x79318 confirmados; contrato §12.1 sin
+erratas. (2) destroyMonster — marca con estado 4 las unidades del
+grupo 1 desde el SLOT 1 (ldm r6! con r6 = unitIndex+0xa4, salta el
+slot 0), i con wrap u8 (lsls/lsrs 0x18 @0x49356-8); setUnitStatus
+0x58df0 como hook; contrato §12.5 sin erratas. (3)
+closeUnitBetweenO/UP — cuerpos IDENTICOS byte a byte verificados
+(0x47b22-0x47b50 == 0x47cd0-0x47cfa), una implementacion con dos
+simbolos (como pedia §12.4); truco adcs replicado bit a bit (carry de
+cmp unsigned + signo de d2 con lsrs #31 + signo de rad2 con asrs
+#31, truncado a u8); contrato §12.3/§12.4 sin erratas. Golden
+tests/cluster12_golden.c + cluster12_test.py: 6 casos (war3/war0/
+warneg/dm4/dm0/close). Verificacion: suite 204 corridas verde, make
+all 0 warnings.
+
 
 JORNADA 2026-12-16 (2a sesion, arranque UTC; reloj por /tmp/jornada_inicio)
 — U-F0.116 [C11] + Fase 2 [C05] + [C07]. Rama `agent/alfa` = main `7e286bb`

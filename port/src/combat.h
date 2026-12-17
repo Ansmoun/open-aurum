@@ -241,6 +241,16 @@ unsigned combat_close_unit_between_point(int px, int py, int w, int h,
 /* closeUnitBetween @0x57b52: distancia^2 entre dos unidades (0x92/0x94). */
 int combat_close_unit_between(const unsigned char *a, const unsigned char *b);
 
+/* closeUnitBetweenO @0x57b22 / closeUnitBetweenUP @0x57cd0 (contract_combate
+ * §12.3/§12.4, u540): 1 si radio^2 >= (u[0x92]-x)^2 + (u[0x94]-y)^2 (truco
+ * adcs del original: carry de cmp rad2,d2 + bits de signo). Cuerpos
+ * IDENTICOS byte a byte en el binario (duplicado/alias historico, §12.4):
+ * una sola implementacion con dos simbolos. */
+unsigned combat_close_unit_between_o(const unsigned char *u, int x, int y,
+                                     int radius);
+unsigned combat_close_unit_between_up(const unsigned char *u, int x, int y,
+                                      int radius);
+
 /* setHitNewPos @0x673e8: dirs 2/6 intercambian w/h; luego centra la caja. */
 void combat_set_hit_new_pos(int *x, int *y, int *w, int *h, int dir);
 

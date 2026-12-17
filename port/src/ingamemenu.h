@@ -88,6 +88,8 @@
 
 #include <stdint.h>
 
+#include "optiontouch.h"
+
 #define INGAMEMENU_S1_LEN 0xb0   /* checks de plantilla: offsets 0x00..0xae */
 
 typedef struct InGameMenu InGameMenu;
@@ -354,6 +356,22 @@ struct InGameMenu {
                                   * con r0 = (s8)cur residual del
                                   * ldrsb/extension de signo) */
 
+    /* inyectables/hooks de bladeSimpleInfoKey @0x32c9c /
+     * bladeSimpleInfoTouch @0x32d48 (u524). bKey/kc = bkey_1066f8/
+     * keycode_1066f4; idx2/idx = g_10ea3d/g_10ea3e; selectBlade =
+     * g_7d808; bladeLevel = g_11bc09; SCRHEIGHT = scrheight. */
+    uint8_t *blade_points;         /* *(0x79590): bladePoints, acceso
+                                    * [idx*3 + (s8)idx2] (CORRECCION
+                                    * §2.3 u524: el asm suma (s8)idx2,
+                                    * no idx — el quirk "stride 4" de
+                                    * u153 es errata) */
+    /* hooks touch (getTouchEvent 0x22e24 / readyTouchPress 0x22d60 /
+     * closePointToRect 0x22fac) */
+    const OptionTouchPoint *(*get_touch_event)(void);
+    int (*ready_touch_press)(void);
+    int (*close_point_to_rect)(int px, int py, int x, int y, int w,
+                               int h);
+
     /* string rodata que el original pasa a setPopupInfo @0x308ae
      * (pool 0x30910 + pc): "KEY_STR_1955" en ELF 0x75ed2. */
 #define INGAMEMENU_STR_KEY_1955 0x75ed2
@@ -463,6 +481,18 @@ int ingamemenu_get_selected_button_type(const int *g);
 
 /* changeInGameMenu @0x3cbb0 (1:1): state = nuevo estado, init = 2o arg. */
 void ingamemenu_change(InGameMenu *m, int state, int init);
+
+/* bladeSimpleInfoKey @0x32c9c (u524, 1:1 asm; CORRECCIONES a contract
+ * combate §2.3: kc 0x35 entra al MISMO dispatch 0x32cc8 que -5 (el
+ * reparto seleccionar/subir-nivel lo hace idx2, no la tecla); el
+ * offset de bladePoints es idx*3 + (s8)idx2, no idx*4). Con
+ * (s8)bladeLevel[idx] <= 1 solo play(0x1b). */
+void ingamemenu_bladesimpleinfo_key(InGameMenu *m);
+
+/* bladeSimpleInfoTouch @0x32d48 (u524, 1:1 asm; hipotesis de §2.4
+ * resuelta: rect = (0x136, SCRHEIGHT-0x41, 0x64, 0x23) contra
+ * (t.x, t.y)). */
+void ingamemenu_bladesimpleinfo_touch(InGameMenu *m);
 
 /* inGameMenuCharInfoKey @0x40738 (Ghidra; ELF 0x30738), unidad 2. */
 void ingamemenu_charinfo_key(InGameMenu *m);

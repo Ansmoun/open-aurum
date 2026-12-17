@@ -4144,3 +4144,90 @@ void ingamemenu_stash_touch(InGameMenu *m)
                                              * r1 = 0x1e @0x3cd30) */
         m->button_info_window_touch2(m->screen_a + 0xa, 0x1e);
 }
+
+/* ===== u524: bladeSimpleInfoKey @0x32c9c / bladeSimpleInfoTouch
+ * @0x32d48 (contract combate §2.3/§2.4, asm re-verificado insn a insn)
+ * ===== Slots GOT (base 0x79eb4, negativos): bKey 0x79254 -> 0x1066f8,
+ * kc 0x79258 -> 0x1066f4, idx2 0x796fc -> 0x10ea3d, idx 0x796f0 ->
+ * 0x10ea3e, selectBlade 0x7958c -> 0x7d808, bladeLevel 0x79550 ->
+ * 0x11bc09, bladePoints 0x79590; touch SCRH 0x79200 -> 0x1ec18c. */
+
+void ingamemenu_bladesimpleinfo_key(InGameMenu *m)
+{
+    int kc;
+    int idx;
+    int idx2;
+    int lvl;
+    int off;
+
+    if (m->bkey_1066f8 == NULL || *m->bkey_1066f8 == 0)
+        return;                            /* ldrb/cmp/beq @0x32ca6-aa */
+    if (m->keycode_1066f4 == NULL)
+        return;
+    kc = *m->keycode_1066f4;               /* ldr @0x32cb0 */
+
+    if (kc == -5 || kc == 0x35) {          /* adds #5 beq @0x32cb2-4;
+                                            * cmp #0x35 @0x32cc4-6 caen
+                                            * AMBAS en 0x32cc8 */
+        idx2 = m->g_10ea3d;                /* ldrb @0x32ccc */
+        idx = m->g_10ea3e;                 /* ldrb @0x32cdc */
+        if (idx2 == 3) {                   /* cmp/bne @0x32cd6-8 */
+            m->g_7d808 = (uint8_t)idx;     /* strb @0x32ce2 */
+            call_set_popup_type(m, 0);     /* bl 0x29e14 @0x32ce4 */
+            do_play(m, 0x1b, 0);           /* movs/bl @0x32d12-20 */
+            return;
+        }
+        lvl = m->g_11bc09[idx];            /* ldrb [r0,r2] @0x32cf4 */
+        if ((int8_t)lvl <= 1) {            /* lsls/asrs/cmp/ble
+                                            * @0x32cf6-fc */
+            do_play(m, 0x1b, 0);           /* @0x32d12-20 */
+            return;
+        }
+        /* asm: strb @0x32d0c escribe en la tabla 0x11bc09 (puntero
+         * const solo por convencion de lectura del port) */
+        ((uint8_t *)(uintptr_t)m->g_11bc09)[idx] =
+            (uint8_t)(lvl - 1);            /* strb @0x32d0c */
+        if (m->blade_points) {             /* ldr r3,[r3,r5] @0x32d02 */
+            off = idx * 3 + (int8_t)idx2;  /* lsls/adds/adds
+                                            * @0x32d04-08; CORRECCION
+                                            * §2.3: +(s8)idx2, no +idx */
+            m->blade_points[off] =
+                (uint8_t)(m->blade_points[off] + 1);  /* ldrb/adds/strb
+                                                       * @0x32d0a-10 */
+        }
+        do_play(m, 0x1b, 0);
+        return;
+    }
+    if (kc + 5 > 0) {                      /* bgt @0x32cb8 */
+        if (kc != 0x30)                    /* cmp/bne @0x32cc0-6 */
+            return;                        /* @0x32cc6 bne 0x32d24 */
+    } else {
+        if (kc + 0x10 != 0)                /* adds #0x10/bne @0x32cba-c */
+            return;
+    }
+    call_set_popup_type(m, 0);             /* movs r0,#0 @0x32d16 + bl
+                                            * 0x29e14 @0x32d18 */
+    do_play(m, 0x1c, 0);                   /* movs r0,#0x1c @0x32d1c */
+}
+
+void ingamemenu_bladesimpleinfo_touch(InGameMenu *m)
+{
+    const OptionTouchPoint *t;
+
+    if (m->get_touch_event == NULL)
+        return;
+    t = m->get_touch_event();              /* bl 0x22e24 @0x32d4a */
+    if (m->ready_touch_press == NULL ||
+        m->ready_touch_press() != 0)       /* bl 0x22d60/bne @0x32d50-6 */
+        return;
+    if (m->close_point_to_rect == NULL ||
+        m->close_point_to_rect(t->x, t->y, 0x136,
+                               m->scrheight - 0x41, 0x64,
+                               0x23) == 0) /* bl 0x22fac/beq
+                                            * @0x32d70-6; r2 = 0x9b<<1 =
+                                            * 0x136, r3 = SCRH-0x41 */
+        return;
+    m->g_7d808 = m->g_10ea3e;              /* ldrb/strb @0x32d86-8 */
+    call_set_popup_type(m, 0);             /* bl 0x29e14 @0x32d8a */
+    do_play(m, 0x1b, 0);                   /* movs/bl @0x32d8e-92 */
+}

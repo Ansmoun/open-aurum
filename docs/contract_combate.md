@@ -293,7 +293,7 @@ drawBladeSimpleInfo, bladeSimpleInfoKey, bladeSimpleInfoTouch.
 | 0x79550 | 0x11bc09 | bladeLevel (u8[?] por blade, idx directo) |
 | 0x79568 | 0x7d686 | BLADE_NAME (rodata, strings, stride 0x40 (<<6) y 0x39) |
 | 0x7958c | 0x7d808 | selectBlade (u8) |
-| 0x79590 | (bss) | bladePoints (u8 por blade, ACCESO stride 4 — quirk §2.3) |
+| 0x79590 | (bss) | bladePoints (u8 por blade, ACCESO idx*3 + (s8)idx2 — CORRECCIÓN §2.3, antes "stride 4") |
 | 0x795c4 | 0x106f0c | tabla quickslots (bss, filas 0xa: u8 tipo + s16 id — §2.1) |
 | 0x796f0 | 0x10ea3e | inGameMenuSelectIdx (u8) |
 | 0x796fc | 0x10ea3d | inGameMenuSelectIdx2 (u8) |
@@ -394,20 +394,26 @@ ASM 0x32c9c..0x32d48. Caller: gameMenuPaint @0x422ba.
 
 1. `bKey = *(u8*)0x1066f8` (via 0x79254); si 0 → exit.
 2. `kc = *(int*)0x1066f4` (keyCode, via 0x79258):
-   - `kc == -5` → rama seleccionar (3).
-   - `kc+5 > 0`: si `kc == 0x30` ('0') → cerrar; si `kc == 0x35` ('5')
-     → rama subir nivel (4); resto → exit.
+   - `kc == -5 || kc == 0x35` → bloque 0x32cc8 (CORRECCIÓN u524:
+     `adds #5` beq @0x32cb2 y `cmp #0x35` beq @0x32cc6 caen AMBOS en
+     0x32cc8; el reparto seleccionar/subir-nivel lo hace `idx2 == 3`
+     dentro del bloque, NO la tecla; antes se decía "0x35 → rama
+     subir nivel").
+   - `kc+5 > 0`: si `kc == 0x30` ('0') → cerrar; resto → exit.
    - `kc+5 < 0`: si `kc == -0x10` → cerrar; resto → exit.
 3. Cerrar (0x32d16): `setPopupType(0)` (0x29e14); `play(0x1c, 0)`.
-4. Seleccionar (0x32cc8): `idx2 = *(u8*)0x10ea3d`;
+4. Bloque 0x32cc8: `idx2 = *(u8*)0x10ea3d`;
    `idx = *(u8*)0x10ea3e` (inGameMenuSelectIdx, via 0x796f0);
    - `idx2 == 3` → `*(u8*)0x7d808 = idx` (selectBlade, via 0x7958c);
      `setPopupType(0)`; `play(0x1b, 0)`.
    - `idx2 != 3` (0x32cea) → subir nivel:
      `base = *(0x79550)` (bladeLevel, 0x11bc09); `lvl = base[idx]`;
      si `lvl > 1`: `pts = *(0x79590)` (bladePoints);
-     `pts[idx*4] += 1` — QUIRK: bladePoints con STRIDE 4
-     (offset idx*4: `r5 = idx*2 + idx; r1 = r5 + idx`); `base[idx] -= 1`.
+     `pts[idx*3 + (s8)idx2] += 1` — CORRECCIÓN u524 (errata del
+     "quirk stride 4"): asm @0x32d04-08
+     `lsls r5,r2,#1; adds r5,r5,r2; adds r1,r5,r1` donde
+     r1 = (s8)idx2 desde 0x32cd0 → offset = idx*3 + (s8)idx2
+     (el doc u153 leyó el último add como +idx); `base[idx] -= 1`.
      `play(0x1b, 0)`.
 
 ### 2.4 bladeSimpleInfoTouch() — ELF 0x32d48 / G 0x42d48
@@ -419,8 +425,9 @@ ASM 0x32d48..0x32da4. Caller: gameMenuPaint @0x422b6.
 3. `y = *(int*)0x1ec18c - 0x41` (SCRHEIGHT-65, via 0x79200);
    `closePointToRect(t.x, t.y, 0x136, y, 0x64, 0x23)` (0x22fac) —
    rect x=0x136, y=SCRHEIGHT-0x41, w=0x64, h=0x23 (botón "elegir").
-   HIPÓTESIS del mapeo arg→rect según orden de args del primitivo
-   (verificar al portear).
+   RESUELTO u524: orden de args confirmado (t.x, t.y, 0x136,
+   SCRHEIGHT-0x41, 0x64, 0x23); r2 = 0x9b<<1 = 0x136,
+   r3 = SCRHEIGHT-0x41.
 4. Si dentro: `idx = *(u8*)0x10ea3e`;
    `*(u8*)0x7d808 = idx` (selectBlade, via 0x7958c);
    `setPopupType(0)`; `play(0x1b, press=0)`.

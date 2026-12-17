@@ -108,6 +108,26 @@ corridas verde, make all 0 warnings. Clúster gemas u171 COMPLETO
 (8/8 funciones portadas entre u522 y u523).
 
 
+## u524 (2026-12-17) — bladeSimpleInfoKey/Touch portados 1:1 + golden
+
+ingamemenu_bladesimpleinfo_key (0x32c9c) y ingamemenu_bladesimpleinfo_touch
+(0x32d48) en ingamemenu.c/ingamemenu.h; asm re-verificado insn a insn
+contra contract_combate §2.3/§2.4. DOS CORRECCIONES al contrato anotadas
+in situ: (1) §2.3 — kc == 0x35 cae en el MISMO bloque 0x32cc8 que
+kc == -5 (adds #5 beq @0x32cb2 y cmp #0x35 beq @0x32cc6); el reparto
+seleccionar/subir-nivel lo hace idx2==3 dentro del bloque, no la tecla;
+(2) §2.3 — offset de bladePoints = idx*3 + (s8)idx2 (asm @0x32d04-08
+lsls/adds/adds con r1 = (s8)idx2 desde 0x32cd0), NO idx*4: el "quirk
+stride 4" de u153 es errata. Además §2.4: HIPÓTESIS del orden de args
+de closePointToRect RESUELTA (t.x, t.y, 0x136, SCRHEIGHT-0x41, 0x64,
+0x23; r2 = 0x9b<<1). Hooks nuevos en InGameMenu: blade_points
+(uint8_t*), get_touch_event/ready_touch_press/close_point_to_rect
+(patron optiontouch.h u521). Golden tests/blsimpleinfo_test.py +
+blsimpleinfo_golden.c (driver key/touch con tokens T/Y/c, espejo desde
+el asm): 667 checks OK. Verificacion: suite 190 corridas verde,
+make all 0 warnings.
+
+
 JORNADA 2026-12-16 (2a sesion, arranque UTC; reloj por /tmp/jornada_inicio)
 — U-F0.116 [C11] + Fase 2 [C05] + [C07]. Rama `agent/alfa` = main `7e286bb`
 (fast-forward). Corroboracion de arranque: make all + make rayapp 0

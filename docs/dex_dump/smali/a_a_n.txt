@@ -1,0 +1,3 @@
+class Lcom/oddyarts/AurumBladeEXNative/a/a/n; super Ljava/lang/Object; public abstract
+method a(Lcom/oddyarts/AurumBladeEXNative/a/a/p;)V public abstract
+  (sin cuerpo)

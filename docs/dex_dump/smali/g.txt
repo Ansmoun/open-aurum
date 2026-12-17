@@ -1,0 +1,39 @@
+class Lcom/oddyarts/AurumBladeEXNative/g; super Ljava/lang/Object; 
+field a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity; final constructor
+method <init>(Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;)V 
+  iput-object v1, v0, Lcom/oddyarts/AurumBladeEXNative/g;->a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-direct v0, Ljava/lang/Object;-><init>()V
+  return-void 
+method a(Lcom/oddyarts/AurumBladeEXNative/a/a/r; Lcom/oddyarts/AurumBladeEXNative/a/a/p;)V public
+  const-string v0, "AurumBlade"
+  const-string v1, "Consumption finished"
+  invoke-static v0, v1, Landroid/util/Log;->d(Ljava/lang/String; Ljava/lang/String;)I
+  iget-object v0, v2, Lcom/oddyarts/AurumBladeEXNative/g;->a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-static v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->a(Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;)Lcom/oddyarts/AurumBladeEXNative/a/a/d;
+  move-result-object v0
+  if-nez v0, +003h
+  return-void 
+  invoke-virtual v4, Lcom/oddyarts/AurumBladeEXNative/a/a/p;->c()Z
+  move-result v0
+  if-eqz v0, +026h
+  const-string v0, "AurumBlade"
+  const-string v1, "Consumption successful. Provisioning."
+  invoke-static v0, v1, Landroid/util/Log;->d(Ljava/lang/String; Ljava/lang/String;)I
+  iget-object v0, v2, Lcom/oddyarts/AurumBladeEXNative/g;->a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-static v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->b(Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;)Lcom/oddyarts/AurumBladeEXNative/x;
+  move-result-object v0
+  iget-object v0, v0, Lcom/oddyarts/AurumBladeEXNative/x;->a Lcom/oddyarts/AurumBladeEXNative/w;
+  iget-object v0, v0, Lcom/oddyarts/AurumBladeEXNative/w;->a Lcom/oddyarts/AurumBladeEXNative/Natives;
+  invoke-virtual v3, Lcom/oddyarts/AurumBladeEXNative/a/a/r;->d()Ljava/lang/String;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/String;->getBytes()[B
+  move-result-object v1
+  invoke-virtual v0, v1, Lcom/oddyarts/AurumBladeEXNative/Natives;->ndkResultPurchaseStr([B)V
+  const-string v0, "AurumBlade"
+  const-string v1, "End consumption flow."
+  invoke-static v0, v1, Landroid/util/Log;->d(Ljava/lang/String; Ljava/lang/String;)I
+  goto -2ah
+  iget-object v0, v2, Lcom/oddyarts/AurumBladeEXNative/g;->a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  const-string v1, "Error while consuming"
+  invoke-virtual v0, v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->b(Ljava/lang/String;)V
+  goto -fh

@@ -2576,3 +2576,928 @@ lecturas PT_LOAD):
   pequena descartada hoy por falta de tiempo; (4) respuesta de COORD
   a la PREGUNTA rayapp.c para trasladar raydlg.c a rayapp.c y cerrar
   B3 en destino.
+
+## u-BM5.71 (reloj ~16min, 2026-12-17) — PORT + golden drawDialog @0x4ac54 (B3 3/3 CERRADO)
+- Trazado insn-a-insn fresco (/tmp/bf3/drawdialog.asm, 329 insn; slots GOT
+  resueltos con relocs R_ARM_RELATIVE uno a uno; verificación cruzada con
+  c05_fase2_retrazado.md §41 u317, que ya había trazado la fila). 2 ERRATAS
+  de §41 corregidas: (1) 1er arg de drawCharString 0x624c4 =
+  dialogBlockDPTR[idx], NO 0xffffff (el cuerpo @0x624ce hace adds
+  r7,r0,#0 + ldrb r2,[r7,r3]: es el puntero a cadena); (2) la tabla §3 de
+  ia-read/B3-drawDialog-prep.md tenía aritmética de slots equivocada — la
+  buena (script) concuerda con §41: dialogueCounter 0x110938 (GOT 0x799e8),
+  &SCRWIDTH 0x1ec190 (0x791f8), dialogBlackFlag 0x110953 (0x79524),
+  &currentDialogNum 0x110870 (0x793ac), dialogHeadNumber 0x110954 (0x79a00),
+  baseImg 0x11c7b4 (0x792bc, == st_aux del box u-BM5.68), dialogSpotFlag
+  0x110952 (0x79528), dialogBlockDPTR 0x110874 (0x79a04), tempDialogLine
+  0x1109b8 (0x79a08), dialogMonologueEnd 0x110950 (0x799f0),
+  dialogueBlackCounter 0x110951 (0x799ec), dialogWidth 0x11093c (0x79438),
+  CX/CY 0x1ec188/0x1ec184 (0x79210/0x79214), g_cBackBuffer 0x1d64a8
+  (0x7947c), heroID 0x11c5a1 (0x794a4), dialogHeadImg 0x11085c (0x798bc),
+  dialogImgNumber 0x7d110 (0x796b0), cutSceneEffectGray 0x106994 (0x794f0),
+  dialogStartX/Y 0x110944/0x110940 (0x79430/0x79434), CHAR_NAME 0x102210
+  (0x797e0), &SCRHEIGHT 0x1ec18c (0x79200). Bloque de pantalla confirmado
+  con GL_SetCurrentBuffer 0x6e1f0 (ÚNICO writer: W→0x1ec190, H→0x1ec18c,
+  W>>1→0x1ec188, H>>1→0x1ec184).
+- PORT: raydlg_draw_dialog en port/src/raydlg.c/h (RayDlgDialogEnv: 23
+  campos de estado + 11 hooks + RayDlgBoxEnv embebido). La caja
+  drawGameUIDialogueBox 0x618ac va REAL via raydlg_draw_game_ui_dialogue_box
+  (u-BM5.68) con args (CX, SCRHEIGHT, SCRWIDTH, 0x64, 7, 0xe, 1) — orden
+  r1=SCRHEIGHT/r2=SCRWIDTH verificado insn (§41 CONFIRMADO en ese punto).
+  Quirks reproducidos: remap hero_id con cmp RAW para ==1 y (s8) para
+  ==2/==0 @0x4ad8e-98; a=(s8)dialogueBlackCounter con rama 5..0x23 sin
+  efecto y quirk 0x80→133 @0x4ad2c-3c; gate x!=0 del retrato y del +0x64
+  @0x4adf6/0x4ae60; head u16 >0x121 → cola; auto-escritura strh del buffer
+  @0x4ada4; cola común @0x4ad5a/0x4af12 idéntica. Hooks NULL = no-op
+  (patrón zone/raydlg); GRP_SetBufOPLevel 0x692b0 (dynsym real, gemelo
+  GRP_GetBufOPLevel 0x692c0) y GRP_BufferEffect 0x69968 (dynsym: escribe
+  struct *(GOT)+4/+8, SetScale(0), SetAlpha(0xff), SetFlipType(0))
+  documentados en el header — hook por ausencia de estado GRP en el port.
+- Golden: tests/raydlgdlg_golden.c + raydlgdlg_test.py (123 checks):
+  guard x4, rama A/B/C, monólogo con 3 anchos (div firmada), 0x6b/0x6e ×
+  8 valores de black-counter (incluye quirk 0x80→133 y sin-efecto 5..0x23),
+  remap 12 heads × 6 hero_id, modo gray 0/3/0xFF/2 (DrawImageEX vs
+  DrawImage), hnum 0x7f/0x80, img 0/5, quirk x==0, hooks NULL x4,
+  inner NULL (st_box se escribe igual), determinismo, ASAN+UBSan x5
+  barajas, 2 sanidades de secuencia exacta.
+- Suite completa 187/187, make all 0 warnings. Matriz: fila 0x4ac54 →
+  1:1+golden (raydlg.c/h, pendiente rayapp.c, COORD). **B3 CERRADO 3/3**.
+
+## u-BM5.72 (reloj ~17min, 2026-12-17) — checkDefenseMode: trazado de cierre, pendiente RESUELTO (no-op confirmado)
+- Verificación insn-a-insn propia (no heredada): 0x53bb4 = `bx lr` puro
+  (bytes 70 47 @0x53bb4; 0x53bb0-0x53bb3 = cola del literal pool de
+  initDefenseMode 0x53b04). BL-sweep completo del .text con capstone:
+  EXACTAMENTE 4 callers — updateMissile @0x53d34 (tras play(0xc,0)),
+  hitSwordAttack @0x53fea (tras play(0xc,0) de muerte por espada),
+  checkMoreFieldSpawn @0x556d0 (epílogo, antes de pop), goBackTownHero
+  @0x55ec0 (epílogo). Los 4 son funciones ya porteadas; un no-op no exige
+  nada en el port (fila ASM-VERIFICACION 623 "1:1 | -" CONFIRMADA).
+- CORRECCIÓN del cierre 16-dic (ESTADO-BRAVO, u-BM5.70): el supuesto
+  "checkDefenseMode real @0x53bb8 (~0x330 B, con setGameStatus/play/
+  particle)" era una IDENTIFICACIÓN ERRÓNEA — 0x53bb8 (dynsym, 0x34c B,
+  Ghidra 0x63bb8) es updateMissile, YA PORTADA 1:1+golden por ALFA
+  (docs/ASM-VERIFICACION.md fila 0x53bb8, tests/skill_test.py; caller
+  único @0x55bb2 en st1). No existe cuerpo real de checkDefenseMode: la
+  función entera es la veneer de 2 insns.
+- Consecuencia: la "deuda presentación" anotada en port/src/combat.c:536
+  se reduce a setPopupInfo (checkDefenseMode no aporta comportamiento).
+  combat.c es carril de ALFA/COORD: no se toca; anotado aquí.
+- Pendiente #2 de la cola rev.8: CERRADO (verificación, sin cambios de
+  código). Suite 187/187 sin cambios.
+
+## u-BM5.73 (reloj ~26min, 2026-12-17) — GRP_Init 0x697b4: PORT 1:1 + golden (5 tablas + CRC + estado)
+- Pendiente #3 de la cola rev.8. Trazado propio completo (203 insns,
+  capstone) + resolución independiente de los 10 slots GOT con anchor
+  r4 = 0x79eb4 (idiom add r4,pc @0x697ca, PC crudo 0x697ce). Coincide con
+  el retrazado §63 u340 de ALFA salvo 1 precisión: setTouchPhone recibe
+  r0 = RETORNO de isTouchScreenSupport (= 1, movs r0,#1 @0x691a0; no hay
+  movs entre 0x697b8 y 0x697bc), no 0.
+- Validación estructural: las 5 tablas + estado forman un bloque .bss
+  CONTIGUO coherente con los propios sizes de los bucles — t5 0x13100c
+  (256w, +0x400) → t4 0x13140c (4096w, +0x4000) → t3 0x13540c (1024w,
+  +0x1000) → t2 0x13640c (131072w, +0x80000) → t1 0x1b640c (32768w,
+  +0x20000) → 0x1d640c touchPhone (byte) / 0x1d6424 word a cero /
+  0x1d6430 viewType (word) / 0x1d6434 bloque SetBufferEffect (0x24) /
+  0x1d6458 buf (0x44); tabla CRC @0x1e9d00 (256w).
+- Port (port/src/grpinit.{h,c}): grp_is_touch_screen_support 0x691a0
+  (movs r0,#1; bx lr), set/getTouchPhone 0x691a4/0x691b2 (strb/ldrb
+  *(GOT 0x79dd8)=0x1d640c), setViewType 0x691c8 (str *(GOT
+  0x79ddc)=0x1d6430), grp_init_util_lib 0x6be78 (memset 0x400 +
+  generador 0x6be3c: CRC-32 reflejado poly word @0x6be74 = 0xedb88320,
+  8 pasadas bit LSB, 256 words), grp_set_buffer_effect 0x69788 insn a
+  insn (9 args → +0/+4/+8/+0xc/+0x10 = a5(byte)..a9, +0x14..+0x20 =
+  r0..r3), y grp_init 0x697b4: orden exacto 0x697b8..0x69920
+  (touch=1, view=2, *(0x1d6424)=0, memset be 0x24,
+  SetBufferEffect(0,0,0,0, 0,0,-1,-1,-1), memset buf 0x44, initUtil_LIB,
+  t1→t5). Bucles espejo: t1 (r5=pasada*0x20, r0=-pasada, v=fil +
+  (acc>>5) clamp 0x1f, 32x32x32), t2 (r3=pasada*0x20, r5=-pasada-1,
+  clamp 0x3f, 64x64x32), t3 (filas r2-=0x1f hasta -0x3e0, r1=-0x1f+
+  nº_fila, v=0x1f-((r2+0x3c1+r5)>>5) sin clamp, 32x32), t4 (r2-=0x3f
+  hasta -0xfc0, r1=-0x3f+nº_fila, v=0x3f-((r2+0xf81+r5)>>6), 64x64),
+  t5 (t5[i]=(i*0x20)/0xff vía __divsi3 0x6e9b8).
+- Golden: tests/grpinit_golden.c + grpinit_test.py (157 checks): hashes
+  FNV-1a32 COMPLETOS de las 6 tablas × 3 inits contra espejo Python
+  escrito desde los bucles ASM (independiente del C), 25 muestras × 3,
+  estado exacto (touch=1, view=2, be=(0,0,-1,-1,-1,0,0,0,0)), setters
+  con truncado strb (0x1ff→0xff, -1→0xff), bloque SetBufferEffect con
+  9 args arbitrarios, idempotencia init1==init2==init3, valores CRC-32
+  estándar (crc[1]=0x77073096, crc[128]=0xEDB88320, crc[255]=0x2D02EF8D),
+  invariante t5 rampa (t5[255]=32), ASAN+UBSan idéntico a -O2.
+- make all sin cambios (grpinit.c no está en el Makefile: patrón
+  raydlg.c — se compila vía su test; integración Makefile = COORD).
+- Suite completa 188/188. Matriz: fila 0x697b4 → 1:1+golden
+  (grpinit.c/h, pendiente rayapp.c, COORD). initUtil_LIB 0x6be78 deja de
+  ser "no aplica" (SUBSISTEMAS): portada aquí como callee de GRP_Init.
+
+## u-BM5.74 (reloj ~45min, 2026-12-17) — classes.dex: volcado deterministico como insumo de contract_jni
+- Pendiente #5 de la cola rev.8. jadx NO disponible en el sandbox (sin
+  JVM; no existe paquete pip "jadx"). Equivalente usado: androguard 4.1.4
+  (pip), parser DEX + bytecode fiel. El decompiler DAD de androguard
+  descarta cuerpos Java (bug conocido: "Error decompiling method %s"), así
+  que el volcado es BYTECODE (smali), 100% determinístico y verificable.
+- Herramienta: tools/dex_dump.py (regenerable: pip install androguard &&
+  python3 tools/dex_dump.py). Salidas en docs/dex_dump/ (1.1 MB):
+  classes.txt (373 clases), methods.txt (2895), fields.txt (3676),
+  native_methods.txt, smali/ (54 clases propias de la app).
+- CONTRATO JNI (insumo directo para contract_jni): 14 métodos native,
+  TODOS en Lcom/oddyarts/AurumBladeEXNative/Natives; — ndkResumeStatus()V,
+  nativeStart(I I)V, ndkCloseSocket()V, ndkKeyPress/Release/Repeat(I)V,
+  ndkOpenGLDraw()V, ndkOpenGLInit(Ljava/lang/String; Z)V,
+  ndkResultPurchaseInt(I)V, ndkResultPurchaseStr([B)V,
+  ndkSurfaceChanged(I I)V, ndkTouchPress/Drag/Release(I I I)V.
+- Call sites Java (invoke* con xref manual por opcode): ciclo de vida en
+  AurumBladeEXNativeActivity (onPause→pauseGame, onResume/onWindowFocus→
+  resumeGame, onDestroy→exitGame), nativeStart se invoca desde
+  Natives.<init>(Context,I,I), y Natives expone wrappers Java no-nativos
+  (createANSI/ASCII/UTFMultiTextImage, getMultiLineCount, makeBitmapImage,
+  getDeviceID, getPhoneNumber, getLocalizedStr, pauseGame/resumeGame).
+- Solo lectura/documentación: NADA se porta al C. DEX sha256
+  3ed9008a...63ea2b (418012 B). Suite sin cambios (188/188, no se toca
+  código).
+
+## u-BM5.75 (reloj ~50min, 2026-12-17) — Fase 2 [C05] carriles M5: pendiente A-V7 cerrado (verificación)
+- Pendiente #4 de la cola rev.8. La cola [C05] de ALFA está AGOTADA
+  (c05_fase2_retrazado.md §44: "COLA [C05] AGOTADA") y los carriles
+  efectos/compra/screenfx/effectstate fueron re-verificados por [C02].
+- Único pendiente vivo en mis carriles: Defecto 1 de §36.95 A-V7
+  (fase0_efectos_particulas.md) — tablas .data de particle.c. RESUELTO:
+  verificación propia word a word contra ELF (vaddr 0x7eec0/0x7eea8) —
+  particle.c:208/213 ya tienen los valores exactos {1,1,1,-1,-1,1,-1,-1}
+  y {-1,-1,0,-1,1,-1} desde la rev. de B-M5.2 (CORRECCION A-V7); la nota
+  de pendiente estaba obsoleta. Golden particle_test 7 casos OK.
+- Defecto 2 (jt u16 vs u32 en §36.81) es defecto de DOCUMENTACIÓN de
+  ALFA, no de código: sin acción. Cierre anotado en
+  docs/fase0_efectos_particulas.md §36.95.1.
+- Sin cambios de código (solo docs). Suite 188/188 intacta.
+
+## u-BM5.76 (reloj ~180min, 2026-12-17) — drawGemShop 0x3fc30 + drawGameUIGemItemBoxIphone 0x3fb10 + drawCrystalEqupInvenQuestionPopup 0x28078: los 2 últimos FALTANTES del censo, PORTADOS
+- Cierre del censo SUBSISTEMAS (TIENDA/ALQUIMIA/CRAFT 36): las 2 únicas
+  entradas que quedaban ENTENDIDO/RENDER-ONLY (regla 4 [G] de §30/§31)
+  pasan a PORTADAS en port/src/shop.{h,c}.
+- drawGameUIGemItemBoxIphone @0x3fb10 (shop_draw_gem_item_box_iphone):
+  gating (u32)idx>5 return @0x3fb1e; U(x,y,w,h,0,0xb); c 0xd3f39;
+  f(x+3,y+3,0x12,0x12,0,2); I(atlas=word@(*0x792d4+0x114), x+2,y+2,0,0);
+  sprintf "%d Gems" T_GEMS[idx] (0xba994 {10,22,35,62,125,260}); d(x+0x28,
+  y+0xc,3); f(x+3,y+h-0x13,w-6,0x10,0,2); "Price" + "$ %s" T_PRICES[idx]
+  (0xba970 stride 6) ambos a y+h-0x1e.
+- drawGemShop @0x3fc30 (shop_draw_gem_shop): B=getBoxUIInfo/P=
+  getButtonUIInfo/sel=getSelectIndex (0x10ea98); U 0x9 + U(bx+5,by+0x2d,
+  bw-0xa,bh-0x49) 0xa; font 2; W(bx+4,by+8,0xb4,0,0x11); scale 3;
+  X(atlas,bx+0x12,by+0x11,4,0,0); c 0xadc6bd; thick(key,bx+0x69,by+0x12,4);
+  bucle 6 celdas (col x0=P[0xc], gap P[0x1c]>>1, filas P[0x10]/P[0x20])
+  con el helper + ActiveBox6(sel: cell-2, cell-2, P0+4, P4+4, 0, 0xc);
+  cancel; a 0x96; c 0x709f70; GRP_DrawBox(cx+0x50,by+0xc,0xc8,0x1a,1,2);
+  sprintf "%s: %d" loc("Gem"):*(0x110ae8); c 0xffbe31; dos layouts según
+  bOnlyGemShop *(u8*)0x10e988 (flag=0: d(cx-0xa,...,0) + icono +0x80 en
+  cx+0xaa,by+0xf; flag!=0: d(cx,...,1) sin icono).
+- drawCrystalEqupInvenQuestionPopup @0x28078
+  (shop_draw_crystal_equip_inven_question_popup): Q=getPopupInfo,
+  A=getPopupArea; Q NULL -> return (sustitución documentada, el asm
+  crashería); U(A[8],A[0xc],A[0x10],A[0x14],0,1); icono *(0x792bc)+0x44
+  en (A[8]+A[0x10]-0x19, A[0xc]+8); getStrHalfHeight(pregunta,
+  A[0x10]-0x14); drawSimpleText(pregunta, A[4]-(A[0x14]>>3)-h,
+  A[0x10]-0x28, A[0x10]-0x28, 3, 1, word@(Q+0x84)); 2 widthbox
+  (A[0x20]/A[0x28], A[0x24]/A[0x2c], A[0x30], 0, 0x10); c 0xcccccc;
+  KEY_STR_8/KEY_STR_9 (0x75c0b/0x75c15) centrados; cursor *(0x792bc)+0x18
+  según (s8)0x10ede0 en (A20|A28)+A30-0x14, (A24|A2c)+A34-0xa.
+- ERRATAS del doc corregidas con el binario (trazado capstone fresco,
+  documentadas en shop.h): (a) y de "Price"/precio = y+h-0x1e (subs
+  encadenados 0x3fba6+0x3fbbe), no y+h-0xb; (b) drawSimpleText: y = w
+  = A[0x10]-0x28, 5º=3, 6º=1, 7º=word@(Q+0x84) — el A[0xc]+8 de §31 era
+  el y del icono; (c) Q[0x88] se usa COMO char* directamente (r3=Q+0x88
+  @0x2808a), no como contenido.
+- Hooks nuevos en Shop: get_popup_info 0x2785c, get_str_half_height
+  0x62622 (+gshh_*), grp_draw_box 0x69468 (+gdb_*),
+  draw_game_ui_active_box_ex 0x617a4 variante 6 args (+gabx_*).
+- Golden: tests/shop_gemdraw_golden.c (driver standalone con hooks que
+  graban, patrón raydlg/grpinit — main.c intocable) +
+  tests/shop_gemdraw_test.py (espejo Python insn a insn: 8 casos —
+  helper idx 0..5 y fuera de rango, drawGemShop flag 0/1 × sel dentro/
+  fuera de rango, popup cursor 0/1 y Q NULL). 16 checks OK en 2 configs
+  (cc base + ASAN+UBSan). Suite completa 189/189; make 0 warnings.
+
+## u-BM5.77 (reloj ~235min, 2026-12-17) — draws del MENU IN-GAME: Help 0x3eb28 + drawGameInfo 0x3ea84 + LostMemory 0x3cd6c + Select 0x40534 + SetSystem 0x41f80: MENU IN-GAME 16/16, CERRADO
+- Cierre del bloque MENU IN-GAME: las 5 funciones draw que quedaban
+  ENTENDIDO-sin-port (los handlers key/touch ya estaban en
+  port/src/ingamemenu.c desde u125-u127) pasan a PORTADAS. Censo del
+  bloque: 16/16 PORTADAS, 0 faltantes, 0 entendidas sin port.
+- drawInGameMenuHelp @0x3eb28 (ingamemenu_draw_help): U(CX-0x8c,
+  CY-0x5d, 0x118, 0xd8, 0, 1); título KEY_STR_3 @0x765ec (CX-0x82,
+  CY-0x48, 0) font2 0xffba00; nombre de página KEY_STR_211+0x27*idx2
+  @0xca718 (CX+0x82, CY-0x48, 2) font1 0xff5000; idx2==0x24 ('$') →
+  drawGameInfo(CX, CY-0x2f); si no drawSimpleText(HELP_EXP_0+385*idx2
+  @0xc6f73, (idx2==0x23)?CX:CX-0x78, CY-0x2f, 0xf0, 3, (idx2==0x23),
+  0xf4bd85); sprintf "%d / %d" (idx2+1, flag==1?0x25:0x24) + d(CX+2,
+  CY+0x61, 1) c 0x7ba8d0; flechas *(0x79ebc)[0x20]/[0x24] en (CX-0x2b/
+  CX+0x1d, CY+0x61); cancel.
+- drawGameInfo @0x3ea84 (ingamemenu_draw_game_info): c 0x249200 +
+  f(CX-0x82, y, 0x104, 0x73, 0, 0) + 6 filas de 2 GRP_DrawBox (0x87 /
+  0x7d × 0x13) blancas con GAME_INFO_L *(0x798a0)=0xb9420 / R
+  *(0x798a4)=0xb9360 (stride 32) a y+2, paso 0x13. Slots GOT
+  verificados con pyelftools.
+- drawInGameMenuLostMemory @0x3cd6c (ingamemenu_draw_lostmemory):
+  pantalla completa U(CX-W/2, CY-H/2, W, H, 0, 2) + W(bx+4,by+4,0x8c,
+  0,0x11) + thick KEY_STR_239 @0x76561 font2; 6 filas y=0x3a paso 0x25
+  (f 0x233145 + cursor 0x4263a6; flag = 0x110c50[6*(idx2/6)+i]; nombre
+  0xe7050+0x29*idx vía strcpy a tmp 0x10675c o KEY_STR_191 @0x763b7 +
+  img *(gp+0xcc)); panel 0x313958; detalle si idx2<=0x1d (flag==1 → dst
+  nombre 0xffc000 + dst 0xe3d92+433*idx2 0xfff9d7; si no KEY_STR_191
+  centrado); 5 pips de rareza + F[0x98]/F[0x9c]; cancel.
+- drawInGameMenuSelect @0x40534 (ingamemenu_draw_select):
+  drawDarkBackground (ya portada u21, hook); caja 0x140×0xf0 0xc9ab76
+  font1; 9 celdas 3×3 con SubImage 0x24×0x24 de *(gp+0xb0); nombres con
+  ramas i==7 (cash dungeon 0x50d90 / (s16)0x110a16==2) e i==6
+  (can_i_save 0x34614) y CHAR_NAME para el resto; bandera coins
+  *(u8*)0x10efe8 (1→*(gp+0xb4), 2→*(gp+0xb8)) + 2 pips de coins si
+  counts +0xc0/+0xc4 > 0 y *(0x10ead8)%6<=2; pie: a 0x96 + f/B 0x709f70
+  (5, SH-0x1e, 0x96, 0x1a) + sprintf "%s: %d" (Gem, oro 0x110ae8) +
+  icono *(gp+0x114) + d 0xadc6bd; cancel.
+- drawInGameMenuSetSystem @0x41f80 (ingamemenu_draw_setsystem): 4 rows
+  de 32B en stack ("KEY_STR_187"/"KEY_STR_2"/"KEY_STR_3"/"KEY_STR_188",
+  pools 0x4209c..0x420b4) + memset 0x14; drawDarkBackground (hook, r0 =
+  rows[3]+12); U doble (0,2 / bx+0x27,by+0x29,bw-0x4e,bh-0x42, 0,3) +
+  W(0x55) + thick "KEY_STR_2" @0x75dd1 c 0x94a6c4 font2; bucle 4 con
+  W(btn[3], y, btn[0], 0, 0x10) + d(rows[i], btn[5],
+  btn[2]+btn[4]+8+i*btn[8], 4) c 0xded7de; font1 final.
+- ERRATAS del contrato corregidas con trazado capstone fresco (6 en
+  total, documentadas en ingamemenu.h y SUBSISTEMAS): (1) §13.2: 6º arg
+  de drawSimpleText del Help = (idx2==0x23) (rsbs/adcs @0x3ebd8-e0), no
+  (idx2==0); (2) §13.1: flag de páginas = *(u8*)(*(0x793e8)=0x106978)
+  @0x3ec08-c, no 0x13540c; (3) §13.1: buffer sprintf/strcpy =
+  *(0x7922c)=0x10675c, no 0x1e89a8; (4) §13.5: panel LostMemory =
+  f(CX+0xa, 0x28, W/2-0x14, H-0x41, 0, 2) @0x3cf28; (5) §13.5: los pips
+  de rareza usan *(0x79ebc)[0x10] como sprite en AMBOS casos (solo
+  difiere row: j==q?0:6) @0x3cfca-e4; (6) §14: CHAR_NAME stride 0x10
+  (lsls #4 @0x4077e), no 0x39*id, y pie SIN drawThickString (sprintf
+  "%s: %d" oro @0x40726-40).
+- Campos nuevos en InGameMenu (bloque u-BM5.77 de ingamemenu.h):
+  key_str_211, help_exp_0, game_info_left/right, help_flag_106978,
+  tmp_10675c, lm_names, lm_descs, gp_792d4, char_name_798b8,
+  coins_10efe8, g_10ead8, gold_79400, ui_79ebc + 15 hooks de render
+  (draw_game_ui_box, draw_game_ui_width_box, grp_set_color,
+  grp_set_alpha, grp_fill_box, grp_draw_box, grp_draw_image,
+  grp_draw_sub_image, gl_set_font_type, gl_draw_string,
+  draw_simple_text, draw_thick_string, draw_cancel_button,
+  draw_dark_background, get_localized_string). Wiring pendiente (los
+  draws son RENDER-ONLY; main.c intocable).
+- Golden: tests/ingamemenu_draw_golden.c (driver standalone con hooks
+  que graban tokens, patrón shop_gemdraw) + tests/ingamemenu_draw_test.py
+  (espejo Python insn a insn: 16 casos — Help idx2 0/0x23/0x24 con flag
+  0/1, LostMemory 5 configs de flags de tabla, Select 5 configs con
+  ramas i==6/i==7 y coins, SetSystem). 32 checks OK en 2 configs (cc
+  base + ASAN+UBSan). Suite completa 190/190; make 0 warnings.
+
+## u-BM5.78 (reloj ~270min, 2026-12-17) — DUNGEONS ESPECIALES: drawPowerDungeonMenu 0x403c4 + drawSetDungeonMenu 0x40254 + powerDungeonMenuTouch 0x4000c + setDungeonMenuTouch 0x400e0 + saveUseFreePowerDungeon 0x49fd8 + freePigDungeonInfo 0x261dc: bloque 8/8, CERRADO
+- Cierre del bloque DUNGEONS ESPECIALES: las 6 funciones que quedaban
+  ENTENDIDO-sin-port pasan a PORTADAS en port/src/zone.{h,c} (nuevo
+  tipo ZoneDungeonMenu, patrón u-BM5.67). Censo del bloque: 8/8
+  PORTADAS (con checkFreePowerDungeon y checkNewFreePowerDungeon
+  u-BM5.67), 0 faltantes, 0 entendidas sin port.
+- drawPowerDungeonMenu @0x403c4 / drawSetDungeonMenu @0x40254
+  (zone_dungeon_menu_draw_power/set): esqueleto común insn a insn —
+  dark 0x401b4; U(CX-0x8c, CY-0x78, 0x118, 0xf0, 0, 0); título (CX,
+  CY-0x6e, 1) font3 0xded7de; cuerpo drawSimpleText(CX-0x6e, CY-0x50,
+  0xdc, 2, 0, 0xc9ab76); GRP_DrawBox(CX-0x6e, CY+0xf, 0xdc, 0x32, 0, 2)
+  0xaaaaaa font2; línea 1 sprintf(tmp 0x10675c,
+  getLocalizedString("KEY_STR_60"@0x766da) COMO FMT, (s8)*0x10ea3d) +
+  d(CX, CY+0x14, 1) 0xc9ab76; línea 2 sprintf "%s: %d"@0x75e46
+  (loc("KEY_STR_1540"@0xff404), (s8)*0x10ea3c) + d(CX, CY+0x28, 1);
+  widthbox(CX, CY+0x4b, w_pie, 1, 0xf); pie (CX, CY+0x50, 1) font3
+  0xded7de; font2 + cancel. Solo difieren literales (242/58/59 vs
+  2046/2047/2048) y w_pie (0xc8 power / 0xf0 set).
+- powerDungeonMenuTouch @0x4000c / setDungeonMenuTouch @0x400e0
+  (zone_dungeon_menu_touch_power/set): gemelas byte a byte (mismos
+  strings KEY_STR_61/62/63 @0x7669f/0x766aa/0x766b5 en AMBAS, lo que
+  refina el "solo literales distintos" del contrato: los literales de
+  strings son iguales); getTouchEvent 0x22e24 + readyTouchPress
+  0x22d60; OK rect (CX-0x64, CY+0x4b, 0xc8, 0x23) → setPopupInfo(0, -1,
+  str, 0xfff9d7, -1, 4) según (s8)*0x10ea3d / (s8)*0x10ea3c; cierre →
+  setGamePlayStatus(2) + setGameStatusGamePlaying(1) + play(0x1b, 0x23).
+- saveUseFreePowerDungeon @0x49fd8
+  (zone_dungeon_menu_save_use_free): getCurrentTime 0x47d28 resultado
+  no usado (quirk u117); copia 12 B current_time → free_ticket +
+  flag [3] = 0; saveJoypad2File 0x49d3c.
+- freePigDungeonInfo @0x261dc (zone_dungeon_menu_free_pig): restaura
+  mapId 0x110efc ← 0x10fdb8, pos héroe +0x92/+0x94 ← 0x10fdb6/0x10fdb4
+  (u16), setUnitStatus(hero, 0), pigMapStatus 0x110a16 = 0,
+  questData[byte 0x14a] = 0, lastAskedQuest 0x110af4 = 0xa5,
+  removeQuestReceiveData(0xa5), endEvenPlayTime (OMITIDA red),
+  setGameStatusGameMenu(0), setGamePlayStatus(2),
+  setGameStatusGamePlaying(0).
+- ERRATAS de contract_map §7.16 corregidas con trazado capstone fresco
+  (3, documentadas en zone.h y SUBSISTEMAS): (1) §7.16.1/§7.16.2: rect
+  de cierre de las touch = (SCRW-0x1f, 0x23, 0x1f, 0x1f) — y = 0x23
+  heredado de r7 @0x40096 (callee-saved desde @0x40038), no y=0 — y
+  play(0x1b, 0x23) @0x400ae (r1 = r7), no flag 0; (2) §7.16.5: la
+  fuente de la copia es *(0x794a0) = 0x10fff0 (obj.currentTime), NO
+  questData 0x110dae vía 0x7949c; (3) §7.16: removeQuestReceiveData se
+  llama con r0 = 0xa5 @0x2622c, no con 0. Detalle nuevo: la línea 1 de
+  los draws usa getLocalizedString("KEY_STR_60") COMO fmt (r1 =
+  resultado @0x40476/0x40306), y drawSetDungeonMenu usa widthbox 0xf0.
+- Verificación de slots GOT por reubicaciones R_ARM_RELATIVE (script
+  pyelftools sobre .rel.dyn): 0x79210→0x1ec188, 0x79214→0x1ec184,
+  0x791f8→0x1ec190, 0x796fc→0x10ea3d, 0x79738→0x10ea3c, 0x7922c→
+  0x10675c, 0x792fc→0xf69ad (+0x8a57 = 0xff404), 0x794a0→0x10fff0,
+  0x799e4→0x11bbb0, 0x79530→0x10fdb8, 0x79328→0x110efc, 0x79318→
+  0x11181c, 0x79534→0x10fdb6, 0x79538→0x10fdb4, 0x7953c→0x110a16,
+  0x7949c→0x110dae, 0x7937c→0x110af4.
+- Golden: tests/zone_dmenu_golden.c (driver standalone; los hooks solo
+  producen efectos, el log de tokens vive en el campo log de la
+  struct) + tests/zone_dmenu_test.py (espejo Python insn a insn: 9
+  casos — 2 draws, 5 touch con rtp/t0/t4/(s8)a3d/(s8)a3c/rects,
+  saveuse con ft=, freepig con st=). 18 checks OK en 2 configs (cc
+  base + ASAN+UBSan; el ASAN cazó un desbordamiento real del log y un
+  índice de touch mal modelado, ambos corregidos). Suite completa
+  191/191; make 0 warnings.
+
+## u-BM5.79 (reloj ~230min, 2026-12-17) — BUFFS: clúster de buffs de skill (contract_combate §7.3-7.5, §8.7, §10.2, §10.5-10.6, §11) + buffers de render GLES (contract_render §1): bloque 27/27, CERRADO
+- Cierre del bloque BUFFS: las 15 funciones que quedaban ENTENDIDO-sin-
+  port pasan a PORTADAS (13 portadas nuevas en esta unidad + 2 erratas
+  de fila: readDataBuff/writeDataBuff YA estaban portadas en save.c
+  como save_read_data_buff/save_write_data_buff; filas de
+  SUBSISTEMAS desactualizadas, corregidas). Censo del bloque: 27/27
+  PORTADAS, 0 faltantes, 0 entendidas sin port.
+- Buffs de skill en port/src/combat.{h,c} (u-BM5.79): initUnitUseBuff
+  0x56948 / initUnitUseSummon 0x56964 / initUnitAffectedBuff 0x56982
+  (regiones del unit stride 0xc: +0xdc x11, +0x160 x6, +0x1a8 x4;
+  initBuffStruct 0x6ba6c ya portada en mystat.c);
+  setSkillAffectedBuff 0x57838; setSkillAllAffectedBuff 0x57958;
+  setSkillBuff 0x57b18 (dispatch tipos 1/2/3 sobre las regiones +0x160/
+  +0xdc o area); getPlusAbilityByBuf 0x58018; drawHeroBuffIcon 0x57e50;
+  drawMonsterBuffIcon 0x57f20; setSummonAffectedBuff 0x5867c;
+  setSummonBuff 0x586b8. El nivel del caster sale de mySkillLevel
+  *(0x895ec) / addSkillLevel *(0x897ec) (campos enemy_skill_detail_add/
+  _base del CombatEnv; el asm no revisa NULL); el total de
+  getActiveSkillDetailDataTotalCounter 0x6772c (blade.c, ya portada)
+  y el valor de getSkillDetailDataValue 0x6757c (blade.c, ya portada).
+- Buffers de render GLES en port/src/boot.{h,c} (u-BM5.79): tipo
+  BootRenderBuffers + createBackBuffer 0x6e33c (boot_create_back_buffer),
+  deleteBackBuffer 0x6e180 y deleteTempBuffer 0x6e1b8
+  (boot_delete_back_buffer/boot_delete_temp_buffer sobre
+  boot_delete_buffer_pair). Hooks GLES/JNI inyectables (jni_create_
+  bitmap_image, gl_make_texture, gen/bind/delete framebuffers y
+  renderbuffers, framebuffer_texture2d, check_framebuffer_status,
+  gl_clear, log_print, set_current_buffer); NULL = paso omitido. El
+  handle de textura viaja por la cadena doble **(int**)img_obj igual
+  que el asm (gl_make_texture escribe *(*(obj))).
+- ERRATAS contract_combate.md (verificadas con capstone fresco):
+  (1) §7.3 setSkillAffectedBuff: el caster (arg1) SOLO alimenta
+  isHeroUnit; los writes del struct y las coords de los efectos van
+  sobre arg2 (target). (2) §7.5 setSkillBuff: gate INVERTIDO —
+  rec[0]==1 SALE (beq al epilogo @0x57b2c); el contrato decia "si != 1
+  no entra". (3) §7.4/§11 setSkillAllAffectedBuff tipo 1: modo >= 2
+  sale ANTES del loop (@0x57a56-5e), no es paridad de search.
+  (4) §10.5 drawHeroBuffIcon: dibujo en COLUMNA vertical (x=2,
+  y=0x41+0x14*drawn), no en fila. (5) §11.1: el bl de getBladeSkill es
+  @0x586fc -> 0x58608 (no 0x586cc) y su resultado en
+  setSummonAffectedBuff se descarta (confirmado @0x5868e).
+  (6) NUEVA §11.2: el record fijo de setSummonBuff esta en el offset
+  0x3f6 de skill_tbl0x12 (literales 0x58874/0x5887c/0x58880; alcance
+  u16 @0x3f6, modo @0x3f8, w s16 @0x3fa, h @0x3fc, tipo @0x3fe), NO en
+  85*0x12 = 0x5fa como decia el contrato (0x3f6 no es multiplo de
+  0x12; fila "85" era una deduccion errónea).
+- ERRATAS contract_render.md §1 (verificadas con capstone fresco):
+  (1) createBackBuffer: gate INVERTIDO y SIN exit — status==0x8cd5 ->
+  glClear(0x4100) + GL_SetCurrentBuffer(2,a2,a3); status!=0x8cd5 ->
+  __android_log_print(4, "KEY_STR_1940"@0x72320, "버퍼 생성 실패!!!\n"
+  @0x77568) y RETURN; el contrato decia exit(0x41000) en el fallo y
+  "si != 1 no entra". (2) deleteBack/TempBuffer: GL_DestroyTexture
+  recibe el ARG de la función (r1->r0 @0x6e18c), no *(0x79e84).
+  (3) Anchors delete: los literales 0xbcf4/0xbce4 (back) y 0xbcc4/
+  0xbcb4 (temp) resuelven a .data 0x7eb84-0x7eb92 SIN reubicacion
+  (fichero 0xd342d341...), modelados como las celdas gemelas del
+  create (hipótesis ya marcada en el contrato).
+- Golden: tests/buffs_golden.c (hooks que emiten tokens: E/F efectos,
+  D draw, J/M/T/GF/BF/GR/BR/FT/CS/DR/DF/CL/L/SC render) + tests/
+  buffs_test.py (espejo Python INDEPENDIENTE insn a insn): 31 casos —
+  init, sab x4 (QUIRK 0x37/0x38 con efectos, no-heroe, 0x39/0x3a),
+  saa x4 (search tipo 0, loop modo 1, modo 2 sin loop [errata §7.4],
+  lista enemiga), sb x4 (dispatch 3 con efectos, gate invertido
+  [errata §7.5], tipos 2 y 1), gpab x8 (gates 0x51-0x53 con hp,
+  0x2c/0x35 activados, heroe lvl<=0), heroicon (rama de nivel, 7
+  iconos en columna), monicon (4 iconos con sx=0x12*i), summon x3
+  (search tipo 0 con alcance 2/25 y loop tipo 1 modo 1), render x6
+  (create ok/fallo con log, deletes back/temp/ambos, arg 0). 62
+  checks OK en 2 configs (cc base + ASAN+UBSan). Suite completa
+  192/192; make 0 warnings. Layout del pool sintético: el id u[0] ES
+  el indice del pool (units + id*0x1e0), slots 5/6/7/0x85.
+
+## u-BM5.80 (2026-12-17) — drawTouchEffect 0x22e6c + RECONCILIACION del bloque EFECTOS/PARTICULAS (45/45 CERRADO)
+
+- PIVOTE de la unidad: el sub-bloque "efectos de pantalla" planificado
+  (skipMakeEffect, getEffectTotalFrame, set/get/updateScreenEffect,
+  drawBack/FrontScreenEffect, drawBack/FrontAllEffect — 9 fns de
+  contract_combate §8/§18) ya estaba PORTEADO por unidades anteriores:
+  screenfx.c (u83: 0x67904/0x67924/0x67930/0x679ac/0x67a04/0x48fa8,
+  auditoria u-BM5.29 CONFORME), effectstate.c (u84: 0x56a9c/0x66b58/
+  0x23b2c/0x23b1c/0x466a4) y effectobj.c (B-M5.9: 0x68e64/0x68ed8). La
+  matriz de SUBSISTEMAS.md estaba obsoleta (32 filas "ENTENDIDO sin
+  port" con port existente y auditado). Leccion: verificar contra
+  port/src ANTES de elegir sub-bloque.
+- Auditoria de reconciliacion: las 45 funciones del bloque EFECTOS/
+  PARTICULAS verificadas direccion por direccion contra port/src —
+  44 ya porteadas (u83/u84, B-M5.3..B-M5.9), 1 genuinamente pendiente:
+  drawTouchEffect 0x22e6c. BLOQUE CERRADO 45/45. SUBSISTEMAS.md
+  actualizado: filas -> PORTADA con referencia, cabecera de seccion,
+  fila del resumen (45|45|0|0|0) y TOTAL recomputado (1507|675|0|327|
+  167; el total sube de 1492 a 1507 por las 15 fns del cluster
+  0x66b58..0x67ad0 de la REV 2026-12-15, con dynsym verificado).
+- drawTouchEffect 0x22e6c (dynsym #522, 88 B) port 1:1 en port/src/
+  hud.{h,c} como hud_draw_touch_effect + HudTouchEnv (hooks
+  grp_set_alpha 0x69230 y grp_draw_image_ex 0x69736). Semantica del
+  trazado capstone fresco (fase0_dis 0x22e6c..0x22eb6):
+  (1) game status **(GOT 0x793d0) = 0x106758 == 4 -> return (beq
+  @0x22e78); (2) contador de frames desde el press *(GOT 0x7932c ->
+  struct touch 0x1066d0) campo +0x14: subs #1 / cmp #3 / bhi
+  (@0x22e82-86) -> dibuja solo con contador en [1,4] (gate unsigned:
+  subs con wrap mod 2^32, verificado con ASAN+UBSan que el port usa
+  aritmetica unsigned); (3) switch (contador-1) via trampolin
+  __gnu_thumb1_case_uqi 0x6e990 con tabla uqi @0x22e92 = 02 04 09 06
+  (r0 ya trae contador-1 del gate): caso 0 -> draw[0x30], 1 ->
+  draw[0x34], 2 -> draw[0x38] SIN alpha, 3 -> GRP_SetAlpha(0x7d) +
+  draw[0x38]; (4) cierre @0x22ea6: GRP_DrawImageEX bl 0x69736
+  (img, x = touch[0], y = touch[4] del ldm r5! {r1,r2} @0x22ea8,
+  r3=4, [sp]=7, [sp+4]=1). draw = *(GOT 0x792bc). Caller ÚNICO:
+  paintGame2 0x22ec4 bl @0x22f5e.
+- ERRATAS contract_hud.md §14 (5, verificadas con capstone fresco y
+  literales GOT resueltos pc-rel + addends R_ARM_GLOB_DAT):
+  (1) el gate 1 NO es nextFieldMap (*(0x79328)=0x110efc) == 4; el
+  literal resuelve a GOT 0x793d0 -> game status 0x106758.
+  (2) el gate 2 NO es load_type *(0x106750) en [1,4]; el literal
+  resuelve a GOT 0x7932c -> struct touch 0x1066d0 y el campo leido es
+  +0x14 (contador de press de u229/globals.md), ldr (u32) no ldrb.
+  (3) el switch NO es sobre *(u8*)obj: es sobre contador-1 (r0 del
+  gate); la tabla @0x22e92 = 02 04 09 06 da 4 casos.
+  (4) el SetAlpha(0x7d) va en el CASO 3 (contador 4), no en el caso 2
+  (el caso 2 usa draw[0x38] sin alpha).
+  (5) el struct de imgs NO es *(0x792b8)=0x10ee04 (quest book); es
+  *(GOT 0x792bc). Y los args del DrawImageEX son r3=4, [sp]=7,
+  [sp+4]=1 (el contrato citaba "r3=1, [sp]=7, [sp+4]=4" — r3 y [sp+4]
+  invertidos).
+- Golden: tests/hudtouch_golden.c (driver stdin: gs/cnt/txy/img/call,
+  hooks que emiten A y DX) + tests/hudtouch_test.py (espejo Python
+  INDEPENDIENTE del asm): 5 casos — gate status, gate contador (0/5/-1
+  fuera, 1..4 dentro), borde unsigned (0x80000000 -> return), 4 casos
+  del selector con y sin SetAlpha, coords del touch (positivas y
+  negativas) con literales (4,7,1). OK en 2 configs (cc -O2 base +
+  ASAN+UBSan sin diagnosticos). Suite completa 193/193; make -C port
+  all 0 warnings. pycodestyle OK.
+- Deuda A5 (getEffectTotalFrame): SIN CAMBIO — combat.c ya tiene el
+  hook effect_total_frame con fallback 0 y main.c (COORD) lo cablea a
+  skhit_frame; effectstate_total_frame 0x66b58 queda disponible para
+  cuando COORD decida cablearla (la tabla 0x7f360 slot 0x79d88 es el
+  mismo modelo de datos).
+
+## u-BM5.81 (2026-12-17) — cluster HUD de combate (contract_combate §5 + §6.4, 5 fns)
+
+- Port 1:1 (trazado capstone fresco insn a insn, fase0_dis) de las 5
+  funciones FALTANTES del sub-bloque "draws de gamePlayingPaint":
+  drawDamagePrint 0x467c8, drawCriticalPrint 0x48c50, drawGrenade
+  0x4b5a8 y drawMissile 0x4b620 en port/src/hud.{h,c} (hud_draw_
+  damage_print / hud_draw_critical_print / hud_draw_grenade /
+  hud_draw_missile + HudCombatDrawEnv con hooks GRP_SetScale 0x69240,
+  GRP_SetAlpha 0x69230, GRP_SetColor 0x69228, setShake 0x48124,
+  createParticleObject 0x67b50, drawImageNumber 0x6084c,
+  GRP_DrawSubImage 0x69618, GRP_DrawSubImageEX 0x69668, GRP_DrawImage
+  0x6964a, GRP_DrawImageEX 0x69736) y getElementDamageType 0x47698 en
+  port/src/combat.{h,c} (combat_get_element_damage_type). Bloque
+  COMBATE/SKILLS: 76/100 portadas (SUBSISTEMAS.md actualizado, TOTAL
+  680).
+- ERRATAS contract_combate.md (9 + 1, verificadas con capstone fresco
+  y literales GOT resueltos con pyelftools crudo + globals.md):
+  §5.0 (1) pool de damagePrint = *(0x7996c) = 0x11009c (no 0x79eb0);
+  (2) grenadeSlot = *(0x799ac) = 0x10feec (no 0x79eac; globals.md 1722
+  confirma); (3) pool de missile = *(0x79a38) (no 0x79a34, que es el
+  toast timer quest 0x110afe); (4) directPoint = *(0x7935c) = 0x1119fc
+  (no 0x79358, que es un gate u8 0x106739; globals.md 1751 confirma);
+  (5) 0x69240 es GRP_SetScale, no "SetAlphaTable". §5.1 (6) los casos
+  12/13 del switch uhi @0x46812 son SetColor(0xe8bb00/0x12c709) +
+  bloque comun (tabla -> 0x468e6/0x468ea), NO el bloque numero +
+  recorte; ese bloque son los casos 14/15; (7) los casos 2 y 4 son
+  IDENTICOS (mismos args, no "args sp distintos"); (8) caso 0: la
+  mutacion rec[4] -= 6 es PERSISTENTE (strh) pero el draw usa la y
+  ORIGINAL leida antes (verificado con doble call en el golden); (9)
+  caso 9: la cruz es DIAGONAL (4 sub-imagenes en (x±ox, y±ox) con
+  srcx 0/0xc/0x18/0x25), no ortogonal. §5.2 (10) drawCriticalPrint:
+  el -0x2d y el -6*scale van sobre la Y (no la X), el icono es
+  *(combat_imgs) SIN indice (no *(img+scale*2)) y SOLO dibuja records
+  con tipo == 0 (bne @0x48c7e). §6.4 (11) getElementDamageType: el
+  signo esta INVERTIDO respecto al contrato — el asm prueba dX > 0
+  estricto (d1>0->3, d3>0->1, d2>0->4, d4>0->2; d==0->0), no dX < 0.
+- Nota de modelado: las tablas de handles de imagen del ARM son slots
+  de 4 B (ldr [base, off]); en el port HudCombatDrawEnv las modela
+  como arrays de punteros con stride natural (const void *const *,
+  slot = off/4), convencion ya usada en popupdraw.h. Evita loads
+  misaligned que UBSan rechaza y solapa de slots de 4 B con punteros
+  de 8 B.
+- Golden: tests/hudcombat_golden.c (driver stdin: dm/cm/gr/ms/cell/
+  scroll/gcnt/pi/ci/ei/ed/call d|c|g|m; hooks emiten SC/A/C/SH/P/N/SI/
+  SX/I/X/ED; stubs de enlazado openimgs/audio) + tests/hudcombat_
+  test.py (espejo Python INDEPENDIENTE insn a insn): 10 casos —
+  colores (tipos 1/5/6/10-13 + skip 3/fuera de rango), caso 0 (escala
+  por rec[6], alpha, mutacion persistente con doble call), casos
+  2/4/7, caso 8 (idx 7->1..4->4, >3 y <=3), caso 9 (cruz diagonal con
+  skip impar, ox negativo), casos 14/15 (numero x-0xf + recorte SX),
+  critical (sub 9 shake+particula con coords crudas, scale>6 alpha
+  0x96 repetida tras SetScale(5), tipo!=0 skip), grenade (gates,
+  frame = gcnt%3 con contador negativo modulo C, scroll ldrsh), missile
+  (skip id==-0x64, celda via tile, srcx por ctype, y-0x12) y elemento
+  (signo > 0 estricto con d==0, mapeo cruzado, gates elem 0/5/-128/
+  0x101). OK en 2 configs (cc -O2 base + ASAN+UBSan sin diagnosticos;
+  los pokes del driver usan stores alineados). Suite completa 194/194;
+  make -C port all 0 warnings. pycodestyle OK.
+- Leccion de la iteracion del golden: atoi() en el driver trunca
+  literales "0xff"/"0x38" (parse base 10) y hacia que el espejo y el
+  binario divergieran solo en casos con literales hex; TODOS los
+  campos numericos del driver se parsean con strtol(tok(), 0, 0) en
+  locales (ademas el orden de evaluacion de argumentos de C no es
+  especificado: tok() inline en la llamada consume tokens en orden
+  indefinido).
+- Deuda A5 (getEffectTotalFrame): SIN CAMBIO.
+
+## u-BM5.82 (2026-12-17) — clúster granada + arma actual (contract_combate §14, 2 fns)
+
+- Port 1:1 (trazado capstone fresco insn a insn, fase0_dis) de las 2
+  funciones del sub-bloque §14: updateGrenade 0x525ec en
+  port/src/combat.{h,c} (combat_update_grenade + CombatGrenadeEnv con
+  hooks setShake 0x48124, getEffectTotalFrame 0x60ee4,
+  createEffectObject 0x67a44, hitTargetByLauncher 0x47b56, getRandom
+  0x60990) y getCurrentWeaponType 0x5b338 (combat_get_current_weapon_
+  type + CombatWTypeEnv con hooks weaponStyle 0x638c0, freeAttack,
+  setWeaponIndex, loadAttack 0x66ebc). Bloque COMBATE/SKILLS: 78/100
+  portadas (SUBSISTEMAS.md actualizado, TOTAL 682).
+- ERRATAS contract_combate.md §14 (6, verificadas con capstone fresco
+  y literales GOT resueltos con pyelftools crudo + anchor 0x79eb4 +
+  globals.md): §14.0 (1) equipItemInven = *(0x795c0) = 0x11e872 (no
+  0x79ea8); (2) currentWeaponType = *(0x799a4) = 0x7d040 (no 0x79ec4);
+  heroID = *(0x794a4) = 0x11c5a1. §14.1 (3) el primer argumento de
+  closeUnitBetweenPoint en el fallback es la x de la granada (sub[2]
+  es el 5º arg, no el 1º); (4) los deltas del avance se multiplican
+  con signo (s8)rec[4]/(s8)rec[5] (no u8); (5) el re-target sin
+  target usa getTargetDirection(x+0xf, y+0xf, sub[2], sub[4]) — el
+  contrato omitia el fallback cuando target == 0. §14.2 (6) la rama
+  s1 == 2 devuelve 2 SIN mirar style2 (el contrato inventaba
+  "style2 in {2,3} -> 4") y style2 == 3 devuelve 0 (no estaba en el
+  contrato); la combinacion real: tX<0 -> 0xff; s1==-1 -> 0xff;
+  s1==2 -> 2; style2==3 -> 0; s1 in {0,1} -> a2==0xff ? s1 :
+  (s1==1 ? 4 : (style2==1 ? 4 : 3)); resto -> 0xff.
+- Nota de modelado: los slots de 4 B del record de granada (0x24 B)
+  que en ARM guardan punteros a unidad (+0x18 target historico,
+  +0x1c target fijo) se modelan en el port como u32 1-based (0 =
+  null) resueltos con env->units[slot-1]; punteros de 8 B solaparian
+  campos del record. Convencion ya usada en u-BM5.81 para imagenes.
+- BUG REAL corregido en helper ya portado: skill_get_target_direction
+  0x60da2 (skill.c) usaba desplazamiento ARITMETICO para la rama
+  x2 == x1, pero el asm usa lsrs (LOGICO): con dy < 0 y x2 == x1 el
+  binario devuelve 4 y el port devolvia -4 ((dy>>31)<<2). Corregido
+  (return (dy < 0) ? 4 : 0) y espejo actualizado en tests/skill_test.
+  Detectado por el trazado insn a insn de la unidad, no por la suite
+  (el caso no estaba cubierto).
+- Golden: tests/grenadewtype_golden.c (driver stdin: gr/unit/ut2/
+  count2/tgt18/tgt1c/dy/eq/it/cur/hero/st/call g|w/dump/tmp/lbc; los
+  tgt18/tgt1c escriben u32 slot+1; hooks emiten SH/ETF/CEO/HTL/R y
+  F/S/L/TX/TY/REC/TGT/WT/LBC; stubs openimgs/audio) + tests/
+  grenadewtype_test.py (espejo Python INDEPENDIENTE insn a insn):
+  7 casos — granada-hit (explota por tabla 2 con skip de status 4,
+  orden exacto de hooks, record liberado, lbc = 1), granada-timer
+  (0x1e vs 0x1f, unidad muerta saltada), granada-target (+0x1c con
+  target muerto limpiado a 0 y fallback al barrido de caja),
+  granada-avance (historial +0x12/+0x14, desplazamiento con signo y
+  directions, re-target con y sin target + rand), granada-inactiva,
+  arma-estilos (8 combinaciones del mapeo incluidas las erratas) y
+  arma-update (free old + set + load con old >= 0; old < 0 sin
+  free; igual sin recarga). OK en 2 configs (cc -O2 base +
+  ASAN+UBSan sin diagnosticos). Suite completa 195/195; make -C port
+  all 0 warnings. pycodestyle OK.
+- Leccion de la iteracion del golden (refuerzo de la de u-BM5.81):
+  el orden de evaluacion no especificado de C tambien aplica a la
+  ASIGNACION compuesta dirs[atoi(tok())] = atoi(tok()) (el binario
+  consumia los tokens en orden inverso al esperado) y atoi() volvio
+  a truncar "0xff" en cur; REGLA: en drivers C, SIEMPRE strtol(tok(),
+  0, 0) en locales con nombre, nunca tok() inline en expresiones con
+  mas de una lectura.
+- Deuda A5 (getEffectTotalFrame): SIN CAMBIO.
+
+## u-BM5.89 (2026-12-17) — updateAllSkillObject (contract_combate §8.1, 1 fn)
+
+- updateAllSkillObject @0x6b990 (0xca B, 0x6b990..0x6ba5a) portado en
+  skill.c/skill.h como `skill_update_all_objects(const SkillObjEnv
+  *env, const SkillFxEnv *fx)` (env SkillObjEnv + SkillFxEnv porque
+  updateSkill @0x57bc4 = port real skill_update_skill). Slots GOT
+  verificados con words crudos (anchor r5 = 0x6b99c + 0xe518 =
+  0x79eb4): contador *(0x79e40) -> 0x1e8a38 (active_count),
+  m_pstSkill *(0x79e3c) -> 0x1e8a3c (counts), flag *(0x79e44) ->
+  0x1e8a37 (flag_byte) — los tres ya eran campos de SkillObjEnv.
+- Errata §8.1 (1): el compact NO pone NULL — @0x6ba46-4c almacena el
+  INDICE i (str r1,[r3] con r1 = i) en m_pstSkill[i] y hace
+  contador--. El slot queda con el entero i como valor crudo.
+- Estructura 1:1: (1) tick con bound = contador VIVO re-leido en
+  CADA chequeo (@0x6b9d4-6 a [sp]); slot NULL -> RETURN de la funcion
+  entera (beq @0x6b9ae, ni sort ni compact); rec[0x28]++ y
+  updateSkill(rec) (bl 0x57bc4); si rec[0x28] >= rec[0x2c] ->
+  rec[0] = -1 (rsbs @0x6b9c8) y flag = 1. (2) flag == 0 -> return; si
+  no flag = 0. (3) sort: burbujeo estable ascendente por rec[0] con
+  bound = el ULTIMO contador vivo del tick ([sp], NO el snapshot);
+  swap si rec_i[0] < rec_j[0] re-leyendo el slot i en cada paso
+  (@0x6ba12-20). (4) compact con bound = SNAPSHOT del contador al
+  inicio ([sp+4] @0x6ba52), con contador-- vivo (@0x6ba46-4c).
+- Hallazgo de anchura de host: SkillObjEnv.counts es u32 (ABI
+  congelado por main.c:3800, cast (unsigned int *)) y trunca
+  punteros de 64 bits — el slot deref de updateAllSkillObject exige
+  vista puntero. Solucion SIN tocar main.c (COORD): nuevo campo
+  opcional SkillObjEnv.pst (unsigned char **, vista puntero de
+  m_pstSkill); skill_create_object lo mantiene si no es NULL y
+  skill_update_all_objects lo exige (guard neutral). counts u32
+  conserva el comportamiento previo en drivers skobj/skilleffect.
+- Golden: tests/updateallskill_golden.c (driver stdin: mk/cnt/flag/
+  slot/rec/upd/dump; hook CSE = createSkillEffect via updateSkill con
+  SkillFxEnv minimo — pool/moving_tbl/tbl0x12/skill_data NULL ->
+  solo el hook es observable; slots con "p<i>" = puntero al record i,
+  0 = NULL, entero = valor crudo) + tests/updateallskill_test.py
+  (espejo Python INDEPENDIENTE con la semantica exacta: bound vivo
+  por chequeo, retorno total con slot NULL, sort estable con bound
+  del ultimo tick, compact con snapshot e indice): 6 casos —
+  tick_normal, frame_fin (muerte por cnt >= dur), slot_null_corta
+  (return total con flag pre-puesto), flag_en_0_no_sort, sort_estable
+  (2 muertos preservan orden relativo) y compact_snapshot (2 muertos,
+  contador-- doble con bound snapshot). OK en 2 configs (cc -O2 base
+  + ASAN+UBSan sin diagnosticos). Suite completa 201/201; make -C
+  port all 0 warnings. pycodestyle OK.
+- Deuda A5 (getEffectTotalFrame): SIN CAMBIO.
+
+## u-BM5.88 (2026-12-17) — callBossReadyAttackEffect (contract_combate §10.1, 1 fn)
+
+- Port 1:1 (trazado capstone fresco insn a insn, 0x5caa0..0x5cb2e,
+  0x8e B) en port/src/boss.{h,c}: boss_call_ready_attack_effect con
+  env nuevo BossReadyFxEnv (boss_skill_num **(0x79c7c)→0x11c444, fase
+  *(0x79c80) como puntero vivo, hooks createEffectObject 0x66c64 /
+  effectTotalFrame 0x66b58). getBossDataValue vía port real
+  boss_data_value (bossanim.c, u177/B-F) con boss_id = (s16)boss[2].
+  Bloque COMBATE/SKILLS: 93/100 portadas (las 7 filas de beams/lasers
+  §1.5-1.9 corregidas como duplicadas stale de EFECTOS — effectobj.c
+  B-M5.6/B-M5.7/B-M5.8); TOTAL 706 (SUBSISTEMAS.md actualizado).
+- Anchor verificado con word crudo: 0x5caac + 0x1d1d0 = 0x79c7c
+  (bossSkillNum, doble deref). Orden asm confirmado: getBossDataValue
+  PRIMERO (bl 0x5becc @0x5cab4), después el check (s16)boss[2] ==
+  0x72 (bne @0x5cabe); en la rama 0x23 el total se pide ANTES de
+  y += 0x3c (@0x5cae0/0x5cae4) y en la 0x24 antes de x -= 0x3c /
+  y -= 0x73 (@0x5cb12/0x5cb16-1a). Conforme al contrato §10.1 (el
+  QUIRK de offsets ya estaba bien documentado).
+- Golden: tests/bossready_golden.c (driver stdin: skn/ph/ub/uw/call b/
+  hnd/etf/dump; hooks ETF/CEO) + tests/bossready_test.py (espejo
+  Python INDEPENDIENTE que parsea boss_data de bossanim_tables.h y
+  replica boss_data_value 1:1, incluido el clamp de fase > 2 a 0 del
+  port): 4 casos — ready-0x23 (fase 0, skn 12, arg2 1 vs 2 vs skn
+  distinto), ready-0x24 (skn 13, arg2 5/2/1), ready-no (boss 0x71/
+  0x60/0x6f sin efecto) y ready-fases (fase 1 y fase 5 → clamp a 0).
+  OK en 2 configs (cc -O2 base + ASAN+UBSan sin diagnósticos). Suite
+  completa 200/200; make -C port all 0 warnings. pycodestyle OK.
+- Deuda A5 (getEffectTotalFrame): SIN CAMBIO (hook en BossReadyFxEnv).
+
+## u-BM5.87 (2026-12-17) — skill effects de combate (contract_combate §7.1/§7.2, 2 fns)
+
+- Alcance: del clúster §7 (5 fns ENTENDIDO), setSkillAffectedBuff
+  0x57838 / setSkillAllAffectedBuff 0x57958 / setSkillBuff 0x57b18 ya
+  estaban portadas (combat_set_skill_*_buff, u-BM5.79 — filas stale);
+  se portan las 2 creadoras en port/src/combat.{h,c}:
+  createSkillScreenEffect 0x56ad8 (combat_create_skill_screen_effect)
+  y createSkillEffect 0x56b5c (combat_create_skill_effect), con env
+  nuevo CombatSkillFxEnv (10 tablas: fx_* 0x79bd4..0x79be8 y
+  frame/type/moving/hit/view 0x79bec..0x79bfc; skipMakeEffect vía port
+  real effectstate_skip_make_effect con EffectState*; hooks
+  setScreenEffect 0x67904 / createEffectObject 0x66c64 /
+  effectTotalFrame 0x66b58 — deuda A5). Bloque COMBATE/SKILLS: 85/100
+  portadas; TOTAL 698 (SUBSISTEMAS.md actualizado).
+- Anchors verificados con words crudos: §7.1 r4 = 0x56ae4 + 0x233d0 =
+  0x79eb4, slots 0x79bd4/0x79bd8/0x79bdc/0x79be0/0x79be4/0x79be8 (lits
+  0xfffffd20..0xfffffd34, pool 0x56b40); §7.2 r6 = 0x56b82 + 0x23332 =
+  0x79eb4, slots 0x79bec..0x79bfc (lits 0xfffffd38..0xfffffd48, pool
+  0x56c7c). Tamaños reales: createSkillScreenEffect 0xc4 B
+  (0x56ad8..0x56b3c) y createSkillEffect 0x11e B (0x56b5c..0x56c78,
+  mucho menor que sugería el contrato).
+- Erratas/notas de trazado sobre §7: (1) setScreenEffect se llama con
+  r0 = 0 y r1 = 0 (2 primeros args a 0, el contrato no los menciona;
+  firma real screenfx.h: tipo, modo, color, nivel, duración);
+  (2) color = fx_color_set[(s8)fx_color_tbl[fila*5+f]] — el índice
+  sale del byte de COLOR_DATA y entra al colorSet (el contrato lo
+  describía al revés); (3) un byte de start < 0 hace RETURN de TODA
+  createSkillScreenEffect (bmi @0x56af8 → pop), no solo de la fila;
+  (4) gates §7.2 verificados: tipo 0x7b exige bit0 de unit[0xc] EN 0
+  (bmi @0x56bda salta) y tipo 0x7c lo exige EN 1 (bpl @0x56be8 salta)
+  — condiciones OPUESTAS; (5) dur = (s16)hit_data[skill*9] -
+  (s8)frame_data[...] para moving <= 1, effectTotalFrame(tipo) para
+  moving > 1; (6) handle < 0 corta el bucle (blt @0x56c38), bit0 de
+  moving_data impide el store, contador cnt = (cnt == 9) ? 1 :
+  (u8)(cnt+1) con store en unit + (cnt+0xc)*4 + 4 y unit[0x30] = cnt;
+  (7) skills 3/0x14 resetean el contador ANTES del bucle.
+- Golden: tests/skillfx_golden.c (driver stdin: fxb/tyb/mvb/vwb/hit/
+  srow/sst/cidx/cset/alpha/ftot/skip/hnd/etf/ub/uw/call se|ce/dump;
+  hooks SE/CEO/ETF; skipMakeEffect = port real) + tests/skillfx_test.py
+  (espejo Python INDEPENDIENTE con la semántica EXACTA de
+  skipMakeEffect @0x56a9c: última entrada con id que gane, frame ==
+  entry[3] -> 0, si no (frame != entry[2]) != 0, sin match -> 0): 6
+  casos — screen-hit (acierto/fallo de skill y frame/abort por
+  terminador), ce-basico (dur = hit - f, store unit+0x34), ce-wrap9
+  (wrap 9->1, f < 0 corta), ce-skip (unit[0xd] gate),
+  ce-gates (0x7b/0x7c + ETF + bit0 de moving) y ce-neg-reset (handle
+  < 0 corta, reset 3/0x14). OK en 2 configs (cc -O2 base + ASAN+UBSan
+  sin diagnósticos). Los SRCS de 6 goldens previos que compilan
+  combat.c añaden effectstate.c (nueva dependencia de enlace).
+  Suite completa 199/199; make -C port all 0 warnings. pycodestyle OK.
+- Deuda A5 (getEffectTotalFrame): SIN CAMBIO (sigue como hook).
+
+## u-BM5.86 (2026-12-17) — clúster shake/halo/alpha de unidad (contract_combate §13, 2 fns)
+
+- Hallazgo de alcance: de las 4 funciones del §13, updateShake 0x48fa8
+  y resetCutSceneAlphaEffect 0x466a4 YA estaban portadas (screenfx.c
+  u83 CONFORME tras auditoría u-BM5.29; effectstate.c u84 con slots
+  0x794f0/0x79480 — la duda "0x795F0??" del contrato §13.4 queda
+  resuelta: 0x466ac + 0x32e44 = 0x794f0 y 0x466b4 + 0x32dcc = 0x79480,
+  sin tocar el port). La unidad porta las 2 restantes en
+  port/src/combat.{h,c}: drawUnitHalo 0x46eb8
+  (combat_draw_unit_halo) y drawAlphaUnit 0x5ca54
+  (combat_draw_alpha_unit), con env nuevo CombatUnitDrawEnv
+  (game_counter doble deref **(0x79250)→0x1ea100, combat_imgs
+  *(0x79968)→0x11c62c, scroll board+0x519e/0x51a0, hooks SetAlpha
+  0x69230 / DrawImageEX 0x69736 / drawUnit 0x5c83c — portado en
+  main.c, llega como hook). Bloque UNIDADES/PROGRESION: 75/117
+  portadas; TOTAL 696 (SUBSISTEMAS.md actualizado).
+- Anchors verificados con words crudos (la pool de updateShake está en
+  0x48fec, tras el bx lr): 0x48fae + 0x30a12 = 0x799c0 (shakeDelay),
+  0x48fbc + 0x303e0 = 0x7939c (shakeFlag), 0x48fd4 + 0x309e8 = 0x799bc
+  (shakeTime); drawUnitHalo: 0x46ed4 + 0x3096c = 0x77840 (tabla de
+  halos), 0x46ee2 + 0x3236e = 0x79250, 0x46f1a + 0x32a4e = 0x79968;
+  drawAlphaUnit: 0x5ca74 + 0x1c9ac = 0x79420 (fieldMap), offsets
+  0x519e/0x51a0 (scrollX/scrollY). QUIRK §13.1 RESUELTO: la condición
+  de fin de updateShake es (s8)(shakeTime - 1) < 0 (lsls 0x18 + bpl
+  sobre el valor YA decrementado, @0x48fde-0x48fe0).
+- Erratas de trazado sobre §13.2 (5): (1) img =
+  combat_imgs[tipo + 6], NO "(idx+6)" — el +6 suma sobre el VALOR de
+  la tabla (adds r4,#6 @0x46ee8), no sobre el índice del tipo;
+  (2) GRP_SetAlpha es de 1 arg (el contrato decía "(alpha, 200)": r1
+  en el bl es el 10*t residual, el prototipo real grp.h es
+  grp_set_alpha(int)); (3) DrawImageEX es (img, x, y, 4, 7, 1), no
+  "(x, y, img, ...)"; (4) el tipo 0x68 (idx 0x15) SÍ dibuja —
+  tabla[0x15] = 0x00, img = combat_imgs[6]; el contrato decía "no
+  dibuja" (el -1 real de la tabla está en idx 4 = tipo 0x57);
+  (5) el pulso usa comparación CON signo (bgt): t < 0 cae en la rama
+  alpha = 10*t + 0x64 (puede dar alpha negativo, fiel al binario).
+  Tabla de halos ELF 0x77840 (22 bytes): {0,4,2,3,-1,2,0,2,0,2,0,2,
+  0,2,0,2,0,2,0,2,4,0}. drawAlphaUnit §13.3 conforme al contrato ya
+  corregido en u-BM5.53b (drawUnit de 4 args, r3 = -1).
+- Golden: tests/unitdraw_golden.c (driver stdin: gc/img/sx/sy/ub/uw/
+  call halo|alpha/dump; hooks SA/DIEX/DU — DU emite u[0xc9] para
+  verificar el orden 3-dentro/0-fuera) + tests/unitdraw_test.py
+  (espejo Python INDEPENDIENTE con % estilo C trunc): 6 casos —
+  halo-pulso-bajo (t<=9, dos tipos), halo-pulso-alto (t>9 y t
+  negativo -128%20=-8), halo-sin (tipo 0x57 y fuera de rango
+  0x52/0x69), halo-tipo-0x68 (SÍ dibuja), alpha-unit (scroll s16) y
+  alpha-unit-neg (scroll negativo). OK en 2 configs (cc -O2 base +
+  ASAN+UBSan sin diagnósticos). Suite completa 198/198; make -C port
+  all 0 warnings. pycodestyle OK.
+- Deuda A5 (getEffectTotalFrame): SIN CAMBIO.
+
+## u-BM5.85 (2026-12-17) — clúster unidades en campo (contract_combate §12, 5 fns)
+
+- Port 1:1 (trazado capstone fresco insn a insn) de las 5 funciones
+  del sub-bloque §12 en port/src/unitpool.{h,c}:
+  checkAndRemoveWarUnitToTarget 0x47088
+  (unitpool_check_and_remove_war_unit_to_target), clearUnitPosition
+  0x23624 (unitpool_clear_unit_position), closeUnitBetweenO 0x47b22 y
+  closeUnitBetweenUP 0x47cd0 (unitpool_close_unit_between_o/_up: una
+  sola implementación, dos símbolos) y destroyMonster 0x49338
+  (unitpool_destroy_monster). Hook nuevo en UnitPoolEnv:
+  return_unit_to_pool @0x46d64 (fn de 92 B sin port); setUnitStatus
+  usa el port real (unit_set_status). Bloque UNIDADES/PROGRESION:
+  73/117 portadas; TOTAL 694 (SUBSISTEMAS.md actualizado).
+- Anchors verificados con words crudos: 0x47092 + 0x32432 = 0x794c4
+  (unitIndexCount) y 0x4709e + 0x3227a = 0x79318 (unitIndex);
+  0x49344 + 0x2ffd4 = 0x79318 y 0x49348 + 0x3017c = 0x794c4;
+  clearUnitPosition sin GOT (0x5155 filas / 0x5156 cols / 0x472c
+  buffer, avance 0x33/fila). Cuerpos de closeUnitBetweenO/UP
+  idénticos byte a byte (verificado con raw bytes) — alias histórico.
+- Confirmaciones/erratas de trazado: (1) QUIRK §12.2 CONFIRMADO — el
+  bucle exterior corre DOS veces (r2 = 2, segunda pasada idéntica
+  sobre el mismo buffer, las filas se leen UNA vez en ip y las
+  columnas por fila); (2) §12.5 arg1 sin uso CONFIRMADO (r0 no se
+  toca en el binario); (3) destroyMonster recorre las entradas
+  1..count-1 de la lista tipo 1 con lectura post-incremento desde
+  unitIndex+0xa4 (la entrada 0 no se toca); (4) slots de unit_index
+  como ÍNDICES en el host (convención addNewUnit ya documentada).
+- Golden: tests/fieldunits_golden.c (driver stdin: cnt/ent/uw/ub/
+  rows/cols/cell/call c|p|o|u|m/dump; RET emite returnUnitToPool;
+  setUnitStatus observable vía dump +0x96/+0xac) +
+  tests/fieldunits_test.py (espejo Python INDEPENDIENTE): 4 casos —
+  check-remove (RET en orden + contador a 0 + idempotente),
+  clear-position (dos pasadas idempotentes), close-between (dentro/
+  fuera/borde exacto/radio 0) y destroy-monster (entrada 0 intacta,
+  contadores 0/1 sin efecto, arg ignorado). OK en 2 configs (cc -O2
+  base + ASAN+UBSan sin diagnósticos). Suite completa 197/197;
+  make -C port all 0 warnings. pycodestyle OK.
+- Deuda A5 (getEffectTotalFrame): SIN CAMBIO.
+
+## u-BM5.84 (2026-12-17) — drawSkillSimpleInfo (contract_combate §3, 1 fn)
+
+- Port 1:1 (trazado capstone fresco insn a insn, 0x32da4..0x333f8
+  completo) de drawSkillSimpleInfo en port/src/blade.{h,c}:
+  blade_info_draw_skill_simple_info(env, x, y, skill_idx), reusando
+  BladeInfoEnv (campos nuevos: add_skill_lvl 0x797ec, my_skill_lvl
+  0x795ec, active_detail 0x797f0, passive_detail 0x797f8,
+  skill_korean_name 0x79790, skill_front_exp 0x797f4, unit_index0
+  0x79318 (doble deref: heroVal = *(s16*)(*cell + 0x90)) y locale2
+  0x79de8; hooks nuevos: draw_button_info_window2 0x29cf0,
+  gl_draw_string 0x6c414, get_active_skill_detail_index 0x569b8,
+  get_passive_skill_detail_index 0x569e0). Bloque COMBATE/SKILLS:
+  83/100 portadas; BOSS 13/13 (filas stale corregidas);
+  TOTAL 689 (SUBSISTEMAS.md actualizado).
+- Anchor GOT: r6 = lit 0x470fc + 0x32db8 = 0x79eb4 ✓; pool activo
+  0x33090..0x330e4 + pool final 0x333c0..0x333f7 (el tramo
+  0x330e8..0x33300 es CODIGO). Los 10 fmt de rodata nuevos
+  (0x75bbd/0x75e46/0x75e4d/0x76017/0x76027/0x76032/0x7603c/0x76049/
+  0x7604e/0x76056/0x7605c) verificados byte a byte contra el ELF.
+- ERRATAS contract_combate.md §3 (7, por trazado fresco): (1) paso 6:
+  el titulo usa el nivel CRUDO (ldrsb mySkillLevel[skillIdx]); lvlEff
+  (lvl?lvl:1) se computa en 0x32eb4 DESPUES del titulo y su primer uso
+  es la fila MP; (2) paso 6: drawSimpleText del titulo recibe [sp+8] =
+  0xffffff (lit @0x330a0), no 0; (3) paso 7: la fila de nivel tambien
+  usa el nivel CRUDO (s8), no lvlEff; (4) pasos 9 y 12: el selector de
+  formula ACTIVA de AMBAS explicaciones es (s16)rec[+4] (SKILL_DATA,
+  ldrsh @0x32fca y @0x332da), NO det[+4] de ACTIVE detail; (5) pasos 7
+  y 12: los checks de locale leen el byte bajo de *(0x79de8) (var
+  @0x1d6414, ldr @0x32ed4 y @0x33228), NO game_locale 0x793e8; (6)
+  paso 12: lvl+1 se trunca a u8 (0x3321c) y a s8 (0x3327e) antes de
+  usarse (el titulo del siguiente nivel usa lvl+1 crudo); (7) pasos 9
+  y 12: el sprintf de la explicacion recibe DOS args en las ramas
+  activa sel!=0 (r2 = idiv, r3 = lvl*det[6]+det[8]) y pasiva en rango
+  0x58..0x60 (r2 = lvl*b[1]+b[2], r3 = lvl*b[3]+b[4]); un solo arg en
+  las otras (r3 = sobrante). QUIRK §3.1-4 confirmado: la id del icono
+  es (s16)rec[0] (campo tipo; activas -> icono 0); paso 11 confirmado:
+  rec[0x14] = skill requerido y rec[0x16] = su nivel (fila
+  KEY_STR_110 roja si mySkillLevel[req] < req); paso 10 confirmado:
+  KEY_STR_109 solo con lvl==0, roja si rec[0x12] > heroVal.
+- Golden: tests/bladeinfo_golden.c extendido (driver stdin: + asl/
+  msl/skr/ad/pd/ui/lb/gad/gpd y call s <x> <y> <skill_idx>; hooks
+  emiten BIW/GLS/GAD/GPD; textos de tabla KN<i>/FEX<i>) +
+  tests/bladeinfo_test.py (espejo Python INDEPENDIENTE): 6 casos
+  nuevos — skillinfo-activa-add (formula B, KEY_STR_110, MP +
+  MP-next), skillinfo-activa-max (nivel maximo, formula A, req_skill
+  -1), skillinfo-nivel0 (KEY_STR_109 roja/blanca, lvlEff=1),
+  skillinfo-pasiva-rango (0x58..0x60 con b[4] negativo), 
+  skillinfo-pasiva-fuera (formula corta) y skillinfo-lb2 (fmts
+  locale 2 + nivel negativo s8). OK en 2 configs (cc -O2 base +
+  ASAN+UBSan sin diagnosticos). Suite completa 196/196; make -C port
+  all 0 warnings. pycodestyle OK.
+- Deuda A5 (getEffectTotalFrame): SIN CAMBIO.
+
+## u-BM5.83 (2026-12-17) — clúster menú blade / skill-info (contract_combate §2, 4 fns)
+
+- Port 1:1 (trazado capstone fresco insn a insn re-hecho sobre el
+  contrato u153) de las 4 funciones del sub-bloque §2 en
+  port/src/blade.{h,c}: checkRegistQuickSlotSkill 0x29974
+  (blade_info_check_regist_quickslot_skill), drawBladeSimpleInfo
+  0x32810 (blade_info_draw_blade_simple_info + BladeInfoEnv),
+  bladeSimpleInfoKey 0x32c9c y bladeSimpleInfoTouch 0x32d48. Bloque
+  COMBATE/SKILLS: 82/100 portadas (SUBSISTEMAS.md actualizado, TOTAL
+  686).
+- Verificación de GOT: la tabla de punteros del draw vive en el pool
+  0x32b84 (r6 = lit 0x47698 + 0x3281c = 0x79eb4, la base habitual);
+  todos los slots del contrato §2.0 confirmados con words crudos
+  (0x796f0/0x79210/0x795bc/0x792d4/0x795cc/0x797dc/0x793e8/0x79568/
+  0x7922c/0x79550/0x7958c/0x797e0/0x797e4/0x797e8/0x79200/0x79254/
+  0x79258/0x79590/0x796fc/0x795c4). El literal 0x276 del icono NO es
+  un slot: es el offset de sub-imagen (patron identico al blade
+  gauge de drawQuickSlot: srcoff = idx*0x12 + 0x276). Los 19 fmt de
+  rodata (0x75d7e..0x7600b) verificados byte a byte contra el ELF.
+- ERRATAS contract_combate.md §2 (4, por trazado fresco): §2.2 (1)
+  paso 8: solo v0 (KEY_STR_160 / getBladeDataValue(idx,0)) se divide
+  por 0xa (UNA unica blx __aeabi_idiv); v1 (KEY_STR_161) va RAW — el
+  contrato decia "ambos divididos por 10"; (2) paso 9: el color
+  0xfee86d ([sp+8]) se pasa en AMBAS ramas de la fila y=0x9a (locale
+  2 y resto; r3 = 0xf0 en ambas) — el contrato asignaba 0xf0 a la
+  rama resto; (3) paso 10: skillId2 > 5 (unsigned) NO deja la fila
+  y=0xae vacia: cae al drawSimpleText comun con el tmpBuffer SIN
+  limpiar (redibuja el texto previo de la fila y=0x9a o y=0x86); (4)
+  paso 11: la fila peso tiene [sp]=3 y [sp+4]=2 (el contrato decia
+  "sp[0]=2") y el 7º arg es el word literal 0x4348b (igual en ambas
+  apariciones). Quirks §2.3 confirmados: bladePoints con stride 4
+  (pts[idx*4] += 1 con idx extendido con signo) y gate lvl > 1 (con
+  lvl <= 1 NO hay play); quirk §2.2 confirmado: la id del icono se
+  lee de SKILL_DATA+0x1a FIJA (no depende de idx).
+- Nota de orden: los hooks dentro de sprintf se secuencian en locals
+  con el orden EXACTO del asm (getLocalizedString antes que
+  getBladeDataValue, etc.); el orden de evaluacion de argumentos de
+  C no es especificado y el golden compara la secuencia de hooks.
+- Golden: tests/bladeinfo_golden.c (driver stdin: si/si2/bkey/kc/lv/
+  pt/qs/sum/sd/loc/cx/sh/icon/gp/bd/bs/cpr/rtp/tev/call r|d|k|t/
+  dump; hooks emiten FT/DI/SI/SC/TX/TH/LOC/BDV/BSV/PT/PLAY/RTP/CPR;
+  stubs openimgs/audio) + tests/bladeinfo_test.py (espejo Python
+  INDEPENDIENTE): 6 casos — quickslot-regist (match tipo 3, sin
+  match, tipo distinto), draw-base (locale!=2 con bits 0x1b/0x24 y
+  doble call para el tmp persistente), draw-locale2 (fmts
+  alternativos + skill directo + skillId2 = 6 con tmp previo),
+  draw-lvl-alto (KEY_STR_170 color 0x878181), key (cerrar 0x30/
+  -0x10, seleccionar idx2==3, subir nivel con stride 4, gates) y
+  touch (press gate, rect dentro/fuera). OK en 2 configs (cc -O2
+  base + ASAN+UBSan sin diagnosticos). Suite completa 196/196;
+  make -C port all 0 warnings. pycodestyle OK.
+- Deuda A5 (getEffectTotalFrame): SIN CAMBIO.

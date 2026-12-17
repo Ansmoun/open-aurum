@@ -1,0 +1,72 @@
+class Lcom/oddyarts/AurumBladeEXNative/a/a/h; super Ljava/lang/Object; 
+field a Lcom/oddyarts/AurumBladeEXNative/a/a/d; final constructor
+field b Ljava/util/List; private final constructor
+field c Lcom/oddyarts/AurumBladeEXNative/a/a/k; private final constructor
+field d Landroid/os/Handler; private final constructor
+field e Lcom/oddyarts/AurumBladeEXNative/a/a/l; private final constructor
+method <init>(Lcom/oddyarts/AurumBladeEXNative/a/a/d; Ljava/util/List; Lcom/oddyarts/AurumBladeEXNative/a/a/k; Landroid/os/Handler; Lcom/oddyarts/AurumBladeEXNative/a/a/l;)V 
+  iput-object v1, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/h;->a Lcom/oddyarts/AurumBladeEXNative/a/a/d;
+  iput-object v2, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/h;->b Ljava/util/List;
+  iput-object v3, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/h;->c Lcom/oddyarts/AurumBladeEXNative/a/a/k;
+  iput-object v4, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/h;->d Landroid/os/Handler;
+  iput-object v5, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/h;->e Lcom/oddyarts/AurumBladeEXNative/a/a/l;
+  invoke-direct v0, Ljava/lang/Object;-><init>()V
+  return-void 
+method run()V public
+  new-instance v1, Ljava/util/ArrayList;
+  invoke-direct v1, Ljava/util/ArrayList;-><init>()V
+  iget-object v0, v7, Lcom/oddyarts/AurumBladeEXNative/a/a/h;->b Ljava/util/List;
+  invoke-interface v0, Ljava/util/List;->iterator()Ljava/util/Iterator;
+  move-result-object v2
+  invoke-interface v2, Ljava/util/Iterator;->hasNext()Z
+  move-result v0
+  if-nez v0, +038h
+  iget-object v0, v7, Lcom/oddyarts/AurumBladeEXNative/a/a/h;->a Lcom/oddyarts/AurumBladeEXNative/a/a/d;
+  invoke-virtual v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c()V
+  iget-object v0, v7, Lcom/oddyarts/AurumBladeEXNative/a/a/h;->a Lcom/oddyarts/AurumBladeEXNative/a/a/d;
+  iget-boolean v0, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d Z
+  if-nez v0, +014h
+  iget-object v0, v7, Lcom/oddyarts/AurumBladeEXNative/a/a/h;->c Lcom/oddyarts/AurumBladeEXNative/a/a/k;
+  if-eqz v0, +010h
+  iget-object v0, v7, Lcom/oddyarts/AurumBladeEXNative/a/a/h;->d Landroid/os/Handler;
+  new-instance v2, Lcom/oddyarts/AurumBladeEXNative/a/a/i;
+  iget-object v3, v7, Lcom/oddyarts/AurumBladeEXNative/a/a/h;->c Lcom/oddyarts/AurumBladeEXNative/a/a/k;
+  iget-object v4, v7, Lcom/oddyarts/AurumBladeEXNative/a/a/h;->b Ljava/util/List;
+  invoke-direct v2, v7, v3, v4, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/i;-><init>(Lcom/oddyarts/AurumBladeEXNative/a/a/h; Lcom/oddyarts/AurumBladeEXNative/a/a/k; Ljava/util/List; Ljava/util/List;)V
+  invoke-virtual v0, v2, Landroid/os/Handler;->post(Ljava/lang/Runnable;)Z
+  iget-object v0, v7, Lcom/oddyarts/AurumBladeEXNative/a/a/h;->a Lcom/oddyarts/AurumBladeEXNative/a/a/d;
+  iget-boolean v0, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d Z
+  if-nez v0, +014h
+  iget-object v0, v7, Lcom/oddyarts/AurumBladeEXNative/a/a/h;->e Lcom/oddyarts/AurumBladeEXNative/a/a/l;
+  if-eqz v0, +010h
+  iget-object v0, v7, Lcom/oddyarts/AurumBladeEXNative/a/a/h;->d Landroid/os/Handler;
+  new-instance v2, Lcom/oddyarts/AurumBladeEXNative/a/a/j;
+  iget-object v3, v7, Lcom/oddyarts/AurumBladeEXNative/a/a/h;->e Lcom/oddyarts/AurumBladeEXNative/a/a/l;
+  iget-object v4, v7, Lcom/oddyarts/AurumBladeEXNative/a/a/h;->b Ljava/util/List;
+  invoke-direct v2, v7, v3, v4, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/j;-><init>(Lcom/oddyarts/AurumBladeEXNative/a/a/h; Lcom/oddyarts/AurumBladeEXNative/a/a/l; Ljava/util/List; Ljava/util/List;)V
+  invoke-virtual v0, v2, Landroid/os/Handler;->post(Ljava/lang/Runnable;)Z
+  return-void 
+  invoke-interface v2, Ljava/util/Iterator;->next()Ljava/lang/Object;
+  move-result-object v0
+  check-cast v0, Lcom/oddyarts/AurumBladeEXNative/a/a/r;
+  iget-object v3, v7, Lcom/oddyarts/AurumBladeEXNative/a/a/h;->a Lcom/oddyarts/AurumBladeEXNative/a/a/d;
+  invoke-virtual v3, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Lcom/oddyarts/AurumBladeEXNative/a/a/r;)V
+  new-instance v3, Lcom/oddyarts/AurumBladeEXNative/a/a/p;
+  const/4 v4, 0
+  new-instance v5, Ljava/lang/StringBuilder;
+  const-string v6, "Successful consume of sku "
+  invoke-direct v5, v6, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v0, Lcom/oddyarts/AurumBladeEXNative/a/a/r;->d()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v5, v0, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-direct v3, v4, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/p;-><init>(I Ljava/lang/String;)V
+  invoke-interface v1, v3, Ljava/util/List;->add(Ljava/lang/Object;)Z
+  goto -63h
+  move-exception v0
+  invoke-virtual v0, Lcom/oddyarts/AurumBladeEXNative/a/a/c;->a()Lcom/oddyarts/AurumBladeEXNative/a/a/p;
+  move-result-object v0
+  invoke-interface v1, v0, Ljava/util/List;->add(Ljava/lang/Object;)Z
+  goto -6ch

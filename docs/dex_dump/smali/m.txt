@@ -1,0 +1,22 @@
+class Lcom/oddyarts/AurumBladeEXNative/m; super Landroid/os/Handler; 
+field a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity; 
+method <init>(Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;)V public
+  invoke-direct v0, Landroid/os/Handler;-><init>()V
+  iput-object v1, v0, Lcom/oddyarts/AurumBladeEXNative/m;->a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  return-void 
+method handleMessage(Landroid/os/Message;)V public
+  iget v0, v2, Landroid/os/Message;->what I
+  packed-switch v0, +000001ah
+  return-void 
+  iget-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/m;->a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->f()V
+  goto -6h
+  invoke-static Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->i()Lcom/oddyarts/AurumBladeEXNative/s;
+  move-result-object v0
+  invoke-virtual v0, Lcom/oddyarts/AurumBladeEXNative/s;->f()Z
+  goto -eh
+  invoke-static Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->i()Lcom/oddyarts/AurumBladeEXNative/s;
+  move-result-object v0
+  invoke-virtual v0, Lcom/oddyarts/AurumBladeEXNative/s;->g()Z
+  goto -16h
+  packed-switch-payload 0 1 2

@@ -21,13 +21,13 @@ FMT = "res/img/skillicon/skillicon_%d.png"
 def get_element_damage_type(d1, d2, d3, d4, elem):
     e = ((elem & 0xFF) ^ 0x80) - 0x80  # (s8)elem
     if e == 1:
-        return 3 if d1 < 0 else 0
+        return 3 if d1 > 0 else 0
     if e == 2:
-        return 1 if d3 < 0 else 0
+        return 1 if d3 > 0 else 0
     if e == 3:
-        return 4 if d2 < 0 else 0
+        return 4 if d2 > 0 else 0
     if e == 4:
-        return 2 if d4 < 0 else 0
+        return 2 if d4 > 0 else 0
     return 0
 
 

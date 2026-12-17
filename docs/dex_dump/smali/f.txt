@@ -1,0 +1,56 @@
+class Lcom/oddyarts/AurumBladeEXNative/f; super Ljava/lang/Object; 
+field a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity; final constructor
+method <init>(Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;)V 
+  iput-object v1, v0, Lcom/oddyarts/AurumBladeEXNative/f;->a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-direct v0, Ljava/lang/Object;-><init>()V
+  return-void 
+method a(Lcom/oddyarts/AurumBladeEXNative/a/a/p; Lcom/oddyarts/AurumBladeEXNative/a/a/r;)V public
+  const-string v0, "AurumBlade"
+  const-string v1, "Purchase finished"
+  invoke-static v0, v1, Landroid/util/Log;->d(Ljava/lang/String; Ljava/lang/String;)I
+  iget-object v0, v2, Lcom/oddyarts/AurumBladeEXNative/f;->a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-static v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->a(Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;)Lcom/oddyarts/AurumBladeEXNative/a/a/d;
+  move-result-object v0
+  if-nez v0, +003h
+  return-void 
+  invoke-virtual v3, Lcom/oddyarts/AurumBladeEXNative/a/a/p;->d()Z
+  move-result v0
+  if-eqz v0, +012h
+  invoke-virtual v3, Lcom/oddyarts/AurumBladeEXNative/a/a/p;->a()I
+  move-result v0
+  const/16 v1, -1002
+  if-ne v0, v1, -00dh
+  iget-object v0, v2, Lcom/oddyarts/AurumBladeEXNative/f;->a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  const-string v1, "Error purchasing. Please try it again"
+  invoke-virtual v0, v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->b(Ljava/lang/String;)V
+  goto -16h
+  iget-object v0, v2, Lcom/oddyarts/AurumBladeEXNative/f;->a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v0, v4, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->a(Lcom/oddyarts/AurumBladeEXNative/a/a/r;)Z
+  move-result v0
+  if-nez v0, +00ah
+  iget-object v0, v2, Lcom/oddyarts/AurumBladeEXNative/f;->a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  const-string v1, "Error purchasing. Authenticity verification failed."
+  invoke-virtual v0, v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->b(Ljava/lang/String;)V
+  goto -26h
+  const-string v0, "AurumBlade"
+  const-string v1, "Purchase successful."
+  invoke-static v0, v1, Landroid/util/Log;->d(Ljava/lang/String; Ljava/lang/String;)I
+  invoke-virtual v4, Lcom/oddyarts/AurumBladeEXNative/a/a/r;->d()Ljava/lang/String;
+  move-result-object v0
+  if-eqz v0, -032h
+  invoke-virtual v0, Ljava/lang/String;->length()I
+  move-result v0
+  const-string v1, "com.oddyarts.aurumblade.gem"
+  invoke-virtual v1, Ljava/lang/String;->length()I
+  move-result v1
+  if-le v0, v1, -03eh
+  const-string v0, "AurumBlade"
+  const-string v1, "Purchase is gas. Starting gas consumption."
+  invoke-static v0, v1, Landroid/util/Log;->d(Ljava/lang/String; Ljava/lang/String;)I
+  iget-object v0, v2, Lcom/oddyarts/AurumBladeEXNative/f;->a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-static v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->a(Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;)Lcom/oddyarts/AurumBladeEXNative/a/a/d;
+  move-result-object v0
+  iget-object v1, v2, Lcom/oddyarts/AurumBladeEXNative/f;->a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  iget-object v1, v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->f Lcom/oddyarts/AurumBladeEXNative/a/a/k;
+  invoke-virtual v0, v4, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Lcom/oddyarts/AurumBladeEXNative/a/a/r; Lcom/oddyarts/AurumBladeEXNative/a/a/k;)V
+  goto -54h

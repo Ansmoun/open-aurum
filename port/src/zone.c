@@ -5,6 +5,7 @@
  *   zone_teleport        = accion 11 de runResult @0x2639a
  *   zone_warp_gate       = case 7 (C==0x11) @0x26adc
  */
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 #include <stddef.h>
@@ -729,4 +730,338 @@ update:
         zft_log(env, 's');
     }
     return 1;                                /* adds r0,r4,#0 @0x49fae */
+}
+
+/* ---- u-BM5.78: DUNGEONS ESPECIALES (ver zone.h para contrato, slots
+ * GOT y las 3 erratas de §7.16 corregidas con trazado fresco) ---- */
+
+static void zdm_log(ZoneDungeonMenu *d, const char *fmt, ...)
+{
+    va_list ap;
+    int n;
+
+    if (d->log_n >= (int)sizeof d->log - 1)
+        return;
+    va_start(ap, fmt);
+    n = vsnprintf(d->log + d->log_n, sizeof d->log - d->log_n, fmt,
+                  ap);
+    va_end(ap);
+    if (n > 0)
+        d->log_n += n;
+    if (d->log_n > (int)sizeof d->log - 1)
+        d->log_n = (int)sizeof d->log - 1;
+}
+
+/* esqueleto común de drawPowerDungeonMenu @0x403c4 (w_pie = 0xc8) y
+ * drawSetDungeonMenu @0x40254 (w_pie = 0xf0); solo difieren literales
+ * y el ancho del widthbox. */
+static void zdm_draw_common(ZoneDungeonMenu *d, const char *titulo,
+                            const char *cuerpo, const char *pie,
+                            int w_pie)
+{
+    int cx = d->screen_a;
+    int cy = d->screen_b;
+    const char *loc_fmt;
+    char *tmp = d->tmp_10675c;
+
+    if (d->draw_dark_background) {           /* bl 0x401b4 @0x403ca */
+        d->draw_dark_background(d);
+        zdm_log(d, "D");
+    }
+    if (d->draw_game_ui_box) {               /* bl 0x61670 @0x403f2:
+                                              * [sp]=[sp,4]=0 */
+        d->draw_game_ui_box(d, cx - 0x8c, cy - 0x78, 0x118, 0xf0, 0, 0);
+        zdm_log(d, "U%d,%d,%d,%d,0,0", cx - 0x8c, cy - 0x78, 0x118,
+                0xf0);
+    }
+    if (d->grp_set_color) {                  /* pool @0x40500
+                                              * (=0xded7de) @0x403f6 */
+        d->grp_set_color(d, 0xded7de);
+        zdm_log(d, "c%d", 0xded7de);
+    }
+    if (d->gl_set_font_type) {               /* movs r0,#3 @0x403fc */
+        d->gl_set_font_type(d, 3);
+        zdm_log(d, "F3");
+    }
+    if (d->gl_draw_string) {                 /* bl 0x6c414 @0x4040e:
+                                              * r1=cx, r2=cy-0x6e, r3=1 */
+        d->gl_draw_string(d, titulo, cx, cy - 0x6e, 1);
+        zdm_log(d, "d[%s]%d,%d,1", titulo, cx, cy - 0x6e);
+    }
+    if (d->gl_set_font_type) {               /* movs r0,#1 @0x40412 */
+        d->gl_set_font_type(d, 1);
+        zdm_log(d, "F1");
+    }
+    if (d->draw_simple_text) {               /* bl 0x622ac @0x40434:
+                                              * r0=cx-0x6e, r1=cy-0x50,
+                                              * r3=0xdc, [sp]=2,
+                                              * [sp,4]=0, [sp,8]=0xc9ab76
+                                              * (pool @0x4050c) */
+        d->draw_simple_text(d, cuerpo, cx - 0x6e, cy - 0x50, 0xdc, 2,
+                            0, 0xc9ab76);
+        zdm_log(d, "T[%s]%d,%d,%d,2,0,%d", cuerpo, cx - 0x6e, cy - 0x50,
+                0xdc, 0xc9ab76);
+    }
+    if (d->gl_set_font_type) {               /* movs r0,#2 @0x40438 */
+        d->gl_set_font_type(d, 2);
+        zdm_log(d, "F2");
+    }
+    if (d->grp_set_color) {                  /* pool @0x40510
+                                              * (=0xaaaaaa) @0x4043e */
+        d->grp_set_color(d, 0xaaaaaa);
+        zdm_log(d, "c%d", 0xaaaaaa);
+    }
+    if (d->grp_draw_box) {                   /* bl 0x69468 @0x40454:
+                                              * r0=cx-0x6e, r1=cy+0xf,
+                                              * r2=0xdc, r3=0x32,
+                                              * [sp]=0, [sp,4]=2 */
+        d->grp_draw_box(d, cx - 0x6e, cy + 0xf, 0xdc, 0x32, 0, 2);
+        zdm_log(d, "B%d,%d,%d,%d,0,2", cx - 0x6e, cy + 0xf, 0xdc,
+                0x32);
+    }
+    if (d->grp_set_color) {                  /* pool @0x4050c
+                                              * (=0xc9ab76) @0x40458 */
+        d->grp_set_color(d, 0xc9ab76);
+        zdm_log(d, "c%d", 0xc9ab76);
+    }
+    if (d->get_localized_string)             /* bl 0x1cc74 @0x40462:
+                                              * "KEY_STR_60" @0x766da;
+                                              * r1 = resultado = fmt de
+                                              * la línea 1 @0x40476 */
+        loc_fmt = d->get_localized_string(d, d->key_str_60);
+    else
+        loc_fmt = d->key_str_60;
+    if (tmp)                                 /* sprintf blx 0x1ad34
+                                              * @0x40476: r2=(s8)
+                                              * *0x10ea3d (ldrsb
+                                              * @0x40474) */
+        sprintf(tmp, loc_fmt ? loc_fmt : "",
+                d->g_10ea3d ? *d->g_10ea3d : 0);
+    if (d->gl_draw_string) {                 /* bl 0x6c414 @0x40484:
+                                              * r1=cx, r2=cy+0x14, r3=1 */
+        d->gl_draw_string(d, tmp ? tmp : "", cx, cy + 0x14, 1);
+        zdm_log(d, "d[%s]%d,%d,1", tmp ? tmp : "", cx, cy + 0x14);
+    }
+    if (tmp)                                 /* sprintf blx 0x1ad34
+                                              * @0x404a6: "%s: %d"
+                                              * @0x75e46 (pool+pc
+                                              * @0x404a2), r2 = loc
+                                              * ("KEY_STR_1540"
+                                              * @0xff404), r3=(s8)
+                                              * *0x10ea3c @0x404a0 */
+        sprintf(tmp, d->fmt_s_d ? d->fmt_s_d : "%s: %d",
+                d->get_localized_string ?
+                d->get_localized_string(d, d->key_str_1540) :
+                d->key_str_1540,
+                d->g_10ea3c ? *d->g_10ea3c : 0);
+    if (d->gl_draw_string) {                 /* bl 0x6c414 @0x404b4:
+                                              * r1=cx, r2=cy+0x28, r3=1 */
+        d->gl_draw_string(d, tmp ? tmp : "", cx, cy + 0x28, 1);
+        zdm_log(d, "d[%s]%d,%d,1", tmp ? tmp : "", cx, cy + 0x28);
+    }
+    if (d->draw_game_ui_width_box) {         /* bl 0x61964 @0x404c6:
+                                              * r0=cx, r1=cy+0x4b,
+                                              * r2=w_pie, r3=1,
+                                              * [sp]=0xf */
+        d->draw_game_ui_width_box(d, cx, cy + 0x4b, w_pie, 1, 0xf);
+        zdm_log(d, "W%d,%d,%d,1,15", cx, cy + 0x4b, w_pie);
+    }
+    if (d->grp_set_color) {                  /* pool @0x40500 otra vez
+                                              * (=0xded7de) @0x404ca */
+        d->grp_set_color(d, 0xded7de);
+        zdm_log(d, "c%d", 0xded7de);
+    }
+    if (d->gl_set_font_type) {               /* movs r0,#3 @0x404d0 */
+        d->gl_set_font_type(d, 3);
+        zdm_log(d, "F3");
+    }
+    if (d->gl_draw_string) {                 /* bl 0x6c414 @0x404e2:
+                                              * r1=cx, r2=cy+0x50, r3=1 */
+        d->gl_draw_string(d, pie, cx, cy + 0x50, 1);
+        zdm_log(d, "d[%s]%d,%d,1", pie, cx, cy + 0x50);
+    }
+    if (d->gl_set_font_type) {               /* movs r0,#2 @0x404e6 */
+        d->gl_set_font_type(d, 2);
+        zdm_log(d, "F2");
+    }
+    if (d->draw_cancel_button) {             /* bl 0x60bdc @0x404ec */
+        d->draw_cancel_button(d);
+        zdm_log(d, "X");
+    }
+}
+
+void zone_dungeon_menu_draw_power(ZoneDungeonMenu *d)
+{
+    zdm_draw_common(d, d->key_str_242, d->key_str_58, d->key_str_59,
+                    0xc8);
+}
+
+void zone_dungeon_menu_draw_set(ZoneDungeonMenu *d)
+{
+    zdm_draw_common(d, d->key_str_2046, d->key_str_2047,
+                    d->key_str_2048, 0xf0);
+}
+
+/* esqueleto común de powerDungeonMenuTouch @0x4000c y
+ * setDungeonMenuTouch @0x400e0 (gemelas byte a byte; solo cambia la
+ * base del pool GOT). */
+static void zdm_touch_common(ZoneDungeonMenu *d)
+{
+    const int *t;
+    int r6;
+    int t0, t4;
+    int v;
+    const char *str;
+
+    if (d->get_touch_event) {                /* bl 0x22e24 @0x4000e */
+        t = d->get_touch_event(d);
+        zdm_log(d, "E");
+    } else {
+        t = 0;
+    }
+    r6 = d->ready_touch_press ? d->ready_touch_press(d) : 0;
+                                            /* bl 0x22d60 @0x40014 */
+    zdm_log(d, "R%d", r6);
+    if (r6 != 0)                             /* bne epilogo @0x4001e */
+        return;
+    t0 = t ? t[0] : 0;                       /* ldr [r5] @0x40026 */
+    t4 = t ? t[1] : 0;                       /* ldr [r5,#4] @0x4002a (offset en BYTES) */
+    if (d->is_touch_in_box &&
+        d->is_touch_in_box(d, t0, t4, d->screen_a - 0x64,
+                           d->screen_b + 0x4b, 0xc8, 0x23)) {
+                                            /* bl 0x22fac @0x4003e:
+                                             * rect OK (CX-0x64, CY+0x4b,
+                                             * 0xc8, 0x23) */
+        v = d->g_10ea3d ? *d->g_10ea3d : 0;  /* ldrb+sxtb @0x4004e */
+        if (v > 0)
+            str = d->key_str_61;             /* 0x7669f @0x40058-e */
+        else {
+            v = d->g_10ea3c ? *d->g_10ea3c : 0;
+                                            /* ldrb+sxtb @0x40060-6 */
+            if (v > 0)
+                str = d->key_str_62;         /* 0x766aa @0x4006c-e */
+            else
+                str = d->key_str_63;         /* 0x766b5 @0x40080-4 */
+        }
+        if (d->set_popup_info) {             /* bl 0x2b334 @0x4007a:
+                                             * r0=r6(0), r1=-1,
+                                             * r3=0xfff9d7, [sp]=-1,
+                                             * [sp,4]=4 */
+            d->set_popup_info(d, 0, -1, str, 0xfff9d7, -1, 4);
+            zdm_log(d, "P0,-1,[%s],%d,-1,4", str, 0xfff9d7);
+        }
+        return;
+    }
+    if (d->is_touch_in_box &&
+        d->is_touch_in_box(d, t0, t4, d->scrwidth - 0x1f, 0x23, 0x1f,
+                           0x1f)) {
+                                            /* @0x40098: rect cierre
+                                             * (SCRW-0x1f, 0x23, 0x1f,
+                                             * 0x1f; ERRATA §7.16.1:
+                                             * y = 0x23 heredado de r7) */
+        if (d->set_game_play_status) {       /* movs r0,#2 @0x400a0 */
+            d->set_game_play_status(d, 2);
+            zdm_log(d, "S2");
+        }
+        if (d->set_game_status_game_playing) {/* movs r0,#1 @0x400a6 */
+            d->set_game_status_game_playing(d, 1);
+            zdm_log(d, "G1");
+        }
+        if (d->play) {                       /* bl 0x58a20 @0x400b0:
+                                             * r0=0x1b, r1=r7=0x23
+                                             * (ERRATA §7.16.1: no
+                                             * flag 0) */
+            d->play(d, 0x1b, 0x23);
+            zdm_log(d, "L27,35");
+        }
+    }
+}
+
+void zone_dungeon_menu_touch_power(ZoneDungeonMenu *d)
+{
+    zdm_touch_common(d);
+}
+
+void zone_dungeon_menu_touch_set(ZoneDungeonMenu *d)
+{
+    zdm_touch_common(d);
+}
+
+/* saveUseFreePowerDungeon @0x49fd8: getCurrentTime 0x47d28 resultado NO
+ * usado (quirk u117); copia 12 B de *(0x794a0)=0x10fff0 (ERRATA
+ * §7.16.5: no questData 0x110dae) a *(0x799e4)=0x11bbb0 + flag [3]=0;
+ * saveJoypad2File 0x49d3c. */
+void zone_dungeon_menu_save_use_free(ZoneDungeonMenu *d)
+{
+    if (d->get_current_time) {               /* bl 0x47d28 @0x49fda */
+        d->get_current_time(d);
+        zdm_log(d, "t");
+    }
+    if (d->free_ticket && d->current_time) {
+        d->free_ticket[0] = d->current_time[0];
+                                            /* ldr/str @0x49fea-ec */
+        d->free_ticket[1] = d->current_time[1];
+                                            /* @0x49fee-f0 */
+        d->free_ticket[2] = d->current_time[2];
+                                            /* @0x49ff0-f4 */
+        d->free_ticket[3] = 0;               /* movs r2,#0 @0x49ff6-f8 */
+    }
+    if (d->save_joypad_2_file) {             /* bl 0x49d3c @0x49ffa */
+        d->save_joypad_2_file(d);
+        zdm_log(d, "s");
+    }
+}
+
+/* freePigDungeonInfo @0x261dc. */
+void zone_dungeon_menu_free_pig(ZoneDungeonMenu *d)
+{
+    unsigned char *hero = d->hero;
+    unsigned short map_id;
+
+    map_id = d->map_id_src ? *d->map_id_src : 0;
+                                            /* ldrh @0x261ec */
+    if (d->map_id_dst)
+        *d->map_id_dst = map_id;             /* strh @0x261f0 */
+    if (hero) {
+        if (d->pos_x_src)                    /* ldrh/strh @0x26200-202 */
+            *(unsigned short *)(hero + 0x92) = *d->pos_x_src;
+        if (d->pos_y_src)                    /* @0x2620c-0e */
+            *(unsigned short *)(hero + 0x94) = *d->pos_y_src;
+    }
+    if (d->set_unit_status) {                /* bl 0x58df0 @0x26210:
+                                              * r0=hero, r1=0 */
+        d->set_unit_status(d, hero, 0);
+        zdm_log(d, "u");
+    }
+    if (d->pig_map_status)
+        *d->pig_map_status = 0;              /* strh r5(0) @0x2621a */
+    if (d->quest_data)
+        *(unsigned short *)((unsigned char *)d->quest_data + 0x14a) = 0;
+                                            /* strh [r2,0x14a]
+                                             * @0x26224 */
+    if (d->last_asked_quest)
+        *d->last_asked_quest = 0xa5;         /* movs r0,#0xa5 +
+                                              * strh @0x2622a */
+    if (d->remove_quest_receive_data) {      /* bl 0x46ca4 @0x2622c:
+                                              * r0 = 0xa5 (ERRATA
+                                              * §7.16: no 0) */
+        d->remove_quest_receive_data(d, 0xa5);
+        zdm_log(d, "q165");
+    }
+    if (d->end_even_play_time) {             /* bl 0x261c8 @0x26230 */
+        d->end_even_play_time(d);
+        zdm_log(d, "e");
+    }
+    if (d->set_game_status_game_menu) {      /* adds r0,r5(0) @0x26234 */
+        d->set_game_status_game_menu(d, 0);
+        zdm_log(d, "m0");
+    }
+    if (d->set_game_play_status) {           /* movs r0,#2 @0x2623a */
+        d->set_game_play_status(d, 2);
+        zdm_log(d, "p2");
+    }
+    if (d->set_game_status_game_playing) {   /* adds r0,r5(0) @0x26240 */
+        d->set_game_status_game_playing(d, 0);
+        zdm_log(d, "g0");
+    }
 }

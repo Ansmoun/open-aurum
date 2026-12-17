@@ -63,7 +63,7 @@ static void h_cse(const unsigned char *u, int f)
     senv.alpha_data = al;
     senv.total_data = tt;
     senv.set_screen_effect = h_scr;
-    combat_create_skill_screen_effect(u, f, &senv);
+    combat_create_skill_screen_effect_hooks(u, f, &senv);
 }
 
 static void reset_all(void)

@@ -10,8 +10,241 @@
  */
 #include "ingamemenu.h"
 
+#include <stdio.h>
+#include <string.h>
 #include <stdlib.h>
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* ---- unidad 2: inGameMenuCharInfoKey @0x40738 (Ghidra; ELF 0x30738) ---- */
+
+
+
+
+/* ---- unidad 3: inGameMenuCharInfoTouch @0x40918 (Ghidra; ELF 0x30918) -- */
+
+
+
+/* ---- unidad 4: inGameMenuHelpKey @0x36194 + inGameMenuHelpTouch
+ *      @0x36218 (ELF; Ghidra 0x46194/0x46218) -------------------------- */
+
+
+
+/* ---- unidad 5: inGameMenuSelectKey @0x3b5c8 + inGameMenuSelectTouch
+ *      @0x3b7dc (ELF; Ghidra 0x4b5c8/0x4b7dc) -------------------------- */
+
+
+
+
+
+
+
+
+
+
+
+/* =====================================================================
+ * Unidad 6 (u127): inGameMenuLostMemoryKey @0x3d09c (ELF;
+ * Ghidra 0x4d09c) e inGameMenuLostMemoryTouch @0x3d1b4 (Ghidra 0x4d1b4).
+ * push {r0,r1,r4,lr} / push {r4-r7,lr} + sub sp,#0x14. GOT base
+ * 0x79eb4 (0x3ce0e + pc @0x3d0a2-6 / 0x3c538 + pc @0x3d1c0-2 -> 0x796fc).
+ * Cursor de paginas COMPARTIDO con Help: **(GOT 0x796fc) = 0x10ea3d
+ * (ldrb @0x3d0f8 / @0x3d1c4; strb comun @0x3d138 / @0x3d258).
+ *  -1/0x32 arriba @0x3d0f4: (s8)cur > 0 (lsls #0x18 + cmp/bgt
+ *    @0x3d0fa..00) -> cur-1 (subs @0x3d0fc).
+ *  -2/0x38 abajo @0x3d104: (s8)cur <= 0x1c (lsls/asrs + cmp/ble
+ *    @0x3d10a..12) -> cur+1 (adds @0x3d10e).
+ *  -3/0x34 @0x3d116: (s8)cur > 5 -> cur-6 (subs @0x3d120).
+ *  -4/0x36 @0x3d128: (s8)cur <= 0x17 -> cur+6 (adds @0x3d136).
+ *  -0x10/0x30 @0x3d182: setGamePlayStatus(2) bl 0x22850 @0x3d184 +
+ *    play(0x1c,0) bl 0x58a20 @0x3d188-8c.
+ *  -5/0x35 confirmar @0x3d13c: cur = (s8)**0x10ea3d (ldrb+lsls/asrs
+ *    @0x3d144..48); r2 = **(GOT 0xfffff604 -> 0x794b8 -> 0x110c50,
+ *    tabla .bss); tabla[(s8)cur] == 1 (ldrb [r2,r3] @0x3d14a + cmp/bne
+ *    @0x3d14c) -> popup bl 0x2b334 @0x3d17a con
+ *      r0 = 0x29 * (s8)cur + **(GOT 0xfffff9dc -> 0x79890 -> 0xe7050)
+ *          (muls @0x3d152-54 + adds @0x3d158; titulo por pagina,
+ *          stride 0x29: "KEY_STR_1871/1872/1873/1647/1874/1875..."),
+ *      r1 = -1 (rsbs @0x3d16a-c),
+ *      r2 = 433 * (s8)cur + **(GOT 0xfffff9e0 -> 0x79894 -> 0xe3d92)
+ *          (lsls/adds @0x3d15a-64: 2cur+cur=3cur; lsls 3 = 24cur;
+ *          24+3=27cur; lsls 4 = 432cur; +cur = 433cur; adds @0x3d16e;
+ *          stride 0x1b1),
+ *      r3 = 0xfff9d7, [sp] = -1, [sp+4] = 0x17;
+ *    y play(0x1b,0) @0x3d17e-8c.
+ * Touch @0x3d1b4: t = getTouchEvent bl 0x22e24 @0x3d1b8; cur = ldrb
+ * **0x796fc @0x3d1c4 (+copia [sp+0xc] @0x3d1c8); readyTouchPress
+ * bl 0x22d60 @0x3d1ca (t[0x10] != 0 -> epilogo @0x3d2a6).
+ *  Caja 1 @0x3d1dc: isTouchInBox @0x22fac (t0, t4, 0x0a, 0x10a,
+ *    0x28, 0x28) -> igual que -3 del key @0x3d1ee-f4.
+ *  Caja 2 @0x3d206: isTouchInBox (t0, t4, 0xd7, 0x10a, 0x28, 0x28)
+ *    -> igual que -4 del key @0x3d212-18.
+ *  6 barras @0x3d21e-6e (r5 = idx 0..5, r6 = y): isTouchInBox (t0, t4,
+ *    x = 0x14, y = 0x36 + 0x25*i, w = 0xdc, h = 0x21). Hit @0x3d236:
+ *    *(byte)**(GOT 0x3c4ae+pc = 0x796f0 -> 0x10ea3e) = idx strb
+ *    @0x3d242; r0 = (s8)cur / 6 (__aeabi_idiv blx 0x6e9b8, r1 = 6
+ *    @0x3d23c-4a); cur = idx + 6*(s8)(cur/6) (muls @0x3d254 + adds
+ *    @0x3d256 + strb [r7] @0x3d258); play(0x1b,0) @0x3d25a-5e; salida.
+ *  Cierre @0x3d270-86: r2 = *(int*)**(GOT 0x3bf7e+pc = 0x791f8 ->
+ *    0x1ec190 = SCRWIDTH de esta pantalla) - 0x28 (subs @0x3d282);
+ *    isTouchInBox (t0, t4 via ldm r4!,{r0,r1} @0x3d274, r2, y = 0
+ *    (r7 = r0 = 0 del ultimo miss @0x3d272), 0x28, 0x28). Hit:
+ *    setGamePlayStatus(2) bl 0x22850 @0x3d28e-90 + play(0x1b, r1=0)
+ *    bl 0x58a20 @0x3d294-98 + *(byte)**(GOT 0x3bfb8+pc = 0x7925c ->
+ *    0x10edf1) = 2 strb @0x3d29e-a4 (la misma global de la caja 2 del
+ *    touch Select u126).
+ * ===================================================================== */
+
+
+
+/* ---- unidad 7: inGameMenuSetSystemKey @0x34648 (Ghidra 0x44648) /
+ *      inGameMenuSetSystemTouch @0x3459c (Ghidra 0x4459c) ---- */
+
+
+
+
+
+/* ---- unidad 8: inGameMenuLoadGameKey @0x2b580 (Ghidra 0x3b580) /
+ *      inGameMenuLoadGameTouch @0x2b39c (Ghidra 0x3b39c) ---- */
+
+
+
+
+/* ---- unidad 9: inGameMenuSkillTreeKey @0x351fc (Ghidra 0x451fc) /
+ *      inGameMenuSkillTreeTouch @0x35ab0 (Ghidra 0x45ab0) ---- */
+
+/* inGameMenuSkillTreeKey @ELF 0x351fc..0x35406 (Ghidra 0x451fc).
+ * r4 = GOT base (0x44cae + pc(0x35206) = 0x79eb4); r5 = *(int*)0x10eddc
+ * (GOT 0x79704, word). Dispatcher inicial sobre *0x10eddc @0x35206-14:
+ *   == 1 -> bl 0x350f4 (buttonInfoWindowKey, PORTADA en shop.c; lee
+ *     bKey/kc de sus globals) @0x35216 + epilogo @0x35404.
+ *   == 0 o == 2 -> sigue @0x3521c; resto -> epilogo.
+ * Gate bKey **0x1066f8 (0xfffff3a0) ldrb @0x35220 + kc **0x1066f4
+ * (0xfffff3a4) ldr @0x35236; *0x10eddc = 0 (str r0,[r5] @0x3522c, ANTES
+ * del dispatch); tab = (u8)*0x10e9d3 (GOT 0x79674) ldrb @0x35232.
+ * Dispatch en dos arboles segun tab == 0 (0x3523c) o != 0 (0x352fc):
+ *   tab == 0 (arbol A):
+ *     -1/0x32 -> @0x3527a: si (s8)cur > 0 -> *0x10ea3e = (u8)(cur-1)
+ *       (strb @0x35402); SIN play.
+ *     -2/0x38 -> @0x3528c: si (s8)cur <= 4 -> cur+1 (strb @0x35402).
+ *     -5/0x35 -> @0x352a0: v = tabla **0x79550 -> 0x11bc09 [(s8)cur]
+ *       (ldrb SIN signo @0x352ae): (s8)v < 0 (lsls/bpl @0x352b0-2) ->
+ *       popup(0,-1, 0x7628a, 0xfff9d7,-1,1) bl 0x2b334 @0x352da (r2 =
+ *       0x40fca + pc(0x352c0) @0x352bc; sp[0] = -1 @0x352be; sp[4] = 1
+ *       @0x352c0); v == 0 (cmp/bne @0x352c6-8) -> popup(0,-1, 0x762da,
+ *       0xfff9d7,-1,1) @0x352da (r2 = 0x41004 + pc(0x352d6) @0x352d2);
+ *       v > 0 -> *0x10ea3e = 3 (movs r2,#3 @0x352e2 + strb @0x352e8) +
+ *       setPopupType(0x16) (movs r0,#0x16 @0x352e4 + bl 0x29e14
+ *       @0x352ea). Todas las vias -> play(0x1b,0) @0x353cc-3e4.
+ *     0x33 -> @0x352f0: *0x10e9d3 = 1 (movs r3,#1 + strb [r2] @0x352f0-f2;
+ *       tab == 0 aqui) + *0x10ea3e = tab (strb r1,[r3] @0x352f8, r1 =
+ *       0); SIN play.
+ *     -0x10/0x30 -> @0x353d0 (comun): change(0x1c,0) bl 0x2cbb0 @0x353d4
+ *       + *0x10ea3e = 3 (movs r2,#3 @0x353da + strb @0x353e0) +
+ *       play(0x1c,0) @0x353e4.
+ *   tab != 0 (arbol B):
+ *     -1/0x32 -> @0x35342: si (s8)cur > 3 -> cur-4 (strb @0x35402).
+ *     -2/0x38 -> @0x35354: si (s8)cur <= 0xb -> cur+4 (strb @0x35402).
+ *     0x34 -> @0x35366: md = (s8)cur % 4 (ands 0x80000003 + idioma
+ *       ((x-1)|-4)+1 @0x3536e-7e); si md > 0 -> cur-1 (strb @0x35402).
+ *     -4/0x36 -> @0x3538a: md = (s8)cur % 4 (@0x35392-a2); si md != 3
+ *       (cmp/beq @0x353a8-aa) -> cur+1 (strb @0x35402).
+ *     -5/0x35 -> @0x353b2: si *0x10ea39 (GOT 0x79678) > 0x7f (ldrb/bhi
+ *       @0x353b6-ba) -> epilogo SIN play; si no: *0x10eddc = 1 (movs
+ *       r3,#1 @0x353bc + str @0x353c0) + setButtonInfoIndex(0) bl
+ *       0x29b5c @0x353c2 (movs r0,#0 @0x353be) + setDrawItemInfoStartY2
+ *       (0x3e) bl 0x29e04 @0x353c8 (movs r0,#0x3e @0x353c6) + play(0x1b,0)
+ *       @0x353cc-3e4.
+ *     0x33 -> @0x353ea: nt = (u8)(tab+1) (adds/lsls/lsrs @0x353ea-ee) +
+ *       *0x10e9d3 = nt (strb @0x353f0); si (s8)nt > 2 (lsls/asrs/cmp/ble
+ *       @0x353f2-f8) -> nt = 0 (strb r0,[r2] @0x353fa); *0x10ea3e = 0
+ *       (movs r2,#0 @0x353fe + strb @0x35402); SIN play.
+ *   resto -> epilogo @0x35404. */
+static void ingamemenu_skilltree_close(InGameMenu *m);
+
+
+
+
+/* ---- unidad 10: inGameMenuItemInvenKey @0x3543c + Touch @0x35d14 ---- */
+
+/* setDrawItemInfoStartY @ELF 0x29e04..0x29e0c (Ghidra 0x39e04):
+ * *(int*)0x10eaf8 = v (slot GOT 0x79694, docs/globals.md 0x10eaf8;
+ * gemelo de 0x2cba0 que escribe 0x10eaf0). */
+
+
+
+
+/* ---- unidad 11: inGameMenuEquipItemKey @ELF 0x3571c..0x35922 +
+ * inGameMenuEquipItemTouch @ELF 0x36034..0x36194 (Ghidra 0x4571c /
+ * 0x46034). GOT base 0x79eb4 (0x4478e + pc(0x35726) / 0x43e70 +
+ * pc(0x36044)), resuelta con pyelftools: 0xfffff850 -> 0x79704
+ * (&0x10eddc), 0xfffff3a0 -> 0x79254 (&0x1066f8 bKey), 0xfffff3a4 ->
+ * 0x79258 (&0x1066f4 kc), 0xfffff83c -> 0x796f0 (&0x10ea3e cursor),
+ * 0xfffff70c -> 0x795c0 (&0x11e872 equipItemInven), 0xfffff770 ->
+ * 0x79624 (&0x10ea58), 0xfffff874 -> 0x79728 (&0x10e98b); SIN gate
+ * 0x10ea3b en toda la unidad. */
+
+/* Tablas de los switch Thumb-1 (bl 0x6e990 __gnu_thumb1_case_uqi,
+ * helper libgcc NO una llamada de negocio): 1 byte por caso,
+ * dest = lr + 2*tabla[cur] con lr = inicio de la tabla.
+ *   UP   @0x357ba = {4,4,4,6,8,8,10,6}: lr = 0x357ba -> 0x357c2 (+5),
+ *        0x357c6 (-3), 0x357ca (-2), 0x357ce (movs r2,#1).
+ *   DOWN @0x357e6 = {6,10,8,8,6,4,4,4}: lr = 0x357e6 -> 0x357ee (-5),
+ *        0x357f2 (+3), 0x357f6 (+2), 0x357fa (movs r2,#6).
+ * Ambas terminan en el store comun strb r2,[r3] @0x35900 (0x10ea3e). */
+static const uint8_t eqkey_up_tbl[8] = {4, 4, 4, 6, 8, 8, 10, 6};
+static const uint8_t eqkey_down_tbl[8] = {6, 10, 8, 8, 6, 4, 4, 4};
+
+/* Tabla PC-rel del touch: r7 = 0x41788 + pc(0x36054) = 0x777DC; carga
+ * (s8)[0x777DC + i + 0xc] = bytes @0x777e8 = {224,0,32,224,0,32,1,5}
+ * -> s8 {-32,0,32,-32,0,32,1,5}; solo i=3 usa -32 (0x777eb) e i=5 usa
+ * +32 (0x777ed). */
+static const int8_t eqtouch_tbl[8] = {-32, 0, 32, -32, 0, 32, 1, 5};
+
+
+
+/* ---- unidad 12: inGameMenuStashKey @ELF 0x3c3a4..0x3c7de +
+ * inGameMenuStashTouch @ELF 0x3c808..0x3cd38 ---- */
+
+
+
+/* ===== u524: bladeSimpleInfoKey @0x32c9c / bladeSimpleInfoTouch
+ * @0x32d48 (contract combate §2.3/§2.4, asm re-verificado insn a insn)
+ * ===== Slots GOT (base 0x79eb4, negativos): bKey 0x79254 -> 0x1066f8,
+ * kc 0x79258 -> 0x1066f4, idx2 0x796fc -> 0x10ea3d, idx 0x796f0 ->
+ * 0x10ea3e, selectBlade 0x7958c -> 0x7d808, bladeLevel 0x79550 ->
+ * 0x11bc09, bladePoints 0x79590; touch SCRH 0x79200 -> 0x1ec18c. */
+
+
+
+
+/* ===== u526: itemSelectPopupKey @0x2db30 / itemSelectPopupTouch
+ * @0x2dc50 (contract_items §2/§3, asm re-verificado insn a insn;
+ * pools 0x2dc3c..0x2deb0 verificados con pyelftools: drawflag
+ * 0x79254->0x1066f8, key 0x79258->0x1066f4, cnt 0x796d8->0x11c941,
+ * sel 0x79638->0x10ea4f, S1 0x79210->0x1ec188, S2 0x79214->0x1ec184,
+ * SCRWIDTH 0x791f8->0x1ec190; par 0x10e978/0x10e97c via add pc
+ * @0x2dc7c). ===== */
 
 InGameMenu *ingamemenu_init(void)
 {
@@ -496,8 +729,6 @@ void ingamemenu_change(InGameMenu *m, int state, int init)
     }
 }
 
-/* ---- unidad 2: inGameMenuCharInfoKey @0x40738 (Ghidra; ELF 0x30738) ---- */
-
 /* play @0x68a20 (Ghidra), bl @0x307e4 / @0x308c8: play(id, flag).
  * r1 = flag = 0 en ambas llamadas del original. */
 static void do_play(InGameMenu *m, int id, int flag)
@@ -626,8 +857,6 @@ void ingamemenu_charinfo_key(InGameMenu *m)
     /* default: epilogo @0x308cc (pop), sin efecto. */
 }
 
-/* ---- unidad 3: inGameMenuCharInfoTouch @0x40918 (Ghidra; ELF 0x30918) -- */
-
 /* isTouchInBox @0x22fac (Ghidra 0x32fac) 1:1, incluido el truco de signo
  * lsrs r0,r1,#0x1f / asrs r2,r3,#0x1f / adcs r0,r2 @0x22fc4..cc y el
  * enmascarado u8 @0x22fce..d0. Caja INCLUSIVA en los 4 bordes. */
@@ -696,9 +925,6 @@ void ingamemenu_charinfo_touch(InGameMenu *m)
     }
     /* default: epilogo @0x30986 (pop), sin efecto. */
 }
-
-/* ---- unidad 4: inGameMenuHelpKey @0x36194 + inGameMenuHelpTouch
- *      @0x36218 (ELF; Ghidra 0x46194/0x46218) -------------------------- */
 
 /* inGameMenuHelpKey @0x36194 (ELF; push {r3, lr}).
  * Gate: **(0x1066f8) bKey ldrb+cmp @0x3619c..a2; 0 -> epilogo @0x36206.
@@ -805,9 +1031,6 @@ void ingamemenu_help_touch(InGameMenu *m)
     }
     /* default: epilogo @0x362e6 (pop), sin efecto. */
 }
-
-/* ---- unidad 5: inGameMenuSelectKey @0x3b5c8 + inGameMenuSelectTouch
- *      @0x3b7dc (ELF; Ghidra 0x4b5c8/0x4b7dc) -------------------------- */
 
 static void do_set_processing_type(InGameMenu *m, int type)
 {
@@ -1208,58 +1431,6 @@ void ingamemenu_select_touch(InGameMenu *m)
                                              * 0x2cbb0 @0x3b9d0 */
 }
 
-/* =====================================================================
- * Unidad 6 (u127): inGameMenuLostMemoryKey @0x3d09c (ELF;
- * Ghidra 0x4d09c) e inGameMenuLostMemoryTouch @0x3d1b4 (Ghidra 0x4d1b4).
- * push {r0,r1,r4,lr} / push {r4-r7,lr} + sub sp,#0x14. GOT base
- * 0x79eb4 (0x3ce0e + pc @0x3d0a2-6 / 0x3c538 + pc @0x3d1c0-2 -> 0x796fc).
- * Cursor de paginas COMPARTIDO con Help: **(GOT 0x796fc) = 0x10ea3d
- * (ldrb @0x3d0f8 / @0x3d1c4; strb comun @0x3d138 / @0x3d258).
- *  -1/0x32 arriba @0x3d0f4: (s8)cur > 0 (lsls #0x18 + cmp/bgt
- *    @0x3d0fa..00) -> cur-1 (subs @0x3d0fc).
- *  -2/0x38 abajo @0x3d104: (s8)cur <= 0x1c (lsls/asrs + cmp/ble
- *    @0x3d10a..12) -> cur+1 (adds @0x3d10e).
- *  -3/0x34 @0x3d116: (s8)cur > 5 -> cur-6 (subs @0x3d120).
- *  -4/0x36 @0x3d128: (s8)cur <= 0x17 -> cur+6 (adds @0x3d136).
- *  -0x10/0x30 @0x3d182: setGamePlayStatus(2) bl 0x22850 @0x3d184 +
- *    play(0x1c,0) bl 0x58a20 @0x3d188-8c.
- *  -5/0x35 confirmar @0x3d13c: cur = (s8)**0x10ea3d (ldrb+lsls/asrs
- *    @0x3d144..48); r2 = **(GOT 0xfffff604 -> 0x794b8 -> 0x110c50,
- *    tabla .bss); tabla[(s8)cur] == 1 (ldrb [r2,r3] @0x3d14a + cmp/bne
- *    @0x3d14c) -> popup bl 0x2b334 @0x3d17a con
- *      r0 = 0x29 * (s8)cur + **(GOT 0xfffff9dc -> 0x79890 -> 0xe7050)
- *          (muls @0x3d152-54 + adds @0x3d158; titulo por pagina,
- *          stride 0x29: "KEY_STR_1871/1872/1873/1647/1874/1875..."),
- *      r1 = -1 (rsbs @0x3d16a-c),
- *      r2 = 433 * (s8)cur + **(GOT 0xfffff9e0 -> 0x79894 -> 0xe3d92)
- *          (lsls/adds @0x3d15a-64: 2cur+cur=3cur; lsls 3 = 24cur;
- *          24+3=27cur; lsls 4 = 432cur; +cur = 433cur; adds @0x3d16e;
- *          stride 0x1b1),
- *      r3 = 0xfff9d7, [sp] = -1, [sp+4] = 0x17;
- *    y play(0x1b,0) @0x3d17e-8c.
- * Touch @0x3d1b4: t = getTouchEvent bl 0x22e24 @0x3d1b8; cur = ldrb
- * **0x796fc @0x3d1c4 (+copia [sp+0xc] @0x3d1c8); readyTouchPress
- * bl 0x22d60 @0x3d1ca (t[0x10] != 0 -> epilogo @0x3d2a6).
- *  Caja 1 @0x3d1dc: isTouchInBox @0x22fac (t0, t4, 0x0a, 0x10a,
- *    0x28, 0x28) -> igual que -3 del key @0x3d1ee-f4.
- *  Caja 2 @0x3d206: isTouchInBox (t0, t4, 0xd7, 0x10a, 0x28, 0x28)
- *    -> igual que -4 del key @0x3d212-18.
- *  6 barras @0x3d21e-6e (r5 = idx 0..5, r6 = y): isTouchInBox (t0, t4,
- *    x = 0x14, y = 0x36 + 0x25*i, w = 0xdc, h = 0x21). Hit @0x3d236:
- *    *(byte)**(GOT 0x3c4ae+pc = 0x796f0 -> 0x10ea3e) = idx strb
- *    @0x3d242; r0 = (s8)cur / 6 (__aeabi_idiv blx 0x6e9b8, r1 = 6
- *    @0x3d23c-4a); cur = idx + 6*(s8)(cur/6) (muls @0x3d254 + adds
- *    @0x3d256 + strb [r7] @0x3d258); play(0x1b,0) @0x3d25a-5e; salida.
- *  Cierre @0x3d270-86: r2 = *(int*)**(GOT 0x3bf7e+pc = 0x791f8 ->
- *    0x1ec190 = SCRWIDTH de esta pantalla) - 0x28 (subs @0x3d282);
- *    isTouchInBox (t0, t4 via ldm r4!,{r0,r1} @0x3d274, r2, y = 0
- *    (r7 = r0 = 0 del ultimo miss @0x3d272), 0x28, 0x28). Hit:
- *    setGamePlayStatus(2) bl 0x22850 @0x3d28e-90 + play(0x1b, r1=0)
- *    bl 0x58a20 @0x3d294-98 + *(byte)**(GOT 0x3bfb8+pc = 0x7925c ->
- *    0x10edf1) = 2 strb @0x3d29e-a4 (la misma global de la caja 2 del
- *    touch Select u126).
- * ===================================================================== */
-
 void ingamemenu_lostmemory_key(InGameMenu *m)
 {
     int kc, cur;
@@ -1396,9 +1567,6 @@ void ingamemenu_lostmemory_touch(InGameMenu *m)
                                              * 0x10edf1) */
     }
 }
-
-/* ---- unidad 7: inGameMenuSetSystemKey @0x34648 (Ghidra 0x44648) /
- *      inGameMenuSetSystemTouch @0x3459c (Ghidra 0x4459c) ---- */
 
 /* pressTouchKeyEvent @0x22f88 (Ghidra 0x32f88): flag *(GOT 0x79248) ->
  * 0x1066b4 (ldrb/cmp/bne @0x22f8e-92); si era 0: *flag = 1 (movs/strb
@@ -1613,9 +1781,6 @@ void ingamemenu_setsystem_touch(InGameMenu *m)
     }
 }
 
-/* ---- unidad 8: inGameMenuLoadGameKey @0x2b580 (Ghidra 0x3b580) /
- *      inGameMenuLoadGameTouch @0x2b39c (Ghidra 0x3b39c) ---- */
-
 /* setLoadType @0x22884: store de estado en el modulo boot del original;
  * aqui via hook inyectable con registro local para el golden. */
 static void do_set_load_type(InGameMenu *m, int type)
@@ -1787,58 +1952,6 @@ void ingamemenu_loadgame_touch(InGameMenu *m)
                                              * 0x58a20 @0x2b460 */
     }
 }
-
-/* ---- unidad 9: inGameMenuSkillTreeKey @0x351fc (Ghidra 0x451fc) /
- *      inGameMenuSkillTreeTouch @0x35ab0 (Ghidra 0x45ab0) ---- */
-
-/* inGameMenuSkillTreeKey @ELF 0x351fc..0x35406 (Ghidra 0x451fc).
- * r4 = GOT base (0x44cae + pc(0x35206) = 0x79eb4); r5 = *(int*)0x10eddc
- * (GOT 0x79704, word). Dispatcher inicial sobre *0x10eddc @0x35206-14:
- *   == 1 -> bl 0x350f4 (buttonInfoWindowKey, PORTADA en shop.c; lee
- *     bKey/kc de sus globals) @0x35216 + epilogo @0x35404.
- *   == 0 o == 2 -> sigue @0x3521c; resto -> epilogo.
- * Gate bKey **0x1066f8 (0xfffff3a0) ldrb @0x35220 + kc **0x1066f4
- * (0xfffff3a4) ldr @0x35236; *0x10eddc = 0 (str r0,[r5] @0x3522c, ANTES
- * del dispatch); tab = (u8)*0x10e9d3 (GOT 0x79674) ldrb @0x35232.
- * Dispatch en dos arboles segun tab == 0 (0x3523c) o != 0 (0x352fc):
- *   tab == 0 (arbol A):
- *     -1/0x32 -> @0x3527a: si (s8)cur > 0 -> *0x10ea3e = (u8)(cur-1)
- *       (strb @0x35402); SIN play.
- *     -2/0x38 -> @0x3528c: si (s8)cur <= 4 -> cur+1 (strb @0x35402).
- *     -5/0x35 -> @0x352a0: v = tabla **0x79550 -> 0x11bc09 [(s8)cur]
- *       (ldrb SIN signo @0x352ae): (s8)v < 0 (lsls/bpl @0x352b0-2) ->
- *       popup(0,-1, 0x7628a, 0xfff9d7,-1,1) bl 0x2b334 @0x352da (r2 =
- *       0x40fca + pc(0x352c0) @0x352bc; sp[0] = -1 @0x352be; sp[4] = 1
- *       @0x352c0); v == 0 (cmp/bne @0x352c6-8) -> popup(0,-1, 0x762da,
- *       0xfff9d7,-1,1) @0x352da (r2 = 0x41004 + pc(0x352d6) @0x352d2);
- *       v > 0 -> *0x10ea3e = 3 (movs r2,#3 @0x352e2 + strb @0x352e8) +
- *       setPopupType(0x16) (movs r0,#0x16 @0x352e4 + bl 0x29e14
- *       @0x352ea). Todas las vias -> play(0x1b,0) @0x353cc-3e4.
- *     0x33 -> @0x352f0: *0x10e9d3 = 1 (movs r3,#1 + strb [r2] @0x352f0-f2;
- *       tab == 0 aqui) + *0x10ea3e = tab (strb r1,[r3] @0x352f8, r1 =
- *       0); SIN play.
- *     -0x10/0x30 -> @0x353d0 (comun): change(0x1c,0) bl 0x2cbb0 @0x353d4
- *       + *0x10ea3e = 3 (movs r2,#3 @0x353da + strb @0x353e0) +
- *       play(0x1c,0) @0x353e4.
- *   tab != 0 (arbol B):
- *     -1/0x32 -> @0x35342: si (s8)cur > 3 -> cur-4 (strb @0x35402).
- *     -2/0x38 -> @0x35354: si (s8)cur <= 0xb -> cur+4 (strb @0x35402).
- *     0x34 -> @0x35366: md = (s8)cur % 4 (ands 0x80000003 + idioma
- *       ((x-1)|-4)+1 @0x3536e-7e); si md > 0 -> cur-1 (strb @0x35402).
- *     -4/0x36 -> @0x3538a: md = (s8)cur % 4 (@0x35392-a2); si md != 3
- *       (cmp/beq @0x353a8-aa) -> cur+1 (strb @0x35402).
- *     -5/0x35 -> @0x353b2: si *0x10ea39 (GOT 0x79678) > 0x7f (ldrb/bhi
- *       @0x353b6-ba) -> epilogo SIN play; si no: *0x10eddc = 1 (movs
- *       r3,#1 @0x353bc + str @0x353c0) + setButtonInfoIndex(0) bl
- *       0x29b5c @0x353c2 (movs r0,#0 @0x353be) + setDrawItemInfoStartY2
- *       (0x3e) bl 0x29e04 @0x353c8 (movs r0,#0x3e @0x353c6) + play(0x1b,0)
- *       @0x353cc-3e4.
- *     0x33 -> @0x353ea: nt = (u8)(tab+1) (adds/lsls/lsrs @0x353ea-ee) +
- *       *0x10e9d3 = nt (strb @0x353f0); si (s8)nt > 2 (lsls/asrs/cmp/ble
- *       @0x353f2-f8) -> nt = 0 (strb r0,[r2] @0x353fa); *0x10ea3e = 0
- *       (movs r2,#0 @0x353fe + strb @0x35402); SIN play.
- *   resto -> epilogo @0x35404. */
-static void ingamemenu_skilltree_close(InGameMenu *m);
 
 void ingamemenu_skilltree_key(InGameMenu *m)
 {
@@ -2165,12 +2278,6 @@ void ingamemenu_skilltree_touch(InGameMenu *m)
                                             /* adds r0,#0xa @0x35cdc +
                                              * movs r1,#0x1e @0x35cd6 */
 }
-
-/* ---- unidad 10: inGameMenuItemInvenKey @0x3543c + Touch @0x35d14 ---- */
-
-/* setDrawItemInfoStartY @ELF 0x29e04..0x29e0c (Ghidra 0x39e04):
- * *(int*)0x10eaf8 = v (slot GOT 0x79694, docs/globals.md 0x10eaf8;
- * gemelo de 0x2cba0 que escribe 0x10eaf0). */
 
 /* Cola comun del item-inven (rutas de touch; el confirm del key usa la
  * misma secuencia con 0x29e04 en vez de 0x2cba0, ver abajo):
@@ -2805,33 +2912,6 @@ void ingamemenu_iteminven_touch(InGameMenu *m)
         m->button_info_window_touch2(m->screen_a + 0xa, 0x1e);
 }
 
-/* ---- unidad 11: inGameMenuEquipItemKey @ELF 0x3571c..0x35922 +
- * inGameMenuEquipItemTouch @ELF 0x36034..0x36194 (Ghidra 0x4571c /
- * 0x46034). GOT base 0x79eb4 (0x4478e + pc(0x35726) / 0x43e70 +
- * pc(0x36044)), resuelta con pyelftools: 0xfffff850 -> 0x79704
- * (&0x10eddc), 0xfffff3a0 -> 0x79254 (&0x1066f8 bKey), 0xfffff3a4 ->
- * 0x79258 (&0x1066f4 kc), 0xfffff83c -> 0x796f0 (&0x10ea3e cursor),
- * 0xfffff70c -> 0x795c0 (&0x11e872 equipItemInven), 0xfffff770 ->
- * 0x79624 (&0x10ea58), 0xfffff874 -> 0x79728 (&0x10e98b); SIN gate
- * 0x10ea3b en toda la unidad. */
-
-/* Tablas de los switch Thumb-1 (bl 0x6e990 __gnu_thumb1_case_uqi,
- * helper libgcc NO una llamada de negocio): 1 byte por caso,
- * dest = lr + 2*tabla[cur] con lr = inicio de la tabla.
- *   UP   @0x357ba = {4,4,4,6,8,8,10,6}: lr = 0x357ba -> 0x357c2 (+5),
- *        0x357c6 (-3), 0x357ca (-2), 0x357ce (movs r2,#1).
- *   DOWN @0x357e6 = {6,10,8,8,6,4,4,4}: lr = 0x357e6 -> 0x357ee (-5),
- *        0x357f2 (+3), 0x357f6 (+2), 0x357fa (movs r2,#6).
- * Ambas terminan en el store comun strb r2,[r3] @0x35900 (0x10ea3e). */
-static const uint8_t eqkey_up_tbl[8] = {4, 4, 4, 6, 8, 8, 10, 6};
-static const uint8_t eqkey_down_tbl[8] = {6, 10, 8, 8, 6, 4, 4, 4};
-
-/* Tabla PC-rel del touch: r7 = 0x41788 + pc(0x36054) = 0x777DC; carga
- * (s8)[0x777DC + i + 0xc] = bytes @0x777e8 = {224,0,32,224,0,32,1,5}
- * -> s8 {-32,0,32,-32,0,32,1,5}; solo i=3 usa -32 (0x777eb) e i=5 usa
- * +32 (0x777ed). */
-static const int8_t eqtouch_tbl[8] = {-32, 0, 32, -32, 0, 32, 1, 5};
-
 /* inGameMenuEquipItemKey @ELF 0x3571c..0x35922. Prologo: dispatcher
  * @0x35726-34: *0x10eddc == 1 -> buttonInfoWindowKey bl 0x350f4
  * @0x35736 + epilogo; ==2 o ==0 -> sigue @0x3573c; resto -> epilogo.
@@ -3232,9 +3312,6 @@ void ingamemenu_equipitem_touch(InGameMenu *m)
                                              * @0x3616c */
         m->button_info_window_touch2(m->screen_a + 0xa, 0x1e);
 }
-
-/* ---- unidad 12: inGameMenuStashKey @ELF 0x3c3a4..0x3c7de +
- * inGameMenuStashTouch @ELF 0x3c808..0x3cd38 ---- */
 
 /* inGameMenuStashKey @ELF 0x3c3a4..0x3c7de (Ghidra 0x4c3a4).
  * push {r3-r7,lr}; r3 = 0x3db06 + pc(0x3c3ae) = 0x79eb4 (GOT base).
@@ -4145,13 +4222,6 @@ void ingamemenu_stash_touch(InGameMenu *m)
         m->button_info_window_touch2(m->screen_a + 0xa, 0x1e);
 }
 
-/* ===== u524: bladeSimpleInfoKey @0x32c9c / bladeSimpleInfoTouch
- * @0x32d48 (contract combate §2.3/§2.4, asm re-verificado insn a insn)
- * ===== Slots GOT (base 0x79eb4, negativos): bKey 0x79254 -> 0x1066f8,
- * kc 0x79258 -> 0x1066f4, idx2 0x796fc -> 0x10ea3d, idx 0x796f0 ->
- * 0x10ea3e, selectBlade 0x7958c -> 0x7d808, bladeLevel 0x79550 ->
- * 0x11bc09, bladePoints 0x79590; touch SCRH 0x79200 -> 0x1ec18c. */
-
 void ingamemenu_bladesimpleinfo_key(InGameMenu *m)
 {
     int kc;
@@ -4370,14 +4440,6 @@ void ingamemenu_stat_upgrade_touch(InGameMenu *m)
         do_play(m, 0x1c, 1);               /* movs r1,r6 @0x30e52 */
     }
 }
-
-/* ===== u526: itemSelectPopupKey @0x2db30 / itemSelectPopupTouch
- * @0x2dc50 (contract_items §2/§3, asm re-verificado insn a insn;
- * pools 0x2dc3c..0x2deb0 verificados con pyelftools: drawflag
- * 0x79254->0x1066f8, key 0x79258->0x1066f4, cnt 0x796d8->0x11c941,
- * sel 0x79638->0x10ea4f, S1 0x79210->0x1ec188, S2 0x79214->0x1ec184,
- * SCRWIDTH 0x791f8->0x1ec190; par 0x10e978/0x10e97c via add pc
- * @0x2dc7c). ===== */
 
 /* setDrawItemInfoStartY @0x29e04: m->scroll_start_y (u194). */
 static void isp_set_start_y(InGameMenu *m, int v)
@@ -4926,4 +4988,552 @@ void ingamemenu_reset_joypad_touchdata_4_ipad(const JoyPadEnv *env)
     td[13] = env->calc_scaled_size((int)img[6], (int)jp[20]);
     td[14] = env->calc_scaled_size((int)img[5], (int)jp[23]);
     td[15] = env->calc_scaled_size((int)img[6], (int)jp[23]);
+}
+
+/* drawGameInfo @0x3ea84 (164 B, dynsym 0x3ea85): (cx=r0, y=r1) —
+ * pagina '$' del Help: tabla de controles en 2 columnas. */
+void ingamemenu_draw_game_info(InGameMenu *m, int cx, int y)
+{
+    int i;
+
+    if (m->grp_set_color)
+        m->grp_set_color(0x249200);         /* ldr pool @0x3ea8a-e */
+    if (m->grp_fill_box)                    /* bl 0x69370 @0x3ea8c-a8:
+                                             * r0=cx-0x82, r2=0x82<<1=0x104,
+                                             * r3=0x73, [sp]=0, [sp,4]=0 */
+        m->grp_fill_box(cx - 0x82, y, 0x104, 0x73, 0, 0);
+    for (i = 0; i < 6; i++) {               /* r5=0..5 @0x3eaac-b4 */
+        if (m->grp_set_color)               /* ldr pool @0x3eaae-b0
+                                             * (=0xffffff) */
+            m->grp_set_color(0xffffff);
+        if (m->grp_draw_box)                /* bl 0x69468 @0x3eac0:
+                                             * r0=cx-0x82, r2=0x87,
+                                             * r3=0x13, [sp]=[sp,4]=0 */
+            m->grp_draw_box(cx - 0x82, y, 0x87, 0x13, 0, 0);
+        if (m->grp_draw_box)                /* @0x3ead0: r0=cx+5,
+                                             * r2=0x7d, r3=0x13 */
+            m->grp_draw_box(cx + 5, y, 0x7d, 0x13, 0, 0);
+        if (m->grp_set_color)               /* movs r0,#0 @0x3ead4-d6 */
+            m->grp_set_color(0);
+        if (m->gl_draw_string)              /* bl 0x6c414 @0x3eaf2:
+                                             * r0 = *(0x798a0)+32*i,
+                                             * r1=cx-0x3f, r2=y+2, r3=1 */
+            m->gl_draw_string(m->game_info_left ?
+                              m->game_info_left + 32 * i : 0,
+                              cx - 0x3f, y + 2, 1);
+        if (m->gl_draw_string)              /* @0x3eb0a: r0 = *(0x798a4)
+                                             * +32*i, r1=cx+0x43 */
+            m->gl_draw_string(m->game_info_right ?
+                              m->game_info_right + 32 * i : 0,
+                              cx + 0x43, y + 2, 1);
+        y += 0x13;                          /* adds r4,#0x13 @0x3eb0e */
+    }
+}
+
+/* drawInGameMenuHelp @0x3eb28 (392 B, dynsym 0x3eb29). */
+void ingamemenu_draw_help(InGameMenu *m)
+{
+    int cx = m->screen_a;                   /* r5 = *(0x1ec188) @0x3eb32-8 */
+    int cy = m->screen_b;                   /* r6 = *(0x1ec184) @0x3eb3a-e */
+    int idx2 = (int8_t)m->g_10ea3d;         /* ldrb+sxtb @0x3eb92-6 */
+    int page_total;
+    char *tmp = m->tmp_10675c;              /* r5 = *(0x7922c) @0x3ec06 */
+    int x;
+
+    if (m->draw_game_ui_box)                /* bl 0x61670 @0x3eb54:
+                                             * [sp]=0, [sp,4]=1 */
+        m->draw_game_ui_box(cx - 0x8c, cy - 0x5d, 0x118, 0xd8, 0, 1);
+    if (m->grp_set_color)                   /* pool @0x3ec7c (=0xffba00)
+                                             * @0x3eb58-5a */
+        m->grp_set_color(0xffba00);
+    if (m->gl_set_font_type)                /* movs r0,#2 @0x3eb5e */
+        m->gl_set_font_type(2);
+    if (m->gl_draw_string)                  /* bl 0x6c414 @0x3eb74:
+                                             * "KEY_STR_3" @0x765ec
+                                             * (0x37a78 + pc 0x3eb74) */
+        m->gl_draw_string("KEY_STR_3", cx - 0x82, cy - 0x48, 0);
+    if (m->gl_set_font_type)                /* movs r0,#1 @0x3eb78 */
+        m->gl_set_font_type(1);
+    if (m->grp_set_color)                   /* pool @0x3ec84 (=0xff5000)
+                                             * @0x3eb7e-80 */
+        m->grp_set_color(0xff5000);
+    if (m->gl_draw_string)                  /* bl 0x6c414 @0x3eba2:
+                                             * KEY_STR_211 + 0x27*(s8)idx2
+                                             * (muls @0x3eb98), r1=cx+0x82,
+                                             * r2=cy-0x48, r3=2 */
+        m->gl_draw_string(m->key_str_211 ?
+                          m->key_str_211 + 0x27 * idx2 : 0,
+                          cx + 0x82, cy - 0x48, 2);
+    if ((uint8_t)m->g_10ea3d == 0x24) {     /* cmp r2,#0x24 @0x3ebae */
+        ingamemenu_draw_game_info(m, cx, cy - 0x2f);
+                                            /* bl 0x3ea84 @0x3ebb8 */
+    } else {
+        x = cx - 0x78;                      /* subs r1,#0x78 @0x3ebce */
+        if (idx2 == 0x23)                   /* cmp r3,#0x23 @0x3ebd0 */
+            x = cx;                         /* ldr r1,[r7] = CX
+                                             * @0x3ebd4 */
+        if (m->draw_simple_text)            /* bl 0x622ac @0x3ebec:
+                                             * r0 = HELP_EXP_0 + 385*idx2
+                                             * ((i*3)<<7+i @0x3ebc0-c8),
+                                             * r3=0xf0, [sp]=3,
+                                             * [sp,4]=(idx2==0x23)
+                                             * (rsbs/adcs @0x3ebd8-e0;
+                                             * ERRATA §13.2: el contrato
+                                             * decia (idx2==0)),
+                                             * [sp,8]=0xf4bd85 */
+            m->draw_simple_text(m->help_exp_0 ?
+                                m->help_exp_0 + 385 * idx2 : 0,
+                                x, cy - 0x2f, 0xf0, 3,
+                                idx2 == 0x23, 0xf4bd85);
+    }
+    if (m->grp_set_color)                   /* pool @0x3ec98 (=0x7ba8d0)
+                                             * @0x3ebf4-fc */
+        m->grp_set_color(0x7ba8d0);
+    page_total = (m->help_flag_106978 &&
+                  *m->help_flag_106978 == 1) ? 0x25 : 0x24;
+                                            /* ldrb [*(0x793e8)] == 1
+                                             * @0x3ec08-c (ERRATA §13.1:
+                                             * el contrato decia
+                                             * *(0x13540c)) */
+    if (tmp)                                /* sprintf blx 0x1ad34
+                                             * @0x3ec32: "%d / %d"
+                                             * @0x767f6 (0x379da + pc
+                                             * 0x3ec1c, ambas ramas) */
+        sprintf(tmp, "%d / %d", idx2 + 1, page_total);
+    if (m->gl_draw_string)                  /* bl 0x6c414 @0x3ec3e:
+                                             * r1=cx+2, r2=cy+0x61, r3=1 */
+        m->gl_draw_string(tmp ? tmp : "", cx + 2, cy + 0x61, 1);
+    if (m->grp_draw_image) {                /* F = *(0x79ebc) @0x3ec48 */
+        const int32_t *f = m->ui_79ebc;
+
+        if (f) {
+            m->grp_draw_image(f[8], cx - 0x2b, cy + 0x61, 0, 0);
+                                            /* bl 0x6964a @0x3ec54:
+                                             * F[0x20], r1=cx-0x2b */
+            m->grp_draw_image(f[9], cx + 0x1d, cy + 0x61, 0, 0);
+                                            /* @0x3ec64: F[0x24],
+                                             * r1=cx+0x1d */
+        }
+    }
+    if (m->draw_cancel_button)              /* bl 0x60bdc @0x3ec68 */
+        m->draw_cancel_button();
+}
+
+/* drawInGameMenuLostMemory @0x3cd6c (816 B, dynsym 0x3cd6d). */
+void ingamemenu_draw_lostmemory(InGameMenu *m)
+{
+    int idx2 = (int8_t)m->g_10ea3d;         /* ldrb+sxtb @0x3cd7a-80 */
+    int row0 = 6 * (idx2 / 6);              /* idivmod 0x6e9b8 @0x3cd84 +
+                                             * muls #6, (u16) @0x3cd8e-94 */
+    int cur = idx2 % 6;                     /* resto 0x6ea94 @0x3cd98-a4 */
+    int w = m->scrwidth;                    /* r2 = *(0x1ec190) @0x3cdaa */
+    int h = m->scrheight;                   /* ip = *(0x1ec18c) @0x3cdb0 */
+    int cx = m->screen_a;                   /* r1 = *(0x1ec188) @0x3cdb8 */
+    int cy = m->screen_b;                   /* r1 = *(0x1ec184) @0x3cdc8 */
+    int x0 = cx - w / 2;                    /* sp[0x1c] @0x3cdb4-be */
+    int y0 = cy - h / 2;                    /* sp[0x20] @0x3cdc4-ce */
+    int y = 0x3a;                           /* movs r0,#0x3a @0x3ce18 */
+    int i;
+    const int32_t *f = m->ui_79ebc;         /* *(0x79ebc) @0x3cfc4 */
+
+    if (m->draw_game_ui_box)                /* bl 0x61670 @0x3cddc:
+                                             * r2=w, r3=h, [sp]=0,
+                                             * [sp,4]=2 */
+        m->draw_game_ui_box(x0, y0, w, h, 0, 2);
+    if (m->draw_game_ui_width_box)          /* bl 0x61964 @0x3cdf0:
+                                             * r0=x0+4, r1=y0+4, r2=0x8c,
+                                             * r3=0, [sp]=0x11 */
+        m->draw_game_ui_width_box(x0 + 4, y0 + 4, 0x8c, 0, 0x11);
+    if (m->grp_set_color)                   /* pool @0x3d054 (=0xded7de)
+                                             * @0x3cdf4-f6 */
+        m->grp_set_color(0xded7de);
+    if (m->gl_set_font_type)                /* movs r0,#2 @0x3cdfa */
+        m->gl_set_font_type(2);
+    if (m->draw_thick_string)               /* bl 0x61e82 @0x3ce0e:
+                                             * "KEY_STR_239" @0x76561
+                                             * (0x39753 + pc 0x3ce0e),
+                                             * r1=x0+0x4a, r2=y0+0xe */
+        m->draw_thick_string("KEY_STR_239", x0 + 0x4a, y0 + 0xe, 4);
+    if (m->gl_set_font_type)                /* movs r0,#1 @0x3ce12 */
+        m->gl_set_font_type(1);
+    for (i = 0; i < 6; i++) {               /* r0=0..5 @0x3ce26-b2 */
+        int abs_idx = row0 + i;             /* sp[0x3c] @0x3ce7a-c */
+        int flag = m->g_110c50 ?
+                   m->g_110c50[abs_idx] : 0;/* ldrb @0x3ce84 */
+        char *tmp = m->tmp_10675c;          /* r4 = *(0x7922c) @0x3cea2 */
+
+        if (m->grp_set_color)               /* pool @0x3d05c (=0x233145)
+                                             * @0x3ce26-8 */
+            m->grp_set_color(0x233145);
+        if (m->grp_fill_box)                /* bl 0x69370 @0x3ce40:
+                                             * r0=0x14, r1=y-3, r2=0xdc,
+                                             * r3=0x15, [sp]=0, [sp,4]=2 */
+            m->grp_fill_box(0x14, y - 3, 0xdc, 0x15, 0, 2);
+        if ((uint16_t)i == (uint16_t)cur) { /* cmp @0x3ce52 */
+            if (m->grp_set_color)           /* pool @0x3d060
+                                             * (=0x4263a6) @0x3ce56-8 */
+                m->grp_set_color(0x4263a6);
+            if (m->grp_fill_box)            /* @0x3ce6c (mismos args) */
+                m->grp_fill_box(0x14, y - 3, 0xdc, 0x15, 0, 2);
+        }
+        if (flag != 0) {
+            if (m->grp_set_color)           /* i==cur ? 0xffc000
+                                             * (pool @0x3d068) :
+                                             * 0x298ad9 (@0x3d06c)
+                                             * @0x3ce8c-98 */
+                m->grp_set_color(i == cur ? 0xffc000 : 0x298ad9);
+            if (tmp)                        /* strcpy blx 0x1ad28
+                                             * @0x3ceae: r1 = *(0x79890)
+                                             * + 0x29*abs (muls @0x3cea6) */
+                strcpy(tmp, m->lm_names ?
+                       m->lm_names + 0x29 * abs_idx : "");
+            if (m->gl_draw_string)          /* bl 0x6c414 @0x3ceba:
+                                             * r0=tmp, r1=0x82, r3=1 */
+                m->gl_draw_string(tmp ? tmp : "", 0x82, y, 1);
+        } else {
+            if (m->grp_set_color)           /* i==cur ? 0xffc000 :
+                                             * 0xae9c9c (pool @0x3d078)
+                                             * @0x3cec0-cc */
+                m->grp_set_color(i == cur ? 0xffc000 : 0xae9c9c);
+            if (m->gl_draw_string)          /* bl 0x6c414 @0x3ceda:
+                                             * "KEY_STR_191" @0x763b7
+                                             * (0x394dd + pc 0x3ceda),
+                                             * r1=0x8c, r3=1 */
+                m->gl_draw_string("KEY_STR_191", 0x8c, y, 1);
+            if (m->grp_draw_image) {        /* bl 0x6964a @0x3cef0:
+                                             * r0 = *(gp+0xcc), r1=0x18,
+                                             * r2=y-2, r3=0, [sp]=0 */
+                int img = m->gp_792d4 ?
+                    *(const int32_t *)((const char *)m->gp_792d4 +
+                    0xcc) : 0;
+
+                m->grp_draw_image(img, 0x18, y - 2, 0, 0);
+            }
+        }
+        y += 0x25;                          /* adds r1,#0x25 @0x3cefa */
+    }
+    if (m->grp_set_color)                   /* pool @0x3d084 (=0x313958)
+                                             * @0x3cf04-8 */
+        m->grp_set_color(0x313958);
+    if (m->grp_fill_box)                    /* bl 0x69370 @0x3cf28:
+                                             * r0=cx+0xa (r4 = CX + 0xa
+                                             * @0x3cf06-16), r1=0x28,
+                                             * r2=w/2-0x14 (asrs #1 +
+                                             * subs @0x3cf1a-22), r3=h-0x41,
+                                             * [sp]=0, [sp,4]=2 (ERRATA
+                                             * §13.5: el contrato decia
+                                             * otra cosa) */
+        m->grp_fill_box(cx + 0xa, 0x28, w / 2 - 0x14, h - 0x41, 0, 2);
+    if (idx2 <= 0x1d) {                     /* cmp r3,#0x1d; bgt
+                                             * @0x3cf34-6 */
+        int flag = m->g_110c50 ?
+                   m->g_110c50[idx2] : 0;   /* ldrb [r2,r3] @0x3cf3a */
+
+        if (flag == 1) {
+            char *tmp = m->tmp_10675c;
+
+            (void)tmp;
+            if (m->draw_simple_text) {      /* bl 0x622ac @0x3cf68:
+                                             * r0 = *(0x79890)+0x29*idx2,
+                                             * r1 = CX + CX/2 (asrs #1 +
+                                             * adds @0x3cf46-8), r2=0x3c,
+                                             * r3=w/2-0x50, [sp]=5,
+                                             * [sp,4]=1 (r4 = flag),
+                                             * [sp,8]=0xffc000 */
+                m->draw_simple_text(m->lm_names ?
+                                    m->lm_names + 0x29 * idx2 : 0,
+                                    cx + cx / 2, 0x3c, w / 2 - 0x50,
+                                    5, 1, 0xffc000);
+            }
+            if (m->draw_simple_text) {      /* @0x3cf92: r0 = *(0x79894)
+                                             * + 433*idx2 ((i*3)<<4+i
+                                             * @0x3cf72-c), r2=0x64,
+                                             * [sp,8]=0xfff9d7 */
+                m->draw_simple_text(m->lm_descs ?
+                                    m->lm_descs + 433 * idx2 : 0,
+                                    cx + cx / 2, 0x64, w / 2 - 0x50,
+                                    5, 1, 0xfff9d7);
+            }
+        } else {
+            if (m->grp_set_color)           /* pool @0x3d08c
+                                             * (=0xfff9d7) @0x3cf98-9a */
+                m->grp_set_color(0xfff9d7);
+            if (m->gl_draw_string)          /* bl 0x6c414 @0x3cfae:
+                                             * "KEY_STR_191" @0x763b7
+                                             * (0x3940b + pc 0x3cfa8),
+                                             * r1 = CX + CX/2, r2=cy
+                                             * (*(0x79214) @0x3cfaa) */
+                m->gl_draw_string("KEY_STR_191", cx + cx / 2, cy, 1);
+        }
+    }
+    {
+        int q = idx2 / 6;                   /* idivmod @0x3cfbe */
+        int j;
+
+        for (j = 0; j < 5; j++) {           /* r6=0..4 @0x3cfb4-d008 */
+            if (m->grp_draw_sub_image && f) /* bl 0x69618 @0x3d000:
+                                             * r0=0x6e+10*j, r1=0x11b,
+                                             * r2=r3=6, [sp]=F[0x10],
+                                             * [sp,4]=(j==q)?0:6,
+                                             * [sp,8]=0, [sp,c]=0,
+                                             * [sp,0x10]=1 (ERRATA
+                                             * §13.5: AMBOS casos usan
+                                             * F[0x10] como sprite) */
+                m->grp_draw_sub_image(0x6e + 10 * j, 0x11b, 6, 6,
+                                      f[4], j == q ? 0 : 6, 0, 0, 1);
+        }
+    }
+    if (m->grp_draw_image && f) {           /* bl 0x6964a @0x3d01e:
+                                             * F[0x98], r1=0x1e,
+                                             * r2=0x8f<<1=0x11e, r3=4,
+                                             * [sp]=1 */
+        m->grp_draw_image(f[0x26], 0x1e, 0x11e, 4, 1);
+        m->grp_draw_image(f[0x27], 0xeb, 0x11e, 4, 1);
+                                            /* @0x3d02e: F[0x9c],
+                                             * r1=0xeb */
+    }
+    if (m->draw_cancel_button)              /* bl 0x60bdc @0x3d032 */
+        m->draw_cancel_button();
+}
+
+/* drawInGameMenuSelect @0x40534 (696 B, dynsym 0x40535). */
+void ingamemenu_draw_select(InGameMenu *m)
+{
+    int cx = m->screen_a;                   /* r0 = [r4] @0x4054a */
+    int cy = m->screen_b;                   /* r1 = [r6] @0x40552 */
+    int x0 = cx - 0x6e;                     /* sp[0x30] @0x40568 */
+    int y0 = cy - 0x50;                     /* sp[0x34] @0x4056e */
+    const char *gp = (const char *)m->gp_792d4;
+                                            /* r3 = *(0x792d4) @0x40582 */
+    int i;
+
+    if (m->draw_dark_background)            /* bl 0x401b4 @0x4053a:
+                                             * r0 = heredado del caller
+                                             * (modelado como 0) */
+        m->draw_dark_background(0);
+    if (m->draw_game_ui_box)                /* bl 0x61670 @0x4055c:
+                                             * r0=cx-0xa0, r1=cy-0x78,
+                                             * r2=0xa0<<1=0x140, r3=0xf0,
+                                             * [sp]=[sp,4]=0 */
+        m->draw_game_ui_box(cx - 0xa0, cy - 0x78, 0x140, 0xf0, 0, 0);
+    if (m->grp_set_color)                   /* pool @0x407a4 (=0xc9ab76)
+                                             * @0x40570-4 */
+        m->grp_set_color(0xc9ab76);
+    if (m->gl_set_font_type)                /* movs r0,#1 @0x40578 */
+        m->gl_set_font_type(1);
+    for (i = 0; i < 9; i++) {               /* sp[0x24]=0..8 @0x4058a-30 */
+        int col = i % 3;                    /* idivmod 0x6ea94 @0x40598 */
+        int row = i / 3;                    /* idivmod 0x6e9b8 @0x405ac */
+        int rowy = y0 + 0x46 * row;         /* muls 0x46 @0x405b4-6 */
+        int cellx = x0 + 0x6e * col;        /* muls 0x6e @0x405a0 */
+        const char *name;
+
+        if (m->grp_draw_sub_image && gp)    /* bl 0x69618 @0x405e2:
+                                             * r0=cellx, r1=rowy,
+                                             * r2=r3=0x24, [sp]=*(gp+0xb0),
+                                             * [sp,4]=col*0x24,
+                                             * [sp,8]=row*0x24,
+                                             * [sp,c]=4, [sp,0x10]=0 */
+            m->grp_draw_sub_image(cellx, rowy, 0x24, 0x24,
+                                  *(const int32_t *)(gp + 0xb0),
+                                  col * 0x24, row * 0x24, 4, 0);
+        if (i == 7) {                       /* cmp r0,#7 @0x405ec */
+            const void *st = m->get_cash_dungeon_play_struct ?
+                m->get_cash_dungeon_play_struct() : 0;
+                                            /* bl 0x50d90 @0x405f2 */
+
+            if (st && (int8_t)*(const uint8_t *)st != 0)
+                name = "Y_STR_15";          /* 0x76716 = KEY_STR_15+2
+                                             * @0x40600-8 */
+            else if ((int16_t)m->g_110a16 == 2)
+                name = "STR_15";            /* 0x76718 = KEY_STR_15+4
+                                             * @0x40606-e (st NULL ->
+                                             * rama 0x40788, sustitucion
+                                             * documentada) */
+            else
+                name = 0;                   /* 0x4077c: nombre */
+        } else if (i == 6) {                /* cmp #6 @0x40774-6 */
+            if (m->can_i_save && m->can_i_save())
+                                            /* bl 0x34614 @0x4060c */
+                name = 0;
+            else
+                name = "KEY_STR_2035";      /* 0x7671f @0x40616-8 */
+        } else {
+            name = 0;                       /* 0x4077c */
+        }
+        if (!name)                          /* 0x4077c: r0 = *(0x798b8)
+                                             * + 0x10*i (lsls #4
+                                             * @0x4077e; ERRATA: el
+                                             * contrato decia 0x39*id) */
+            name = m->char_name_798b8 ?
+                   m->char_name_798b8 + 0x10 * i : 0;
+        if (m->gl_draw_string)              /* bl 0x6c414 @0x40624:
+                                             * r1=cellx, r2=cy-0x3c+
+                                             * 0x46*row (r6 del grid),
+                                             * r3=1 */
+            m->gl_draw_string(name, cellx, cy - 0x3c + 0x46 * row, 1);
+    }
+    {
+        int flag = m->coins_10efe8 ?
+                   *(const uint8_t *)m->coins_10efe8 : 0;
+                                            /* ldrb [*(0x79918)]
+                                             * @0x40636 */
+        int img = 0;
+
+        if (flag == 1 && gp)                /* cmp #1 @0x4063c */
+            img = *(const int32_t *)(gp + 0xb4);
+        else if ((int8_t)flag == 2 && gp)   /* cmp (s8)#2 @0x40646 */
+            img = *(const int32_t *)(gp + 0xb8);
+        if (img && m->grp_draw_image)       /* bl 0x6964a @0x4065a:
+                                             * r1=cx-0x6e, r2=cy-0x50,
+                                             * r3=4, [sp]=0 */
+            m->grp_draw_image(img, cx - 0x6e, cy - 0x50, 4, 0);
+    }
+    if (gp) {                               /* bloques de coins */
+        int c1 = *(const int32_t *)(gp == 0 ? 0 :
+                 (const char *)m->coins_10efe8 + 0xc0);
+                                            /* ldr [r3,#0xc0]
+                                             * @0x40662-6 */
+        int c2 = *(const int32_t *)((const char *)m->coins_10efe8 +
+                 0xc4);                     /* @0x406a0-a6 */
+        int rem = m->g_10ead8 ? *m->g_10ead8 % 6 : 0;
+                                            /* idivmod 6 @0x40674/0x406b2 */
+
+        if (m->grp_draw_sub_image && c1 > 0 && rem <= 2)
+                                            /* @0x4066a-9c: r0=cx-0x5c,
+                                             * r1=cy-0x60, r2=8, r3=0x1e,
+                                             * [sp]=*(gp+0xfc),
+                                             * [sp,4]=0x1e, resto 0 */
+            m->grp_draw_sub_image(cx - 0x5c, cy - 0x60, 8, 0x1e,
+                                  *(const int32_t *)(gp + 0xfc),
+                                  0x1e, 0, 0, 0);
+        if (m->grp_draw_sub_image && c2 > 0 && rem <= 2)
+                                            /* @0x406a8-da: r1=cy-0x1a,
+                                             * [sp,8]=8 */
+            m->grp_draw_sub_image(cx - 0x5c, cy - 0x1a, 8, 0x1e,
+                                  *(const int32_t *)(gp + 0xfc),
+                                  0x1e, 8, 0, 0);
+    }
+    if (m->grp_set_alpha)                   /* movs r0,#0x96 @0x406e0 */
+        m->grp_set_alpha(0x96);
+    if (m->grp_set_color)                   /* pool @0x407cc (=0x709f70)
+                                             * @0x406ee-f0 */
+        m->grp_set_color(0x709f70);
+    if (m->grp_fill_box)                    /* bl 0x69370 @0x40704:
+                                             * r0=5, r1=sh-0x1e, r2=0x96,
+                                             * r3=0x1a, [sp]=0, [sp,4]=2 */
+        m->grp_fill_box(5, m->scrheight - 0x1e, 0x96, 0x1a, 0, 2);
+    if (m->grp_set_alpha)                   /* movs r0,#0x96 @0x40708 */
+        m->grp_set_alpha(0x96);
+    if (m->grp_set_color)                   /* pool @0x407cc otra vez
+                                             * @0x4070e-10 */
+        m->grp_set_color(0x709f70);
+    if (m->grp_draw_box)                    /* bl 0x69468 @0x40722:
+                                             * r0=5, r1=sh-0x1e, r2=0x96,
+                                             * r3=0x1a, [sp]=0, [sp,4]=2 */
+        m->grp_draw_box(5, m->scrheight - 0x1e, 0x96, 0x1a, 0, 2);
+    {
+        char *tmp = m->tmp_10675c;          /* r4 = *(0x7922c) @0x40734 */
+        const char *gem = m->get_localized_string ?
+            m->get_localized_string("Gem") : "Gem";
+                                            /* bl 0x1cc74 @0x4072a:
+                                             * "Gem" @0x7660b (0x35edf +
+                                             * pc 0x4072c) */
+        int sh = m->scrheight;
+
+        if (tmp)                            /* sprintf blx 0x1ad34
+                                             * @0x40740: "%s: %d"
+                                             * @0x75e46 (0x3570a + pc
+                                             * 0x4073c), r3 = *(0x110ae8)
+                                             * @0x4073c-40 */
+            sprintf(tmp, "%s: %d", gem, m->gold_79400 ? *m->gold_79400 : 0);
+        if (m->grp_draw_image && gp)        /* bl 0x6964a @0x40754:
+                                             * r0 = *(gp+0x114), r1=0xa,
+                                             * r2=sh-0x1b, r3=0, [sp]=0 */
+            m->grp_draw_image(*(const int32_t *)(gp + 0x114), 0xa,
+                              sh - 0x1b, 0, 0);
+        if (m->grp_set_color)               /* pool @0x407e0 (=0xadc6bd)
+                                             * @0x40758-5a */
+            m->grp_set_color(0xadc6bd);
+        if (m->gl_draw_string)              /* bl 0x6c414 @0x40768:
+                                             * r0=tmp, r1=0x23, r2=sh-0x19,
+                                             * r3=0 */
+            m->gl_draw_string(tmp ? tmp : "", 0x23, sh - 0x19, 0);
+    }
+    if (m->draw_cancel_button)              /* bl 0x60bdc @0x4076c */
+        m->draw_cancel_button();
+}
+
+/* drawInGameMenuSetSystem @0x41f80 (312 B, dynsym 0x41f81). */
+void ingamemenu_draw_setsystem(InGameMenu *m)
+{
+    /* rows = 4 paginas de sistema, 32 bytes cada una: el asm escribe 3
+     * words ("KEY_" 0x4209c, "STR_" 0x420a0, pagina) y hace memset del
+     * resto (0x14) @0x41f96-41fe2. rows[1]/rows[2] usan inmediatos
+     * 0x32/0x33 ('2'/'3' + NULs). */
+    char rows[4][32] = {
+        "KEY_STR_187",
+        "KEY_STR_2",
+        "KEY_STR_3",
+        "KEY_STR_188",
+    };
+    int bx = m->box[2];                     /* [r4,#8] @0x41ff4 */
+    int by = m->box[3];                     /* [r4,#0xc] @0x41ff6 */
+    int bw = m->box[0];                     /* [r4] @0x41ff8 */
+    int bh = m->box[1];                     /* [r4,#4] @0x41ffa */
+    int ybase = m->btn[4] + 8;              /* [r5,#0x10]+8 @0x41fe6-c */
+    int i;
+
+    if (m->draw_dark_background)            /* bl 0x401b4 @0x41ff0:
+                                             * r0 = retorno del memset =
+                                             * rows[3]+12 (sp+0x7c) */
+        m->draw_dark_background(rows[3] + 12);
+    if (m->draw_game_ui_box)                /* bl 0x61670 @0x42000:
+                                             * [sp]=0, [sp,4]=2 */
+        m->draw_game_ui_box(bx, by, bw, bh, 0, 2);
+    if (m->draw_game_ui_box)                /* @0x4201e: r0=bx+0x27,
+                                             * r1=by+0x29, r2=bw-0x4e,
+                                             * r3=bh-0x42, [sp]=0,
+                                             * [sp,4]=3 */
+        m->draw_game_ui_box(bx + 0x27, by + 0x29, bw - 0x4e,
+                            bh - 0x42, 0, 3);
+    if (m->draw_game_ui_width_box)          /* bl 0x61964 @0x42032:
+                                             * r0=bx+4, r1=by+4, r2=0x55,
+                                             * r3=0, [sp]=0x11 */
+        m->draw_game_ui_width_box(bx + 4, by + 4, 0x55, 0, 0x11);
+    if (m->grp_set_color)                   /* pool @0x420ac (=0x94a6c4)
+                                             * @0x42036-8 */
+        m->grp_set_color(0x94a6c4);
+    if (m->gl_set_font_type)                /* movs r0,#2 (r7=2)
+                                             * @0x4203c-e */
+        m->gl_set_font_type(2);
+    if (m->draw_thick_string)               /* bl 0x61e82 @0x42050:
+                                             * "KEY_STR_2" @0x75dd1
+                                             * (0x33d81 + pc 0x42050),
+                                             * r1=bx+0x2e, r2=by+0xe,
+                                             * r3=4 */
+        m->draw_thick_string("KEY_STR_2", bx + 0x2e, by + 0xe, 4);
+    for (i = 0; i < 4; i++) {               /* r4=0..3 @0x42054-90 */
+        int y = ybase + i * m->btn[8];      /* [r5,#0x20] @0x42058-e */
+
+        if (m->draw_game_ui_width_box)      /* bl 0x61964 @0x42068:
+                                             * r0=btn[3] ([r5,#0xc]),
+                                             * r1=y, r2=btn[0], r3=0,
+                                             * [sp]=0x10 */
+            m->draw_game_ui_width_box(m->btn[3], y, m->btn[0], 0,
+                                      0x10);
+        if (m->grp_set_color)               /* pool @0x420b4 (=0xded7de)
+                                             * @0x4206c-e */
+            m->grp_set_color(0xded7de);
+        if (m->gl_draw_string)              /* bl 0x6c414 @0x4208a:
+                                             * r0=rows[i], r1=btn[5]
+                                             * ([r5,#0x14]), r2=btn[2]+
+                                             * btn[4]+8+i*btn[8]
+                                             * ([r5,#8]+[sp,0xc]+r3),
+                                             * r3=4 */
+            m->gl_draw_string(rows[i], m->btn[5],
+                              m->btn[2] + ybase + i * m->btn[8], 4);
+    }
+    if (m->gl_set_font_type)                /* movs r0,#1 @0x42092 */
+        m->gl_set_font_type(1);
 }

@@ -1,0 +1,10 @@
+class Lcom/oddyarts/AurumBladeEXNative/c; super Ljava/lang/Object; 
+field a Landroid/app/Dialog; private final constructor
+method <init>(Landroid/app/Dialog;)V 
+  iput-object v1, v0, Lcom/oddyarts/AurumBladeEXNative/c;->a Landroid/app/Dialog;
+  invoke-direct v0, Ljava/lang/Object;-><init>()V
+  return-void 
+method onClick(Landroid/view/View;)V public
+  iget-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/c;->a Landroid/app/Dialog;
+  invoke-virtual v0, Landroid/app/Dialog;->dismiss()V
+  return-void 

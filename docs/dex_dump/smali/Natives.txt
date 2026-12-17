@@ -1,0 +1,1760 @@
+class Lcom/oddyarts/AurumBladeEXNative/Natives; super Ljava/lang/Object; public
+field m_anEffectSoundID [I private static
+field m_bCheckPlayingBGM Z static
+field m_cBGMPlayer Lcom/oddyarts/AurumBladeEXNative/p; private static
+field m_cContext Landroid/content/Context; private static
+field m_cEffectPlayer Lcom/oddyarts/AurumBladeEXNative/r; private static
+field m_cFont Landroid/graphics/Typeface; private static
+field m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity; private static
+field m_cNet Lcom/oddyarts/AurumBladeEXNative/q; private static
+field m_cVib Landroid/os/Vibrator; private static
+field m_szSecurityKey Ljava/lang/String; private static
+field m_nScrHeight I private
+field m_nScrWidth I private
+method <clinit>()V static
+  const/4 v1, 0
+  const-string v0, "GameNDKLIB"
+  invoke-static v0, Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V
+  sput-object v1, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cContext Landroid/content/Context;
+  sput-object v1, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_szSecurityKey Ljava/lang/String;
+  const/4 v0, 0
+  sput-boolean v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_bCheckPlayingBGM Z
+  return-void 
+method <init>(Landroid/content/Context; I I)V public
+  const/16 v3, 32
+  const/4 v1, 0
+  invoke-direct v4, Ljava/lang/Object;-><init>()V
+  iput v1, v4, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_nScrWidth I
+  iput v1, v4, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_nScrHeight I
+  sput-object v5, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cContext Landroid/content/Context;
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cContext Landroid/content/Context;
+  check-cast v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  sput-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  iput v6, v4, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_nScrWidth I
+  iput v7, v4, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_nScrHeight I
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/p;
+  sget-object v2, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cContext Landroid/content/Context;
+  invoke-direct v0, v2, Lcom/oddyarts/AurumBladeEXNative/p;-><init>(Landroid/content/Context;)V
+  sput-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cBGMPlayer Lcom/oddyarts/AurumBladeEXNative/p;
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/r;
+  sget-object v2, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cContext Landroid/content/Context;
+  invoke-direct v0, v2, Lcom/oddyarts/AurumBladeEXNative/r;-><init>(Landroid/content/Context;)V
+  sput-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cEffectPlayer Lcom/oddyarts/AurumBladeEXNative/r;
+  new-array v0, v3, [I
+  sput-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_anEffectSoundID [I
+  move v0, v1
+  if-lt v0, v3, +01dh
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cContext Landroid/content/Context;
+  const-string v1, "vibrator"
+  invoke-virtual v0, v1, Landroid/content/Context;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+  move-result-object v0
+  check-cast v0, Landroid/os/Vibrator;
+  sput-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cVib Landroid/os/Vibrator;
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/q;
+  invoke-direct v0, Lcom/oddyarts/AurumBladeEXNative/q;-><init>()V
+  sput-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cNet Lcom/oddyarts/AurumBladeEXNative/q;
+  sget-object v0, Landroid/graphics/Typeface;->DEFAULT Landroid/graphics/Typeface;
+  sput-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cFont Landroid/graphics/Typeface;
+  invoke-virtual v4, v6, v7, Lcom/oddyarts/AurumBladeEXNative/Natives;->nativeStart(I I)V
+  return-void 
+  sget-object v1, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_anEffectSoundID [I
+  const/4 v2, -1
+  aput v2, v1, v0
+  add-int/lit8 v0, v0, 1
+  goto -24h
+method CheckNumber(Ljava/lang/String;)Z public static
+  const/4 v1, 0
+  const-string v0, ""
+  invoke-virtual v4, v0, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+  move-result v0
+  if-eqz v0, +003h
+  return v1
+  move v0, v1
+  invoke-virtual v4, Ljava/lang/String;->length()I
+  move-result v2
+  if-lt v0, v2, +004h
+  const/4 v1, 1
+  goto -9h
+  invoke-virtual v4, v0, Ljava/lang/String;->charAt(I)C
+  move-result v2
+  const/16 v3, 48
+  if-lt v2, v3, -010h
+  const/16 v3, 58
+  if-gt v2, v3, -014h
+  add-int/lit8 v0, v0, 1
+  goto -16h
+method callPopup(Ljava/lang/String;)Z public static
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v0, v2, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->e(Ljava/lang/String;)V
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  const/4 v1, 0
+  invoke-virtual v0, v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->a(I)Z
+  const/4 v0, 1
+  return v0
+method callWebBrowser(Ljava/lang/String;)Z public static
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v0, v2, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->g(Ljava/lang/String;)V
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  const/4 v1, 2
+  invoke-virtual v0, v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->a(I)Z
+  const/4 v0, 1
+  return v0
+method callWebView(I Ljava/lang/String;)Z public static
+  const/4 v1, 1
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v0, v2, v3, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->a(I Ljava/lang/String;)V
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v0, v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->a(I)Z
+  return v1
+method checkNetworkStatus()I public static
+  const/4 v3, 1
+  const/4 v2, 0
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  const-string v1, "connectivity"
+  invoke-virtual v0, v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+  move-result-object v0
+  check-cast v0, Landroid/net/ConnectivityManager;
+  invoke-virtual v0, v3, Landroid/net/ConnectivityManager;->getNetworkInfo(I)Landroid/net/NetworkInfo;
+  move-result-object v1
+  if-nez v1, +010h
+  move v1, v2
+  invoke-virtual v0, v2, Landroid/net/ConnectivityManager;->getNetworkInfo(I)Landroid/net/NetworkInfo;
+  move-result-object v0
+  if-nez v0, +00eh
+  move v0, v2
+  if-eqz v1, +010h
+  if-eqz v0, +00eh
+  const/4 v2, 2
+  return v2
+  invoke-virtual v1, Landroid/net/NetworkInfo;->isConnected()Z
+  move-result v1
+  goto -11h
+  invoke-virtual v0, Landroid/net/NetworkInfo;->isConnected()Z
+  move-result v0
+  goto -fh
+  if-nez v1, -00bh
+  if-eqz v0, +004h
+  move v2, v3
+  goto -10h
+  const/4 v2, 3
+  goto -12h
+method checkReadPhonePermission()Z private static
+  const-string v0, "android.permission.READ_PHONE_STATE"
+  sget-object v1, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cContext Landroid/content/Context;
+  invoke-virtual v1, v0, Landroid/content/Context;->checkCallingOrSelfPermission(Ljava/lang/String;)I
+  move-result v0
+  if-nez v0, +004h
+  const/4 v0, 1
+  return v0
+  const/4 v0, 0
+  goto -2h
+method createANSIMultiTextImage([B I I I I I)Landroid/graphics/Bitmap; public static
+  const/4 v3, 0
+  const/16 v1, 20
+  const/4 v2, 2
+  filled-new-array v1, v2, [I
+  move-result-object v1
+  sget-object v2, Ljava/lang/Integer;->TYPE Ljava/lang/Class;
+  invoke-static v2, v1, Ljava/lang/reflect/Array;->newInstance(Ljava/lang/Class; [I)Ljava/lang/Object;
+  move-result-object v1
+  move-object v8, v1
+  check-cast v8, [[I
+  sget-object v1, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->c()I
+  move-result v1
+  const/4 v2, 2
+  if-ne v1, v2, +065h
+  new-instance v2, Ljava/lang/String;
+  const-string v1, "Shift_JIS"
+  invoke-direct v2, v15, v1, Ljava/lang/String;-><init>([B Ljava/lang/String;)V
+  packed-switch v20, +00000a9h
+  sget-object v3, Landroid/graphics/Paint$Align;->LEFT Landroid/graphics/Paint$Align;
+  const/4 v1, 0
+  move v9, v1
+  move-object v1, v3
+  new-instance v7, Landroid/graphics/Paint;
+  invoke-direct v7, Landroid/graphics/Paint;-><init>()V
+  const/4 v3, 1
+  invoke-virtual v7, v3, Landroid/graphics/Paint;->setAntiAlias(Z)V
+  new-instance v3, Landroid/graphics/PorterDuffXfermode;
+  sget-object v4, Landroid/graphics/PorterDuff$Mode;->SRC Landroid/graphics/PorterDuff$Mode;
+  invoke-direct v3, v4, Landroid/graphics/PorterDuffXfermode;-><init>(Landroid/graphics/PorterDuff$Mode;)V
+  invoke-virtual v7, v3, Landroid/graphics/Paint;->setXfermode(Landroid/graphics/Xfermode;)Landroid/graphics/Xfermode;
+  sget-object v3, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cFont Landroid/graphics/Typeface;
+  invoke-virtual v7, v3, Landroid/graphics/Paint;->setTypeface(Landroid/graphics/Typeface;)Landroid/graphics/Typeface;
+  move/from16 v0, v17
+  int-to-float v3, v0
+  invoke-virtual v7, v3, Landroid/graphics/Paint;->setTextSize(F)V
+  invoke-virtual v7, v1, Landroid/graphics/Paint;->setTextAlign(Landroid/graphics/Paint$Align;)V
+  move/from16 v0, v16
+  invoke-virtual v7, v0, Landroid/graphics/Paint;->setColor(I)V
+  move/from16 v0, v18
+  invoke-static v2, v0, v7, v8, Lcom/oddyarts/AurumBladeEXNative/Natives;->getMultiLineCount(Ljava/lang/String; I Landroid/graphics/Paint; [[I)I
+  move-result v11
+  invoke-virtual v7, Landroid/graphics/Paint;->ascent()F
+  move-result v1
+  float-to-int v1, v1
+  neg-int v12, v1
+  invoke-virtual v7, Landroid/graphics/Paint;->descent()F
+  move-result v1
+  float-to-int v1, v1
+  if-gez v19, +004h
+  move/from16 v19, v1
+  add-int/2addr v1, v12
+  add-int v13, v1, v19
+  mul-int v1, v13, v11
+  sub-int v1, v1, v19
+  sget-object v3, Landroid/graphics/Bitmap$Config;->ARGB_8888 Landroid/graphics/Bitmap$Config;
+  move/from16 v0, v18
+  invoke-static v0, v1, v3, Landroid/graphics/Bitmap;->createBitmap(I I Landroid/graphics/Bitmap$Config;)Landroid/graphics/Bitmap;
+  move-result-object v14
+  new-instance v1, Landroid/graphics/Canvas;
+  invoke-direct v1, v14, Landroid/graphics/Canvas;-><init>(Landroid/graphics/Bitmap;)V
+  const/4 v3, 0
+  move v10, v3
+  if-lt v10, v11, +02eh
+  return-object v14
+  new-instance v2, Ljava/lang/String;
+  const-string v1, "KSC5601"
+  invoke-direct v2, v15, v1, Ljava/lang/String;-><init>([B Ljava/lang/String;)V
+  goto -63h
+  move-exception v1
+  const-string v2, "createANSIMultiTextImage()"
+  new-instance v4, Ljava/lang/StringBuilder;
+  const-string v5, "Exception : "
+  invoke-direct v4, v5, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v4, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-static v2, v1, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  move-object v2, v3
+  goto -7ah
+  sget-object v3, Landroid/graphics/Paint$Align;->CENTER Landroid/graphics/Paint$Align;
+  shr-int/lit8 v1, v18, 1
+  move v9, v1
+  move-object v1, v3
+  goto -79h
+  sget-object v1, Landroid/graphics/Paint$Align;->RIGHT Landroid/graphics/Paint$Align;
+  move/from16 v9, v18
+  goto -7eh
+  aget-object v3, v8, v10
+  const/4 v4, 1
+  aget v3, v3, v4
+  invoke-virtual v2, Ljava/lang/String;->length()I
+  move-result v4
+  if-gt v3, v4, +014h
+  aget-object v3, v8, v10
+  const/4 v4, 0
+  aget v3, v3, v4
+  aget-object v4, v8, v10
+  const/4 v5, 1
+  aget v4, v4, v5
+  int-to-float v5, v9
+  mul-int v6, v13, v10
+  add-int/2addr v6, v12
+  int-to-float v6, v6
+  invoke-virtual/range v1 ... v7, Landroid/graphics/Canvas;->drawText(Ljava/lang/String; I I F F Landroid/graphics/Paint;)V
+  add-int/lit8 v3, v10, 1
+  move v10, v3
+  goto -4eh
+  nop 
+  packed-switch-payload 1 2 3 4 5 6 7 8
+method createANSITextImage([B I I)Landroid/graphics/Bitmap; public static
+  const/4 v1, 0
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->c()I
+  move-result v0
+  const/4 v2, 2
+  if-ne v0, v2, +057h
+  new-instance v0, Ljava/lang/String;
+  const-string v2, "Shift_JIS"
+  invoke-direct v0, v7, v2, Ljava/lang/String;-><init>([B Ljava/lang/String;)V
+  new-instance v1, Landroid/graphics/Paint;
+  invoke-direct v1, Landroid/graphics/Paint;-><init>()V
+  const/4 v2, 1
+  invoke-virtual v1, v2, Landroid/graphics/Paint;->setAntiAlias(Z)V
+  new-instance v2, Landroid/graphics/PorterDuffXfermode;
+  sget-object v3, Landroid/graphics/PorterDuff$Mode;->SRC Landroid/graphics/PorterDuff$Mode;
+  invoke-direct v2, v3, Landroid/graphics/PorterDuffXfermode;-><init>(Landroid/graphics/PorterDuff$Mode;)V
+  invoke-virtual v1, v2, Landroid/graphics/Paint;->setXfermode(Landroid/graphics/Xfermode;)Landroid/graphics/Xfermode;
+  sget-object v2, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cFont Landroid/graphics/Typeface;
+  invoke-virtual v1, v2, Landroid/graphics/Paint;->setTypeface(Landroid/graphics/Typeface;)Landroid/graphics/Typeface;
+  int-to-float v2, v9
+  invoke-virtual v1, v2, Landroid/graphics/Paint;->setTextSize(F)V
+  sget-object v2, Landroid/graphics/Paint$Align;->CENTER Landroid/graphics/Paint$Align;
+  invoke-virtual v1, v2, Landroid/graphics/Paint;->setTextAlign(Landroid/graphics/Paint$Align;)V
+  invoke-virtual v1, v8, Landroid/graphics/Paint;->setColor(I)V
+  invoke-virtual v1, v0, Landroid/graphics/Paint;->measureText(Ljava/lang/String;)F
+  move-result v2
+  float-to-double v2, v2
+  invoke-static v2, v3, Ljava/lang/Math;->ceil(D)D
+  move-result-wide v2
+  double-to-int v2, v2
+  invoke-virtual v1, Landroid/graphics/Paint;->ascent()F
+  move-result v3
+  float-to-int v3, v3
+  neg-int v3, v3
+  invoke-virtual v1, Landroid/graphics/Paint;->descent()F
+  move-result v4
+  float-to-int v4, v4
+  add-int/2addr v4, v3
+  sget-object v5, Landroid/graphics/Bitmap$Config;->ARGB_8888 Landroid/graphics/Bitmap$Config;
+  invoke-static v2, v4, v5, Landroid/graphics/Bitmap;->createBitmap(I I Landroid/graphics/Bitmap$Config;)Landroid/graphics/Bitmap;
+  move-result-object v4
+  new-instance v5, Landroid/graphics/Canvas;
+  invoke-direct v5, v4, Landroid/graphics/Canvas;-><init>(Landroid/graphics/Bitmap;)V
+  int-to-float v2, v2
+  const/high16 v6, 1056964608
+  mul-float/2addr v2, v6
+  int-to-float v3, v3
+  invoke-virtual v5, v0, v2, v3, v1, Landroid/graphics/Canvas;->drawText(Ljava/lang/String; F F Landroid/graphics/Paint;)V
+  return-object v4
+  new-instance v0, Ljava/lang/String;
+  const-string v2, "KSC5601"
+  invoke-direct v0, v7, v2, Ljava/lang/String;-><init>([B Ljava/lang/String;)V
+  goto -55h
+  move-exception v0
+  const-string v2, "createANSITextImage()"
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "Exception : "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v0, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-static v2, v0, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  move-object v0, v1
+  goto -6ch
+method createASCIIMultiTextImage([B I I I I)Landroid/graphics/Bitmap; public static
+  const/4 v4, 0
+  const/16 v2, 20
+  const/4 v3, 2
+  filled-new-array v2, v3, [I
+  move-result-object v2
+  sget-object v3, Ljava/lang/Integer;->TYPE Ljava/lang/Class;
+  invoke-static v3, v2, Ljava/lang/reflect/Array;->newInstance(Ljava/lang/Class; [I)Ljava/lang/Object;
+  move-result-object v2
+  move-object v9, v2
+  check-cast v9, [[I
+  sget-object v2, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v2, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->c()I
+  move-result v2
+  const/4 v3, 2
+  if-ne v2, v3, +05dh
+  new-instance v3, Ljava/lang/String;
+  const-string v2, "Shift_JIS"
+  move-object/from16 v0, v16
+  invoke-direct v3, v0, v2, Ljava/lang/String;-><init>([B Ljava/lang/String;)V
+  packed-switch v20, +00000a5h
+  sget-object v4, Landroid/graphics/Paint$Align;->LEFT Landroid/graphics/Paint$Align;
+  const/4 v2, 0
+  move v10, v2
+  move-object v2, v4
+  new-instance v8, Landroid/graphics/Paint;
+  invoke-direct v8, Landroid/graphics/Paint;-><init>()V
+  const/4 v4, 1
+  invoke-virtual v8, v4, Landroid/graphics/Paint;->setAntiAlias(Z)V
+  new-instance v4, Landroid/graphics/PorterDuffXfermode;
+  sget-object v5, Landroid/graphics/PorterDuff$Mode;->SRC Landroid/graphics/PorterDuff$Mode;
+  invoke-direct v4, v5, Landroid/graphics/PorterDuffXfermode;-><init>(Landroid/graphics/PorterDuff$Mode;)V
+  invoke-virtual v8, v4, Landroid/graphics/Paint;->setXfermode(Landroid/graphics/Xfermode;)Landroid/graphics/Xfermode;
+  sget-object v4, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cFont Landroid/graphics/Typeface;
+  invoke-virtual v8, v4, Landroid/graphics/Paint;->setTypeface(Landroid/graphics/Typeface;)Landroid/graphics/Typeface;
+  move/from16 v0, v18
+  int-to-float v4, v0
+  invoke-virtual v8, v4, Landroid/graphics/Paint;->setTextSize(F)V
+  invoke-virtual v8, v2, Landroid/graphics/Paint;->setTextAlign(Landroid/graphics/Paint$Align;)V
+  move/from16 v0, v17
+  invoke-virtual v8, v0, Landroid/graphics/Paint;->setColor(I)V
+  move/from16 v0, v19
+  invoke-static v3, v0, v8, v9, Lcom/oddyarts/AurumBladeEXNative/Natives;->getMultiLineCount(Ljava/lang/String; I Landroid/graphics/Paint; [[I)I
+  move-result v12
+  invoke-virtual v8, Landroid/graphics/Paint;->getFontSpacing()F
+  move-result v2
+  float-to-double v4, v2
+  invoke-static v4, v5, Ljava/lang/Math;->ceil(D)D
+  move-result-wide v4
+  double-to-int v13, v4
+  mul-int v2, v13, v12
+  sget-object v4, Landroid/graphics/Bitmap$Config;->ARGB_8888 Landroid/graphics/Bitmap$Config;
+  move/from16 v0, v19
+  invoke-static v0, v2, v4, Landroid/graphics/Bitmap;->createBitmap(I I Landroid/graphics/Bitmap$Config;)Landroid/graphics/Bitmap;
+  move-result-object v14
+  new-instance v2, Landroid/graphics/Canvas;
+  invoke-direct v2, v14, Landroid/graphics/Canvas;-><init>(Landroid/graphics/Bitmap;)V
+  const/4 v4, 0
+  move v11, v4
+  if-lt v11, v12, +030h
+  return-object v14
+  new-instance v3, Ljava/lang/String;
+  const-string v2, "KSC5601"
+  move-object/from16 v0, v16
+  invoke-direct v3, v0, v2, Ljava/lang/String;-><init>([B Ljava/lang/String;)V
+  goto -5bh
+  move-exception v2
+  const-string v3, "createASCIIMultiTextImage()"
+  new-instance v5, Ljava/lang/StringBuilder;
+  const-string v6, "Exception : "
+  invoke-direct v5, v6, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v5, v2, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v2
+  invoke-virtual v2, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v2
+  invoke-static v3, v2, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  move-object v3, v4
+  goto -72h
+  sget-object v4, Landroid/graphics/Paint$Align;->CENTER Landroid/graphics/Paint$Align;
+  shr-int/lit8 v2, v19, 1
+  move v10, v2
+  move-object v2, v4
+  goto -71h
+  sget-object v2, Landroid/graphics/Paint$Align;->RIGHT Landroid/graphics/Paint$Align;
+  move/from16 v10, v19
+  goto -76h
+  aget-object v4, v9, v11
+  const/4 v5, 1
+  aget v4, v4, v5
+  invoke-virtual v3, Ljava/lang/String;->length()I
+  move-result v5
+  if-gt v4, v5, +019h
+  aget-object v4, v9, v11
+  const/4 v5, 0
+  aget v4, v4, v5
+  aget-object v5, v9, v11
+  const/4 v6, 1
+  aget v5, v5, v6
+  int-to-float v6, v10
+  invoke-virtual v8, Landroid/graphics/Paint;->ascent()F
+  move-result v7
+  neg-float v7, v7
+  mul-int v15, v13, v11
+  int-to-float v15, v15
+  add-float/2addr v7, v15
+  invoke-virtual/range v2 ... v8, Landroid/graphics/Canvas;->drawText(Ljava/lang/String; I I F F Landroid/graphics/Paint;)V
+  add-int/lit8 v4, v11, 1
+  move v11, v4
+  goto -55h
+  packed-switch-payload 1 2
+method createASCIITextImage([B I I)Landroid/graphics/Bitmap; public static
+  const/4 v1, 0
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->c()I
+  move-result v0
+  const/4 v2, 2
+  if-ne v0, v2, +059h
+  new-instance v0, Ljava/lang/String;
+  const-string v2, "Shift_JIS"
+  invoke-direct v0, v6, v2, Ljava/lang/String;-><init>([B Ljava/lang/String;)V
+  new-instance v1, Landroid/graphics/Paint;
+  invoke-direct v1, Landroid/graphics/Paint;-><init>()V
+  const/4 v2, 1
+  invoke-virtual v1, v2, Landroid/graphics/Paint;->setAntiAlias(Z)V
+  new-instance v2, Landroid/graphics/PorterDuffXfermode;
+  sget-object v3, Landroid/graphics/PorterDuff$Mode;->SRC Landroid/graphics/PorterDuff$Mode;
+  invoke-direct v2, v3, Landroid/graphics/PorterDuffXfermode;-><init>(Landroid/graphics/PorterDuff$Mode;)V
+  invoke-virtual v1, v2, Landroid/graphics/Paint;->setXfermode(Landroid/graphics/Xfermode;)Landroid/graphics/Xfermode;
+  sget-object v2, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cFont Landroid/graphics/Typeface;
+  invoke-virtual v1, v2, Landroid/graphics/Paint;->setTypeface(Landroid/graphics/Typeface;)Landroid/graphics/Typeface;
+  int-to-float v2, v8
+  invoke-virtual v1, v2, Landroid/graphics/Paint;->setTextSize(F)V
+  sget-object v2, Landroid/graphics/Paint$Align;->CENTER Landroid/graphics/Paint$Align;
+  invoke-virtual v1, v2, Landroid/graphics/Paint;->setTextAlign(Landroid/graphics/Paint$Align;)V
+  invoke-virtual v1, v7, Landroid/graphics/Paint;->setColor(I)V
+  invoke-virtual v1, v0, Landroid/graphics/Paint;->measureText(Ljava/lang/String;)F
+  move-result v2
+  float-to-double v2, v2
+  invoke-static v2, v3, Ljava/lang/Math;->ceil(D)D
+  move-result-wide v2
+  double-to-int v2, v2
+  invoke-virtual v1, Landroid/graphics/Paint;->getFontSpacing()F
+  move-result v3
+  float-to-double v4, v3
+  invoke-static v4, v5, Ljava/lang/Math;->ceil(D)D
+  move-result-wide v4
+  double-to-int v3, v4
+  sget-object v4, Landroid/graphics/Bitmap$Config;->ARGB_8888 Landroid/graphics/Bitmap$Config;
+  invoke-static v2, v3, v4, Landroid/graphics/Bitmap;->createBitmap(I I Landroid/graphics/Bitmap$Config;)Landroid/graphics/Bitmap;
+  move-result-object v3
+  new-instance v4, Landroid/graphics/Canvas;
+  invoke-direct v4, v3, Landroid/graphics/Canvas;-><init>(Landroid/graphics/Bitmap;)V
+  int-to-float v2, v2
+  const/high16 v5, 1056964608
+  mul-float/2addr v2, v5
+  invoke-virtual v1, Landroid/graphics/Paint;->ascent()F
+  move-result v5
+  neg-float v5, v5
+  invoke-virtual v4, v0, v2, v5, v1, Landroid/graphics/Canvas;->drawText(Ljava/lang/String; F F Landroid/graphics/Paint;)V
+  return-object v3
+  new-instance v0, Ljava/lang/String;
+  const-string v2, "KSC5601"
+  invoke-direct v0, v6, v2, Ljava/lang/String;-><init>([B Ljava/lang/String;)V
+  goto -57h
+  move-exception v0
+  const-string v2, "createASCIITextImage()"
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "Exception : "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v0, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-static v2, v0, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  move-object v0, v1
+  goto -6eh
+method createBitmapBuffer(I I)Landroid/graphics/Bitmap; public static
+  sget-object v0, Landroid/graphics/Bitmap$Config;->ARGB_8888 Landroid/graphics/Bitmap$Config;
+  invoke-static v1, v2, v0, Landroid/graphics/Bitmap;->createBitmap(I I Landroid/graphics/Bitmap$Config;)Landroid/graphics/Bitmap;
+  move-result-object v0
+  return-object v0
+method createBitmapImage(Ljava/lang/String;)Landroid/graphics/Bitmap; public static
+  invoke-static v3, Lcom/oddyarts/AurumBladeEXNative/Natives;->makeBitmapImage(Ljava/lang/String;)Landroid/graphics/Bitmap;
+  move-result-object v0
+  invoke-virtual v0, Landroid/graphics/Bitmap;->getConfig()Landroid/graphics/Bitmap$Config;
+  move-result-object v1
+  sget-object v2, Landroid/graphics/Bitmap$Config;->ARGB_8888 Landroid/graphics/Bitmap$Config;
+  if-ne v1, v2, +003h
+  return-object v0
+  sget-object v1, Landroid/graphics/Bitmap$Config;->ARGB_8888 Landroid/graphics/Bitmap$Config;
+  const/4 v2, 0
+  invoke-virtual v0, v1, v2, Landroid/graphics/Bitmap;->copy(Landroid/graphics/Bitmap$Config; Z)Landroid/graphics/Bitmap;
+  move-result-object v1
+  invoke-virtual v0, Landroid/graphics/Bitmap;->recycle()V
+  move-object v0, v1
+  goto -ch
+method createDataImage([B)Landroid/graphics/Bitmap; public static
+  const/4 v3, 0
+  array-length v0, v4
+  invoke-static v4, v3, v0, Landroid/graphics/BitmapFactory;->decodeByteArray([B I I)Landroid/graphics/Bitmap;
+  move-result-object v0
+  invoke-virtual v0, Landroid/graphics/Bitmap;->getConfig()Landroid/graphics/Bitmap$Config;
+  move-result-object v1
+  sget-object v2, Landroid/graphics/Bitmap$Config;->ARGB_8888 Landroid/graphics/Bitmap$Config;
+  if-ne v1, v2, +003h
+  return-object v0
+  sget-object v1, Landroid/graphics/Bitmap$Config;->ARGB_8888 Landroid/graphics/Bitmap$Config;
+  invoke-virtual v0, v1, v3, Landroid/graphics/Bitmap;->copy(Landroid/graphics/Bitmap$Config; Z)Landroid/graphics/Bitmap;
+  move-result-object v1
+  invoke-virtual v0, Landroid/graphics/Bitmap;->recycle()V
+  move-object v0, v1
+  goto -bh
+method createSubImage(Ljava/lang/String; I I I I)Landroid/graphics/Bitmap; public static
+  invoke-static v2, Lcom/oddyarts/AurumBladeEXNative/Natives;->makeBitmapImage(Ljava/lang/String;)Landroid/graphics/Bitmap;
+  move-result-object v0
+  invoke-static v0, v3, v4, v5, v6, Landroid/graphics/Bitmap;->createBitmap(Landroid/graphics/Bitmap; I I I I)Landroid/graphics/Bitmap;
+  move-result-object v1
+  invoke-virtual v0, Landroid/graphics/Bitmap;->recycle()V
+  return-object v1
+method createSubImageByImage(Landroid/graphics/Bitmap; I I I I)Landroid/graphics/Bitmap; public static
+  invoke-static v1, v2, v3, v4, v5, Landroid/graphics/Bitmap;->createBitmap(Landroid/graphics/Bitmap; I I I I)Landroid/graphics/Bitmap;
+  move-result-object v0
+  return-object v0
+method createUTFMultiTextImage(Ljava/lang/String; I I I I I)Landroid/graphics/Bitmap; public static
+  const/16 v1, 40
+  const/4 v2, 2
+  filled-new-array v1, v2, [I
+  move-result-object v1
+  sget-object v2, Ljava/lang/Integer;->TYPE Ljava/lang/Class;
+  invoke-static v2, v1, Ljava/lang/reflect/Array;->newInstance(Ljava/lang/Class; [I)Ljava/lang/Object;
+  move-result-object v1
+  move-object v8, v1
+  check-cast v8, [[I
+  packed-switch v20, +000008ah
+  sget-object v2, Landroid/graphics/Paint$Align;->LEFT Landroid/graphics/Paint$Align;
+  const/4 v1, 0
+  move v9, v1
+  move-object v1, v2
+  new-instance v7, Landroid/graphics/Paint;
+  invoke-direct v7, Landroid/graphics/Paint;-><init>()V
+  const/4 v2, 1
+  invoke-virtual v7, v2, Landroid/graphics/Paint;->setAntiAlias(Z)V
+  new-instance v2, Landroid/graphics/PorterDuffXfermode;
+  sget-object v3, Landroid/graphics/PorterDuff$Mode;->SRC Landroid/graphics/PorterDuff$Mode;
+  invoke-direct v2, v3, Landroid/graphics/PorterDuffXfermode;-><init>(Landroid/graphics/PorterDuff$Mode;)V
+  invoke-virtual v7, v2, Landroid/graphics/Paint;->setXfermode(Landroid/graphics/Xfermode;)Landroid/graphics/Xfermode;
+  sget-object v2, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cFont Landroid/graphics/Typeface;
+  invoke-virtual v7, v2, Landroid/graphics/Paint;->setTypeface(Landroid/graphics/Typeface;)Landroid/graphics/Typeface;
+  move/from16 v0, v17
+  int-to-float v2, v0
+  invoke-virtual v7, v2, Landroid/graphics/Paint;->setTextSize(F)V
+  invoke-virtual v7, v1, Landroid/graphics/Paint;->setTextAlign(Landroid/graphics/Paint$Align;)V
+  move/from16 v0, v16
+  invoke-virtual v7, v0, Landroid/graphics/Paint;->setColor(I)V
+  move/from16 v0, v18
+  invoke-static v15, v0, v7, v8, Lcom/oddyarts/AurumBladeEXNative/Natives;->getMultiLineCount(Ljava/lang/String; I Landroid/graphics/Paint; [[I)I
+  move-result v11
+  invoke-virtual v7, Landroid/graphics/Paint;->ascent()F
+  move-result v1
+  float-to-int v1, v1
+  neg-int v12, v1
+  invoke-virtual v7, Landroid/graphics/Paint;->descent()F
+  move-result v1
+  float-to-int v1, v1
+  if-gez v19, +004h
+  move/from16 v19, v1
+  add-int/2addr v1, v12
+  add-int v13, v1, v19
+  mul-int v1, v13, v11
+  sub-int v1, v1, v19
+  sget-object v2, Landroid/graphics/Bitmap$Config;->ARGB_8888 Landroid/graphics/Bitmap$Config;
+  move/from16 v0, v18
+  invoke-static v0, v1, v2, Landroid/graphics/Bitmap;->createBitmap(I I Landroid/graphics/Bitmap$Config;)Landroid/graphics/Bitmap;
+  move-result-object v14
+  new-instance v1, Landroid/graphics/Canvas;
+  invoke-direct v1, v14, Landroid/graphics/Canvas;-><init>(Landroid/graphics/Bitmap;)V
+  const/4 v2, 0
+  move v10, v2
+  if-lt v10, v11, +00fh
+  return-object v14
+  sget-object v2, Landroid/graphics/Paint$Align;->CENTER Landroid/graphics/Paint$Align;
+  shr-int/lit8 v1, v18, 1
+  move v9, v1
+  move-object v1, v2
+  goto -5ah
+  sget-object v1, Landroid/graphics/Paint$Align;->RIGHT Landroid/graphics/Paint$Align;
+  move/from16 v9, v18
+  goto -5fh
+  aget-object v2, v8, v10
+  const/4 v3, 1
+  aget v2, v2, v3
+  invoke-virtual v15, Ljava/lang/String;->length()I
+  move-result v3
+  if-gt v2, v3, +015h
+  aget-object v2, v8, v10
+  const/4 v3, 0
+  aget v3, v2, v3
+  aget-object v2, v8, v10
+  const/4 v4, 1
+  aget v4, v2, v4
+  int-to-float v5, v9
+  mul-int v2, v10, v13
+  add-int/2addr v2, v12
+  int-to-float v6, v2
+  move-object v2, v15
+  invoke-virtual/range v1 ... v7, Landroid/graphics/Canvas;->drawText(Ljava/lang/String; I I F F Landroid/graphics/Paint;)V
+  add-int/lit8 v2, v10, 1
+  move v10, v2
+  goto -30h
+  packed-switch-payload 1 2 3 4 5 6 7 8
+method createUTFTextImage(Ljava/lang/String; I I)Landroid/graphics/Bitmap; public static
+  new-instance v0, Landroid/graphics/Paint;
+  invoke-direct v0, Landroid/graphics/Paint;-><init>()V
+  const/4 v1, 1
+  invoke-virtual v0, v1, Landroid/graphics/Paint;->setAntiAlias(Z)V
+  new-instance v1, Landroid/graphics/PorterDuffXfermode;
+  sget-object v2, Landroid/graphics/PorterDuff$Mode;->SRC Landroid/graphics/PorterDuff$Mode;
+  invoke-direct v1, v2, Landroid/graphics/PorterDuffXfermode;-><init>(Landroid/graphics/PorterDuff$Mode;)V
+  invoke-virtual v0, v1, Landroid/graphics/Paint;->setXfermode(Landroid/graphics/Xfermode;)Landroid/graphics/Xfermode;
+  sget-object v1, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cFont Landroid/graphics/Typeface;
+  invoke-virtual v0, v1, Landroid/graphics/Paint;->setTypeface(Landroid/graphics/Typeface;)Landroid/graphics/Typeface;
+  int-to-float v1, v8
+  invoke-virtual v0, v1, Landroid/graphics/Paint;->setTextSize(F)V
+  sget-object v1, Landroid/graphics/Paint$Align;->CENTER Landroid/graphics/Paint$Align;
+  invoke-virtual v0, v1, Landroid/graphics/Paint;->setTextAlign(Landroid/graphics/Paint$Align;)V
+  invoke-virtual v0, v7, Landroid/graphics/Paint;->setColor(I)V
+  invoke-virtual v0, v6, Landroid/graphics/Paint;->measureText(Ljava/lang/String;)F
+  move-result v1
+  float-to-double v2, v1
+  invoke-static v2, v3, Ljava/lang/Math;->ceil(D)D
+  move-result-wide v2
+  double-to-int v1, v2
+  invoke-virtual v0, Landroid/graphics/Paint;->ascent()F
+  move-result v2
+  float-to-int v2, v2
+  neg-int v2, v2
+  invoke-virtual v0, Landroid/graphics/Paint;->descent()F
+  move-result v3
+  float-to-int v3, v3
+  add-int/2addr v3, v2
+  sget-object v4, Landroid/graphics/Bitmap$Config;->ARGB_8888 Landroid/graphics/Bitmap$Config;
+  invoke-static v1, v3, v4, Landroid/graphics/Bitmap;->createBitmap(I I Landroid/graphics/Bitmap$Config;)Landroid/graphics/Bitmap;
+  move-result-object v3
+  new-instance v4, Landroid/graphics/Canvas;
+  invoke-direct v4, v3, Landroid/graphics/Canvas;-><init>(Landroid/graphics/Bitmap;)V
+  int-to-float v1, v1
+  const/high16 v5, 1056964608
+  mul-float/2addr v1, v5
+  int-to-float v2, v2
+  invoke-virtual v4, v6, v1, v2, v0, Landroid/graphics/Canvas;->drawText(Ljava/lang/String; F F Landroid/graphics/Paint;)V
+  return-object v3
+method getANSIMultiStringHeight([B I I I)I public static
+  const/4 v3, 2
+  const/4 v2, 0
+  const/16 v0, 20
+  filled-new-array v0, v3, [I
+  move-result-object v0
+  sget-object v1, Ljava/lang/Integer;->TYPE Ljava/lang/Class;
+  invoke-static v1, v0, Ljava/lang/reflect/Array;->newInstance(Ljava/lang/Class; [I)Ljava/lang/Object;
+  move-result-object v0
+  check-cast v0, [[I
+  sget-object v1, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->c()I
+  move-result v1
+  if-ne v1, v3, +029h
+  new-instance v1, Ljava/lang/String;
+  const-string v3, "Shift_JIS"
+  invoke-direct v1, v6, v3, Ljava/lang/String;-><init>([B Ljava/lang/String;)V
+  new-instance v2, Landroid/graphics/Paint;
+  invoke-direct v2, Landroid/graphics/Paint;-><init>()V
+  int-to-float v3, v7
+  invoke-virtual v2, v3, Landroid/graphics/Paint;->setTextSize(F)V
+  invoke-static v1, v8, v2, v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->getMultiLineCount(Ljava/lang/String; I Landroid/graphics/Paint; [[I)I
+  move-result v1
+  invoke-virtual v2, Landroid/graphics/Paint;->ascent()F
+  move-result v0
+  float-to-int v0, v0
+  neg-int v3, v0
+  invoke-virtual v2, Landroid/graphics/Paint;->descent()F
+  move-result v0
+  float-to-int v0, v0
+  if-gez v9, +003h
+  move v9, v0
+  add-int/2addr v0, v3
+  add-int/2addr v0, v9
+  mul-int/2addr v0, v1
+  sub-int/2addr v0, v9
+  return v0
+  new-instance v1, Ljava/lang/String;
+  const-string v3, "KSC5601"
+  invoke-direct v1, v6, v3, Ljava/lang/String;-><init>([B Ljava/lang/String;)V
+  goto -27h
+  move-exception v1
+  const-string v3, "getANSIMultiStringHeight()"
+  new-instance v4, Ljava/lang/StringBuilder;
+  const-string v5, "Exception : "
+  invoke-direct v4, v5, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v4, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-static v3, v1, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  move-object v1, v2
+  goto -3eh
+method getANSIStringWidth([B I)I public static
+  const/4 v1, 0
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->c()I
+  move-result v0
+  const/4 v2, 2
+  if-ne v0, v2, +022h
+  new-instance v0, Ljava/lang/String;
+  const-string v2, "Shift_JIS"
+  invoke-direct v0, v5, v2, Ljava/lang/String;-><init>([B Ljava/lang/String;)V
+  new-instance v1, Landroid/graphics/Paint;
+  invoke-direct v1, Landroid/graphics/Paint;-><init>()V
+  int-to-float v2, v6
+  invoke-virtual v1, v2, Landroid/graphics/Paint;->setTextSize(F)V
+  sget-object v2, Landroid/graphics/Paint$Align;->CENTER Landroid/graphics/Paint$Align;
+  invoke-virtual v1, v2, Landroid/graphics/Paint;->setTextAlign(Landroid/graphics/Paint$Align;)V
+  invoke-virtual v1, v0, Landroid/graphics/Paint;->measureText(Ljava/lang/String;)F
+  move-result v0
+  float-to-double v0, v0
+  invoke-static v0, v1, Ljava/lang/Math;->ceil(D)D
+  move-result-wide v0
+  double-to-int v0, v0
+  return v0
+  new-instance v0, Ljava/lang/String;
+  const-string v2, "KSC5601"
+  invoke-direct v0, v5, v2, Ljava/lang/String;-><init>([B Ljava/lang/String;)V
+  goto -20h
+  move-exception v0
+  const-string v2, "getANSIStringWidth()"
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "Exception : "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v0, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-static v2, v0, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  move-object v0, v1
+  goto -37h
+method getASCIIMultiStringHeight([B I I)I public static
+  const/4 v3, 2
+  const/4 v2, 0
+  const/16 v0, 20
+  filled-new-array v0, v3, [I
+  move-result-object v0
+  sget-object v1, Ljava/lang/Integer;->TYPE Ljava/lang/Class;
+  invoke-static v1, v0, Ljava/lang/reflect/Array;->newInstance(Ljava/lang/Class; [I)Ljava/lang/Object;
+  move-result-object v0
+  check-cast v0, [[I
+  sget-object v1, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->c()I
+  move-result v1
+  if-ne v1, v3, +022h
+  new-instance v1, Ljava/lang/String;
+  const-string v3, "Shift_JIS"
+  invoke-direct v1, v6, v3, Ljava/lang/String;-><init>([B Ljava/lang/String;)V
+  new-instance v2, Landroid/graphics/Paint;
+  invoke-direct v2, Landroid/graphics/Paint;-><init>()V
+  int-to-float v3, v7
+  invoke-virtual v2, v3, Landroid/graphics/Paint;->setTextSize(F)V
+  invoke-static v1, v8, v2, v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->getMultiLineCount(Ljava/lang/String; I Landroid/graphics/Paint; [[I)I
+  move-result v0
+  invoke-virtual v2, Landroid/graphics/Paint;->getFontSpacing()F
+  move-result v1
+  float-to-double v2, v1
+  invoke-static v2, v3, Ljava/lang/Math;->ceil(D)D
+  move-result-wide v2
+  double-to-int v1, v2
+  mul-int/2addr v0, v1
+  return v0
+  new-instance v1, Ljava/lang/String;
+  const-string v3, "KSC5601"
+  invoke-direct v1, v6, v3, Ljava/lang/String;-><init>([B Ljava/lang/String;)V
+  goto -20h
+  move-exception v1
+  const-string v3, "getASCIIMultiStringHeight()"
+  new-instance v4, Ljava/lang/StringBuilder;
+  const-string v5, "Exception : "
+  invoke-direct v4, v5, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v4, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-static v3, v1, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  move-object v1, v2
+  goto -37h
+method getASCIIStringWidth([B I)I public static
+  const/4 v1, 0
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->c()I
+  move-result v0
+  const/4 v2, 2
+  if-ne v0, v2, +022h
+  new-instance v0, Ljava/lang/String;
+  const-string v2, "Shift_JIS"
+  invoke-direct v0, v5, v2, Ljava/lang/String;-><init>([B Ljava/lang/String;)V
+  new-instance v1, Landroid/graphics/Paint;
+  invoke-direct v1, Landroid/graphics/Paint;-><init>()V
+  int-to-float v2, v6
+  invoke-virtual v1, v2, Landroid/graphics/Paint;->setTextSize(F)V
+  sget-object v2, Landroid/graphics/Paint$Align;->CENTER Landroid/graphics/Paint$Align;
+  invoke-virtual v1, v2, Landroid/graphics/Paint;->setTextAlign(Landroid/graphics/Paint$Align;)V
+  invoke-virtual v1, v0, Landroid/graphics/Paint;->measureText(Ljava/lang/String;)F
+  move-result v0
+  float-to-double v0, v0
+  invoke-static v0, v1, Ljava/lang/Math;->ceil(D)D
+  move-result-wide v0
+  double-to-int v0, v0
+  return v0
+  new-instance v0, Ljava/lang/String;
+  const-string v2, "KSC5601"
+  invoke-direct v0, v5, v2, Ljava/lang/String;-><init>([B Ljava/lang/String;)V
+  goto -20h
+  move-exception v0
+  const-string v2, "getASCIIStringWidth()"
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "Exception : "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v0, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-static v2, v0, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  move-object v0, v1
+  goto -37h
+method getCountryCode()[B public static
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->getResources()Landroid/content/res/Resources;
+  move-result-object v0
+  invoke-virtual v0, Landroid/content/res/Resources;->getConfiguration()Landroid/content/res/Configuration;
+  move-result-object v0
+  iget-object v0, v0, Landroid/content/res/Configuration;->locale Ljava/util/Locale;
+  invoke-virtual v0, Ljava/util/Locale;->getCountry()Ljava/lang/String;
+  move-result-object v0
+  if-nez v0, +004h
+  const-string v0, "null"
+  invoke-virtual v0, Ljava/lang/String;->getBytes()[B
+  move-result-object v0
+  return-object v0
+method getDeviceID()[B public static
+  const/4 v1, 0
+  invoke-static Lcom/oddyarts/AurumBladeEXNative/Natives;->checkReadPhonePermission()Z
+  move-result v0
+  if-eqz v0, +021h
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cContext Landroid/content/Context;
+  const-string v2, "phone"
+  invoke-virtual v0, v2, Landroid/content/Context;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+  move-result-object v0
+  check-cast v0, Landroid/telephony/TelephonyManager;
+  if-nez v0, +00ch
+  const-string v0, "null"
+  invoke-virtual v0, Ljava/lang/String;->getBytes()[B
+  move-result-object v0
+  return-object v0
+  move-exception v0
+  move-object v0, v1
+  goto -bh
+  invoke-virtual v0, Landroid/telephony/TelephonyManager;->getDeviceId()Ljava/lang/String;
+  move-result-object v0
+  if-nez v0, -00ch
+  const-string v0, "null"
+  goto -10h
+  move-object v0, v1
+  goto -16h
+method getFileSize(Ljava/lang/String;)I public static
+  const/4 v1, -1
+  const/4 v0, 0
+  sget-object v2, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cContext Landroid/content/Context;
+  invoke-virtual v2, v4, Landroid/content/Context;->openFileInput(Ljava/lang/String;)Ljava/io/FileInputStream;
+  move-result-object v2
+  invoke-virtual v2, Ljava/io/FileInputStream;->available()I
+  move-result v0
+  invoke-virtual v2, Ljava/io/FileInputStream;->close()V
+  return v0
+  move-exception v2
+  invoke-virtual v0, Ljava/io/FileInputStream;->close()V
+  move v0, v1
+  goto -6h
+  move-exception v0
+  move v0, v1
+  goto -9h
+  move-exception v2
+  move-object v3, v2
+  move-object v2, v0
+  move-object v0, v3
+  invoke-virtual v2, Ljava/io/FileInputStream;->close()V
+  throw v0
+  move-exception v0
+  move v0, v1
+  goto -14h
+  move-exception v0
+  move v0, v1
+  goto -17h
+  move-exception v0
+  goto -bh
+  move-exception v0
+  move-object v0, v2
+  goto -1ah
+method getLanguageCode()[B public static
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->getResources()Landroid/content/res/Resources;
+  move-result-object v0
+  invoke-virtual v0, Landroid/content/res/Resources;->getConfiguration()Landroid/content/res/Configuration;
+  move-result-object v0
+  iget-object v0, v0, Landroid/content/res/Configuration;->locale Ljava/util/Locale;
+  invoke-virtual v0, Ljava/util/Locale;->toString()Ljava/lang/String;
+  move-result-object v0
+  if-nez v0, +004h
+  const-string v0, "null"
+  invoke-virtual v0, Ljava/lang/String;->getBytes()[B
+  move-result-object v0
+  return-object v0
+method getLocalizedStr(Ljava/lang/String;)[B public static
+  const/4 v0, 0
+  invoke-static v5, Lcom/oddyarts/AurumBladeEXNative/Natives;->CheckNumber(Ljava/lang/String;)Z
+  move-result v1
+  if-eqz v1, +00ah
+  const/4 v1, 0
+  if-nez v1, +01ah
+  invoke-virtual v5, Ljava/lang/String;->getBytes()[B
+  move-result-object v0
+  return-object v0
+  sget-object v1, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->getResources()Landroid/content/res/Resources;
+  move-result-object v1
+  const-string v2, "string"
+  sget-object v3, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v3, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->getPackageName()Ljava/lang/String;
+  move-result-object v3
+  invoke-virtual v1, v5, v2, v3, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String; Ljava/lang/String; Ljava/lang/String;)I
+  move-result v1
+  goto -19h
+  sget-object v2, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v2, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->getResources()Landroid/content/res/Resources;
+  move-result-object v2
+  invoke-virtual v2, v1, Landroid/content/res/Resources;->getString(I)Ljava/lang/String;
+  move-result-object v5
+  goto -22h
+  move-exception v1
+  sget-object v2, Ljava/lang/System;->out Ljava/io/PrintStream;
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "getLocaliezedString(), Exception : "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-virtual v2, v1, Ljava/io/PrintStream;->println(Ljava/lang/String;)V
+  move-object v5, v0
+  goto -39h
+method getMultiLineCount(Ljava/lang/String; I Landroid/graphics/Paint; [[I)I private static
+  const/4 v8, 1
+  const/4 v1, 0
+  invoke-virtual v9, Ljava/lang/String;->length()I
+  move-result v5
+  move v0, v1
+  move v2, v1
+  move v3, v1
+  invoke-virtual v9, v2, Ljava/lang/String;->charAt(I)C
+  move-result v4
+  const/16 v6, 10
+  if-eq v4, v6, +00ah
+  invoke-virtual v9, v2, Ljava/lang/String;->charAt(I)C
+  move-result v4
+  const/16 v6, 124
+  if-ne v4, v6, +01dh
+  aget-object v4, v12, v0
+  aput v3, v4, v1
+  aget-object v3, v12, v0
+  aput v2, v3, v8
+  add-int/lit8 v0, v0, 1
+  add-int/lit8 v3, v2, 1
+  add-int/lit8 v2, v2, 1
+  if-lt v2, v5, -01eh
+  aget-object v4, v12, v0
+  aput v3, v4, v1
+  aget-object v1, v12, v0
+  aput v2, v1, v8
+  add-int/lit8 v0, v0, 1
+  return v0
+  add-int/lit8 v4, v2, 1
+  invoke-virtual v11, v9, v3, v4, Landroid/graphics/Paint;->measureText(Ljava/lang/String; I I)F
+  move-result v4
+  int-to-float v6, v10
+  cmpl-float v4, v4, v6
+  if-lez v4, -018h
+  sget-object v4, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v4, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->c()I
+  move-result v4
+  if-nez v4, +00dh
+  move v4, v2
+  invoke-virtual v9, v4, Ljava/lang/String;->charAt(I)C
+  move-result v6
+  const/16 v7, 32
+  if-ne v6, v7, +010h
+  add-int/lit8 v2, v4, 1
+  aget-object v4, v12, v0
+  aput v3, v4, v1
+  aget-object v3, v12, v0
+  aput v2, v3, v8
+  add-int/lit8 v0, v0, 1
+  move v3, v2
+  goto -38h
+  add-int/lit8 v4, v4, -1
+  if-gez v4, -018h
+  add-int/lit8 v4, v2, -1
+  goto -14h
+method getPhoneModel()[B public static
+  sget-object v0, Landroid/os/Build;->MODEL Ljava/lang/String;
+  if-nez v0, +004h
+  const-string v0, "null"
+  invoke-virtual v0, Ljava/lang/String;->getBytes()[B
+  move-result-object v0
+  return-object v0
+method getPhoneNumber()[B public static
+  const/4 v1, 0
+  invoke-static Lcom/oddyarts/AurumBladeEXNative/Natives;->isAirplaneModeOn()Z
+  move-result v0
+  if-eqz v0, +00ch
+  move-object v0, v1
+  if-nez v0, +01dh
+  const-string v0, "null"
+  invoke-virtual v0, Ljava/lang/String;->getBytes()[B
+  move-result-object v0
+  return-object v0
+  invoke-static Lcom/oddyarts/AurumBladeEXNative/Natives;->checkReadPhonePermission()Z
+  move-result v0
+  if-eqz v0, +02ah
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cContext Landroid/content/Context;
+  const-string v2, "phone"
+  invoke-virtual v0, v2, Landroid/content/Context;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+  move-result-object v0
+  check-cast v0, Landroid/telephony/TelephonyManager;
+  goto -19h
+  move-exception v0
+  move-object v0, v1
+  goto -1ch
+  invoke-virtual v0, Landroid/telephony/TelephonyManager;->getLine1Number()Ljava/lang/String;
+  move-result-object v0
+  if-nez v0, +005h
+  const-string v0, "null"
+  goto -21h
+  const-string v1, "-"
+  const-string v2, ""
+  invoke-virtual v0, v1, v2, Ljava/lang/String;->replace(Ljava/lang/CharSequence; Ljava/lang/CharSequence;)Ljava/lang/String;
+  move-result-object v0
+  const-string v1, "+82"
+  const-string v2, "0"
+  invoke-virtual v0, v1, v2, Ljava/lang/String;->replace(Ljava/lang/CharSequence; Ljava/lang/CharSequence;)Ljava/lang/String;
+  move-result-object v0
+  goto -32h
+  move-object v0, v1
+  goto -38h
+method getPlatformVersion()[B public static
+  sget-object v0, Landroid/os/Build$VERSION;->RELEASE Ljava/lang/String;
+  if-nez v0, +004h
+  const-string v0, "null"
+  invoke-virtual v0, Ljava/lang/String;->getBytes()[B
+  move-result-object v0
+  return-object v0
+method getResourceData(Ljava/lang/String;)[B public static
+  const/4 v1, 0
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cContext Landroid/content/Context;
+  invoke-virtual v0, Landroid/content/Context;->getAssets()Landroid/content/res/AssetManager;
+  move-result-object v0
+  invoke-virtual v0, v7, Landroid/content/res/AssetManager;->open(Ljava/lang/String;)Ljava/io/InputStream;
+  move-result-object v2
+  invoke-virtual v2, Ljava/io/InputStream;->available()I
+  move-result v0
+  new-array v0, v0, [B
+  invoke-virtual v2, v0, Ljava/io/InputStream;->read([B)I
+  invoke-virtual v2, Ljava/io/InputStream;->close()V
+  return-object v0
+  move-exception v0
+  move-object v2, v1
+  move-object v6, v1
+  move-object v1, v0
+  move-object v0, v6
+  const-string v3, "getResourceData()"
+  new-instance v4, Ljava/lang/StringBuilder;
+  const-string v5, "Exception : "
+  invoke-direct v4, v5, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v4, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-static v3, v1, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  invoke-virtual v2, Ljava/io/InputStream;->close()V
+  goto -1dh
+  move-exception v1
+  const-string v2, "getResourceData()"
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "IOException : "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-static v2, v1, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  goto -33h
+  move-exception v0
+  move-object v2, v1
+  invoke-virtual v2, Ljava/io/InputStream;->close()V
+  throw v0
+  move-exception v1
+  const-string v2, "getResourceData()"
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "IOException : "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-static v2, v1, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  goto -16h
+  move-exception v1
+  const-string v2, "getResourceData()"
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "IOException : "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-static v2, v1, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  goto -65h
+  move-exception v0
+  goto -31h
+  move-exception v0
+  move-object v6, v0
+  move-object v0, v1
+  move-object v1, v6
+  goto -66h
+  move-exception v1
+  goto -68h
+method getResourceSize(Ljava/lang/String;)I public static
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cContext Landroid/content/Context;
+  invoke-virtual v0, Landroid/content/Context;->getAssets()Landroid/content/res/AssetManager;
+  move-result-object v2
+  const/4 v1, 0
+  const/4 v0, 0
+  invoke-virtual v2, v3, Landroid/content/res/AssetManager;->open(Ljava/lang/String;)Ljava/io/InputStream;
+  move-result-object v1
+  invoke-virtual v1, Ljava/io/InputStream;->available()I
+  move-result v0
+  if-eqz v1, +005h
+  invoke-virtual v1, Ljava/io/InputStream;->close()V
+  return v0
+  move-exception v2
+  if-eqz v1, -002h
+  invoke-virtual v1, Ljava/io/InputStream;->close()V
+  goto -7h
+  move-exception v1
+  goto -9h
+  move-exception v0
+  if-eqz v1, +005h
+  invoke-virtual v1, Ljava/io/InputStream;->close()V
+  throw v0
+  move-exception v1
+  goto -2h
+  move-exception v1
+  goto -14h
+method getSecurityKey()Ljava/lang/String; public static
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_szSecurityKey Ljava/lang/String;
+  return-object v0
+method getSharedPreference(Ljava/lang/String;)I public static
+  const/4 v2, 0
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cContext Landroid/content/Context;
+  sget-object v1, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->getPackageName()Ljava/lang/String;
+  move-result-object v1
+  invoke-virtual v0, v1, v2, Landroid/content/Context;->getSharedPreferences(Ljava/lang/String; I)Landroid/content/SharedPreferences;
+  move-result-object v0
+  const-string v1, "shareFlag"
+  invoke-interface v0, v1, v2, Landroid/content/SharedPreferences;->getInt(Ljava/lang/String; I)I
+  move-result v0
+  return v0
+method getUTFMultiStringHeight(Ljava/lang/String; I I I)I public static
+  const/16 v0, 40
+  const/4 v1, 2
+  filled-new-array v0, v1, [I
+  move-result-object v0
+  sget-object v1, Ljava/lang/Integer;->TYPE Ljava/lang/Class;
+  invoke-static v1, v0, Ljava/lang/reflect/Array;->newInstance(Ljava/lang/Class; [I)Ljava/lang/Object;
+  move-result-object v0
+  check-cast v0, [[I
+  new-instance v1, Landroid/graphics/Paint;
+  invoke-direct v1, Landroid/graphics/Paint;-><init>()V
+  int-to-float v2, v5
+  invoke-virtual v1, v2, Landroid/graphics/Paint;->setTextSize(F)V
+  invoke-static v4, v6, v1, v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->getMultiLineCount(Ljava/lang/String; I Landroid/graphics/Paint; [[I)I
+  move-result v2
+  invoke-virtual v1, Landroid/graphics/Paint;->ascent()F
+  move-result v0
+  float-to-int v0, v0
+  neg-int v3, v0
+  invoke-virtual v1, Landroid/graphics/Paint;->descent()F
+  move-result v0
+  float-to-int v0, v0
+  if-gez v7, +003h
+  move v7, v0
+  add-int/2addr v0, v3
+  add-int/2addr v0, v7
+  mul-int/2addr v0, v2
+  sub-int/2addr v0, v7
+  return v0
+method getUTFString([B)[B public static
+  const/4 v1, 0
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->c()I
+  move-result v0
+  const/4 v2, 2
+  if-ne v0, v2, +00eh
+  new-instance v0, Ljava/lang/String;
+  const-string v2, "Shift_JIS"
+  invoke-direct v0, v5, v2, Ljava/lang/String;-><init>([B Ljava/lang/String;)V
+  invoke-virtual v0, Ljava/lang/String;->getBytes()[B
+  move-result-object v0
+  return-object v0
+  new-instance v0, Ljava/lang/String;
+  const-string v2, "KSC5601"
+  invoke-direct v0, v5, v2, Ljava/lang/String;-><init>([B Ljava/lang/String;)V
+  goto -ch
+  move-exception v0
+  const-string v2, "getUTFString()"
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "Exception : "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v0, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-static v2, v0, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  move-object v0, v1
+  goto -23h
+method getUTFStringWidth(Ljava/lang/String; I)I public static
+  new-instance v0, Landroid/graphics/Paint;
+  invoke-direct v0, Landroid/graphics/Paint;-><init>()V
+  int-to-float v1, v3
+  invoke-virtual v0, v1, Landroid/graphics/Paint;->setTextSize(F)V
+  sget-object v1, Landroid/graphics/Paint$Align;->CENTER Landroid/graphics/Paint$Align;
+  invoke-virtual v0, v1, Landroid/graphics/Paint;->setTextAlign(Landroid/graphics/Paint$Align;)V
+  invoke-virtual v0, v2, Landroid/graphics/Paint;->measureText(Ljava/lang/String;)F
+  move-result v0
+  float-to-double v0, v0
+  invoke-static v0, v1, Ljava/lang/Math;->ceil(D)D
+  move-result-wide v0
+  double-to-int v0, v0
+  return v0
+method isAirplaneModeOn()Z private static
+  const/4 v1, 1
+  const/4 v2, 0
+  const-string v0, "android.provider.Settings$Global"
+  invoke-static v0, Ljava/lang/Class;->forName(Ljava/lang/String;)Ljava/lang/Class;
+  move-result-object v3
+  const-string v0, "AIRPLANE_MODE_ON"
+  invoke-virtual v3, v0, Ljava/lang/Class;->getField(Ljava/lang/String;)Ljava/lang/reflect/Field;
+  move-result-object v0
+  if-eqz v0, +05ch
+  invoke-virtual v0, v3, Ljava/lang/reflect/Field;->get(Ljava/lang/Object;)Ljava/lang/Object;
+  move-result-object v0
+  check-cast v0, Ljava/lang/String;
+  const-string v4, "getInt"
+  const/4 v5, 3
+  new-array v5, v5, [Ljava/lang/Class;
+  const/4 v6, 0
+  const-class v7, Landroid/content/ContentResolver;
+  aput-object v7, v5, v6
+  const/4 v6, 1
+  const-class v7, Ljava/lang/String;
+  aput-object v7, v5, v6
+  const/4 v6, 2
+  sget-object v7, Ljava/lang/Integer;->TYPE Ljava/lang/Class;
+  aput-object v7, v5, v6
+  invoke-virtual v3, v4, v5, Ljava/lang/Class;->getMethod(Ljava/lang/String; [Ljava/lang/Class;)Ljava/lang/reflect/Method;
+  move-result-object v4
+  const/4 v5, 3
+  new-array v5, v5, [Ljava/lang/Object;
+  const/4 v6, 0
+  sget-object v7, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cContext Landroid/content/Context;
+  invoke-virtual v7, Landroid/content/Context;->getContentResolver()Landroid/content/ContentResolver;
+  move-result-object v7
+  aput-object v7, v5, v6
+  const/4 v6, 1
+  aput-object v0, v5, v6
+  const/4 v0, 2
+  const/4 v6, 0
+  invoke-static v6, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+  move-result-object v6
+  aput-object v6, v5, v0
+  invoke-virtual v4, v3, v5, Ljava/lang/reflect/Method;->invoke(Ljava/lang/Object; [Ljava/lang/Object;)Ljava/lang/Object;
+  move-result-object v0
+  check-cast v0, Ljava/lang/Integer;
+  invoke-virtual v0, Ljava/lang/Integer;->intValue()I
+  move-result v0
+  if-eqz v0, +004h
+  move v0, v1
+  return v0
+  move v0, v2
+  goto -2h
+  move-exception v0
+  sget-object v3, Ljava/lang/System;->out Ljava/io/PrintStream;
+  new-instance v4, Ljava/lang/StringBuilder;
+  const-string v5, "isAirplaneModeOn()-1 - Exception : "
+  invoke-direct v4, v5, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v4, v0, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v3, v0, Ljava/io/PrintStream;->println(Ljava/lang/String;)V
+  const-string v0, "android.provider.Settings$System"
+  invoke-static v0, Ljava/lang/Class;->forName(Ljava/lang/String;)Ljava/lang/Class;
+  move-result-object v3
+  const-string v0, "AIRPLANE_MODE_ON"
+  invoke-virtual v3, v0, Ljava/lang/Class;->getField(Ljava/lang/String;)Ljava/lang/reflect/Field;
+  move-result-object v0
+  if-eqz v0, +05ch
+  invoke-virtual v0, v3, Ljava/lang/reflect/Field;->get(Ljava/lang/Object;)Ljava/lang/Object;
+  move-result-object v0
+  check-cast v0, Ljava/lang/String;
+  const-string v4, "getInt"
+  const/4 v5, 3
+  new-array v5, v5, [Ljava/lang/Class;
+  const/4 v6, 0
+  const-class v7, Landroid/content/ContentResolver;
+  aput-object v7, v5, v6
+  const/4 v6, 1
+  const-class v7, Ljava/lang/String;
+  aput-object v7, v5, v6
+  const/4 v6, 2
+  sget-object v7, Ljava/lang/Integer;->TYPE Ljava/lang/Class;
+  aput-object v7, v5, v6
+  invoke-virtual v3, v4, v5, Ljava/lang/Class;->getMethod(Ljava/lang/String; [Ljava/lang/Class;)Ljava/lang/reflect/Method;
+  move-result-object v4
+  const/4 v5, 3
+  new-array v5, v5, [Ljava/lang/Object;
+  const/4 v6, 0
+  sget-object v7, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cContext Landroid/content/Context;
+  invoke-virtual v7, Landroid/content/Context;->getContentResolver()Landroid/content/ContentResolver;
+  move-result-object v7
+  aput-object v7, v5, v6
+  const/4 v6, 1
+  aput-object v0, v5, v6
+  const/4 v0, 2
+  const/4 v6, 0
+  invoke-static v6, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+  move-result-object v6
+  aput-object v6, v5, v0
+  invoke-virtual v4, v3, v5, Ljava/lang/reflect/Method;->invoke(Ljava/lang/Object; [Ljava/lang/Object;)Ljava/lang/Object;
+  move-result-object v0
+  check-cast v0, Ljava/lang/Integer;
+  invoke-virtual v0, Ljava/lang/Integer;->intValue()I
+  move-result v0
+  if-eqz v0, +004h
+  move v0, v1
+  goto -68h
+  move v0, v2
+  goto -6ah
+  move-exception v0
+  sget-object v1, Ljava/lang/System;->out Ljava/io/PrintStream;
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "isAirplaneModeOn()-2 - Exception : "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v0, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v1, v0, Ljava/io/PrintStream;->println(Ljava/lang/String;)V
+  move v0, v2
+  goto/16 -081h
+method isPlayingBGM()Z public static
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cBGMPlayer Lcom/oddyarts/AurumBladeEXNative/p;
+  invoke-virtual v0, Lcom/oddyarts/AurumBladeEXNative/p;->c()Z
+  move-result v0
+  return v0
+method loadBGMResource(I)V public static
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cBGMPlayer Lcom/oddyarts/AurumBladeEXNative/p;
+  invoke-virtual v0, v1, Lcom/oddyarts/AurumBladeEXNative/p;->b(I)Z
+  return-void 
+method loadData(Ljava/lang/String;)[B public static
+  const/4 v1, 0
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cContext Landroid/content/Context;
+  invoke-virtual v0, v6, Landroid/content/Context;->openFileInput(Ljava/lang/String;)Ljava/io/FileInputStream;
+  move-result-object v2
+  invoke-virtual v2, Ljava/io/FileInputStream;->available()I
+  move-result v3
+  new-array v0, v3, [B
+  const/4 v4, 0
+  invoke-virtual v2, v0, v4, v3, Ljava/io/FileInputStream;->read([B I I)I
+  invoke-virtual v2, Ljava/io/FileInputStream;->close()V
+  return-object v0
+  move-exception v0
+  move-object v2, v1
+  const-string v3, "loadData()"
+  new-instance v4, Ljava/lang/StringBuilder;
+  const-string v5, "Exception-1 : "
+  invoke-direct v4, v5, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v4, v0, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-static v3, v0, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  invoke-virtual v2, Ljava/io/FileInputStream;->close()V
+  move-object v0, v1
+  goto -1bh
+  move-exception v0
+  const-string v2, "loadData()"
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "Exception-2 : "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v0, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-static v2, v0, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  move-object v0, v1
+  goto -32h
+  move-exception v0
+  move-object v2, v1
+  invoke-virtual v2, Ljava/io/FileInputStream;->close()V
+  throw v0
+  move-exception v0
+  const-string v2, "loadData()"
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "Exception-2 : "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v0, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-static v2, v0, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  move-object v0, v1
+  goto -4fh
+  move-exception v0
+  const-string v2, "loadData()"
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "Exception-2 : "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v0, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-static v2, v0, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  move-object v0, v1
+  goto -66h
+  move-exception v0
+  goto -33h
+  move-exception v0
+  goto -67h
+method loadEffectSound(I)V public static
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_anEffectSoundID [I
+  sget-object v1, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cEffectPlayer Lcom/oddyarts/AurumBladeEXNative/r;
+  invoke-virtual v1, v2, Lcom/oddyarts/AurumBladeEXNative/r;->a(I)I
+  move-result v1
+  aput v1, v0, v2
+  return-void 
+method makeBitmapImage(Ljava/lang/String;)Landroid/graphics/Bitmap; private static
+  const/4 v0, 0
+  sget-object v1, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cContext Landroid/content/Context;
+  invoke-virtual v1, Landroid/content/Context;->getAssets()Landroid/content/res/AssetManager;
+  move-result-object v1
+  invoke-virtual v1, v6, Landroid/content/res/AssetManager;->open(Ljava/lang/String;)Ljava/io/InputStream;
+  move-result-object v2
+  invoke-static v2, Landroid/graphics/BitmapFactory;->decodeStream(Ljava/io/InputStream;)Landroid/graphics/Bitmap;
+  move-result-object v0
+  invoke-virtual v2, Ljava/io/InputStream;->close()V
+  return-object v0
+  move-exception v1
+  move-object v2, v0
+  const-string v3, "makeBitmapImage()"
+  new-instance v4, Ljava/lang/StringBuilder;
+  const-string v5, "Exception : "
+  invoke-direct v4, v5, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v4, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-static v3, v1, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  invoke-virtual v2, Ljava/io/InputStream;->close()V
+  goto -1ah
+  move-exception v1
+  const-string v2, "makeBitmapImage()"
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "IOException : "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-static v2, v1, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  goto -30h
+  move-exception v1
+  move-object v2, v0
+  move-object v0, v1
+  invoke-virtual v2, Ljava/io/InputStream;->close()V
+  throw v0
+  move-exception v1
+  const-string v2, "makeBitmapImage()"
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "IOException : "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-static v2, v1, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  goto -16h
+  move-exception v1
+  const-string v2, "makeBitmapImage()"
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "IOException : "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-static v2, v1, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  goto -63h
+  move-exception v0
+  goto -31h
+  move-exception v1
+  goto -64h
+method ndkResumeStatus()V public static
+  (sin cuerpo)
+method pauseGame()V public static
+  invoke-static Lcom/oddyarts/AurumBladeEXNative/Natives;->isPlayingBGM()Z
+  move-result v0
+  sput-boolean v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_bCheckPlayingBGM Z
+  sget-boolean v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_bCheckPlayingBGM Z
+  if-eqz v0, +005h
+  invoke-static Lcom/oddyarts/AurumBladeEXNative/Natives;->stopBGMSound()V
+  return-void 
+method playEffectSound(I)V public static
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_anEffectSoundID [I
+  aget v0, v0, v2
+  if-gez v0, +003h
+  return-void 
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cEffectPlayer Lcom/oddyarts/AurumBladeEXNative/r;
+  sget-object v1, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_anEffectSoundID [I
+  aget v1, v1, v2
+  invoke-virtual v0, v1, Lcom/oddyarts/AurumBladeEXNative/r;->b(I)Z
+  goto -ah
+method putSharedPreference(Ljava/lang/String; I)Z public static
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cContext Landroid/content/Context;
+  sget-object v1, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->getPackageName()Ljava/lang/String;
+  move-result-object v1
+  const/4 v2, 0
+  invoke-virtual v0, v1, v2, Landroid/content/Context;->getSharedPreferences(Ljava/lang/String; I)Landroid/content/SharedPreferences;
+  move-result-object v0
+  invoke-interface v0, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+  move-result-object v0
+  const-string v1, "shareFlag"
+  int-to-long v2, v5
+  invoke-interface v0, v1, v2, v3, Landroid/content/SharedPreferences$Editor;->putLong(Ljava/lang/String; J)Landroid/content/SharedPreferences$Editor;
+  invoke-interface v0, Landroid/content/SharedPreferences$Editor;->commit()Z
+  const/4 v0, 1
+  return v0
+method releaseBGMResource()V public static
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cBGMPlayer Lcom/oddyarts/AurumBladeEXNative/p;
+  invoke-virtual v0, Lcom/oddyarts/AurumBladeEXNative/p;->b()Z
+  return-void 
+method removeData(Ljava/lang/String;)Z public static
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cContext Landroid/content/Context;
+  invoke-virtual v0, v1, Landroid/content/Context;->deleteFile(Ljava/lang/String;)Z
+  move-result v0
+  return v0
+method requestPurchaseItem(Ljava/lang/String; I)V public static
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v0, v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->a(Ljava/lang/String;)V
+  return-void 
+method resumeGame()V public static
+  sget-boolean v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_bCheckPlayingBGM Z
+  if-eqz v0, +018h
+  const/4 v0, 0
+  sput-boolean v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_bCheckPlayingBGM Z
+  invoke-static Lcom/oddyarts/AurumBladeEXNative/Natives;->ndkResumeStatus()V
+  invoke-static Lcom/oddyarts/AurumBladeEXNative/Natives;->releaseBGMResource()V
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cBGMPlayer Lcom/oddyarts/AurumBladeEXNative/p;
+  invoke-virtual v0, Lcom/oddyarts/AurumBladeEXNative/p;->a()I
+  move-result v0
+  invoke-static v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->loadBGMResource(I)V
+  const/4 v0, 1
+  invoke-static v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->startBGMSound(Z)V
+  return-void 
+method saveData(Ljava/lang/String; [B I)Z public static
+  const/4 v0, 0
+  const/4 v2, 0
+  sget-object v1, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cContext Landroid/content/Context;
+  const/4 v3, 0
+  invoke-virtual v1, v6, v3, Landroid/content/Context;->openFileOutput(Ljava/lang/String; I)Ljava/io/FileOutputStream;
+  move-result-object v2
+  const/4 v1, 0
+  invoke-virtual v2, v7, v1, v8, Ljava/io/FileOutputStream;->write([B I I)V
+  invoke-virtual v2, Ljava/io/FileOutputStream;->close()V
+  const/4 v0, 1
+  return v0
+  move-exception v1
+  const-string v3, "saveData()"
+  new-instance v4, Ljava/lang/StringBuilder;
+  const-string v5, "Exception-1 : "
+  invoke-direct v4, v5, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v4, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-static v3, v1, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  invoke-virtual v2, Ljava/io/FileOutputStream;->close()V
+  goto -19h
+  move-exception v1
+  const-string v2, "saveData()"
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "Exception-2 : "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-static v2, v1, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  goto -2fh
+  move-exception v1
+  invoke-virtual v2, Ljava/io/FileOutputStream;->close()V
+  throw v1
+  move-exception v1
+  const-string v2, "saveData()"
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "Exception-2 : "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-static v2, v1, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  goto -4ah
+  move-exception v1
+  const-string v2, "saveData()"
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "Exception-2 : "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-static v2, v1, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  goto -60h
+method setSecurityKey(Ljava/lang/String;)V public static
+  sput-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_szSecurityKey Ljava/lang/String;
+  return-void 
+method startBGMSound(Z)V public static
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cBGMPlayer Lcom/oddyarts/AurumBladeEXNative/p;
+  invoke-virtual v0, v1, Lcom/oddyarts/AurumBladeEXNative/p;->a(Z)Z
+  return-void 
+method startVibrator(I)V public static
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cVib Landroid/os/Vibrator;
+  int-to-long v2, v4
+  invoke-virtual v0, v2, v3, Landroid/os/Vibrator;->vibrate(J)V
+  return-void 
+method stopAllEffectSound()V public static
+  const/4 v0, 0
+  const/16 v1, 32
+  if-lt v0, v1, +003h
+  return-void 
+  sget-object v1, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_anEffectSoundID [I
+  aget v1, v1, v0
+  if-gez v1, +005h
+  add-int/lit8 v0, v0, 1
+  goto -dh
+  sget-object v1, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cEffectPlayer Lcom/oddyarts/AurumBladeEXNative/r;
+  sget-object v2, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_anEffectSoundID [I
+  aget v2, v2, v0
+  invoke-virtual v1, v2, Lcom/oddyarts/AurumBladeEXNative/r;->c(I)Z
+  goto -ch
+method stopBGMSound()V public static
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cBGMPlayer Lcom/oddyarts/AurumBladeEXNative/p;
+  invoke-virtual v0, Lcom/oddyarts/AurumBladeEXNative/p;->d()Z
+  return-void 
+method stopEffectSound(I)V public static
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_anEffectSoundID [I
+  aget v0, v0, v2
+  if-gez v0, +003h
+  return-void 
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cEffectPlayer Lcom/oddyarts/AurumBladeEXNative/r;
+  sget-object v1, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_anEffectSoundID [I
+  aget v1, v1, v2
+  invoke-virtual v0, v1, Lcom/oddyarts/AurumBladeEXNative/r;->c(I)Z
+  goto -ah
+method stopVibrator()V public static
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cVib Landroid/os/Vibrator;
+  invoke-virtual v0, Landroid/os/Vibrator;->cancel()V
+  return-void 
+method exitGame()V public
+  invoke-static Lcom/oddyarts/AurumBladeEXNative/Natives;->stopBGMSound()V
+  invoke-virtual v2, Lcom/oddyarts/AurumBladeEXNative/Natives;->ndkCloseSocket()V
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  const/4 v1, 1
+  invoke-virtual v0, v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->moveTaskToBack(Z)Z
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->m_cMainActivity Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->finish()V
+  invoke-static Landroid/os/Process;->myPid()I
+  move-result v0
+  invoke-static v0, Landroid/os/Process;->killProcess(I)V
+  return-void 
+method nativeStart(I I)V public
+  (sin cuerpo)
+method ndkCloseSocket()V public
+  (sin cuerpo)
+method ndkKeyPress(I)V public
+  (sin cuerpo)
+method ndkKeyRelease(I)V public
+  (sin cuerpo)
+method ndkKeyRepeat(I)V public
+  (sin cuerpo)
+method ndkOpenGLDraw()V public
+  (sin cuerpo)
+method ndkOpenGLInit(Ljava/lang/String; Z)V public
+  (sin cuerpo)
+method ndkResultPurchaseInt(I)V public
+  (sin cuerpo)
+method ndkResultPurchaseStr([B)V public
+  (sin cuerpo)
+method ndkSurfaceChanged(I I)V public
+  (sin cuerpo)
+method ndkTouchDrag(I I I)V public
+  (sin cuerpo)
+method ndkTouchPress(I I I)V public
+  (sin cuerpo)
+method ndkTouchRelease(I I I)V public
+  (sin cuerpo)

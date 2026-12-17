@@ -146,6 +146,17 @@ typedef struct CombatEnv {
                                       * bytes de colision +x*0x33+y+0x472c */
     struct SkillEnv *skill;          /* putMissile @0x5b4f8 (M2b unidad 3) */
 
+    /* --- u-BM5.79: buffs de skill (contract_combate §7.3-7.5, §10.2,
+     * §10.5-10.6, §11). Slots ELF 0x79c00/0x797dc; scroll = board
+     * +0x519e/+0x51a0 (los escribe camera_tick; el wiring los copia). */
+    const unsigned int *skill_icon_pos_tbl; /* *(int*)0x89c00: 22 u32 =
+                                      * skill idx con icono de buff, en
+                                      * orden de dibujo (u160) */
+    const void *skill_icon_img;      /* *(int*)0x897dc: base del array de
+                                      * imagenes; handle = *(u32*)(base+8) */
+    int field_scroll_x;              /* board+0x519e (u160) */
+    int field_scroll_y;              /* board+0x51a0 (u160) */
+
     /* --- M2b unidad 2: hitWeaponAttack @0x6340c --- */
     const unsigned char *combo_hit_tbl; /* *(int*)0x89b70: accion =
                                       * tbl[(cidx*5+hero)*0x58 + wcs] */
@@ -204,6 +215,11 @@ typedef struct CombatEnv {
                                       * @0x76b58 (A5, deuda) */
     void (*create_effect_object)(void *ud, int px, int py, int a, int dir,
                                  int type, int frames); /* @0x76c64 (A5) */
+    void (*grp_draw_sub_image)(void *ud, int x, int y, int w, int h,
+                               const void *img, int sx, int sy, int a8);
+                                      /* GRP_DrawSubImage @0x79618 (u160;
+                                       * NULL = no se emite la llamada) */
+
     void *ud;
     void *status_ud;                 /* ud del hook set_status */
 } CombatEnv;
@@ -251,12 +267,6 @@ unsigned combat_close_unit_between_o(const unsigned char *u, int x, int y,
 unsigned combat_close_unit_between_up(const unsigned char *u, int x, int y,
                                       int radius);
 
-/* getElementDamageType @0x57698 (contract_combate §6.4, u541 — verificado
- * insn a insn): u8 segun el 5o arg ((s8)elem, leido del stack @0x4769c).
- * Mapeo cruzado: elem 1 -> 3 si d1<0; 2 -> 1 si d3<0; 3 -> 4 si d2<0;
- * 4 -> 2 si d4<0; resto 0. */
-unsigned combat_get_element_damage_type(int d1, int d2, int d3, int d4,
-                                        int elem);
 
 /* Clúster imágenes de combate (contract_combate §6.1-6.3, u541):
  * freeCombatEffectImgs @0x604d0 (17 entradas step 4 sobre
@@ -621,7 +631,7 @@ typedef struct SkillScreenEffectEnv {
                               int duracion);            /* 0x67904 */
 } SkillScreenEffectEnv;
 
-void combat_create_skill_screen_effect(const unsigned char *unit, int frame,
+void combat_create_skill_screen_effect_hooks(const unsigned char *unit, int frame,
                                        const SkillScreenEffectEnv *env);
 
 /* createSkillEffect @0x56b5c (u550, contract_habilidades §7.2):
@@ -728,5 +738,329 @@ typedef struct PlusAbilityEnv {
 
 int combat_get_plus_ability_by_buf(const unsigned char *unit, int buf,
                                    const PlusAbilityEnv *env);
+/* --- u-BM5.79: buffs de skill (contract_combate §7.3-7.5, §8.7, §10.2,
+ * §10.5-10.6, §11). Regiones de buff del unit (stride 0xc; struct:
+ * +0 activo u8, +4 timer s32, +8 total s32):
+ *   +0xdc 11 structs (initUnitUseBuff; escribe setSkillBuff type 2)
+ *   +0x160  6 structs (initUnitUseSummon; escribe setSkillBuff type 1)
+ *   +0x1a8  4 structs (initUnitAffectedBuff; escriben setSkillAffectedBuff
+ *           y setSummonAffectedBuff)
+ * benv NULL = total/detail 0 (equivalente a BladeEnv vacia: las tablas
+ * NULL de blade devuelven 0). */
+
+/* initUnitUseBuff @0x56948: 11 structs @+0xdc+0xc*i. */
+void combat_init_unit_use_buff(unsigned char *u);
+
+/* initUnitUseSummon @0x56964: 6 structs @+0x160+0xc*i. */
+void combat_init_unit_use_summon(unsigned char *u);
+
+/* initUnitAffectedBuff @0x56982: 4 structs @+0x1a8+0xc*i. */
+void combat_init_unit_affected_buff(unsigned char *u);
+
+/* setSkillAffectedBuff @0x57838: idx = getUnitAffectedBuffIndex(skill)
+ * (1 arg); lvl = isHeroUnit(CASTER) ? (s8)my+(s8)add : 1; total =
+ * getActiveSkillDetailDataTotalCounter(skill, lvl). Escribe el struct
+ * recibido del TARGET (arg2, no arg1): target[0x1a8+0xc*idx] = 1,
+ * +0x1ac = -1, +0x1b0 = total. QUIRK skills 0x37/0x38: 2 efectos
+ * (0xb4+0xb5 / 0xb4+0xb6) en (s16)target[0x92/0x94], dir (s8)[0x97],
+ * createEffectObject(a = 0xc*idx, dir). ERRATA §7.3: caster (arg1) solo
+ * alimenta isHeroUnit; los writes/coords van sobre arg2. */
+void combat_set_skill_affected_buff_env(CombatEnv *env,
+                                    const struct BladeEnv *benv,
+                                    const unsigned char *caster,
+                                    unsigned char *target, int skill);
+
+/* setSkillAllAffectedBuff @0x57958: buff de area. rec =
+ * skill_tbl0x12[skill*0x12]: mult s16@+6, modo u8@+8, w s16@+0xa,
+ * h s16@+0xc, tipo u16@+0xe. x/y del unit + mult*dir_tbl[dir*2(+1)]
+ * (dir = (u8)unit[0x97]); modo 0 -> setHitNewPos. tipo 0 ->
+ * searchCloseTargetInsideRange(unit, x, y, w, h, (s8)modo) ->
+ * setSkillAffectedBuff(unit, target, skill). tipo 1 -> itera el pool
+ * (a6 s16@0xa6: 1 -> unitIndex/counts[0]; resto -> +0xa0/counts[1];
+ * filtro u[0] > 0x7f y (s8)u[0x96] == 4): modo 0 ->
+ * closeUnitBetweenPoint(x, y, w, h, ux, uy); modo 1 -> withinRange(x, y,
+ * ux, uy) <= w*w; resto -> sin loop (ERRATA §7.4: no es paridad, modo
+ * >= 2 no aplica nada). skill_tbl0x12 NULL = no-op. */
+void combat_set_skill_all_affected_buff(CombatEnv *env,
+                                        const struct BladeEnv *benv,
+                                        const unsigned char *unit, int skill);
+
+/* setSkillBuff @0x57b18: dispatch. rec = skill_use_tbl[skill*0x1a];
+ * slot = getUnitUseBuffIndex((s8)rec[4], skill). ERRATA §7.5 (gate
+ * invertido): rec[0] == 1 -> SALIR (el asm hace beq al epilogo); igual
+ * con type == 0. total = getActiveSkillDetailDataTotalCounter(skill,
+ * lvl) con lvl = isHeroUnit ? (s8)my+(s8)add : 1. type 3 ->
+ * setSkillAllAffectedBuff; type 1 -> base[0x160/0x164/0x168];
+ * type 2 -> base[0xdc/0xe0/0xe4] (base = unit + 0xc*slot). */
+void combat_set_skill_buff(CombatEnv *env, const struct BladeEnv *benv,
+                           unsigned char *unit, int skill);
+
+/* getPlusAbilityByBuf @0x58018: lvl = isHeroUnit ? (s8)my+(s8)add : 1
+ * (lvl <= 0 con hero -> 0). buf 0x2c/0x2f..0x32/0x35: gate
+ * checkActivatedSkillBuff(unit, buf); buf 0x51..0x53: gate
+ * (int)u[0x1c] <= 0x28*(int)u[0x20]/0x64 (hipotesis 40% HP); resto -> 0.
+ * Si pasa el gate -> getSkillDetailDataValue(buf, lvl). */
+int combat_get_plus_ability_by_buf_env(CombatEnv *env,
+                                   const struct BladeEnv *benv,
+                                   const unsigned char *unit, int buf);
+
+/* drawHeroBuffIcon @0x57e50 (arg2 r1 sin uso en el asm): recorre los 22
+ * skills de skill_icon_pos_tbl; type == 3 -> dibuja si el byte activo
+ * del struct afectado (unit[0x1a8+0xc*idx]) != 0; type 1..2 ->
+ * checkActivatedSkillBuff; resto -> lvl (s8)my+(s8)add > 0 y (int)
+ * u[0x1c] <= 0x28*(int)u[0x20]/0x64. Dibujo via hook grp_draw_sub_image:
+ * ERRATA §10.5 — COLUMNA vertical: (x=2, y=0x41+0x14*drawn, 0x12, 0x12,
+ * img = *(u32*)(skill_icon_img+8), sx=sy=a8=0). */
+void combat_draw_hero_buff_icon(CombatEnv *env, const unsigned char *unit,
+                                int arg2);
+
+/* drawMonsterBuffIcon @0x57f20: recolecta hasta 22 indices i de
+ * skill_icon_pos_tbl con type 3 (byte activo) o 1..2
+ * (checkActivatedSkillBuff); type <= 0 NO se muestra (sin rama de nivel).
+ * Dibujo: x0 = (s16)u[0x92] - field_scroll_x + 1 - 9*n;
+ * y0 = (s16)u[0x94] - field_scroll_y - 0x3c; por icono
+ * grp_draw_sub_image(x0 + 0x14*i, y0, 0x12, 0x12, img,
+ * sx = 0x12*buffer[i], 0, 0). */
+void combat_draw_monster_buff_icon(CombatEnv *env, const unsigned char *unit);
+
+/* setSummonAffectedBuff @0x5867c: idx = getUnitAffectedBuffIndex(0x3c);
+ * llama getBladeSkill(4) con resultado SIN uso (confirmado en asm
+ * @0x5868e); escribe target[0x1a8+0xc*idx] = 1, +0x1ac = -1,
+ * +0x1b0 = total. */
+void combat_set_summon_affected_buff(CombatEnv *env,
+                                     const struct BladeEnv *benv,
+                                     unsigned char *target, int total);
+
+/* setSummonBuff @0x586b8: buff del summon del blade. hero = primera
+ * entrada de unitIndex; rec fijo = skill_tbl0x12[85*0x12] (offset
+ * 0x3f6): alcance u16@+0, modo u16@+2 (u8 en uso), w s16@+4, h s16@+6,
+ * tipo u16@+8. getBladeSkill(4) <= 0 -> nada. x/y = hero[0x92/0x94] +
+ * alcance*dir_tbl[dir*2(+1)] (dir = (u8)hero[0x97]); modo u8 0 ->
+ * setHitNewPos. tipo 0 -> searchCloseTargetInsideRange ->
+ * setSummonAffectedBuff(hero, target, total); tipo 1 -> mismo bucle de
+ * pool que setSkillAllAffectedBuff (modo 0 close / modo 1 within <=
+ * w*w); resto nada. ERRATA §11.1: el bl de getBladeSkill es @0x586fc
+ * -> 0x58608 (no 0x586cc). */
+void combat_set_summon_buff(CombatEnv *env, const struct BladeEnv *benv,
+                            int total);
 
 #endif
+
+/* getElementDamageType @0x47698 (ELF, dynsym; 0x46 B) — u-BM5.81, 1:1
+ * con trazado capstone fresco (fase0_dis 0x47698..0x476de). d1..d4
+ * (r0..r3, int); elem = (s8)arg5 ([sp+0xc] tras push {r4,r5,lr});
+ * gate (unsigned)(elem-1) > 3 -> 0 (@0x476a6-aa); switch uqi 0x6e990
+ * tabla @0x476b0 = 02 08 0c 11:
+ *   elem 1 -> 3 si d1 > 0, si no 0 (idioma (d1>>31)-d1 con asrs+ands
+ *     @0x476b4-bc; ERRATA §6.4: el contrato decia "3 si d1 < 0" — el
+ *     signo es INVERTIDO, el asm prueba d1 > 0 estricto, d1==0 -> 0);
+ *   elem 2 -> 1 si d3 > 0 (@0x476c0-c4, lsrs);
+ *   elem 3 -> 4 si d2 > 0 (@0x476c8-ce, lsls 2);
+ *   elem 4 -> 2 si d4 > 0 (@0x476d2-d8, lsls 1);
+ *   resto  -> 0 (@0x476da). Caller: logica de golpe fcn.00051d30 bl
+ *   @0x51fa4. */
+int combat_get_element_damage_type(int d1, int d2, int d3, int d4,
+                                   int elem);
+
+/* ===== Clúster granada + arma actual (u-BM5.82, contract_combate §14)
+ * — 1:1 con trazado capstone fresco (fase0_dis 0x525ec..0x527f0 y
+ * 0x5b338..0x5b436). ===== */
+
+/* Slots GOT §14.0 verificados con pyelftools crudo (addends
+ * R_ARM_GLOB_DAT; ERRATAS del contrato: equipItemInven vive en
+ * *(0x795c0), no 0x79ea8; currentWeaponType en *(0x799a4), no
+ * 0x79ec4; los valores 0x11e872 / 0x7d040 sí son correctos): */
+typedef struct CombatGrenadeEnv {
+    unsigned char *grenades;           /* *(0x799ac) = 0x10feec,
+                                        * 2 records de 0x24 */
+    unsigned char *const *unit_table2; /* (*(0x79318)) + 0xa0:
+                                        * entradas = ptr a unidad */
+    const unsigned char *unit_count;   /* *(0x794c4); count[1] = byte +1 */
+    short *tmp_x;                      /* *(0x79b68) tmpGrenadeX */
+    short *tmp_y;                      /* *(0x79b6c) tmpGrenadeY */
+    int *launcher_bullet_count;        /* *(0x79a70) */
+    const signed char *directions;     /* *(0x79490) directionResult */
+    /* Los punteros a unidad del record (+0x18/+0x1c) son slots de 4 B
+     * en el ARM; el port los modela como u32 1-based (0 = null) que se
+     * resuelven con units[slot-1] — desviación de representación, el
+     * layout 0x24 del record queda intacto. */
+    unsigned char *const *units;
+
+    void *ud;
+    void (*set_shake)(void *ud, int a, int b);           /* 0x48124 */
+    int (*effect_total_frame)(void *ud, int type);       /* 0x66b58 */
+    void (*create_effect_object)(void *ud, int x, int y, int a,
+                                 int dir, int type, int frames);
+                                       /* 0x66c64; asm: (x, y, 1, 0,
+                                        * 0x18, total) — ERRATA §14.1:
+                                        * r3=0, [sp]=0x18, [sp+4]=total */
+    void (*hit_target_by_launcher)(void *ud, int x, int y, int arg,
+                                   void *target);        /* 0x52560 */
+    int (*rand)(int n);                /* getRandom [0, n) */
+} CombatGrenadeEnv;
+
+/* updateGrenade @0x525ec (0x204 B): tick de las granadas en vuelo
+ * (2 records de 0x24). Campos: +0 activo, +1 timer, +2 pasos, +3 dir,
+ * +4/+5 vel (s8), +6 x, +8 y (s16), +0xe/0x10/0x12/0x14 historial
+ * (s16), +0x18 y +0x1c ptrs objetivo. Por record:
+ *   activo == 0 -> siguiente; historial: +0x12 = +0xe, +0x14 = +0x10,
+ *   +0xe = x, +0x10 = y; impacto: tabla 2 de unidades (count[1]) con
+ *   unit[0x96] == 4 skip y withinRange(x, y, u[0x92], u[0x94]-0x14)
+ *   <= 0x270 (negativo cuenta como hit, adcs @0x52666); si no,
+ *   target (+0x1c): si target[0x96] == 4 -> +0x1c = 0, si no mismo
+ *   withinRange; sin target: closeUnitBetweenPoint(x, y, 0x26, 0x26,
+ *   sub[2], sub[4]) != 0 (ERRATA §14.1: el 1er arg es x, no sub[0]).
+ *   timer++ siempre; (s8)timer > 0x1e o hit -> explota: setShake(2,4),
+ *   tmpX/tmpY = x/y, total = getEffectTotalFrame(0x18),
+ *   createEffectObject(x, y, 1, 0, 0x18, total),
+ *   hitTargetByLauncher(x, y, 0x1081, *(rec+0x18)), +0 = 0,
+ *   launcherBulletCount = 1. Avance: x += (s8)+4 *
+ *   directionResult[dir*2]; y += (s8)+5 * directionResult[dir*2+1]
+ *   (ERRATA §14.1: signos s8 y fuente de la tabla, no "(u8)+4");
+ *   +2--; si (s8)+2 < 0: dir = getTargetDirection(x+0xf, y+0xf,
+ *   target[0x92/0x94] o sub[2]/sub[4] si +0x1c == 0 — ERRATA: el
+ *   contrato omitía el fallback) y +2 = getRandom(2)+1. */
+void combat_update_grenade_env(const CombatGrenadeEnv *env);
+
+typedef struct CombatWTypeEnv {
+    const unsigned char *equip;        /* *(0x795c0) = 0x11e872;
+                                        * +0x13e / +0x1a8 s16 arma 1/2 */
+    const unsigned char *item_data;    /* *(0x792e0) = 0xeeaf0;
+                                        * stride 9, +0 u8 tipo */
+    unsigned char *current;            /* *(0x799a4) = 0x7d040 (u8) */
+    const unsigned char *hero_id;      /* *(0x794a4) = 0x11c5a1 */
+
+    int (*weapon_style)(int id);       /* getItemWeaponStyle 0x638c0 */
+    void (*free_attack)(void *ud, int wi);   /* freeAttackEffectImages
+                                              * 0x67038 */
+    void (*set_weapon_index)(void *ud, int v); /* setWeaponEffectDataIndex
+                                                * 0x66d50 */
+    void (*load_attack)(void *ud);     /* loadAttackEffectImages 0x66ebc */
+    void *ud;
+} CombatWTypeEnv;
+
+/* ===== Clúster shake/halo/alpha de unidad (u-BM5.86, contract_combate
+ * §13.2/§13.3) — 1:1 con trazado capstone fresco (fase0_dis 0x46eb8..0x46f2c
+ * y 0x5ca54..0x5ca92). updateShake @0x48fa8 y resetCutSceneAlphaEffect
+ * @0x466a4 ya portadas (screenfx.c u83 / effectstate.c u84). ===== */
+
+/* drawUnitHalo @0x46eb8 (caller drawUnit @0x5c8ca, main.c) y drawAlphaUnit
+ * @0x5ca54 (caller drawMap @0x23d80). GRP_SetAlpha @0x69230,
+ * GRP_DrawImageEX @0x69736 y drawUnit @0x5c83c (portado en main.c) llegan
+ * como hooks (NULL = no se emite la llamada). */
+typedef struct CombatUnitDrawEnv {
+    const int *game_counter;           /* **(GOT 0x79250) -> g_nGameCounter
+                                        * 0x1ea100 (doble deref) */
+    const void *const *combat_imgs;    /* *(GOT 0x79968) = 0x11c62c:
+                                        * handles u32 por efecto */
+    const short *scroll_x;             /* board+0x519e (ldrsh) */
+    const short *scroll_y;             /* board+0x51a0 (ldrsh) */
+
+    void *ud;
+    void (*set_alpha)(void *ud, int a);               /* GRP_SetAlpha */
+    void (*draw_image_ex)(void *ud, const void *img, int x, int y,
+                          int a3, int a4, int a5);    /* GRP_DrawImageEX */
+    void (*draw_unit)(void *ud, unsigned char *u, int x, int y, int mode);
+} CombatUnitDrawEnv;
+
+/* drawUnitHalo @0x46eb8 (0x74 B): halo bajo la unidad. Si unit != 0 y
+ * (u16)unit[+2] - 0x53 <= 0x15 (tipos 0x53..0x68): tipo = (s8)halo_tbl[idx]
+ * (tabla rodata ELF 0x77840, -1 = sin halo); si tipo != -1:
+ *   t = ((s8)unit[0] + *game_counter) % 0x14 (idivmod 0x6ea94; C trunc);
+ *   alpha = 10*t + 0x64 si t <= 9 (bgt con signo: incluye t < 0), si no
+ *   0x12c - 10*t; SetAlpha(alpha) — ERRATA §13.2: el contrato decía
+ *   "(alpha, 200)", r1 en el bl es 10*t residual, SetAlpha es de 1 arg;
+ *   img = combat_imgs[tipo + 6] — ERRATA: el contrato decía "(idx+6)";
+ *   DrawImageEX(img, x, y, 4, 7, 1) — ERRATA: el contrato decía
+ *   "(x, y, img, ...)". ERRATA extra: el tipo 0x68 (idx 0x15) SÍ dibuja
+ *   (tabla 0x00, img = combat_imgs[6]); el contrato decía que no. */
+void combat_draw_unit_halo(const CombatUnitDrawEnv *env,
+                           const unsigned char *unit, int x, int y);
+
+/* drawAlphaUnit @0x5ca54 (0x3e B): unidad semitransparente. unit[0xc9] = 3;
+ * *(int*)(unit+0xcc) = 0x64; x = (s16)unit[0x92] - *scroll_x,
+ * y = (s16)unit[0x94] - *scroll_y; drawUnit(unit, x, y, -1) (4 args,
+ * r3 = -1 — CONFIRMADO u-BM5.53); al final unit[0xc9] = 0. */
+void combat_draw_alpha_unit(const CombatUnitDrawEnv *env, unsigned char *unit);
+
+/* ===== Clúster skill effects de combate (u-BM5.87, contract_combate
+ * §7.1/§7.2) — 1:1 con trazado capstone fresco (fase0_dis 0x56ad8..0x56b3c
+ * y 0x56b5c..0x56c78). setSkillAffectedBuff/AllAffected/Buff ya portadas
+ * (combat_set_skill_*_buff); quedan las 2 creadoras de efectos. ===== */
+
+struct EffectState;
+
+/* Slots §7.0 verificados con words crudos (anchor 0x79eb4: add r6,pc
+ * @0x56b7e, 0x56b82 + 0x23332; r4 = 0x56ae4 + 0x233d0 en §7.1):
+ * 0x79bd4 skill por fila / 0x79bd8 start / 0x79bdc colorSet /
+ * 0x79be0 color idx / 0x79be4 alpha / 0x79be8 total / 0x79bec frame /
+ * 0x79bf0 tipo / 0x79bf4 moving / 0x79bf8 hit / 0x79bfc view. */
+typedef struct CombatSkillFxEnv {
+    const unsigned char *fx_skill_tbl;  /* s8 por fila (3 filas) */
+    const unsigned char *fx_start_tbl;  /* s8[5] por fila; < 0 = aborta */
+    const unsigned int *fx_color_set;   /* colores u32, idx<<2 */
+    const signed char *fx_color_tbl;    /* s8[15]: idx = fila*5 + frame */
+    const short *fx_alpha_tbl;          /* s16[15] (ldrsh) */
+    const signed char *fx_total_tbl;    /* s8[15] */
+    const unsigned char *frame_data;    /* u8[0x28] por skill; < 0 = fin */
+    const short *frame_type_data;       /* s16[0x28] por skill */
+    const unsigned char *moving_data;   /* u8[0x28] por skill */
+    const short *hit_data;              /* s16 stride 0x12 (9 entradas) */
+    const unsigned char *view_data;     /* u8[0x28] por skill */
+
+    const struct EffectState *estate;   /* skipMakeEffect (port real u84);
+                                         * NULL = nunca salta */
+    void *ud;
+    void (*set_screen_effect)(void *ud, int tipo, int modo, int color,
+                              int nivel, int dur);       /* 0x67904 */
+    int (*create_effect_object)(void *ud, int a1, int a2, int view,
+                                int a4, int type, int dur); /* 0x66c64 */
+    int (*effect_total_frame)(void *ud, int type); /* 0x66b58 (deuda A5) */
+} CombatSkillFxEnv;
+
+/* createSkillScreenEffect @0x56ad8 (0xc4 B): efecto de pantalla de la
+ * skill *(int*)(unit+4). 3 filas: si (s8)fx_skill_tbl[fila] == skill,
+ * busca frame en (s8)fx_start_tbl[fila*5 + f] (f = 0..4); un byte < 0
+ * aborta TODO (bmi @0x56af8, pop); al acertar:
+ *   idx = fila*5 + f; color = fx_color_set[(s8)fx_color_tbl[idx]];
+ *   setScreenEffect(0, 0, color, (s16)fx_alpha_tbl[idx],
+ *   (s8)fx_total_tbl[idx]) — ERRATA §7.1: el contrato no menciona los
+ *   2 primeros args a 0 (r0/r1 en el bl @0x56b2e). */
+void combat_create_skill_screen_effect(const CombatSkillFxEnv *env,
+                                       const unsigned char *unit, int frame);
+
+/* createSkillEffect @0x56b5c (0x11e B): objetos de efecto de la skill
+ * *(int*)(unit+4) en el frame dado. Llama SIEMPRE a
+ * createSkillScreenEffect; skills 3/0x14 resetean el contador unit[0x30].
+ * Por efecto i = 0..0x27 con f = (s8)frame_data[skill*0x28+i]:
+ *   f < 0 -> fin; f != frame -> siguiente;
+ *   si (s8)unit[0xd] > 0 y skipMakeEffect(skill, tipo) -> siguiente
+ *   (port real effectstate_skip_make_effect, estate);
+ *   tipo == 0x7b requiere bit0 de unit[0xc] EN 0 y tipo == 0x7c en 1
+ *   (@0x56bd6-da / @0x56be4-e8, condiciones OPUESTAS);
+ *   dur = (s8)moving_data[...] <= 1
+ *         ? (s16)hit_data[skill*9] - f
+ *         : effectTotalFrame(tipo) (hook, deuda A5);
+ *   handle = createEffectObject(*(int*)(unit+0x20), *(int*)(unit+0x24),
+ *            (u8)view_data[...], (s8)unit[0xc], tipo, dur);
+ *   handle < 0 -> fin; bit0 de moving_data -> no guarda;
+ *   *(int*)(unit + (cnt+0xc)*4 + 4) = handle; cnt = (cnt == 9) ? 1 :
+ *   (u8)(cnt+1); unit[0x30] = cnt. */
+void combat_create_skill_effect_env(const CombatSkillFxEnv *env,
+                                unsigned char *unit, int frame);
+
+/* getCurrentWeaponType @0x5b338 (0xfe B): estilo combinado de las dos
+ * armas equipadas. t1/t2 = (s16)equip[+0x13e]/[+0x1a8]; aX = tX >= 0 ?
+ * ITEM_DATA[tX*9] : 0xff. s1 = weaponStyle((s8)a1):
+ *   -1            -> r4 = 0xff (rama free-only);
+ *   2             -> 2 (ERRATA §14.2: SIN mirar style2, el contrato
+ *                    inventaba "style2 ∈ {2,3} -> 4");
+ *   style2 == 3   -> 0 (ERRATA: no estaba en el contrato);
+ *   0 o 1         -> a2 == 0xff ? s1 : (s1 == 1 ? 4 :
+ *                    (style2 == 1 ? 4 : 3)) (ERRATA: el contrato
+ *                    decía "style1 == 0 -> 0" sin condições);
+ *   resto         -> 0xff (rama free-only).
+ * Update: si (s8)r4 != (s8)*current: free(heroID[0]*5 + old) si
+ * old >= 0; set(heroID[0]*5 + r4); load(). Rama 0xff: solo free si
+ * old >= 0, sin set/load. Retorna (s8)r4. */
+int combat_get_current_weapon_type(const CombatWTypeEnv *env);

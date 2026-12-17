@@ -56,6 +56,7 @@ typedef struct UnitPoolEnv {
                                                               /* 0x1101e0 */
     /* hook de funcion grande aun no portada */
     void (*set_my_stat)(unsigned char *u, int is_enemy);
+    void (*return_unit_to_pool)(unsigned char *u); /* @0x46d64 */
 } UnitPoolEnv;
 
 short unitpool_c_pto(int px);
@@ -382,5 +383,16 @@ void unitpool_check_and_remove_war_unit_to_target(
 void unitpool_destroy_monster(const UnitPoolEnv *pool,
                               void (*set_unit_status)(unsigned char *u,
                                                       int st));
+
+/* Variantes _env del port de DELTA (agente bravo): misma logica, env
+ * autoconsistente (close_unit_between como funciones publicas sobre
+ * unitpool_close_unit_between_impl). */
+int unitpool_close_unit_between_o(const unsigned char *unit, int x,
+                                  int y, int radio);
+int unitpool_close_unit_between_up(const unsigned char *unit, int x,
+                                   int y, int radio);
+void unitpool_check_and_remove_war_unit_to_target_env(const UnitPoolEnv *env);
+void unitpool_clear_unit_position(const UnitPoolEnv *env);
+void unitpool_destroy_monster_env(const UnitPoolEnv *env, int arg1);
 
 #endif

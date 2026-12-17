@@ -1,0 +1,25 @@
+class Lcom/oddyarts/AurumBladeEXNative/a/a/c; super Ljava/lang/Exception; public
+field a Lcom/oddyarts/AurumBladeEXNative/a/a/p; 
+method <init>(I Ljava/lang/String;)V public
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/a/a/p;
+  invoke-direct v0, v2, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/p;-><init>(I Ljava/lang/String;)V
+  invoke-direct v1, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/c;-><init>(Lcom/oddyarts/AurumBladeEXNative/a/a/p;)V
+  return-void 
+method <init>(I Ljava/lang/String; Ljava/lang/Exception;)V public
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/a/a/p;
+  invoke-direct v0, v2, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/p;-><init>(I Ljava/lang/String;)V
+  invoke-direct v1, v0, v4, Lcom/oddyarts/AurumBladeEXNative/a/a/c;-><init>(Lcom/oddyarts/AurumBladeEXNative/a/a/p; Ljava/lang/Exception;)V
+  return-void 
+method <init>(Lcom/oddyarts/AurumBladeEXNative/a/a/p;)V public
+  const/4 v0, 0
+  invoke-direct v1, v2, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/c;-><init>(Lcom/oddyarts/AurumBladeEXNative/a/a/p; Ljava/lang/Exception;)V
+  return-void 
+method <init>(Lcom/oddyarts/AurumBladeEXNative/a/a/p; Ljava/lang/Exception;)V public
+  invoke-virtual v2, Lcom/oddyarts/AurumBladeEXNative/a/a/p;->b()Ljava/lang/String;
+  move-result-object v0
+  invoke-direct v1, v0, v3, Ljava/lang/Exception;-><init>(Ljava/lang/String; Ljava/lang/Throwable;)V
+  iput-object v2, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/c;->a Lcom/oddyarts/AurumBladeEXNative/a/a/p;
+  return-void 
+method a()Lcom/oddyarts/AurumBladeEXNative/a/a/p; public
+  iget-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/c;->a Lcom/oddyarts/AurumBladeEXNative/a/a/p;
+  return-object v0

@@ -1,0 +1,223 @@
+class Lcom/oddyarts/AurumBladeEXNative/q; super Ljava/lang/Object; public
+field a Ljava/net/Socket; 
+field b Ljava/io/BufferedInputStream; 
+field c Ljava/io/BufferedOutputStream; 
+field d Ljava/io/DataInputStream; 
+field e Ljava/io/DataOutputStream; 
+method <init>()V public
+  const/4 v0, 0
+  invoke-direct v1, Ljava/lang/Object;-><init>()V
+  iput-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/q;->a Ljava/net/Socket;
+  iput-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/q;->b Ljava/io/BufferedInputStream;
+  iput-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/q;->c Ljava/io/BufferedOutputStream;
+  iput-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/q;->d Ljava/io/DataInputStream;
+  iput-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/q;->e Ljava/io/DataOutputStream;
+  iput-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/q;->a Ljava/net/Socket;
+  return-void 
+method a([B I)I 
+  add-int/lit8 v0, v4, 0
+  aget-byte v0, v3, v0
+  and-int/lit16 v0, v0, 255
+  shl-int/lit8 v0, v0, 24
+  add-int/lit8 v1, v4, 1
+  aget-byte v1, v3, v1
+  and-int/lit16 v1, v1, 255
+  shl-int/lit8 v1, v1, 16
+  or-int/2addr v0, v1
+  add-int/lit8 v1, v4, 2
+  aget-byte v1, v3, v1
+  and-int/lit16 v1, v1, 255
+  shl-int/lit8 v1, v1, 8
+  or-int/2addr v0, v1
+  add-int/lit8 v1, v4, 3
+  aget-byte v1, v3, v1
+  and-int/lit16 v1, v1, 255
+  or-int/2addr v0, v1
+  return v0
+method a(I [B I)V 
+  add-int/lit8 v0, v5, 0
+  shr-int/lit8 v1, v3, 24
+  and-int/lit16 v1, v1, 255
+  int-to-byte v1, v1
+  aput-byte v1, v4, v0
+  add-int/lit8 v0, v5, 1
+  shr-int/lit8 v1, v3, 16
+  and-int/lit16 v1, v1, 255
+  int-to-byte v1, v1
+  aput-byte v1, v4, v0
+  add-int/lit8 v0, v5, 2
+  shr-int/lit8 v1, v3, 8
+  and-int/lit16 v1, v1, 255
+  int-to-byte v1, v1
+  aput-byte v1, v4, v0
+  add-int/lit8 v0, v5, 3
+  and-int/lit16 v1, v3, 255
+  int-to-byte v1, v1
+  aput-byte v1, v4, v0
+  return-void 
+method a(S [B I)V 
+  add-int/lit8 v0, v5, 0
+  shr-int/lit8 v1, v3, 8
+  and-int/lit16 v1, v1, 255
+  int-to-byte v1, v1
+  aput-byte v1, v4, v0
+  add-int/lit8 v0, v5, 1
+  and-int/lit16 v1, v3, 255
+  int-to-byte v1, v1
+  aput-byte v1, v4, v0
+  return-void 
+method a()Z public
+  new-instance v0, Ljava/net/InetSocketAddress;
+  const-string v1, "115.68.0.214"
+  const/16 v2, 9001
+  invoke-direct v0, v1, v2, Ljava/net/InetSocketAddress;-><init>(Ljava/lang/String; I)V
+  new-instance v1, Ljava/net/Socket;
+  invoke-direct v1, Ljava/net/Socket;-><init>()V
+  iput-object v1, v4, Lcom/oddyarts/AurumBladeEXNative/q;->a Ljava/net/Socket;
+  iget-object v1, v4, Lcom/oddyarts/AurumBladeEXNative/q;->a Ljava/net/Socket;
+  const/16 v2, 2000
+  invoke-virtual v1, v0, v2, Ljava/net/Socket;->connect(Ljava/net/SocketAddress; I)V
+  new-instance v0, Ljava/io/BufferedInputStream;
+  iget-object v1, v4, Lcom/oddyarts/AurumBladeEXNative/q;->a Ljava/net/Socket;
+  invoke-virtual v1, Ljava/net/Socket;->getInputStream()Ljava/io/InputStream;
+  move-result-object v1
+  invoke-direct v0, v1, Ljava/io/BufferedInputStream;-><init>(Ljava/io/InputStream;)V
+  iput-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/q;->b Ljava/io/BufferedInputStream;
+  new-instance v0, Ljava/io/BufferedOutputStream;
+  iget-object v1, v4, Lcom/oddyarts/AurumBladeEXNative/q;->a Ljava/net/Socket;
+  invoke-virtual v1, Ljava/net/Socket;->getOutputStream()Ljava/io/OutputStream;
+  move-result-object v1
+  const/16 v2, 1024
+  invoke-direct v0, v1, v2, Ljava/io/BufferedOutputStream;-><init>(Ljava/io/OutputStream; I)V
+  iput-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/q;->c Ljava/io/BufferedOutputStream;
+  new-instance v0, Ljava/io/DataInputStream;
+  iget-object v1, v4, Lcom/oddyarts/AurumBladeEXNative/q;->b Ljava/io/BufferedInputStream;
+  invoke-direct v0, v1, Ljava/io/DataInputStream;-><init>(Ljava/io/InputStream;)V
+  iput-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/q;->d Ljava/io/DataInputStream;
+  new-instance v0, Ljava/io/DataOutputStream;
+  iget-object v1, v4, Lcom/oddyarts/AurumBladeEXNative/q;->c Ljava/io/BufferedOutputStream;
+  invoke-direct v0, v1, Ljava/io/DataOutputStream;-><init>(Ljava/io/OutputStream;)V
+  iput-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/q;->e Ljava/io/DataOutputStream;
+  const/4 v0, 1
+  return v0
+  move-exception v0
+  const-string v1, "createSocket()"
+  new-instance v2, Ljava/lang/StringBuilder;
+  const-string v3, "Exception : "
+  invoke-direct v2, v3, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v2, v0, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-static v1, v0, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  invoke-virtual v4, Lcom/oddyarts/AurumBladeEXNative/q;->c()V
+  const/4 v0, 0
+  goto -1ah
+method a([B)Z public
+  const/4 v0, 0
+  iget-object v1, v5, Lcom/oddyarts/AurumBladeEXNative/q;->e Ljava/io/DataOutputStream;
+  const/4 v2, 0
+  const/16 v3, 1024
+  invoke-virtual v1, v6, v2, v3, Ljava/io/DataOutputStream;->write([B I I)V
+  iget-object v1, v5, Lcom/oddyarts/AurumBladeEXNative/q;->e Ljava/io/DataOutputStream;
+  invoke-virtual v1, Ljava/io/DataOutputStream;->flush()V
+  const/4 v0, 1
+  return v0
+  move-exception v1
+  const-string v2, "writeNetData()"
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "Exception : "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-static v2, v1, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  invoke-virtual v5, Lcom/oddyarts/AurumBladeEXNative/q;->c()V
+  goto -19h
+method b([B I)S 
+  add-int/lit8 v0, v4, 0
+  aget-byte v0, v3, v0
+  and-int/lit16 v0, v0, 255
+  shl-int/lit8 v0, v0, 8
+  add-int/lit8 v1, v4, 1
+  aget-byte v1, v3, v1
+  and-int/lit16 v1, v1, 255
+  or-int/2addr v0, v1
+  int-to-short v0, v0
+  return v0
+method b()[B public
+  const/4 v1, 0
+  const/4 v2, 0
+  const/16 v7, 1024
+  new-array v3, v7, [B
+  new-array v0, v7, [B
+  iget-object v4, v8, Lcom/oddyarts/AurumBladeEXNative/q;->d Ljava/io/DataInputStream;
+  const/4 v5, 0
+  const/16 v6, 1024
+  invoke-virtual v4, v3, v5, v6, Ljava/io/DataInputStream;->read([B I I)I
+  move-result v4
+  if-ltz v4, +00ah
+  const/4 v5, 0
+  invoke-static v3, v5, v0, v2, v4, Ljava/lang/System;->arraycopy(Ljava/lang/Object; I Ljava/lang/Object; I I)V
+  add-int/2addr v2, v4
+  if-lt v2, v7, -010h
+  return-object v0
+  invoke-virtual v8, Lcom/oddyarts/AurumBladeEXNative/q;->c()V
+  move-object v0, v1
+  goto -5h
+  move-exception v0
+  const-string v2, "readNetData()"
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "Exception(대기) : "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v0, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-static v2, v0, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  move-object v0, v1
+  goto -1ch
+method c()V public
+  iget-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/q;->e Ljava/io/DataOutputStream;
+  if-eqz v0, +00ah
+  iget-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/q;->e Ljava/io/DataOutputStream;
+  invoke-virtual v0, Ljava/io/DataOutputStream;->close()V
+  const/4 v0, 0
+  iput-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/q;->e Ljava/io/DataOutputStream;
+  iget-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/q;->d Ljava/io/DataInputStream;
+  if-eqz v0, +00ah
+  iget-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/q;->d Ljava/io/DataInputStream;
+  invoke-virtual v0, Ljava/io/DataInputStream;->close()V
+  const/4 v0, 0
+  iput-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/q;->d Ljava/io/DataInputStream;
+  iget-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/q;->c Ljava/io/BufferedOutputStream;
+  if-eqz v0, +00ah
+  iget-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/q;->c Ljava/io/BufferedOutputStream;
+  invoke-virtual v0, Ljava/io/BufferedOutputStream;->close()V
+  const/4 v0, 0
+  iput-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/q;->c Ljava/io/BufferedOutputStream;
+  iget-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/q;->b Ljava/io/BufferedInputStream;
+  if-eqz v0, +00ah
+  iget-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/q;->b Ljava/io/BufferedInputStream;
+  invoke-virtual v0, Ljava/io/BufferedInputStream;->close()V
+  const/4 v0, 0
+  iput-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/q;->b Ljava/io/BufferedInputStream;
+  iget-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/q;->a Ljava/net/Socket;
+  if-eqz v0, +00ah
+  iget-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/q;->a Ljava/net/Socket;
+  invoke-virtual v0, Ljava/net/Socket;->close()V
+  const/4 v0, 0
+  iput-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/q;->a Ljava/net/Socket;
+  return-void 
+  move-exception v0
+  const-string v1, "clearSocket()"
+  new-instance v2, Ljava/lang/StringBuilder;
+  const-string v3, "Exception : "
+  invoke-direct v2, v3, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v2, v0, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-static v1, v0, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  goto -16h

@@ -451,4 +451,143 @@ typedef struct ZoneFreeTicketEnv {
  * saveJoypad2File 0x49d3c @0x49faa; return 1 @0x49fae. */
 int zone_check_new_free_power_dungeon(ZoneFreeTicketEnv *env);
 
+/* ---- u-BM5.78: DUNGEONS ESPECIALES — drawPowerDungeonMenu @0x403c4 +
+ * drawSetDungeonMenu @0x40254 + powerDungeonMenuTouch @0x4000c +
+ * setDungeonMenuTouch @0x400e0 (GEMELAS) + saveUseFreePowerDungeon
+ * @0x49fd8 + freePigDungeonInfo @0x261dc. Cierra el bloque 8/8
+ * (con checkFreePowerDungeon u-BM5.x y checkNewFreePowerDungeon
+ * u-BM5.67). Trazado capstone FRESCO insn a insn (3 erratas del
+ * contract_map §7.16 corregidas, citadas abajo). Inyectables (slots GOT
+ * verificados con reubicaciones R_ARM_RELATIVE):
+ *   CX/CY/SCRW    0x79210->0x1ec188, 0x79214->0x1ec184,
+ *                 0x791f8->0x1ec190
+ *   cursor a3d    0x796fc->0x10ea3d  (ldrsb (s8))
+ *   cursor a3c    0x79738->0x10ea3c  (ldrsb (s8))
+ *   tmpBuffer     0x7922c->0x10675c
+ *   KEY_STR_60    0x766da (fmt de la línea 1 en AMBOS draws: r1 =
+ *                 resultado de getLocalizedString @0x40462/0x402f2)
+ *   KEY_STR_1540  base *(0x792fc)=0xf69ad + 0x8a57 = 0xff404
+ *   "%s: %d"      0x75e46 (fmt de la línea 2, @0x404a2/0x40330)
+ *   current_time  0x794a0->0x10fff0 (fuente de la copia de
+ *                 saveUseFreePowerDungeon; ERRATA §7.16.5: el contrato
+ *                 decía questData 0x110dae vía 0x7949c)
+ *   free_ticket   0x799e4->0x11bbb0 (dst de la copia)
+ *   mapId         src 0x79530->0x10fdb8 (u16) -> dst 0x79328->0x110efc
+ *                 [freePigDungeonInfo]
+ *   hero          0x79318->0x11181c (puntero a la unidad líder;
+ *                 +0x92/+0x94 px/py u16)
+ *   pos px/py     0x79534->0x10fdb6, 0x79538->0x10fdb4 (u16)
+ *   pigMapStatus  0x7953c->0x110a16 (u16, = 0)
+ *   questData     0x7949c->0x110dae (u16 @+0x14a = 0)
+ *   lastAsked     0x7937c->0x110af4 (u16, = 0xa5)
+ * ERRATA §7.16.1/§7.16.2: rect de cierre de las touch = (SCRW-0x1f,
+ *   0x23, 0x1f, 0x1f) (y = 0x23 heredado de r7 @0x40096, callee-saved)
+ *   y play(0x1b, 0x23) @0x400ae (r1 = r7 = 0x23), no y=0/flag 0.
+ * ERRATA §7.16 (freePig): removeQuestReceiveData se llama con r0 = 0xa5
+ *   @0x2622c (movs r0,#0xa5 @0x26216 sobrevive), no con 0.
+ * Los draws comparten esqueleto insn a insn; solo difieren literales
+ * (título/cuerpo/pie) y el ancho del widthbox del pie (0xc8 power /
+ * 0xf0 set). Hooks NULL = no se emite la llamada. */
+typedef struct ZoneDungeonMenu {
+    /* datos inyectables */
+    int screen_a;               /* *0x1ec188 */
+    int screen_b;               /* *0x1ec184 */
+    int scrwidth;               /* *0x1ec190 */
+    const signed char *g_10ea3d;/* 0x10ea3d */
+    const signed char *g_10ea3c;/* 0x10ea3c */
+    char *tmp_10675c;
+    const char *key_str_242;    /* 0x766f2 título power */
+    const char *key_str_58;     /* 0x766fe cuerpo power */
+    const char *key_str_59;     /* 0x76709 pie power */
+    const char *key_str_2046;   /* 0x766c0 título set */
+    const char *key_str_2047;   /* 0x766cd cuerpo set */
+    const char *key_str_2048;   /* 0x766e5 pie set */
+    const char *key_str_60;     /* 0x766da fmt loc línea 1 */
+    const char *key_str_1540;   /* 0xff404 */
+    const char *fmt_s_d;        /* "%s: %d" 0x75e46 */
+    const char *key_str_61;     /* 0x7669f popup a3d>0 */
+    const char *key_str_62;     /* 0x766aa popup a3c>0 */
+    const char *key_str_63;     /* 0x766b5 popup resto */
+
+    /* hooks de draw */
+    void (*draw_dark_background)(struct ZoneDungeonMenu *d);
+    void (*draw_game_ui_box)(struct ZoneDungeonMenu *d, int x, int y,
+                             int w, int h, int a, int b);
+    void (*grp_set_color)(struct ZoneDungeonMenu *d, int color);
+    void (*gl_set_font_type)(struct ZoneDungeonMenu *d, int v);
+    void (*gl_draw_string)(struct ZoneDungeonMenu *d, const char *s,
+                           int x, int y, int f);
+    void (*draw_simple_text)(struct ZoneDungeonMenu *d,
+                             const char *txt, int x, int y, int w,
+                             int m, int f, int color);
+    void (*grp_draw_box)(struct ZoneDungeonMenu *d, int x, int y,
+                         int w, int h, int a, int b);
+    void (*draw_game_ui_width_box)(struct ZoneDungeonMenu *d, int x,
+                                   int y, int w, int a, int b);
+    const char *(*get_localized_string)(struct ZoneDungeonMenu *d,
+                                        const char *key);
+    void (*draw_cancel_button)(struct ZoneDungeonMenu *d);
+
+    /* hooks de touch */
+    const int *(*get_touch_event)(struct ZoneDungeonMenu *d);
+                                            /* bl 0x22e24; t[0]/t[1]
+                                             * (bytes +0/+4) */
+    int (*ready_touch_press)(struct ZoneDungeonMenu *d);
+                                            /* bl 0x22d60 */
+    int (*is_touch_in_box)(struct ZoneDungeonMenu *d, int tx, int ty,
+                           int x, int y, int w, int h);
+                                            /* bl 0x22fac */
+    void (*set_popup_info)(struct ZoneDungeonMenu *d, int a, int b,
+                           const char *txt, int color, int c, int e);
+                                            /* bl 0x2b334 (0,-1,str,
+                                             * 0xfff9d7,-1,4) */
+    void (*set_game_play_status)(struct ZoneDungeonMenu *d, int v);
+                                            /* bl 0x22850 */
+    void (*set_game_status_game_playing)(struct ZoneDungeonMenu *d,
+                                         int v);
+                                            /* bl 0x4a8c4 */
+    void (*play)(struct ZoneDungeonMenu *d, int id, int flag);
+                                            /* bl 0x58a20 */
+
+    /* saveUseFreePowerDungeon + freePigDungeonInfo */
+    int *current_time;          /* 0x10fff0 (3 ints) */
+    int *free_ticket;           /* 0x11bbb0 (4 ints) */
+    void (*get_current_time)(struct ZoneDungeonMenu *d);
+                                            /* bl 0x47d28 (resultado
+                                             * NO usado, quirk u117) */
+    void (*save_joypad_2_file)(struct ZoneDungeonMenu *d);
+                                            /* bl 0x49d3c */
+    unsigned short *map_id_dst; /* 0x110efc */
+    const unsigned short *map_id_src; /* 0x10fdb8 */
+    void *hero;                 /* *0x11181c */
+    const unsigned short *pos_x_src; /* 0x10fdb6 */
+    const unsigned short *pos_y_src; /* 0x10fdb4 */
+    void (*set_unit_status)(struct ZoneDungeonMenu *d, void *hero,
+                            int flag);     /* bl 0x58df0 (hero, 0) */
+    unsigned short *pig_map_status;        /* 0x110a16 */
+    unsigned short *quest_data;            /* 0x110dae */
+    unsigned short *last_asked_quest;      /* 0x110af4 */
+    void (*remove_quest_receive_data)(struct ZoneDungeonMenu *d,
+                                      int arg);
+                                            /* bl 0x46ca4 (r0=0xa5,
+                                             * ERRATA §7.16) */
+    void (*end_even_play_time)(struct ZoneDungeonMenu *d);
+                                            /* bl 0x261c8 (OMITIDA
+                                             * red) */
+    void (*set_game_status_game_menu)(struct ZoneDungeonMenu *d,
+                                      int v);/* bl 0x29e14 */
+
+    /* registro de llamadas (para golden; el hook externo, si está
+     * instalado, sigue siendo el efecto real) */
+    char log[512];
+    int log_n;
+} ZoneDungeonMenu;
+
+void zone_dungeon_menu_draw_power(ZoneDungeonMenu *d);
+void zone_dungeon_menu_draw_set(ZoneDungeonMenu *d);
+void zone_dungeon_menu_touch_power(ZoneDungeonMenu *d);
+void zone_dungeon_menu_touch_set(ZoneDungeonMenu *d);
+void zone_dungeon_menu_save_use_free(ZoneDungeonMenu *d);
+void zone_dungeon_menu_free_pig(ZoneDungeonMenu *d);
+
 #endif

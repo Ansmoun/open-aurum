@@ -1,0 +1,53 @@
+class Lcom/oddyarts/AurumBladeEXNative/u; super Landroid/webkit/WebViewClient; 
+field a Lcom/oddyarts/AurumBladeEXNative/s; final constructor
+method <init>(Lcom/oddyarts/AurumBladeEXNative/s;)V private
+  iput-object v1, v0, Lcom/oddyarts/AurumBladeEXNative/u;->a Lcom/oddyarts/AurumBladeEXNative/s;
+  invoke-direct v0, Landroid/webkit/WebViewClient;-><init>()V
+  return-void 
+method <init>(Lcom/oddyarts/AurumBladeEXNative/s; Lcom/oddyarts/AurumBladeEXNative/u;)V constructor
+  invoke-direct v0, v1, Lcom/oddyarts/AurumBladeEXNative/u;-><init>(Lcom/oddyarts/AurumBladeEXNative/s;)V
+  return-void 
+method onPageFinished(Landroid/webkit/WebView; Ljava/lang/String;)V public
+  return-void 
+method onPageStarted(Landroid/webkit/WebView; Ljava/lang/String; Landroid/graphics/Bitmap;)V public
+  invoke-super v0, v1, v2, v3, Landroid/webkit/WebViewClient;->onPageStarted(Landroid/webkit/WebView; Ljava/lang/String; Landroid/graphics/Bitmap;)V
+  return-void 
+method onReceivedError(Landroid/webkit/WebView; I Ljava/lang/String; Ljava/lang/String;)V public
+  return-void 
+method shouldOverrideUrlLoading(Landroid/webkit/WebView; Ljava/lang/String;)Z public
+  const/4 v2, 1
+  const/4 v1, 0
+  iget-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/u;->a Lcom/oddyarts/AurumBladeEXNative/s;
+  invoke-static v0, Lcom/oddyarts/AurumBladeEXNative/s;->a(Lcom/oddyarts/AurumBladeEXNative/s;)I
+  move-result v0
+  packed-switch v0, +000003ah
+  move v0, v1
+  if-eqz v0, +02ah
+  iget-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/u;->a Lcom/oddyarts/AurumBladeEXNative/s;
+  invoke-virtual v0, v1, Lcom/oddyarts/AurumBladeEXNative/s;->a(Z)Z
+  new-instance v0, Landroid/content/Intent;
+  const-string v1, "android.intent.action.VIEW"
+  invoke-static v6, Landroid/net/Uri;->parse(Ljava/lang/String;)Landroid/net/Uri;
+  move-result-object v3
+  invoke-direct v0, v1, v3, Landroid/content/Intent;-><init>(Ljava/lang/String; Landroid/net/Uri;)V
+  iget-object v1, v4, Lcom/oddyarts/AurumBladeEXNative/u;->a Lcom/oddyarts/AurumBladeEXNative/s;
+  invoke-static v1, Lcom/oddyarts/AurumBladeEXNative/s;->b(Lcom/oddyarts/AurumBladeEXNative/s;)Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  move-result-object v1
+  invoke-virtual v1, v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->startActivity(Landroid/content/Intent;)V
+  return v2
+  iget-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/u;->a Lcom/oddyarts/AurumBladeEXNative/s;
+  iget-boolean v0, v0, Lcom/oddyarts/AurumBladeEXNative/s;->a Z
+  if-eqz v0, +008h
+  iget-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/u;->a Lcom/oddyarts/AurumBladeEXNative/s;
+  iput-boolean v1, v0, Lcom/oddyarts/AurumBladeEXNative/s;->a Z
+  move v0, v1
+  goto -27h
+  move v0, v2
+  goto -29h
+  invoke-static Landroid/webkit/CookieManager;->getInstance()Landroid/webkit/CookieManager;
+  move-result-object v0
+  invoke-virtual v0, Landroid/webkit/CookieManager;->removeAllCookie()V
+  invoke-virtual v5, v6, Landroid/webkit/WebView;->loadUrl(Ljava/lang/String;)V
+  goto -19h
+  nop 
+  packed-switch-payload 0

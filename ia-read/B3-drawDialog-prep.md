@@ -119,3 +119,99 @@ nombrar con el pdc.)
 4. Golden: driver que fija globals, llama, vuelca llamadas (doubles con
    log) + estado final; espejo Python insn a insn; ASAN+UBSan;
    determinismo; suite completa antes de pushear.
+
+## 6. Trazado capstone FRESCO verificado (u-BM5.89, 17-dic, 0x4ac54..0x4af18 + pool 0x4af1c..0x4af88)
+
+GOT base r5 = 0x4ac60 + *(0x4af1c) = 0x4ac60 + 0x2f254 = 0x79eb4 (estándar).
+Slots RE-SOLVEDOS con words crudos (imagen R_ARM_RELATIVE detrás de cada
+uno); CORRIGEN los estimados de §1-3 (el binario manda):
+
+| rol | lit | slot | imagen |
+|---|---|---|---|
+| guard (contador > 0 -> return) | 0xfffffb34 | 0x799e8 | 0x110938 |
+| r6 (x base) | 0xfffff344 | 0x791f8 | 0x1ec190 |
+| ptrA byte gA | 0xfffff670 | 0x79524 | 0x110953 |
+| r4 idx dialogo | 0xfffff4f8 | 0x793ac | 0x110870 |
+| q buffer dialogo (s16) | 0xfffffb4c | 0x79a00 | 0x110954 |
+| r7 struct imgs (0x68/0x78) | 0xfffff408 | 0x792bc | 0x11c7b4 |
+| ptrB byte gB | 0xfffff674 | 0x79528 | 0x110952 |
+| y base (FillBox r3 + [sp+0x18]) | 0xfffff34c | 0x79200 | 0x1ec18c |
+| tab handles | 0xfffffb50 | 0x79a04 | 0x110874 |
+| store handle | 0xfffffb54 | 0x79a08 | 0x1109b8 |
+| p_x (centro texto) | 0xfffff584 | 0x79438 | 0x11093c |
+| p_w | 0xfffff35c | 0x79210 | 0x1ec188 |
+| p_y | 0xfffff360 | 0x79214 | 0x1ec184 |
+| dst byte (ret 0x624c4) | 0xfffffb3c | 0x799f0 | 0x110950 |
+| fontsel byte (rama A) | 0xfffffb38 | 0x799ec | 0x110951 |
+| img_sub (stack 0x28 de 0x69968) | 0xfffff5c8 | 0x7947c | 0x1d64a8 |
+| modo_cur (byte self-write buffer) | 0xfffff5f0 | 0x794a4 | 0x11c5a1 |
+| img (rama C) | 0xfffffa08 | 0x798bc | 0x11085c |
+| fontbyte (const rodata, modo 3?) | 0xfffff7fc | 0x796b0 | 0x7d110 (rodata) |
+| modo DrawImageEX (byte @0x106994) | 0xfffff63c | 0x794f0 | 0x106994 |
+| str offset GL_DrawString | 0xfffff92c | 0x797e0 | 0x102210 |
+| r0_src drawTextImage final | 0xfffff57c | 0x79430 | 0x110944 |
+| r2_src drawTextImage final | 0xfffff580 | 0x79434 | 0x110940 |
+
+Literales inmediatos NO slot: limite ldrh = 0x121 @0x4af64; color
+GRP_SetColor = 0xf9c408 @0x4af78; segundo color = 0xefdcb0 @0x4af80.
+
+Erratas de §1-2 de esta prep corregidas por el trazado fresco:
+1. r6 NO es *(0x79b70): es *(0x791f8) -> 0x1ec190. ptrA/ptrB son
+   0x79524/0x79528 (no 0x79844/0x79840). r4_idx = 0x793ac (no 0x799bc).
+   q = 0x79a00 (no 0x79968). El store del handle @0x4acc2 es sobre
+   *(0x79a08) -> 0x1109b8 (no 0x79b6c).
+2. Rama A switch (s16)q[idx*2] tras handle = tab[idx] (ldr [r1,r2] con
+   r1 = idx*4 sobre tab) -> store handle en *(0x79a08); el ldrsh de q
+   usa idx*2 (r3 = idx<<1 @0x4acb8).
+3. Caso 0x6a @0x4acca-f0: 0x624c4(r0 = *p_x - (*p_w >> 1), r1 = *p_w,
+   r2 = *p_y - 0x32, r3 = 0x14 [sp]) — p_x = 0x79438, p_w = 0x79210,
+   p_y = 0x79214; ret byte -> *(0x799f0). (0x14 al stack, no sp 0.)
+4. Casos 0x6e/0x6b @0x4acfa: SetFontType(3); drawTextImage 0x622cc con
+   r0 = handle store *(0x79a08), r1 = *p_w - 0x6e, r2 = *p_y - 0x19,
+   r3 = 0xdc, stack 0x1e; SetFontType(1); luego byte *(0x799ec) con
+   signo: > 0x23 -> r0 -= 0x23; elif <= 4 -> r0 = 5 - r0; else skip;
+   bl 0x692b0 (setter); bl 0x69968(0, *r6 - 0xa, *r6, *(0x7947c),
+   stack 5, 0x28).
+5. Cola comun A/B @0x4ad5a: GRP_DrawImage 0x6964a(r7[0x78], *r6 - 0x3c,
+   2, 0, stack 0) y b 0x4af06.
+6. Rama C @0x4ad6c: idx = *r4; v = (u16)q[idx*2] (ldrh @0x4ad72, cmp
+   con 0x121 UNSIGNED bls; > 0x121 -> cola). Si (s16)v <= 0xe: byte
+   *(0x794a4) (s8): 1 -> 5, 2 -> 0xa, 0 -> 0, otro -> sin strh;
+   strh r3, [q, idx*2] (self-write).
+7. r3 = ldrsh q[idx*2]; sp+0x14 = 0; si r3 > 0xb: sp+0x14 = *r6; img =
+   *(0x798bc); si handle != 0: sp+0x14 -= 0x6bff2(handle, 0).
+8. fontbyte = *(0x796b0) (rodata 0x7d110, u8); sp+0x18 = &(slot
+   0x794f0) (PUNTERO al slot, no valor); si (u8)fontbyte <= 0x7f y
+   *(0x798bc) != 0: r0 = 0x6bff2(handle, 1); si sp+0x14 != 0 -> r0 +=
+   0x64; r2 = *(0x79200) - r0; modo = (s8)*(0x794f0); modo == 3 ->
+   GRP_DrawImageEX 0x69736(*(0x798bc), sp+0x14, r2, 0, stack modo, 0);
+   si no -> GRP_DrawImage 0x6964a(*(0x798bc), sp+0x14, r2, 0).
+9. drawGameUIDialogueBox 0x618ac @0x4ae48 — args FRESCOS (corrigen §2.6):
+   r0 = *(0x79210), r1 = *(0x79200), r2 = *r6, r3 = 0x64, stack {7,
+   0xe, 1}. (La prep invertia r1/r2 y ponia r3 = 7.)
+10. @0x4ae4c: sp+0x20 = 0x6bff2(r7[0x68], 0); sp+0x24 = 0x6bff2(r7[0x68],
+    1); si sp+0x14 != 0 -> sp+0x14 = *r6 - sp+0x20; sp+0x18 (y) =
+    *(0x79200) - 0x64 - sp+0x24; GRP_DrawImage(r7[0x68], sp+0x14, y, 0,
+    stack 1).
+11. GRP_SetColor(0xf9c408); SetFontType(2); x = sp+0x14 + (sp+0x20 >> 1),
+    y = sp+0x18 + (sp+0x24 >> 1); GL_DrawString 0x6c414(q, x, y, 0x39 *
+    ldrsh q[idx*2] + *(0x797e0), stack 4).
+12. RE-VERIFICADO insn a insn (@0x4aec6-f8): r2 = *r4 (idx); el slot
+    de 0x4aec6 es 0x79a08 (lit 0x4AF48) y sp+0x14 = *(0x79a08) =
+    0x1109b8 (PUNTERO al store slot); r3 = *(tab + idx*4) con tab =
+    *(0x79a04) = 0x110874; str r3,[r1] -> *(0x1109b8) = tab[idx];
+    GRP_SetColor(0xefdcb0); drawTextImage 0x622cc(r0 = *(0x1109b8) =
+    tab[idx], r1 = *(0x79430 -> 0x110944), r2 = *(0x79434 -> 0x110940)
+    - 6, r3 = *(0x79438 -> 0x11093c), stack 0x2d); SetFontType(1).
+    Cola comun @0x4af06: GRP_DrawImage(r7[0x78], *r6 - 0x3c, 2, 0,
+    stack 0).
+13. NOTA sobre 0x794f0 (modo DrawImageEX): su imagen 0x106994 cae en
+    .text — byte de estado compartido/reusado (la referencia de
+    u-BM5.86 anclaba otro valor al mismo slot). Verificar con pdc
+    (Ghidra 0x5ac54) antes del port. Igual 0x797e0 -> 0x102210.
+14. Falta para el port: nombrar globals con pdc, env ZoneEnv-style
+    (23 globals + 4 hooks 0x624c4/0x622cc/0x6bff2/0x692b0), reales
+    GRP_SetColor/FillBox/DrawImage/DrawImageEX, GL_SetFontType/
+    DrawString, drawGameUIDialogueBox (raydlg u-BM5.68). El punto 12
+    hay que re-verificar insn a insn al escribir el port (el binario
+    manda).

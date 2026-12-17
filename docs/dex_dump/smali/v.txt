@@ -1,0 +1,22 @@
+class Lcom/oddyarts/AurumBladeEXNative/v; super Ljava/lang/Object; public
+field a J private static
+method <clinit>()V static
+  const-wide/16 v0, 0
+  sput-wide v0, Lcom/oddyarts/AurumBladeEXNative/v;->a J
+  return-void 
+method <init>()V public
+  invoke-direct v0, Ljava/lang/Object;-><init>()V
+  return-void 
+method a()V public static
+  invoke-static Ljava/lang/System;->currentTimeMillis()J
+  move-result-wide v0
+  sput-wide v0, Lcom/oddyarts/AurumBladeEXNative/v;->a J
+  return-void 
+method b()J public static
+  invoke-static Ljava/lang/System;->currentTimeMillis()J
+  move-result-wide v0
+  sget-wide v2, Lcom/oddyarts/AurumBladeEXNative/v;->a J
+  sub-long/2addr v0, v2
+  sput-wide v0, Lcom/oddyarts/AurumBladeEXNative/v;->a J
+  sget-wide v0, Lcom/oddyarts/AurumBladeEXNative/v;->a J
+  return-wide v0

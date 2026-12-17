@@ -1,0 +1,8 @@
+class Lcom/oddyarts/AurumBladeEXNative/a/a/b; super Ljava/lang/Exception; public
+field a J private static final
+method <init>()V public
+  invoke-direct v0, Ljava/lang/Exception;-><init>()V
+  return-void 
+method <init>(Ljava/lang/String;)V public
+  invoke-direct v0, v1, Ljava/lang/Exception;-><init>(Ljava/lang/String;)V
+  return-void 

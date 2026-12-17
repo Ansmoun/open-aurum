@@ -1028,6 +1028,52 @@ struct Shop {
                                             /* bl 0x1cc74 */
     int gdx_count;               /* llamadas grp_draw_image_ex */
     int gdx_last[6];
+
+    /* ---- u-BM5.76: drawGemShop @ELF 0x3fc30..0x3fe0c (Ghidra 0x4fc30)
+     * + drawGameUIGemItemBoxIphone @ELF 0x3fb10..0x3fc02 +
+     * drawCrystalEqupInvenQuestionPopup @ELF 0x28078..0x2818a (Ghidra
+     * 0x38078) — cierra los 2 últimos FALTANTES del censo
+     * SUBSISTEMAS (TIENDA/ALQUIMIA/CRAFT 36: 2 ENTENDIDO RENDER-ONLY
+     * regla 4 [G] de §30/§31, trazados insn a insn y re-verificados
+     * con capstone fresco en esta unidad).
+     * Slots (GOT base 0x79eb4): 0x792d4 (inv_assets, atlas = word@
+     * *(0x792d4)+0xfc+0x18 = +0x114), 0x792bc (forge_grp, icono gemas
+     * = +0x80, cursor = +0x18, icono popup = +0x44), 0x7922c
+     * (inv_namebuf como tmpBuffer del sprintf), 0x79740 -> 0x10e988
+     * (bOnlyGemShop byte), 0x79400 -> 0x110ae8 (contador gemas =
+     * gem_money_110ae8), 0x79238 -> 0x10ede0 (g_10ede0, cursor del
+     * popup Sí/No), select 0x10ea98 (select_index_10ea98).
+     * Literales .data/.rodata verificados byte a byte: T_GEMS
+     * *(0x79454) = .data 0xba994 int[6] {10,22,35,62,125,260};
+     * T_PRICES *(0x798b4) = .data 0xba970 char[6][6] {"0.99","1.99",
+     * "2.99","4.99","9.99","19.99"} (stride 6); "%d Gems" 0x76603,
+     * "$ %s" 0x7668d, "Gem" 0x7660b, "%s: %d" 0x75e46, "Price"
+     * 0x75c1f, KEY_STR_8 0x75c0b, KEY_STR_9 0x75c15.
+     * ERRATAS del §30.2/§31 (el binario manda, trazado fresco):
+     * (a) los 2 GL_DrawString del helper van a y+h-0x1e (subs #0x13
+     *     @0x3fba6 + subs #0xb @0x3fbbbe encadenados), no a y+h-0xb;
+     * (b) drawSimpleText del popup: y = A[0x10]-0x28 (el A[0xc]+8
+     *     de §31 era el y del icono), 4º arg w = A[0x10]-0x28,
+     *     5º ([sp]) = 3, 6º ([sp,4]) = 1, 7º = word@(Q+0x84);
+     * (c) la "pregunta" Q[0x88] se usa COMO PUNTERO char* directamente
+     *     (r3 = Q+0x88 @0x2808a se pasa tal cual a getStrHalfHeight/
+     *     drawSimpleText). */
+    const void *(*get_popup_info)(void);      /* bl 0x2785c (nuevo) */
+    int (*get_str_half_height)(const char *s, int max_w);
+                                              /* bl 0x62622 (nuevo) */
+    int gshh_count;
+    int gshh_last[2];
+    void (*grp_draw_box)(int x, int y, int w, int h, int a, int b);
+                                              /* bl 0x69468 (nuevo) */
+    int gdb_count;
+    int gdb_last[6];
+    void (*draw_game_ui_active_box_ex)(int x, int y, int w, int h,
+                                       int a, int b);
+                                              /* bl 0x617a4, variante 6
+                                               * args (la de 4 args
+                                               * existente no se toca) */
+    int gabx_count;
+    int gabx_last[6];
 };
 
 Shop *shop_init(void);
@@ -1083,6 +1129,14 @@ void shop_draw_craft_crystal_popup(Shop *s);
 
 /* drawCraftItemPopup @ELF 0x2f864 (Ghidra 0x3f864). */
 void shop_draw_craft_item_popup(Shop *s);
+
+/* drawGemShop @ELF 0x3fc30 + drawGameUIGemItemBoxIphone @ELF 0x3fb10 +
+ * drawCrystalEqupInvenQuestionPopup @ELF 0x28078 (u-BM5.76, erratas
+ * (a)(b)(c) documentadas en el bloque de campos). */
+void shop_draw_gem_shop(Shop *s, const char *key);
+void shop_draw_gem_item_box_iphone(Shop *s, int x, int y, int w, int h,
+                                   int idx);
+void shop_draw_crystal_equip_inven_question_popup(Shop *s);
 
 /* drawItemSimpleInfoUsingItemIdForCraft @ELF 0x2f5bc..0x2f664
  * (Ghidra 0x3f5bc). param_2 (r1) NO se usa en el asm; solo y (r2,

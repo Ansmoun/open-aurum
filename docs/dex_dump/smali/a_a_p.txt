@@ -1,0 +1,66 @@
+class Lcom/oddyarts/AurumBladeEXNative/a/a/p; super Ljava/lang/Object; public
+field a I 
+field b Ljava/lang/String; 
+method <init>(I Ljava/lang/String;)V public
+  invoke-direct v2, Ljava/lang/Object;-><init>()V
+  iput v3, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/p;->a I
+  if-eqz v4, +00ch
+  invoke-virtual v4, Ljava/lang/String;->trim()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/String;->length()I
+  move-result v0
+  if-nez v0, +009h
+  invoke-static v3, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(I)Ljava/lang/String;
+  move-result-object v0
+  iput-object v0, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/p;->b Ljava/lang/String;
+  return-void 
+  new-instance v0, Ljava/lang/StringBuilder;
+  invoke-static v4, Ljava/lang/String;->valueOf(Ljava/lang/Object;)Ljava/lang/String;
+  move-result-object v1
+  invoke-direct v0, v1, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  const-string v1, " (response: "
+  invoke-virtual v0, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-static v3, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(I)Ljava/lang/String;
+  move-result-object v1
+  invoke-virtual v0, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  const-string v1, ")"
+  invoke-virtual v0, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  iput-object v0, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/p;->b Ljava/lang/String;
+  goto -24h
+method a()I public
+  iget v0, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/p;->a I
+  return v0
+method b()Ljava/lang/String; public
+  iget-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/p;->b Ljava/lang/String;
+  return-object v0
+method c()Z public
+  iget v0, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/p;->a I
+  if-nez v0, +004h
+  const/4 v0, 1
+  return v0
+  const/4 v0, 0
+  goto -2h
+method d()Z public
+  invoke-virtual v1, Lcom/oddyarts/AurumBladeEXNative/a/a/p;->c()Z
+  move-result v0
+  if-eqz v0, +004h
+  const/4 v0, 0
+  return v0
+  const/4 v0, 1
+  goto -2h
+method toString()Ljava/lang/String; public
+  new-instance v0, Ljava/lang/StringBuilder;
+  const-string v1, "IabResult: "
+  invoke-direct v0, v1, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v2, Lcom/oddyarts/AurumBladeEXNative/a/a/p;->b()Ljava/lang/String;
+  move-result-object v1
+  invoke-virtual v0, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  return-object v0

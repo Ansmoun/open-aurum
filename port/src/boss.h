@@ -144,3 +144,31 @@ void boss_create_event(const BossEventEnv *env);
 /* setBossGuardOff @0x6bf3c (ELF 0x5bf3c): escribe el byte de guardia
  * rota (global 0x11c43f via GOT 0x79c9c). */
 void boss_set_guard_off(unsigned char *flag, int v);
+
+/* ===== u-BM5.88: efecto de preparación de ataque del boss
+ * (contract_combate §10.1) — 1:1 con trazado capstone fresco
+ * (fase0_dis 0x5caa0..0x5cb2e). Caller: updateBossUnit @+0xb0. ===== */
+
+typedef struct BossReadyFxEnv {
+    const int *boss_skill_num;      /* **(GOT 0x79c7c) -> 0x11c444 */
+    const signed char *phase;       /* *(GOT 0x79c80): fase del boss (s8;
+                                     * el port la modela como puntero vivo;
+                                     * boss_data_value la fija a 0 si > 2) */
+    void *ud;
+    int (*create_effect_object)(void *ud, int x, int y, int flag,
+                                int dir, int type, int total); /* 0x66c64 */
+    int (*effect_total_frame)(void *ud, int type);  /* 0x66b58 (deuda A5) */
+} BossReadyFxEnv;
+
+/* callBossReadyAttackEffect @0x5caa0 (0x8e B): v0 = getBossDataValue(
+ * boss, 3 * *boss_skill_num + 7) (port real boss_data_value con
+ * boss_id = (s16)boss[2] y fase *phase); si (s16)boss[2] != 0x72 no
+ * hace nada. v0 == 0x23 y arg2 == 1 -> createEffectObject(
+ * (s16)boss[0x92], (s16)boss[0x94] + 0x3c, 0, (s8)boss[0x97], 0x14,
+ * effectTotalFrame(0x14)); v0 == 0x24 y arg2 ∈ {5, 2} ->
+ * createEffectObject((s16)boss[0x92] - 0x3c, (s16)boss[0x94] - 0x73,
+ * 1, (s8)boss[0x97], 0x5b, effectTotalFrame(0x5b)) — el total se pide
+ * ANTES de ajustar y (orden asm @0x5cae0/0x5cb12). Anchor verificado:
+ * 0x5caac + 0x1d1d0 = 0x79c7c. */
+void boss_call_ready_attack_effect(const BossReadyFxEnv *env,
+                                   const unsigned char *boss, int arg2);

@@ -1,0 +1,1296 @@
+class Lcom/oddyarts/AurumBladeEXNative/a/a/d; super Ljava/lang/Object; public
+field A I public static final
+field B I public static final
+field C I public static final
+field D I public static final
+field E I public static final
+field F I public static final
+field G Ljava/lang/String; public static final
+field H Ljava/lang/String; public static final
+field I Ljava/lang/String; public static final
+field J Ljava/lang/String; public static final
+field K Ljava/lang/String; public static final
+field L Ljava/lang/String; public static final
+field M Ljava/lang/String; public static final
+field N Ljava/lang/String; public static final
+field O Ljava/lang/String; public static final
+field P Ljava/lang/String; public static final
+field Q Ljava/lang/String; public static final
+field R Ljava/lang/String; public static final
+field S Ljava/lang/String; public static final
+field n I public static final
+field o I public static final
+field p I public static final
+field q I public static final
+field r I public static final
+field s I public static final
+field t I public static final
+field u I public static final
+field v I public static final
+field w I public static final
+field x I public static final
+field y I public static final
+field z I public static final
+field T Lcom/oddyarts/AurumBladeEXNative/a/a/m; 
+field a Z 
+field b Ljava/lang/String; 
+field c Z 
+field d Z 
+field e Z 
+field f Z public
+field g Ljava/lang/String; 
+field h Landroid/content/Context; 
+field i Lcom/a/a/a/a; 
+field j Landroid/content/ServiceConnection; 
+field k I 
+field l Ljava/lang/String; 
+field m Ljava/lang/String; 
+method <init>(Landroid/content/Context; Ljava/lang/String;)V public
+  const/4 v1, 0
+  invoke-direct v2, Ljava/lang/Object;-><init>()V
+  iput-boolean v1, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a Z
+  const-string v0, "IabHelper"
+  iput-object v0, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->b Ljava/lang/String;
+  iput-boolean v1, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c Z
+  iput-boolean v1, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d Z
+  iput-boolean v1, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->e Z
+  iput-boolean v1, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->f Z
+  const-string v0, ""
+  iput-object v0, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->g Ljava/lang/String;
+  const/4 v0, 0
+  iput-object v0, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->m Ljava/lang/String;
+  invoke-virtual v3, Landroid/content/Context;->getApplicationContext()Landroid/content/Context;
+  move-result-object v0
+  iput-object v0, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->h Landroid/content/Context;
+  iput-object v4, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->m Ljava/lang/String;
+  const-string v0, "IAB helper created."
+  invoke-virtual v2, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  return-void 
+method a(I)Ljava/lang/String; public static
+  const-string v0, "0:OK/1:User Canceled/2:Unknown/3:Billing Unavailable/4:Item unavailable/5:Developer Error/6:Error/7:Item Already Owned/8:Item not owned"
+  const-string v1, "/"
+  invoke-virtual v0, v1, Ljava/lang/String;->split(Ljava/lang/String;)[Ljava/lang/String;
+  move-result-object v0
+  const-string v1, "0:OK/-1001:Remote exception during initialization/-1002:Bad response received/-1003:Purchase signature verification failed/-1004:Send intent failed/-1005:User cancelled/-1006:Unknown purchase response/-1007:Missing token/-1008:Unknown error/-1009:Subscriptions not available/-1010:Invalid consumption attempt"
+  const-string v2, "/"
+  invoke-virtual v1, v2, Ljava/lang/String;->split(Ljava/lang/String;)[Ljava/lang/String;
+  move-result-object v1
+  const/16 v2, -1000
+  if-gt v3, v2, +024h
+  rsub-int v0, v3, -1000
+  if-ltz v0, +008h
+  array-length v2, v1
+  if-ge v0, v2, +005h
+  aget-object v0, v1, v0
+  return-object v0
+  new-instance v0, Ljava/lang/StringBuilder;
+  invoke-static v3, Ljava/lang/String;->valueOf(I)Ljava/lang/String;
+  move-result-object v1
+  invoke-static v1, Ljava/lang/String;->valueOf(Ljava/lang/Object;)Ljava/lang/String;
+  move-result-object v1
+  invoke-direct v0, v1, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  const-string v1, ":Unknown IAB Helper Error"
+  invoke-virtual v0, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  goto -18h
+  if-ltz v3, +005h
+  array-length v1, v0
+  if-lt v3, v1, +01ah
+  new-instance v0, Ljava/lang/StringBuilder;
+  invoke-static v3, Ljava/lang/String;->valueOf(I)Ljava/lang/String;
+  move-result-object v1
+  invoke-static v1, Ljava/lang/String;->valueOf(Ljava/lang/Object;)Ljava/lang/String;
+  move-result-object v1
+  invoke-direct v0, v1, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  const-string v1, ":Unknown"
+  invoke-virtual v0, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  goto -35h
+  aget-object v0, v0, v3
+  goto -38h
+method d()V private
+  iget-boolean v0, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d Z
+  if-eqz v0, +00ah
+  new-instance v0, Ljava/lang/IllegalStateException;
+  const-string v1, "IabHelper was disposed of, so it cannot be used."
+  invoke-direct v0, v1, Ljava/lang/IllegalStateException;-><init>(Ljava/lang/String;)V
+  throw v0
+  return-void 
+method a(Landroid/content/Intent;)I 
+  invoke-virtual v5, Landroid/content/Intent;->getExtras()Landroid/os/Bundle;
+  move-result-object v0
+  const-string v1, "RESPONSE_CODE"
+  invoke-virtual v0, v1, Landroid/os/Bundle;->get(Ljava/lang/String;)Ljava/lang/Object;
+  move-result-object v0
+  if-nez v0, +009h
+  const-string v0, "Intent with no response code, assuming OK (known issue)"
+  invoke-virtual v4, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d(Ljava/lang/String;)V
+  const/4 v0, 0
+  return v0
+  instance-of v1, v0, Ljava/lang/Integer;
+  if-eqz v1, +009h
+  check-cast v0, Ljava/lang/Integer;
+  invoke-virtual v0, Ljava/lang/Integer;->intValue()I
+  move-result v0
+  goto -bh
+  instance-of v1, v0, Ljava/lang/Long;
+  if-eqz v1, +00ah
+  check-cast v0, Ljava/lang/Long;
+  invoke-virtual v0, Ljava/lang/Long;->longValue()J
+  move-result-wide v0
+  long-to-int v0, v0
+  goto -17h
+  const-string v1, "Unexpected type for intent response code."
+  invoke-virtual v4, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d(Ljava/lang/String;)V
+  invoke-virtual v0, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/Class;->getName()Ljava/lang/String;
+  move-result-object v1
+  invoke-virtual v4, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d(Ljava/lang/String;)V
+  new-instance v1, Ljava/lang/RuntimeException;
+  new-instance v2, Ljava/lang/StringBuilder;
+  const-string v3, "Unexpected type for intent response code: "
+  invoke-direct v2, v3, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v0, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/Class;->getName()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v2, v0, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-direct v1, v0, Ljava/lang/RuntimeException;-><init>(Ljava/lang/String;)V
+  throw v1
+method a(Landroid/os/Bundle;)I 
+  const-string v0, "RESPONSE_CODE"
+  invoke-virtual v5, v0, Landroid/os/Bundle;->get(Ljava/lang/String;)Ljava/lang/Object;
+  move-result-object v0
+  if-nez v0, +009h
+  const-string v0, "Bundle with null response code, assuming OK (known issue)"
+  invoke-virtual v4, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  const/4 v0, 0
+  return v0
+  instance-of v1, v0, Ljava/lang/Integer;
+  if-eqz v1, +009h
+  check-cast v0, Ljava/lang/Integer;
+  invoke-virtual v0, Ljava/lang/Integer;->intValue()I
+  move-result v0
+  goto -bh
+  instance-of v1, v0, Ljava/lang/Long;
+  if-eqz v1, +00ah
+  check-cast v0, Ljava/lang/Long;
+  invoke-virtual v0, Ljava/lang/Long;->longValue()J
+  move-result-wide v0
+  long-to-int v0, v0
+  goto -17h
+  const-string v1, "Unexpected type for bundle response code."
+  invoke-virtual v4, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d(Ljava/lang/String;)V
+  invoke-virtual v0, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/Class;->getName()Ljava/lang/String;
+  move-result-object v1
+  invoke-virtual v4, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d(Ljava/lang/String;)V
+  new-instance v1, Ljava/lang/RuntimeException;
+  new-instance v2, Ljava/lang/StringBuilder;
+  const-string v3, "Unexpected type for bundle response code: "
+  invoke-direct v2, v3, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v0, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/Class;->getName()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v2, v0, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-direct v1, v0, Ljava/lang/RuntimeException;-><init>(Ljava/lang/String;)V
+  throw v1
+method a(Lcom/oddyarts/AurumBladeEXNative/a/a/q; Ljava/lang/String;)I 
+  const/4 v3, 0
+  new-instance v0, Ljava/lang/StringBuilder;
+  const-string v1, "Querying owned items, item type: "
+  invoke-direct v0, v1, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v0, v14, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v12, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  new-instance v0, Ljava/lang/StringBuilder;
+  const-string v1, "Package name: "
+  invoke-direct v0, v1, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  iget-object v1, v12, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->h Landroid/content/Context;
+  invoke-virtual v1, Landroid/content/Context;->getPackageName()Ljava/lang/String;
+  move-result-object v1
+  invoke-virtual v0, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v12, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  const/4 v0, 0
+  move v1, v3
+  new-instance v2, Ljava/lang/StringBuilder;
+  const-string v4, "Calling getPurchases with continuation token: "
+  invoke-direct v2, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v2, v0, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v2
+  invoke-virtual v2, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v2
+  invoke-virtual v12, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  iget-object v2, v12, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->i Lcom/a/a/a/a;
+  const/4 v4, 3
+  iget-object v5, v12, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->h Landroid/content/Context;
+  invoke-virtual v5, Landroid/content/Context;->getPackageName()Ljava/lang/String;
+  move-result-object v5
+  invoke-interface v2, v4, v5, v14, v0, Lcom/a/a/a/a;->a(I Ljava/lang/String; Ljava/lang/String; Ljava/lang/String;)Landroid/os/Bundle;
+  move-result-object v6
+  invoke-virtual v12, v6, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Landroid/os/Bundle;)I
+  move-result v0
+  new-instance v2, Ljava/lang/StringBuilder;
+  const-string v4, "Owned items response: "
+  invoke-direct v2, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-static v0, Ljava/lang/String;->valueOf(I)Ljava/lang/String;
+  move-result-object v4
+  invoke-virtual v2, v4, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v2
+  invoke-virtual v2, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v2
+  invoke-virtual v12, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  if-eqz v0, +01ah
+  new-instance v1, Ljava/lang/StringBuilder;
+  const-string v2, "getPurchases() failed: "
+  invoke-direct v1, v2, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-static v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(I)Ljava/lang/String;
+  move-result-object v2
+  invoke-virtual v1, v2, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-virtual v12, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  move v3, v0
+  return v3
+  const-string v0, "INAPP_PURCHASE_ITEM_LIST"
+  invoke-virtual v6, v0, Landroid/os/Bundle;->containsKey(Ljava/lang/String;)Z
+  move-result v0
+  if-eqz v0, +012h
+  const-string v0, "INAPP_PURCHASE_DATA_LIST"
+  invoke-virtual v6, v0, Landroid/os/Bundle;->containsKey(Ljava/lang/String;)Z
+  move-result v0
+  if-eqz v0, +00ah
+  const-string v0, "INAPP_DATA_SIGNATURE_LIST"
+  invoke-virtual v6, v0, Landroid/os/Bundle;->containsKey(Ljava/lang/String;)Z
+  move-result v0
+  if-nez v0, +00ah
+  const-string v0, "Bundle returned from getPurchases() doesn't contain required fields."
+  invoke-virtual v12, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d(Ljava/lang/String;)V
+  const/16 v3, -1002
+  goto -20h
+  const-string v0, "INAPP_PURCHASE_ITEM_LIST"
+  invoke-virtual v6, v0, Landroid/os/Bundle;->getStringArrayList(Ljava/lang/String;)Ljava/util/ArrayList;
+  move-result-object v7
+  const-string v0, "INAPP_PURCHASE_DATA_LIST"
+  invoke-virtual v6, v0, Landroid/os/Bundle;->getStringArrayList(Ljava/lang/String;)Ljava/util/ArrayList;
+  move-result-object v8
+  const-string v0, "INAPP_DATA_SIGNATURE_LIST"
+  invoke-virtual v6, v0, Landroid/os/Bundle;->getStringArrayList(Ljava/lang/String;)Ljava/util/ArrayList;
+  move-result-object v9
+  move v5, v3
+  move v4, v1
+  invoke-virtual v8, Ljava/util/ArrayList;->size()I
+  move-result v0
+  if-lt v5, v0, +025h
+  const-string v0, "INAPP_CONTINUATION_TOKEN"
+  invoke-virtual v6, v0, Landroid/os/Bundle;->getString(Ljava/lang/String;)Ljava/lang/String;
+  move-result-object v0
+  new-instance v1, Ljava/lang/StringBuilder;
+  const-string v2, "Continuation token: "
+  invoke-direct v1, v2, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v1, v0, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-virtual v12, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  invoke-static v0, Landroid/text/TextUtils;->isEmpty(Ljava/lang/CharSequence;)Z
+  move-result v1
+  if-eqz v1, +08ch
+  if-eqz v4, -059h
+  const/16 v3, -1003
+  goto -5dh
+  invoke-virtual v8, v5, Ljava/util/ArrayList;->get(I)Ljava/lang/Object;
+  move-result-object v0
+  check-cast v0, Ljava/lang/String;
+  invoke-virtual v9, v5, Ljava/util/ArrayList;->get(I)Ljava/lang/Object;
+  move-result-object v1
+  check-cast v1, Ljava/lang/String;
+  invoke-virtual v7, v5, Ljava/util/ArrayList;->get(I)Ljava/lang/Object;
+  move-result-object v2
+  check-cast v2, Ljava/lang/String;
+  iget-object v10, v12, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->m Ljava/lang/String;
+  invoke-static v10, v0, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/s;->a(Ljava/lang/String; Ljava/lang/String; Ljava/lang/String;)Z
+  move-result v10
+  if-eqz v10, +042h
+  new-instance v10, Ljava/lang/StringBuilder;
+  const-string v11, "Sku is owned: "
+  invoke-direct v10, v11, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v10, v2, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v2
+  invoke-virtual v2, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v2
+  invoke-virtual v12, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  new-instance v2, Lcom/oddyarts/AurumBladeEXNative/a/a/r;
+  invoke-direct v2, v14, v0, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/r;-><init>(Ljava/lang/String; Ljava/lang/String; Ljava/lang/String;)V
+  invoke-virtual v2, Lcom/oddyarts/AurumBladeEXNative/a/a/r;->h()Ljava/lang/String;
+  move-result-object v1
+  invoke-static v1, Landroid/text/TextUtils;->isEmpty(Ljava/lang/CharSequence;)Z
+  move-result v1
+  if-eqz v1, +019h
+  const-string v1, "BUG: empty/null token!"
+  invoke-virtual v12, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->e(Ljava/lang/String;)V
+  new-instance v1, Ljava/lang/StringBuilder;
+  const-string v10, "Purchase data: "
+  invoke-direct v1, v10, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v1, v0, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v12, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  invoke-virtual v13, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/q;->a(Lcom/oddyarts/AurumBladeEXNative/a/a/r;)V
+  add-int/lit8 v0, v5, 1
+  move v5, v0
+  goto/16 -081h
+  const-string v2, "Purchase signature verification **FAILED**. Not adding item."
+  invoke-virtual v12, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->e(Ljava/lang/String;)V
+  new-instance v2, Ljava/lang/StringBuilder;
+  const-string v4, "   Purchase data: "
+  invoke-direct v2, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v2, v0, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v12, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  new-instance v0, Ljava/lang/StringBuilder;
+  const-string v2, "   Signature: "
+  invoke-direct v0, v2, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v0, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v12, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  const/4 v4, 1
+  goto -2fh
+  move v1, v4
+  goto/16 -136h
+method a(Ljava/lang/String; Lcom/oddyarts/AurumBladeEXNative/a/a/q; Ljava/util/List;)I 
+  const/4 v1, 0
+  const-string v0, "Querying SKU details."
+  invoke-virtual v5, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  new-instance v2, Ljava/util/ArrayList;
+  invoke-direct v2, Ljava/util/ArrayList;-><init>()V
+  invoke-virtual v7, v6, Lcom/oddyarts/AurumBladeEXNative/a/a/q;->f(Ljava/lang/String;)Ljava/util/List;
+  move-result-object v0
+  invoke-virtual v2, v0, Ljava/util/ArrayList;->addAll(Ljava/util/Collection;)Z
+  if-eqz v8, +00ch
+  invoke-interface v8, Ljava/util/List;->iterator()Ljava/util/Iterator;
+  move-result-object v3
+  invoke-interface v3, Ljava/util/Iterator;->hasNext()Z
+  move-result v0
+  if-nez v0, +00fh
+  invoke-virtual v2, Ljava/util/ArrayList;->size()I
+  move-result v0
+  if-nez v0, +019h
+  const-string v0, "queryPrices: nothing to do because there are no SKUs."
+  invoke-virtual v5, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  move v0, v1
+  return v0
+  invoke-interface v3, Ljava/util/Iterator;->next()Ljava/lang/Object;
+  move-result-object v0
+  check-cast v0, Ljava/lang/String;
+  invoke-virtual v2, v0, Ljava/util/ArrayList;->contains(Ljava/lang/Object;)Z
+  move-result v4
+  if-nez v4, -01dh
+  invoke-virtual v2, v0, Ljava/util/ArrayList;->add(Ljava/lang/Object;)Z
+  goto -22h
+  new-instance v0, Landroid/os/Bundle;
+  invoke-direct v0, Landroid/os/Bundle;-><init>()V
+  const-string v3, "ITEM_ID_LIST"
+  invoke-virtual v0, v3, v2, Landroid/os/Bundle;->putStringArrayList(Ljava/lang/String; Ljava/util/ArrayList;)V
+  iget-object v2, v5, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->i Lcom/a/a/a/a;
+  const/4 v3, 3
+  iget-object v4, v5, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->h Landroid/content/Context;
+  invoke-virtual v4, Landroid/content/Context;->getPackageName()Ljava/lang/String;
+  move-result-object v4
+  invoke-interface v2, v3, v4, v6, v0, Lcom/a/a/a/a;->a(I Ljava/lang/String; Ljava/lang/String; Landroid/os/Bundle;)Landroid/os/Bundle;
+  move-result-object v0
+  const-string v2, "DETAILS_LIST"
+  invoke-virtual v0, v2, Landroid/os/Bundle;->containsKey(Ljava/lang/String;)Z
+  move-result v2
+  if-nez v2, +027h
+  invoke-virtual v5, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Landroid/os/Bundle;)I
+  move-result v0
+  if-eqz v0, +019h
+  new-instance v1, Ljava/lang/StringBuilder;
+  const-string v2, "getSkuDetails() failed: "
+  invoke-direct v1, v2, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-static v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(I)Ljava/lang/String;
+  move-result-object v2
+  invoke-virtual v1, v2, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-virtual v5, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  goto -4ch
+  const-string v0, "getSkuDetails() returned a bundle with neither an error nor a detail list."
+  invoke-virtual v5, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d(Ljava/lang/String;)V
+  const/16 v0, -1002
+  goto -54h
+  const-string v2, "DETAILS_LIST"
+  invoke-virtual v0, v2, Landroid/os/Bundle;->getStringArrayList(Ljava/lang/String;)Ljava/util/ArrayList;
+  move-result-object v0
+  invoke-virtual v0, Ljava/util/ArrayList;->iterator()Ljava/util/Iterator;
+  move-result-object v2
+  invoke-interface v2, Ljava/util/Iterator;->hasNext()Z
+  move-result v0
+  if-nez v0, +004h
+  move v0, v1
+  goto -66h
+  invoke-interface v2, Ljava/util/Iterator;->next()Ljava/lang/Object;
+  move-result-object v0
+  check-cast v0, Ljava/lang/String;
+  new-instance v3, Lcom/oddyarts/AurumBladeEXNative/a/a/t;
+  invoke-direct v3, v6, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/t;-><init>(Ljava/lang/String; Ljava/lang/String;)V
+  new-instance v0, Ljava/lang/StringBuilder;
+  const-string v4, "Got sku details: "
+  invoke-direct v0, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v0, v3, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v5, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  invoke-virtual v7, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/q;->a(Lcom/oddyarts/AurumBladeEXNative/a/a/t;)V
+  goto -28h
+method a(Z Ljava/util/List;)Lcom/oddyarts/AurumBladeEXNative/a/a/q; public
+  const/4 v0, 0
+  invoke-virtual v1, v2, v3, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Z Ljava/util/List; Ljava/util/List;)Lcom/oddyarts/AurumBladeEXNative/a/a/q;
+  move-result-object v0
+  return-object v0
+method a(Z Ljava/util/List; Ljava/util/List;)Lcom/oddyarts/AurumBladeEXNative/a/a/q; public
+  invoke-direct v4, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d()V
+  const-string v0, "queryInventory"
+  invoke-virtual v4, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Ljava/lang/String;)V
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/a/a/q;
+  invoke-direct v0, Lcom/oddyarts/AurumBladeEXNative/a/a/q;-><init>()V
+  const-string v1, "inapp"
+  invoke-virtual v4, v0, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Lcom/oddyarts/AurumBladeEXNative/a/a/q; Ljava/lang/String;)I
+  move-result v1
+  if-eqz v1, +015h
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/a/a/c;
+  const-string v2, "Error refreshing inventory (querying owned items)."
+  invoke-direct v0, v1, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/c;-><init>(I Ljava/lang/String;)V
+  throw v0
+  move-exception v0
+  new-instance v1, Lcom/oddyarts/AurumBladeEXNative/a/a/c;
+  const/16 v2, -1001
+  const-string v3, "Remote exception while refreshing inventory."
+  invoke-direct v1, v2, v3, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/c;-><init>(I Ljava/lang/String; Ljava/lang/Exception;)V
+  throw v1
+  if-eqz v5, +01dh
+  const-string v1, "inapp"
+  invoke-virtual v4, v1, v0, v6, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Ljava/lang/String; Lcom/oddyarts/AurumBladeEXNative/a/a/q; Ljava/util/List;)I
+  move-result v1
+  if-eqz v1, +015h
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/a/a/c;
+  const-string v2, "Error refreshing inventory (querying prices of items)."
+  invoke-direct v0, v1, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/c;-><init>(I Ljava/lang/String;)V
+  throw v0
+  move-exception v0
+  new-instance v1, Lcom/oddyarts/AurumBladeEXNative/a/a/c;
+  const/16 v2, -1002
+  const-string v3, "Error parsing JSON response while refreshing inventory."
+  invoke-direct v1, v2, v3, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/c;-><init>(I Ljava/lang/String; Ljava/lang/Exception;)V
+  throw v1
+  iget-boolean v1, v4, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->e Z
+  if-eqz v1, +024h
+  const-string v1, "subs"
+  invoke-virtual v4, v0, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Lcom/oddyarts/AurumBladeEXNative/a/a/q; Ljava/lang/String;)I
+  move-result v1
+  if-eqz v1, +00ah
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/a/a/c;
+  const-string v2, "Error refreshing inventory (querying owned subscriptions)."
+  invoke-direct v0, v1, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/c;-><init>(I Ljava/lang/String;)V
+  throw v0
+  if-eqz v5, +012h
+  const-string v1, "subs"
+  invoke-virtual v4, v1, v0, v6, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Ljava/lang/String; Lcom/oddyarts/AurumBladeEXNative/a/a/q; Ljava/util/List;)I
+  move-result v1
+  if-eqz v1, +00ah
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/a/a/c;
+  const-string v2, "Error refreshing inventory (querying prices of subscriptions)."
+  invoke-direct v0, v1, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/c;-><init>(I Ljava/lang/String;)V
+  throw v0
+  return-object v0
+method a()V public
+  const/4 v2, 0
+  const-string v0, "Disposing."
+  invoke-virtual v3, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  const/4 v0, 0
+  iput-boolean v0, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c Z
+  iget-object v0, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->j Landroid/content/ServiceConnection;
+  if-eqz v0, +012h
+  const-string v0, "Unbinding from service."
+  invoke-virtual v3, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  iget-object v0, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->h Landroid/content/Context;
+  if-eqz v0, +009h
+  iget-object v0, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->h Landroid/content/Context;
+  iget-object v1, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->j Landroid/content/ServiceConnection;
+  invoke-virtual v0, v1, Landroid/content/Context;->unbindService(Landroid/content/ServiceConnection;)V
+  const/4 v0, 1
+  iput-boolean v0, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d Z
+  iput-object v2, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->h Landroid/content/Context;
+  iput-object v2, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->j Landroid/content/ServiceConnection;
+  iput-object v2, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->i Lcom/a/a/a/a;
+  iput-object v2, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->T Lcom/oddyarts/AurumBladeEXNative/a/a/m;
+  return-void 
+method a(Landroid/app/Activity; Ljava/lang/String; I Lcom/oddyarts/AurumBladeEXNative/a/a/m;)V public
+  const-string v5, ""
+  move-object v0, v6
+  move-object v1, v7
+  move-object v2, v8
+  move v3, v9
+  move-object v4, v10
+  invoke-virtual/range v0 ... v5, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Landroid/app/Activity; Ljava/lang/String; I Lcom/oddyarts/AurumBladeEXNative/a/a/m; Ljava/lang/String;)V
+  return-void 
+method a(Landroid/app/Activity; Ljava/lang/String; I Lcom/oddyarts/AurumBladeEXNative/a/a/m; Ljava/lang/String;)V public
+  const-string v3, "inapp"
+  move-object v0, v7
+  move-object v1, v8
+  move-object v2, v9
+  move v4, v10
+  move-object v5, v11
+  move-object v6, v12
+  invoke-virtual/range v0 ... v6, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Landroid/app/Activity; Ljava/lang/String; Ljava/lang/String; I Lcom/oddyarts/AurumBladeEXNative/a/a/m; Ljava/lang/String;)V
+  return-void 
+method a(Landroid/app/Activity; Ljava/lang/String; Ljava/lang/String; I Lcom/oddyarts/AurumBladeEXNative/a/a/m; Ljava/lang/String;)V public
+  const/4 v7, 0
+  invoke-direct v8, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d()V
+  const-string v0, "launchPurchaseFlow"
+  invoke-virtual v8, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Ljava/lang/String;)V
+  const-string v0, "launchPurchaseFlow"
+  invoke-virtual v8, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->b(Ljava/lang/String;)V
+  const-string v0, "subs"
+  invoke-virtual v11, v0, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+  move-result v0
+  if-eqz v0, +018h
+  iget-boolean v0, v8, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->e Z
+  if-nez v0, +014h
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/a/a/p;
+  const/16 v1, -1009
+  const-string v2, "Subscriptions are not available."
+  invoke-direct v0, v1, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/p;-><init>(I Ljava/lang/String;)V
+  invoke-virtual v8, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c()V
+  if-eqz v13, +005h
+  invoke-interface v13, v0, v7, Lcom/oddyarts/AurumBladeEXNative/a/a/m;->a(Lcom/oddyarts/AurumBladeEXNative/a/a/p; Lcom/oddyarts/AurumBladeEXNative/a/a/r;)V
+  return-void 
+  new-instance v0, Ljava/lang/StringBuilder;
+  const-string v1, "Constructing buy intent for "
+  invoke-direct v0, v1, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v0, v10, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  const-string v1, ", item type: "
+  invoke-virtual v0, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, v11, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v8, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  iget-object v0, v8, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->i Lcom/a/a/a/a;
+  const/4 v1, 3
+  iget-object v2, v8, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->h Landroid/content/Context;
+  invoke-virtual v2, Landroid/content/Context;->getPackageName()Ljava/lang/String;
+  move-result-object v2
+  move-object v3, v10
+  move-object v4, v11
+  move-object v5, v14
+  invoke-interface/range v0 ... v5, Lcom/a/a/a/a;->a(I Ljava/lang/String; Ljava/lang/String; Ljava/lang/String; Ljava/lang/String;)Landroid/os/Bundle;
+  move-result-object v0
+  invoke-virtual v8, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Landroid/os/Bundle;)I
+  move-result v1
+  if-eqz v1, +052h
+  new-instance v0, Ljava/lang/StringBuilder;
+  const-string v2, "Unable to buy item, Error response: "
+  invoke-direct v0, v2, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-static v1, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(I)Ljava/lang/String;
+  move-result-object v2
+  invoke-virtual v0, v2, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v8, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d(Ljava/lang/String;)V
+  invoke-virtual v8, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c()V
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/a/a/p;
+  const-string v2, "Unable to buy item"
+  invoke-direct v0, v1, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/p;-><init>(I Ljava/lang/String;)V
+  if-eqz v13, -053h
+  const/4 v1, 0
+  invoke-interface v13, v0, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/m;->a(Lcom/oddyarts/AurumBladeEXNative/a/a/p; Lcom/oddyarts/AurumBladeEXNative/a/a/r;)V
+  goto -59h
+  move-exception v0
+  new-instance v1, Ljava/lang/StringBuilder;
+  const-string v2, "SendIntentException while launching purchase flow for sku "
+  invoke-direct v1, v2, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v1, v10, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-virtual v8, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d(Ljava/lang/String;)V
+  invoke-virtual v0, Landroid/content/IntentSender$SendIntentException;->printStackTrace()V
+  invoke-virtual v8, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c()V
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/a/a/p;
+  const/16 v1, -1004
+  const-string v2, "Failed to send intent."
+  invoke-direct v0, v1, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/p;-><init>(I Ljava/lang/String;)V
+  if-eqz v13, -07ch
+  invoke-interface v13, v0, v7, Lcom/oddyarts/AurumBladeEXNative/a/a/m;->a(Lcom/oddyarts/AurumBladeEXNative/a/a/p; Lcom/oddyarts/AurumBladeEXNative/a/a/r;)V
+  goto/16 -081h
+  const-string v1, "BUY_INTENT"
+  invoke-virtual v0, v1, Landroid/os/Bundle;->getParcelable(Ljava/lang/String;)Landroid/os/Parcelable;
+  move-result-object v0
+  check-cast v0, Landroid/app/PendingIntent;
+  new-instance v1, Ljava/lang/StringBuilder;
+  const-string v2, "Launching buy intent for "
+  invoke-direct v1, v2, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v1, v10, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  const-string v2, ". Request code: "
+  invoke-virtual v1, v2, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, v12, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-virtual v8, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  iput v12, v8, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->k I
+  iput-object v13, v8, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->T Lcom/oddyarts/AurumBladeEXNative/a/a/m;
+  iput-object v11, v8, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->l Ljava/lang/String;
+  invoke-virtual v0, Landroid/app/PendingIntent;->getIntentSender()Landroid/content/IntentSender;
+  move-result-object v1
+  new-instance v3, Landroid/content/Intent;
+  invoke-direct v3, Landroid/content/Intent;-><init>()V
+  const/4 v0, 0
+  invoke-static v0, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/Integer;->intValue()I
+  move-result v4
+  const/4 v0, 0
+  invoke-static v0, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/Integer;->intValue()I
+  move-result v5
+  const/4 v0, 0
+  invoke-static v0, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/Integer;->intValue()I
+  move-result v6
+  move-object v0, v9
+  move v2, v12
+  invoke-virtual/range v0 ... v6, Landroid/app/Activity;->startIntentSenderForResult(Landroid/content/IntentSender; I Landroid/content/Intent; I I I)V
+  goto/16 -0d6h
+  move-exception v0
+  new-instance v1, Ljava/lang/StringBuilder;
+  const-string v2, "RemoteException while launching purchase flow for sku "
+  invoke-direct v1, v2, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v1, v10, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-virtual v8, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d(Ljava/lang/String;)V
+  invoke-virtual v0, Landroid/os/RemoteException;->printStackTrace()V
+  invoke-virtual v8, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c()V
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/a/a/p;
+  const/16 v1, -1001
+  const-string v2, "Remote exception while starting purchase flow"
+  invoke-direct v0, v1, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/p;-><init>(I Ljava/lang/String;)V
+  if-eqz v13, -0fah
+  invoke-interface v13, v0, v7, Lcom/oddyarts/AurumBladeEXNative/a/a/m;->a(Lcom/oddyarts/AurumBladeEXNative/a/a/p; Lcom/oddyarts/AurumBladeEXNative/a/a/r;)V
+  goto/16 -0ffh
+method a(Lcom/oddyarts/AurumBladeEXNative/a/a/n;)V public
+  invoke-direct v4, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d()V
+  iget-boolean v0, v4, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c Z
+  if-eqz v0, +00ah
+  new-instance v0, Ljava/lang/IllegalStateException;
+  const-string v1, "IAB helper is already set up."
+  invoke-direct v0, v1, Ljava/lang/IllegalStateException;-><init>(Ljava/lang/String;)V
+  throw v0
+  const-string v0, "Starting in-app billing setup."
+  invoke-virtual v4, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/a/a/e;
+  invoke-direct v0, v4, v5, Lcom/oddyarts/AurumBladeEXNative/a/a/e;-><init>(Lcom/oddyarts/AurumBladeEXNative/a/a/d; Lcom/oddyarts/AurumBladeEXNative/a/a/n;)V
+  iput-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->j Landroid/content/ServiceConnection;
+  new-instance v0, Landroid/content/Intent;
+  const-string v1, "com.android.vending.billing.InAppBillingService.BIND"
+  invoke-direct v0, v1, Landroid/content/Intent;-><init>(Ljava/lang/String;)V
+  const-string v1, "com.android.vending"
+  invoke-virtual v0, v1, Landroid/content/Intent;->setPackage(Ljava/lang/String;)Landroid/content/Intent;
+  iget-object v1, v4, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->h Landroid/content/Context;
+  invoke-virtual v1, Landroid/content/Context;->getPackageManager()Landroid/content/pm/PackageManager;
+  move-result-object v1
+  const/4 v2, 0
+  invoke-virtual v1, v0, v2, Landroid/content/pm/PackageManager;->queryIntentServices(Landroid/content/Intent; I)Ljava/util/List;
+  move-result-object v1
+  invoke-interface v1, Ljava/util/List;->isEmpty()Z
+  move-result v1
+  if-nez v1, +00bh
+  iget-object v1, v4, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->h Landroid/content/Context;
+  iget-object v2, v4, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->j Landroid/content/ServiceConnection;
+  const/4 v3, 1
+  invoke-virtual v1, v0, v2, v3, Landroid/content/Context;->bindService(Landroid/content/Intent; Landroid/content/ServiceConnection; I)Z
+  return-void 
+  if-eqz v5, -001h
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/a/a/p;
+  const/4 v1, 3
+  const-string v2, "Billing service unavailable on device."
+  invoke-direct v0, v1, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/p;-><init>(I Ljava/lang/String;)V
+  invoke-interface v5, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/n;->a(Lcom/oddyarts/AurumBladeEXNative/a/a/p;)V
+  goto -eh
+method a(Lcom/oddyarts/AurumBladeEXNative/a/a/o;)V public
+  const/4 v0, 1
+  const/4 v1, 0
+  invoke-virtual v2, v0, v1, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Z Ljava/util/List; Lcom/oddyarts/AurumBladeEXNative/a/a/o;)V
+  return-void 
+method a(Lcom/oddyarts/AurumBladeEXNative/a/a/r;)V 
+  invoke-direct v5, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d()V
+  const-string v0, "consume"
+  invoke-virtual v5, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Ljava/lang/String;)V
+  iget-object v0, v6, Lcom/oddyarts/AurumBladeEXNative/a/a/r;->a Ljava/lang/String;
+  const-string v1, "inapp"
+  invoke-virtual v0, v1, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+  move-result v0
+  if-nez v0, +021h
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/a/a/c;
+  const/16 v1, -1010
+  new-instance v2, Ljava/lang/StringBuilder;
+  const-string v3, "Items of type '"
+  invoke-direct v2, v3, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  iget-object v3, v6, Lcom/oddyarts/AurumBladeEXNative/a/a/r;->a Ljava/lang/String;
+  invoke-virtual v2, v3, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v2
+  const-string v3, "' can't be consumed."
+  invoke-virtual v2, v3, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v2
+  invoke-virtual v2, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v2
+  invoke-direct v0, v1, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/c;-><init>(I Ljava/lang/String;)V
+  throw v0
+  invoke-virtual v6, Lcom/oddyarts/AurumBladeEXNative/a/a/r;->h()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v6, Lcom/oddyarts/AurumBladeEXNative/a/a/r;->d()Ljava/lang/String;
+  move-result-object v1
+  if-eqz v0, +00ah
+  const-string v2, ""
+  invoke-virtual v0, v2, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+  move-result v2
+  if-eqz v2, +053h
+  new-instance v0, Ljava/lang/StringBuilder;
+  const-string v2, "Can't consume "
+  invoke-direct v0, v2, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v0, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  const-string v2, ". No token."
+  invoke-virtual v0, v2, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v5, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d(Ljava/lang/String;)V
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/a/a/c;
+  const/16 v2, -1007
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "PurchaseInfo is missing token for sku: "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  const-string v3, " "
+  invoke-virtual v1, v3, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, v6, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-direct v0, v2, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/c;-><init>(I Ljava/lang/String;)V
+  throw v0
+  move-exception v0
+  new-instance v1, Lcom/oddyarts/AurumBladeEXNative/a/a/c;
+  const/16 v2, -1001
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "Remote exception while consuming. PurchaseInfo: "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v6, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v3
+  invoke-virtual v3, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v3
+  invoke-direct v1, v2, v3, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/c;-><init>(I Ljava/lang/String; Ljava/lang/Exception;)V
+  throw v1
+  new-instance v2, Ljava/lang/StringBuilder;
+  const-string v3, "Consuming sku: "
+  invoke-direct v2, v3, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v2, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v2
+  const-string v3, ", token: "
+  invoke-virtual v2, v3, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v2
+  invoke-virtual v2, v0, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v2
+  invoke-virtual v2, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v2
+  invoke-virtual v5, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  iget-object v2, v5, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->i Lcom/a/a/a/a;
+  const/4 v3, 3
+  iget-object v4, v5, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->h Landroid/content/Context;
+  invoke-virtual v4, Landroid/content/Context;->getPackageName()Ljava/lang/String;
+  move-result-object v4
+  invoke-interface v2, v3, v4, v0, Lcom/a/a/a/a;->b(I Ljava/lang/String; Ljava/lang/String;)I
+  move-result v0
+  if-nez v0, +015h
+  new-instance v0, Ljava/lang/StringBuilder;
+  const-string v2, "Successfully consumed sku: "
+  invoke-direct v0, v2, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v0, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v5, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  return-void 
+  new-instance v2, Ljava/lang/StringBuilder;
+  const-string v3, "Error consuming consuming sku "
+  invoke-direct v2, v3, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v2, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v2
+  const-string v3, ". "
+  invoke-virtual v2, v3, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v2
+  invoke-static v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(I)Ljava/lang/String;
+  move-result-object v3
+  invoke-virtual v2, v3, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v2
+  invoke-virtual v2, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v2
+  invoke-virtual v5, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  new-instance v2, Lcom/oddyarts/AurumBladeEXNative/a/a/c;
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "Error consuming sku "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-direct v2, v0, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/c;-><init>(I Ljava/lang/String;)V
+  throw v2
+method a(Lcom/oddyarts/AurumBladeEXNative/a/a/r; Lcom/oddyarts/AurumBladeEXNative/a/a/k;)V public
+  invoke-direct v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d()V
+  const-string v0, "consume"
+  invoke-virtual v2, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Ljava/lang/String;)V
+  new-instance v0, Ljava/util/ArrayList;
+  invoke-direct v0, Ljava/util/ArrayList;-><init>()V
+  invoke-interface v0, v3, Ljava/util/List;->add(Ljava/lang/Object;)Z
+  const/4 v1, 0
+  invoke-virtual v2, v0, v4, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Ljava/util/List; Lcom/oddyarts/AurumBladeEXNative/a/a/k; Lcom/oddyarts/AurumBladeEXNative/a/a/l;)V
+  return-void 
+method a(Ljava/lang/String;)V 
+  iget-boolean v0, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c Z
+  if-nez v0, +02fh
+  new-instance v0, Ljava/lang/StringBuilder;
+  const-string v1, "Illegal state for operation ("
+  invoke-direct v0, v1, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v0, v4, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  const-string v1, "): IAB helper is not set up."
+  invoke-virtual v0, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v3, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d(Ljava/lang/String;)V
+  new-instance v0, Ljava/lang/IllegalStateException;
+  new-instance v1, Ljava/lang/StringBuilder;
+  const-string v2, "IAB helper is not set up. Can't perform operation: "
+  invoke-direct v1, v2, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v1, v4, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-direct v0, v1, Ljava/lang/IllegalStateException;-><init>(Ljava/lang/String;)V
+  throw v0
+  return-void 
+method a(Ljava/util/List; Lcom/oddyarts/AurumBladeEXNative/a/a/k; Lcom/oddyarts/AurumBladeEXNative/a/a/l;)V 
+  new-instance v4, Landroid/os/Handler;
+  invoke-direct v4, Landroid/os/Handler;-><init>()V
+  const-string v0, "consume"
+  invoke-virtual v7, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->b(Ljava/lang/String;)V
+  new-instance v6, Ljava/lang/Thread;
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/a/a/h;
+  move-object v1, v7
+  move-object v2, v8
+  move-object v3, v9
+  move-object v5, v10
+  invoke-direct/range v0 ... v5, Lcom/oddyarts/AurumBladeEXNative/a/a/h;-><init>(Lcom/oddyarts/AurumBladeEXNative/a/a/d; Ljava/util/List; Lcom/oddyarts/AurumBladeEXNative/a/a/k; Landroid/os/Handler; Lcom/oddyarts/AurumBladeEXNative/a/a/l;)V
+  invoke-direct v6, v0, Ljava/lang/Thread;-><init>(Ljava/lang/Runnable;)V
+  invoke-virtual v6, Ljava/lang/Thread;->start()V
+  return-void 
+method a(Ljava/util/List; Lcom/oddyarts/AurumBladeEXNative/a/a/l;)V public
+  invoke-direct v1, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d()V
+  const-string v0, "consume"
+  invoke-virtual v1, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Ljava/lang/String;)V
+  const/4 v0, 0
+  invoke-virtual v1, v2, v0, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Ljava/util/List; Lcom/oddyarts/AurumBladeEXNative/a/a/k; Lcom/oddyarts/AurumBladeEXNative/a/a/l;)V
+  return-void 
+method a(Z)V public
+  invoke-direct v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d()V
+  iput-boolean v1, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a Z
+  return-void 
+method a(Z Lcom/oddyarts/AurumBladeEXNative/a/a/o;)V public
+  const/4 v0, 0
+  invoke-virtual v1, v2, v0, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Z Ljava/util/List; Lcom/oddyarts/AurumBladeEXNative/a/a/o;)V
+  return-void 
+method a(Z Ljava/lang/String;)V public
+  invoke-direct v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d()V
+  iput-boolean v1, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a Z
+  iput-object v2, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->b Ljava/lang/String;
+  return-void 
+method a(Z Ljava/util/List; Lcom/oddyarts/AurumBladeEXNative/a/a/o;)V public
+  new-instance v5, Landroid/os/Handler;
+  invoke-direct v5, Landroid/os/Handler;-><init>()V
+  invoke-direct v7, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d()V
+  const-string v0, "queryInventory"
+  invoke-virtual v7, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Ljava/lang/String;)V
+  const-string v0, "refresh inventory"
+  invoke-virtual v7, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->b(Ljava/lang/String;)V
+  new-instance v6, Ljava/lang/Thread;
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/a/a/f;
+  move-object v1, v7
+  move v2, v8
+  move-object v3, v9
+  move-object v4, v10
+  invoke-direct/range v0 ... v5, Lcom/oddyarts/AurumBladeEXNative/a/a/f;-><init>(Lcom/oddyarts/AurumBladeEXNative/a/a/d; Z Ljava/util/List; Lcom/oddyarts/AurumBladeEXNative/a/a/o; Landroid/os/Handler;)V
+  invoke-direct v6, v0, Ljava/lang/Thread;-><init>(Ljava/lang/Runnable;)V
+  invoke-virtual v6, Ljava/lang/Thread;->start()V
+  return-void 
+method a(I I Landroid/content/Intent;)Z public
+  const/4 v0, 0
+  const/4 v5, -1
+  const/16 v8, -1002
+  const/4 v1, 1
+  const/4 v7, 0
+  iget v2, v9, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->k I
+  if-eq v10, v2, +003h
+  return v0
+  invoke-direct v9, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d()V
+  const-string v2, "handleActivityResult"
+  invoke-virtual v9, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Ljava/lang/String;)V
+  invoke-virtual v9, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c()V
+  if-nez v12, +019h
+  const-string v0, "Null data in IAB activity result."
+  invoke-virtual v9, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d(Ljava/lang/String;)V
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/a/a/p;
+  const-string v2, "Null data in IAB result"
+  invoke-direct v0, v8, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/p;-><init>(I Ljava/lang/String;)V
+  iget-object v2, v9, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->T Lcom/oddyarts/AurumBladeEXNative/a/a/m;
+  if-eqz v2, +007h
+  iget-object v2, v9, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->T Lcom/oddyarts/AurumBladeEXNative/a/a/m;
+  invoke-interface v2, v0, v7, Lcom/oddyarts/AurumBladeEXNative/a/a/m;->a(Lcom/oddyarts/AurumBladeEXNative/a/a/p; Lcom/oddyarts/AurumBladeEXNative/a/a/r;)V
+  move v0, v1
+  goto -24h
+  invoke-virtual v9, v12, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Landroid/content/Intent;)I
+  move-result v2
+  const-string v3, "INAPP_PURCHASE_DATA"
+  invoke-virtual v12, v3, Landroid/content/Intent;->getStringExtra(Ljava/lang/String;)Ljava/lang/String;
+  move-result-object v3
+  const-string v4, "INAPP_DATA_SIGNATURE"
+  invoke-virtual v12, v4, Landroid/content/Intent;->getStringExtra(Ljava/lang/String;)Ljava/lang/String;
+  move-result-object v4
+  if-ne v11, v5, +10ah
+  if-nez v2, +108h
+  const-string v2, "Successful resultcode from purchase activity."
+  invoke-virtual v9, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  new-instance v2, Ljava/lang/StringBuilder;
+  const-string v5, "Purchase data: "
+  invoke-direct v2, v5, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v2, v3, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v2
+  invoke-virtual v2, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v2
+  invoke-virtual v9, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  new-instance v2, Ljava/lang/StringBuilder;
+  const-string v5, "Data signature: "
+  invoke-direct v2, v5, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v2, v4, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v2
+  invoke-virtual v2, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v2
+  invoke-virtual v9, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  new-instance v2, Ljava/lang/StringBuilder;
+  const-string v5, "Extras: "
+  invoke-direct v2, v5, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v12, Landroid/content/Intent;->getExtras()Landroid/os/Bundle;
+  move-result-object v5
+  invoke-virtual v2, v5, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v2
+  invoke-virtual v2, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v2
+  invoke-virtual v9, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  new-instance v2, Ljava/lang/StringBuilder;
+  const-string v5, "Expected item type: "
+  invoke-direct v2, v5, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  iget-object v5, v9, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->l Ljava/lang/String;
+  invoke-virtual v2, v5, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v2
+  invoke-virtual v2, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v2
+  invoke-virtual v9, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  if-eqz v3, +004h
+  if-nez v4, +036h
+  const-string v0, "BUG: either purchaseData or dataSignature is null."
+  invoke-virtual v9, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d(Ljava/lang/String;)V
+  new-instance v0, Ljava/lang/StringBuilder;
+  const-string v2, "Extras: "
+  invoke-direct v0, v2, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v12, Landroid/content/Intent;->getExtras()Landroid/os/Bundle;
+  move-result-object v2
+  invoke-virtual v2, Landroid/os/Bundle;->toString()Ljava/lang/String;
+  move-result-object v2
+  invoke-virtual v0, v2, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v9, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/a/a/p;
+  const/16 v2, -1008
+  const-string v3, "IAB returned null purchaseData or dataSignature"
+  invoke-direct v0, v2, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/p;-><init>(I Ljava/lang/String;)V
+  iget-object v2, v9, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->T Lcom/oddyarts/AurumBladeEXNative/a/a/m;
+  if-eqz v2, +007h
+  iget-object v2, v9, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->T Lcom/oddyarts/AurumBladeEXNative/a/a/m;
+  invoke-interface v2, v0, v7, Lcom/oddyarts/AurumBladeEXNative/a/a/m;->a(Lcom/oddyarts/AurumBladeEXNative/a/a/p; Lcom/oddyarts/AurumBladeEXNative/a/a/r;)V
+  move v0, v1
+  goto/16 -0c2h
+  new-instance v2, Lcom/oddyarts/AurumBladeEXNative/a/a/r;
+  iget-object v5, v9, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->l Ljava/lang/String;
+  invoke-direct v2, v5, v3, v4, Lcom/oddyarts/AurumBladeEXNative/a/a/r;-><init>(Ljava/lang/String; Ljava/lang/String; Ljava/lang/String;)V
+  invoke-virtual v2, Lcom/oddyarts/AurumBladeEXNative/a/a/r;->d()Ljava/lang/String;
+  move-result-object v5
+  iget-object v6, v9, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->m Ljava/lang/String;
+  invoke-static v6, v3, v4, Lcom/oddyarts/AurumBladeEXNative/a/a/s;->a(Ljava/lang/String; Ljava/lang/String; Ljava/lang/String;)Z
+  move-result v3
+  if-nez v3, +036h
+  new-instance v0, Ljava/lang/StringBuilder;
+  const-string v3, "Purchase signature verification FAILED for sku "
+  invoke-direct v0, v3, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v0, v5, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v9, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d(Ljava/lang/String;)V
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/a/a/p;
+  const/16 v3, -1003
+  new-instance v4, Ljava/lang/StringBuilder;
+  const-string v6, "Signature verification failed for sku "
+  invoke-direct v4, v6, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v4, v5, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v4
+  invoke-virtual v4, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v4
+  invoke-direct v0, v3, v4, Lcom/oddyarts/AurumBladeEXNative/a/a/p;-><init>(I Ljava/lang/String;)V
+  iget-object v3, v9, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->T Lcom/oddyarts/AurumBladeEXNative/a/a/m;
+  if-eqz v3, +007h
+  iget-object v3, v9, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->T Lcom/oddyarts/AurumBladeEXNative/a/a/m;
+  invoke-interface v3, v0, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/m;->a(Lcom/oddyarts/AurumBladeEXNative/a/a/p; Lcom/oddyarts/AurumBladeEXNative/a/a/r;)V
+  move v0, v1
+  goto/16 -109h
+  const-string v3, "Purchase signature successfully verified."
+  invoke-virtual v9, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  iget-object v3, v9, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->T Lcom/oddyarts/AurumBladeEXNative/a/a/m;
+  if-eqz v3, +00eh
+  iget-object v3, v9, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->T Lcom/oddyarts/AurumBladeEXNative/a/a/m;
+  new-instance v4, Lcom/oddyarts/AurumBladeEXNative/a/a/p;
+  const-string v5, "Success"
+  invoke-direct v4, v0, v5, Lcom/oddyarts/AurumBladeEXNative/a/a/p;-><init>(I Ljava/lang/String;)V
+  invoke-interface v3, v4, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/m;->a(Lcom/oddyarts/AurumBladeEXNative/a/a/p; Lcom/oddyarts/AurumBladeEXNative/a/a/r;)V
+  move v0, v1
+  goto/16 -121h
+  move-exception v0
+  const-string v2, "Failed to parse purchase data."
+  invoke-virtual v9, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d(Ljava/lang/String;)V
+  invoke-virtual v0, Lorg/json/JSONException;->printStackTrace()V
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/a/a/p;
+  const-string v2, "Failed to parse purchase data."
+  invoke-direct v0, v8, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/p;-><init>(I Ljava/lang/String;)V
+  iget-object v2, v9, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->T Lcom/oddyarts/AurumBladeEXNative/a/a/m;
+  if-eqz v2, +007h
+  iget-object v2, v9, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->T Lcom/oddyarts/AurumBladeEXNative/a/a/m;
+  invoke-interface v2, v0, v7, Lcom/oddyarts/AurumBladeEXNative/a/a/m;->a(Lcom/oddyarts/AurumBladeEXNative/a/a/p; Lcom/oddyarts/AurumBladeEXNative/a/a/r;)V
+  move v0, v1
+  goto/16 -13dh
+  if-ne v11, v5, +029h
+  new-instance v0, Ljava/lang/StringBuilder;
+  const-string v3, "Result code was OK but in-app billing response was not OK: "
+  invoke-direct v0, v3, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-static v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(I)Ljava/lang/String;
+  move-result-object v3
+  invoke-virtual v0, v3, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v9, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  iget-object v0, v9, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->T Lcom/oddyarts/AurumBladeEXNative/a/a/m;
+  if-eqz v0, -039h
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/a/a/p;
+  const-string v3, "Problem purchashing item."
+  invoke-direct v0, v2, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/p;-><init>(I Ljava/lang/String;)V
+  iget-object v2, v9, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->T Lcom/oddyarts/AurumBladeEXNative/a/a/m;
+  invoke-interface v2, v0, v7, Lcom/oddyarts/AurumBladeEXNative/a/a/m;->a(Lcom/oddyarts/AurumBladeEXNative/a/a/p; Lcom/oddyarts/AurumBladeEXNative/a/a/r;)V
+  goto -47h
+  if-nez v11, +02bh
+  new-instance v0, Ljava/lang/StringBuilder;
+  const-string v3, "Purchase canceled - Response: "
+  invoke-direct v0, v3, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-static v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(I)Ljava/lang/String;
+  move-result-object v2
+  invoke-virtual v0, v2, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v9, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/a/a/p;
+  const/16 v2, -1005
+  const-string v3, "User canceled."
+  invoke-direct v0, v2, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/p;-><init>(I Ljava/lang/String;)V
+  iget-object v2, v9, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->T Lcom/oddyarts/AurumBladeEXNative/a/a/m;
+  if-eqz v2, -06bh
+  iget-object v2, v9, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->T Lcom/oddyarts/AurumBladeEXNative/a/a/m;
+  invoke-interface v2, v0, v7, Lcom/oddyarts/AurumBladeEXNative/a/a/m;->a(Lcom/oddyarts/AurumBladeEXNative/a/a/p; Lcom/oddyarts/AurumBladeEXNative/a/a/r;)V
+  goto -72h
+  new-instance v0, Ljava/lang/StringBuilder;
+  const-string v3, "Purchase failed. Result code: "
+  invoke-direct v0, v3, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-static v11, Ljava/lang/Integer;->toString(I)Ljava/lang/String;
+  move-result-object v3
+  invoke-virtual v0, v3, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  const-string v3, ". Response: "
+  invoke-virtual v0, v3, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-static v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(I)Ljava/lang/String;
+  move-result-object v2
+  invoke-virtual v0, v2, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v9, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d(Ljava/lang/String;)V
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/a/a/p;
+  const/16 v2, -1006
+  const-string v3, "Unknown purchase response."
+  invoke-direct v0, v2, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/p;-><init>(I Ljava/lang/String;)V
+  iget-object v2, v9, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->T Lcom/oddyarts/AurumBladeEXNative/a/a/m;
+  if-eqz v2, -0a2h
+  iget-object v2, v9, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->T Lcom/oddyarts/AurumBladeEXNative/a/a/m;
+  invoke-interface v2, v0, v7, Lcom/oddyarts/AurumBladeEXNative/a/a/m;->a(Lcom/oddyarts/AurumBladeEXNative/a/a/p; Lcom/oddyarts/AurumBladeEXNative/a/a/r;)V
+  goto/16 -0a9h
+method b(Landroid/app/Activity; Ljava/lang/String; I Lcom/oddyarts/AurumBladeEXNative/a/a/m;)V public
+  const-string v5, ""
+  move-object v0, v6
+  move-object v1, v7
+  move-object v2, v8
+  move v3, v9
+  move-object v4, v10
+  invoke-virtual/range v0 ... v5, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->b(Landroid/app/Activity; Ljava/lang/String; I Lcom/oddyarts/AurumBladeEXNative/a/a/m; Ljava/lang/String;)V
+  return-void 
+method b(Landroid/app/Activity; Ljava/lang/String; I Lcom/oddyarts/AurumBladeEXNative/a/a/m; Ljava/lang/String;)V public
+  const-string v3, "subs"
+  move-object v0, v7
+  move-object v1, v8
+  move-object v2, v9
+  move v4, v10
+  move-object v5, v11
+  move-object v6, v12
+  invoke-virtual/range v0 ... v6, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Landroid/app/Activity; Ljava/lang/String; Ljava/lang/String; I Lcom/oddyarts/AurumBladeEXNative/a/a/m; Ljava/lang/String;)V
+  return-void 
+method b(Ljava/lang/String;)V 
+  iget-boolean v0, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->f Z
+  if-eqz v0, +029h
+  new-instance v0, Ljava/lang/IllegalStateException;
+  new-instance v1, Ljava/lang/StringBuilder;
+  const-string v2, "Can't start async operation ("
+  invoke-direct v1, v2, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v1, v4, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  const-string v2, ") because another async operation("
+  invoke-virtual v1, v2, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  iget-object v2, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->g Ljava/lang/String;
+  invoke-virtual v1, v2, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  const-string v2, ") is in progress."
+  invoke-virtual v1, v2, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-direct v0, v1, Ljava/lang/IllegalStateException;-><init>(Ljava/lang/String;)V
+  throw v0
+  iput-object v4, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->g Ljava/lang/String;
+  const/4 v0, 1
+  iput-boolean v0, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->f Z
+  new-instance v0, Ljava/lang/StringBuilder;
+  const-string v1, "Starting async operation: "
+  invoke-direct v0, v1, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v0, v4, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v3, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  return-void 
+method b()Z public
+  invoke-direct v1, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d()V
+  iget-boolean v0, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->e Z
+  return v0
+method c()V public
+  new-instance v0, Ljava/lang/StringBuilder;
+  const-string v1, "Ending async operation: "
+  invoke-direct v0, v1, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  iget-object v1, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->g Ljava/lang/String;
+  invoke-virtual v0, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v2, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c(Ljava/lang/String;)V
+  const-string v0, ""
+  iput-object v0, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->g Ljava/lang/String;
+  const/4 v0, 0
+  iput-boolean v0, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->f Z
+  return-void 
+method c(Ljava/lang/String;)V 
+  iget-boolean v0, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a Z
+  if-eqz v0, +007h
+  iget-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->b Ljava/lang/String;
+  invoke-static v0, v2, Landroid/util/Log;->d(Ljava/lang/String; Ljava/lang/String;)I
+  return-void 
+method d(Ljava/lang/String;)V 
+  iget-object v0, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->b Ljava/lang/String;
+  new-instance v1, Ljava/lang/StringBuilder;
+  const-string v2, "In-app billing error: "
+  invoke-direct v1, v2, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v1, v4, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-static v0, v1, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  return-void 
+method e(Ljava/lang/String;)V 
+  iget-object v0, v3, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->b Ljava/lang/String;
+  new-instance v1, Ljava/lang/StringBuilder;
+  const-string v2, "In-app billing warning: "
+  invoke-direct v1, v2, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v1, v4, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-static v0, v1, Landroid/util/Log;->w(Ljava/lang/String; Ljava/lang/String;)I
+  return-void 

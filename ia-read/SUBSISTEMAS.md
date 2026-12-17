@@ -25,11 +25,11 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | TIENDA/ALQUIMIA/CRAFT | 36 | 34 | 2 | 0 | 0 |
 | MENU IN-GAME | 16 | 12 | 0 | 4 | 0 |
 | SAVE/LOAD/DATOS | 55 | 48 | 1 | 1 | 2 |
-| COMBATE/SKILLS | 100 | 71 | 0 | 0 | 0 |
-| BOSS | 13 | 11 | 0 | 0 | 0 |
-| BUFFS | 27 | 12 | 0 | 3 | 0 |
-| EFECTOS/PARTICULAS | 30 | 7 | 0 | 1 | 0 |
-| UNIDADES/PROGRESION | 117 | 68 | 0 | 1 | 0 |
+| COMBATE/SKILLS | 100 | 99 | 0 | 0 | 0 |
+| BOSS | 13 | 13 | 0 | 0 | 0 |
+| BUFFS | 27 | 27 | 0 | 0 | 0 |
+| EFECTOS/PARTICULAS | 45 | 45 | 0 | 0 | 0 |
+| UNIDADES/PROGRESION | 117 | 75 | 0 | 1 | 0 |
 | ITEMS (DB/INTERFAZ) | 54 | 28 | 1 | 0 | 0 |
 | INVENTARIO/EQUIPO | 67 | 28 | 0 | 0 | 0 |
 | QUICKSLOTS | 12 | 2 | 8 | 2 | 0 |
@@ -54,7 +54,11 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 0 | 2 | 0 |
-| **TOTAL** | **1492** | **622** | **0** | **342** | **167** |
+| **TOTAL** | **1507** | **712** | **0** | **327** | **167** |
+
+> REV. u-BM5.80: el total pasa de 1492 a 1507 (los 1492 del INDEX.txt + las
+> 15 funciones del cluster 0x66b58..0x67ad0 que la REV. BRAVO 2026-12-15
+> anadio con dynsym verificado). TOTAL recomputado de las filas.
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -98,8 +102,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x2884c | 0x3884c | `drawBuyMultiItemPopup` | PORTADA | shop.c (shop_draw_buy_multi, u104), shop.h, tests/shop_bmdraw_test.py |
 | 0x2f684 | 0x3f684 | `drawCraftCrystalPopup` | PORTADA | main.c, shop.c, shop.h |
 | 0x2f864 | 0x3f864 | `drawCraftItemPopup` | PORTADA | main.c, shop.c, shop.h |
-| 0x28078 | 0x38078 | `drawCrystalEqupInvenQuestionPopup` | ENTENDIDO | contract_shop §31 (u272: trazado insn-a-insn — popup Sí/No del equipado de cristal: gate Q[0x88]!=0 (char* pregunta), drawGameUIBox + icono word@(*(0x792bc)+0x44), getStrHalfHeight+drawSimpleText, 2 drawGameUIWidthBox + KEY_STR_8/KEY_STR_9 (0x75c0b/0x75c15), cursor word@(*(0x792bc)+0x18) según (s8)*(u8*)0x10ede0; RENDER-ONLY regla 4 [G]: sin port esta sesión, caller handleItemInvenPopup bl @0x3e51e, touch/key ya en §28) | — |
-| 0x3fc30 | 0x4fc30 | `drawGemShop` | ENTENDIDO | contract_shop §30 (u271: trazado insn-a-insn completo — cajas, atlas word@(*(0x792d4)+0x114), bucle 6 celdas con drawGameUIGemItemBoxIphone 0x3fb10 trazada (T_GEMS 0xba994 {10,22,35,62,125,260} "%d Gems" + T_PRICES 0xba970 {"0.99".."19.99"} "$ %s" + "Price"), contador count=*(0x110ae8) "%s: %d" loc("Gem") con dos layouts según bOnlyGemShop *(u8*)0x10e988; RENDER-ONLY regla 4 [G]: sin port esta sesión, caller bl @0x432d6 "KEY_STR_16"; nota metodológica 30.3: add rX,pc usa PC SIN alinear) | — |
+| 0x28078 | 0x38078 | `drawCrystalEqupInvenQuestionPopup` | PORTADA | shop_draw_crystal_equip_inven_question_popup (port/src/shop.c u-BM5.76, contract_shop §31 u272 con 3 erratas corregidas por trazado capstone fresco: (a) y de Price = y+h-0x1e, (b) drawSimpleText y=w=A[0x10]-0x28 y 7º arg word@(Q+0x84), (c) Q[0x88] se usa como char* directo @0x2808a). Golden tests/shop_gemdraw_test.py (16 checks, espejo insn a insn, ASAN+UBSan). Sustitución documentada: Q NULL -> return | — |
+| 0x3fc30 | 0x4fc30 | `drawGemShop` | PORTADA | shop_draw_gem_shop (port/src/shop.c u-BM5.76, contract_shop §30 u271 verificado contra binario; helper drawGameUIGemItemBoxIphone 0x3fb10 también portado; T_GEMS/T_PRICES byte a byte; hooks nuevos get_popup_info/get_str_half_height/grp_draw_box/draw_game_ui_active_box_ex 6 args). Golden tests/shop_gemdraw_test.py. Nota metodológica 30.3 válida: add rX,pc usa PC SIN alinear | — |
 | 0x2f5bc | 0x3f5bc | `drawItemSimpleInfoUsingItemIdForCraft` | PORTADA | main.c, shop.c, shop.h |
 | 0x285dc | 0x385dc | `drawSellMultiItemPopup` | PORTADA | shop.c (`shop_draw_sell_multi`, u103), shop.h, tests/shop_seldraw_test.py |
 | 0x36928 | 0x46928 | `drawShop` | PORTADA | main.c, shop.c, shop.h |
@@ -122,16 +126,16 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x36f00 | 0x46f00 | `shopKey` | PORTADA | main.c, shop.c, shop.h |
 | 0x37510 | 0x47510 | `shopTouch` | PORTADA | main.c, shop.c, shop.h |
 
-### MENU IN-GAME — 16 funciones (portadas 12, faltantes 0, entendidas sin port 4)
+### MENU IN-GAME — 16 funciones (portadas 16, faltantes 0, entendidas sin port 0) — CERRADO u-BM5.77
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x2cbb0 | 0x3cbb0 | `changeInGameMenu` | PORTADA | ingamemenu.c, ingamemenu.h, main.c … |
 | 0x2fc08 | 0x3fc08 | `drawInGameMenuCharInfo` | PORTADA | levelup.h |
-| 0x3eb28 | 0x4eb28 | `drawInGameMenuHelp` | ENTENDIDO | contract_ingamemenu §13.2 (u241: caja 0x61670(CX-0x8c, CY-0x5d, 0x118, 0xd8, 0, 1); título KEY_STR_3 @0x765ec (CX-0x82, CY-0x48, 0); nombre de página KEY_STR_211+0x27*idx2 (CX+0x82, CY-0x48, 2); idx2==0x24 ('$') → drawGameInfo 0x3ea84(CX, CY-0x2f); si no drawSimpleText 0x622ac(HELP_EXP_0+385*idx2, (idx2==0x23)?CX:CX-0x78, CY-0x2f, 0xf0, 3, (idx2==0), 0xf4bd85); sprintf "%d / %d" (idx2+1, *(0x13540c)==1?0x25:0x24) a 0x1e89a8 + GL_DrawString (CX+2, CY+0x61, 1); flechas *(0x79ebc)[0x20]/[0x24] a CY+0x61; drawCancelButton; caller ÚNICO openPaint bl @0x427dc) |
-| 0x3cd6c | 0x4cd6c | `drawInGameMenuLostMemory` | ENTENDIDO | contract_ingamemenu §13.5 (u241: pantalla completa 0x61670(CX-W/2, CY-H/2, W, H, 0, 2); 6 filas de recetas: flag = tabla 0x110c50[6*(idx2/6)+i]; nombre 0xe7050+0x29*idx o KEY_STR_191; cursor sp[0x38]=idx2%6; detalle inferior drawSimpleText (0x29*idx, 433*idx + 0xe3d92) si flag==1; iconos de rareza desde *(0x79ebc)[0x10]/0x11b + F[0x98]/F[0x9c]; caller ÚNICO openPaint bl @0x43482) |
-| 0x40534 | 0x50534 | `drawInGameMenuSelect` | ENTENDIDO | contract_ingamemenu §14 (u241: caja 0x140×0xf0 en (CX-0xa0, CY-0x78); lista de 9 BLADEs: nombre CHAR_NAME+0x39*id, exp = SKILL_EXP[0x46*((s8)(*(0x110ae8)/5))], subimagen skillIconImg[(id<<3)+3] en Y+0x24*rank; rama gamePlaying: **(0x792d4)[0xb0/b4/b8] según *(0x11c5a1)==1/2 y dos GRP_DrawSubImage de coins si *(0x11181c)>0 y *(u8)((0x1ea100)/6)%2? (idiv 6, resto<=2); pie: GRP_FillBox (0x1e, Y-0x1e, 0x96, 0x1a, 2) + drawThickString KEY_STR_2035 + sprintf "%d %s" (gold 0x110ae8, 's' 0x76609) + GRP_DrawImage **(0x792d4)[0x18] + drawCancelButton; caller ÚNICO gameMenuPaint bl @0x42126) |
-| 0x41f80 | 0x51f80 | `drawInGameMenuSetSystem` | ENTENDIDO | contract_ingamemenu §15 (u241: trazado 1:1 completo [G] draw igual que Help; draw deferido al port igual que 0x3eb28; caller openPaint bl @0x427d8) |
+| 0x3eb28 | 0x4eb28 | `drawInGameMenuHelp` | PORTADA | u-BM5.77: ingamemenu.c ingamemenu_draw_help (caja 0x61670(CX-0x8c, CY-0x5d, 0x118, 0xd8, 0, 1); título KEY_STR_3 @0x765ec (CX-0x82, CY-0x48, 0) font2 0xffba00; nombre de página KEY_STR_211+0x27*idx2 @0xca718 (CX+0x82, CY-0x48, 2) font1 0xff5000; idx2==0x24 ('$') → drawGameInfo (CX, CY-0x2f); si no drawSimpleText 0x622ac(HELP_EXP_0+385*idx2 @0xc6f73, (idx2==0x23)?CX:CX-0x78, CY-0x2f, 0xf0, 3, (idx2==0x23), 0xf4bd85) — ERRATA §13.2: el 6º arg es (idx2==0x23) (rsbs/adcs @0x3ebd8-e0), no (idx2==0); sprintf "%d / %d" (idx2+1, flag==1?0x25:0x24) — ERRATA §13.1: flag = *(u8*)(*(0x793e8)=0x106978) @0x3ec08-c, NO 0x13540c, y buffer = *(0x7922c)=0x10675c, NO 0x1e89a8; d (CX+2, CY+0x61, 1) c 0x7ba8d0; flechas *(0x79ebc)[0x20]/[0x24] en (CX-0x2b/CX+0x1d, CY+0x61); drawCancelButton; caller openPaint bl @0x427dc) |contract_ingamemenu §13.2 (u241: caja 0x61670(CX-0x8c, CY-0x5d, 0x118, 0xd8, 0, 1); título KEY_STR_3 @0x765ec (CX-0x82, CY-0x48, 0); nombre de página KEY_STR_211+0x27*idx2 (CX+0x82, CY-0x48, 2); idx2==0x24 ('$') → drawGameInfo 0x3ea84(CX, CY-0x2f); si no drawSimpleText 0x622ac(HELP_EXP_0+385*idx2, (idx2==0x23)?CX:CX-0x78, CY-0x2f, 0xf0, 3, (idx2==0), 0xf4bd85); sprintf "%d / %d" (idx2+1, *(0x13540c)==1?0x25:0x24) a 0x1e89a8 + GL_DrawString (CX+2, CY+0x61, 1); flechas *(0x79ebc)[0x20]/[0x24] a CY+0x61; drawCancelButton; caller ÚNICO openPaint bl @0x427dc) |
+| 0x3cd6c | 0x4cd6c | `drawInGameMenuLostMemory` | PORTADA | u-BM5.77: ingamemenu.c ingamemenu_draw_lostmemory (pantalla completa 0x61670(CX-W/2, CY-H/2, W, H, 0, 2); W(bx+4,by+4,0x8c,0,0x11) + thick KEY_STR_239 @0x76561 font2; 6 filas y=0x3a paso 0x25: f(0x14,y-3,0xdc,0x15,0,2) 0x233145 + cursor 0x4263a6; flag = 0x110c50[6*(idx2/6)+i]; flag!=0 → 0x298ad9/0xffc000 + strcpy(tmp=0x10675c, 0xe7050+0x29*idx) d(0x82,y,1); flag==0 → 0xae9c9c/0xffc000 + KEY_STR_191 @0x763b7 d(0x8c,y,1) + img *(gp+0xcc) (0x18,y-2); panel ERRATA §13.5: f(CX+0xa, 0x28, W/2-0x14, H-0x41, 0, 2) 0x313958 @0x3cf28; idx2<=0x1d: flag==1 → dst nombre (CX+CX/2, 0x3c, W/2-0x50, 5, 1, 0xffc000) + dst 0xe3d92+433*idx2 (…, 0x64, …, 0xfff9d7); si no 0xfff9d7 + KEY_STR_191 (CX+CX/2, CY, 1); pips rareza ERRATA §13.5: AMBOS casos usan *(0x79ebc)[0x10] como sprite (solo difiere row: j==q?0:6) @0x3cfca-e4; F[0x98]/F[0x9c] en (0x1e/0xeb, 0x11e, 4, 1); drawCancelButton; caller openPaint bl @0x43482) |contract_ingamemenu §13.5 (u241: pantalla completa 0x61670(CX-W/2, CY-H/2, W, H, 0, 2); 6 filas de recetas: flag = tabla 0x110c50[6*(idx2/6)+i]; nombre 0xe7050+0x29*idx o KEY_STR_191; cursor sp[0x38]=idx2%6; detalle inferior drawSimpleText (0x29*idx, 433*idx + 0xe3d92) si flag==1; iconos de rareza desde *(0x79ebc)[0x10]/0x11b + F[0x98]/F[0x9c]; caller ÚNICO openPaint bl @0x43482) |
+| 0x40534 | 0x50534 | `drawInGameMenuSelect` | PORTADA | u-BM5.77: ingamemenu.c ingamemenu_draw_select (drawDarkBackground(0) @0x401b4 ya portada (hook); caja 0x140×0xf0 en (CX-0xa0, CY-0x78) 0xc9ab76 font1; 9 celdas grid 3×3 (col=i%3, row=i/3): SubImage 0x24×0x24 de *(gp+0xb0) en (x0+0x6e*col, y0+0x46*row) con offsets col*0x24/row*0x24; nombre: i==7 → gate get_cash_dungeon_play_struct 0x50d90 (byte0!=0 → "Y_STR_15" @0x76716 = KEY_STR_15+2 / (s16)0x110a16==2 → "STR_15" @0x76718 / NULL); i==6 → can_i_save 0x34614 (true → NULL, false → KEY_STR_2035 @0x7671f); resto CHAR_NAME — ERRATA §14: stride 0x10 (lsls #4 @0x4077e), NO 0x39*id, base *(0x798b8)=0xb82ac; d(nombre, cellx, CY-0x3c+0x46*row, 1); bandera coins *(u8*)(*(0x79918)=0x10efe8): 1→*(gp+0xb4), 2→*(gp+0xb8), DrawImage (CX-0x6e, CY-0x50, 4, 0); pips coins: counts +0xc0/+0xc4 > 0 y *(0x10ead8)%6<=2 → SubImage 8×0x1e de *(gp+0xfc) offset 0x1e en (CX-0x5c, CY-0x60) y (CX-0x5c, CY-0x1a, [sp+8]=8); a 0x96; c 0x709f70; f(5,SH-0x1e,0x96,0x1a,0,2); a 0x96; GRP_DrawBox(5,SH-0x1e,0x96,0x1a,0,2); ERRATA pie §14: SIN drawThickString — getLocalizedString("Gem" @0x7660b) + sprintf "%s: %d" (oro *(0x110ae8)) @0x40726-40 + DrawImage *(gp+0x114) (0xa, SH-0x1b) + d(0x23, SH-0x19, 0) c 0xadc6bd; drawCancelButton; caller gameMenuPaint bl @0x42126) |contract_ingamemenu §14 (u241: caja 0x140×0xf0 en (CX-0xa0, CY-0x78); lista de 9 BLADEs: nombre CHAR_NAME+0x39*id, exp = SKILL_EXP[0x46*((s8)(*(0x110ae8)/5))], subimagen skillIconImg[(id<<3)+3] en Y+0x24*rank; rama gamePlaying: **(0x792d4)[0xb0/b4/b8] según *(0x11c5a1)==1/2 y dos GRP_DrawSubImage de coins si *(0x11181c)>0 y *(u8)((0x1ea100)/6)%2? (idiv 6, resto<=2); pie: GRP_FillBox (0x1e, Y-0x1e, 0x96, 0x1a, 2) + drawThickString KEY_STR_2035 + sprintf "%d %s" (gold 0x110ae8, 's' 0x76609) + GRP_DrawImage **(0x792d4)[0x18] + drawCancelButton; caller ÚNICO gameMenuPaint bl @0x42126) |
+| 0x41f80 | 0x51f80 | `drawInGameMenuSetSystem` | PORTADA | u-BM5.77: ingamemenu.c ingamemenu_draw_setsystem (4 rows de 32B en stack: 3 words "KEY_STR_187"/"KEY_STR_2"/"KEY_STR_3"/"KEY_STR_188" (pools 0x4209c..0x420b4, inmediatos 0x32/0x33) + memset 0x14 @0x41f96-41fe2; drawDarkBackground @0x401b4 (YA PORTADA, hook; r0 = rows[3]+12 = retorno del memset); U(bx,by,bw,bh,0,2) + U(bx+0x27,by+0x29,bw-0x4e,bh-0x42,0,3); W(bx+4,by+4,0x55,0,0x11); c 0x94a6c4; font2; thick("KEY_STR_2" @0x75dd1, bx+0x2e, by+0xe, 4); bucle 4: W(btn[3], y, btn[0], 0, 0x10) + c 0xded7de + d(rows[i], btn[5], btn[2]+btn[4]+8+i*btn[8], 4) con ybase=btn[4]+8, pitch btn[8]; font1 final; caller openPaint bl @0x427d8) |contract_ingamemenu §15 (u241: trazado 1:1 completo [G] draw igual que Help; draw deferido al port igual que 0x3eb28; caller openPaint bl @0x427d8) |
 | 0x30738 | 0x40738 | `inGameMenuCharInfoKey` | PORTADA | ingamemenu.c, ingamemenu.h, main.c … |
 | 0x30918 | 0x40918 | `inGameMenuCharInfoTouch` | PORTADA | ingamemenu.c, ingamemenu.h, main.c |
 | 0x36194 | 0x46194 | `inGameMenuHelpKey` | PORTADA (u125: ingamemenu.c ingamemenu_help_key; gate **0x1066f8 bKey @0x361a2 + kc **0x1066f4 @0x361a8; arbol adds/beq/bgt @0x361aa-c8: -3/0x34 -> pagina abajo @0x361cc (cur==0 -> 0x24, si no cur-1 u8; max 0x24 FIJO sin mirar 0x106978), 0x36/-4 -> pagina arriba @0x361de (cur==0x24 -> 0, si no cur+1), 0x30/-0x10 -> cerrar: changeInGameMenu(7,0) bl 0x2cbb0 @0x361fa + play(0x1c,0) bl 0x58a20 @0x36202; resto sin efecto; GOT 0x79eb4: 0x796fc->0x10ea3d cursor, 0x79254->0x1066f8, 0x79258->0x1066f4) | ingamemenu.c, ingamemenu.h |
@@ -203,7 +207,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x496b8 | 0x596b8 | `writeDataLong` | PORTADA | save.c `save_write_data_long` (u116) |
 | 0x49428 | 0x59428 | `writeDataShort` | PORTADA | save.c `save_write_data_short` (entrada STALE: ya estaba portada, verificado u116) |
 
-### COMBATE/SKILLS — 100 funciones (portadas 71, faltantes 0, entendidas sin port 29)
+### COMBATE/SKILLS — 100 funciones (portadas 99, faltantes 0, entendidas sin port 1) — 12 filas stale corregidas u-BM5.87/u-BM5.89 (beams/lasers §1.5-1.9, frees/loads §1.1/§6/§18.4: duplicadas de EFECTOS/CARGA IMAGENES)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -242,6 +246,36 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x67038 | 0x77038 | `freeAttackEffectImages` | ENTENDIDO | docs/contract_combate.md §1.1 (u152, sin port) |
 | 0x604d0 | 0x704d0 | `freeCombatEffectImgs` | PORTADA (u541: combat_free_effect_imgs en combat.c/h con CombatImgEnv — 17 entradas sobre *(GOT 0x79968) = 0x11c62c: GL_DestroyTexture 0x6cc84 si != 0 y slot = 0; *g_nFreeMemory (via 0x79458) = 0; anchors verificados con bytes crudos (0x604fc->0x79968, 0x60500->0x79458); golden combatimgs_test.py 4 casos) | combat.c, combat.h, tests/combatimgs_golden.c, tests/combatimgs_test.py |
 | 0x60638 | 0x70638 | `freeSkillIconImgs` | PORTADA (u541: combat_free_skill_icon_imgs en combat.c/h — 3 entradas sobre *(GOT 0x797dc) = 0x11c5e0, mismo patrón; *g_nFreeMemory = 0; golden combatimgs_test.py) | combat.c, combat.h, tests/combatimgs_golden.c, tests/combatimgs_test.py |
+| 0x32c9c | 0x42c9c | `bladeSimpleInfoKey` | PORTADA | blade.c (blade_info_blade_simple_info_key, u-BM5.83; golden tests/bladeinfo_test.py; stride 4 del bladePoints (idx*4) y gate lvl > 1 verificados) |
+| 0x32d48 | 0x42d48 | `bladeSimpleInfoTouch` | PORTADA | blade.c (blade_info_blade_simple_info_touch, u-BM5.83; golden tests/bladeinfo_test.py; rect (0x136, SCRHEIGHT-0x41, 0x64, 0x23) confirmado) |
+| 0x5caa0 | 0x6caa0 | `callBossReadyAttackEffect` | PORTADA | boss.c (boss_call_ready_attack_effect, u-BM5.88; golden tests/bossready_test.py; getBossDataValue vía port real boss_data_value con fase *(0x79c80); ramas 0x23/0x24 con flags 0/1 y offsets +0x3c/-0x3c/-0x73; total pedido ANTES de ajustar y) |
+| 0x47734 | 0x57734 | `canBossDamage` | PORTADA | combat.c, combat.h |
+| 0x4f440 | 0x5f440 | `checkCanUseSkillMap` | PORTADA | skill.c, skill.h |
+| 0x29974 | 0x39974 | `checkRegistQuickSlotSkill` | PORTADA | blade.c (blade_info_check_regist_quickslot_skill, u-BM5.83; golden tests/bladeinfo_test.py; tabla *(0x795c4) filas 0xa, tipo s8 + id s16 @2) |
+| 0x4b87c | 0x5b87c | `checkSpecialComboKey` | PORTADA | combat.c, combat.h, main.c |
+| 0x4b494 | 0x5b494 | `clearMissile` | PORTADA | skill.c, skill.h |
+| 0x22fec | 0x32fec | `createAttackEffect` | PORTADA | combat.c (tablas 0x89444/0x89448/0x8944c + hooks effect), combat.h, main.c (op cae) |
+| 0x56b5c | 0x66b5c | `createSkillEffect` | PORTADA | combat.c (combat_create_skill_effect, u-BM5.87; golden tests/skillfx_test.py; gates 0x7b/0x7c con bit0 de unit[0xc] en condiciones OPUESTAS; dur = (s16)hit_data[skill*9] - f si (s8)moving <= 1, si no effectTotalFrame; skipMakeEffect port real; contador unit[0x30] con wrap 9->1, store en unit+(cnt+0xc)*4+4) |
+| 0x6b8b8 | 0x7b8b8 | `createSkillObject` | PORTADA | skill.c, skill.h, main.c |
+| 0x56ad8 | 0x66ad8 | `createSkillScreenEffect` | PORTADA | combat.c (combat_create_skill_screen_effect, u-BM5.87; golden tests/skillfx_test.py; ERRATA §7.1: setScreenEffect con 2 primeros args a 0 (r0/r1); color = colorSet[(s8)COLOR_DATA[fila*5+f]]; start < 0 aborta TODO) |
+| 0x32810 | 0x42810 | `drawBladeSimpleInfo` | PORTADA | blade.c (blade_info_draw_blade_simple_info, u-BM5.83; golden tests/bladeinfo_test.py; erratas §2.2: solo v0/KEY_160 se divide por 10, color 0xfee86d en ambas ramas y=0x9a, skillId2>5 dibuja tmp SIN limpiar (no fila vacia), fila peso [sp]=3/[sp+4]=2 con 7o arg 0x4348b; icono id fija SKILL_DATA+0x1a y srcoff 0x276+idx*0x12) |
+| 0x67628 | 0x77628 | `drawBossCanonBeam` | PORTADA | effectobj.c (B-M5.6; fila duplicada de EFECTOS, corregida u-BM5.87) |
+| 0x676bc | 0x776bc | `drawBossMardukBeam` | PORTADA | effectobj.c (B-M5.6; errata §1.11 — sin tabla de tipos; fila duplicada de EFECTOS, corregida u-BM5.87) |
+| 0x67568 | 0x77568 | `drawBossSkillLaser` | PORTADA | effectobj.c (B-M5.8; erratas §1.9 corregidas; fila duplicada de EFECTOS, corregida u-BM5.87) |
+| 0x48c50 | 0x58c50 | `drawCriticalPrint` | PORTADA | hud.c (hud_draw_critical_print, u-BM5.81; golden tests/hudcombat_test.py; erratas §5.2: solo dibuja tipo==0; y-0x2d y -6*scale van sobre la Y; icono = *(combat_imgs) SIN indice) |
+| 0x467c8 | 0x567c8 | `drawDamagePrint` | PORTADA | hud.c (hud_draw_damage_print, u-BM5.81; golden tests/hudcombat_test.py; erratas §5.0/§5.1: pool *(0x7996c); 0x69240 = GRP_SetScale; casos 12/13 = SetColor+comun (no bloque numero+recorte, que son 14/15); casos 2/4 identicos; caso 0 muta rec[4] -6 persistente y dibuja con la y ORIGINAL; caso 9 cruz DIAGONAL) |
+| 0x4b5a8 | 0x5b5a8 | `drawGrenade` | PORTADA | hud.c (hud_draw_grenade, u-BM5.81; golden tests/hudcombat_test.py; errata §5.0/§5.3: grenadeSlot = *(0x799ac), no 0x79eac) |
+| 0x333f8 | 0x433f8 | `drawInGameMenuSkillTree` | ENTENDIDO | docs/contract_combate.md §4 (u155, sin port) |
+| 0x67260 | 0x77260 | `drawLaser` | PORTADA | effectobj.c (effectobj_draw_laser, B-M5.7; errata §1.7 corregida; fila duplicada de EFECTOS, corregida u-BM5.87) |
+| 0x673dc | 0x773dc | `drawLaserEffect` | PORTADA | effectobj.c (B-M5.8; erratas §1.8 corregidas; fila duplicada de EFECTOS, corregida u-BM5.87) |
+| 0x4b620 | 0x5b620 | `drawMissile` | PORTADA | hud.c (hud_draw_missile, u-BM5.81; golden tests/hudcombat_test.py; erratas §5.0/§5.4: pool en *(0x79a38) (no 0x79a34 = toast timer quest); directPoint = *(0x7935c) (no 0x79358 = gate u8); srcx 0x10 si ctype==0, si no 0, con [sp+0x10]=1 en ambas ramas) |
+| 0x67158 | 0x77158 | `drawRedRushBeam` | PORTADA | effectobj.c (B-M5.6; fila duplicada de EFECTOS, corregida u-BM5.87) |
+| 0x32da4 | 0x42da4 | `drawSkillSimpleInfo` | PORTADA | blade.c (blade_info_draw_skill_simple_info, u-BM5.84; golden tests/bladeinfo_test.py; erratas §3: titulo y fila nivel con nivel CRUDO (no lvlEff); selector de formula ACTIVA de ambas explicaciones = (s16)rec[+4] (no det[+4]); checks de locale via *(0x79de8) (no game_locale 0x793e8); [sp+8]=0xffffff en el titulo; sprintf de la explicacion con 2 args en activa sel!=0 y pasiva 0x58..0x60) |
+| 0x67190 | 0x77190 | `drawYellowFocusBeam` | PORTADA | effectobj.c (B-M5.6; fila duplicada de EFECTOS, corregida u-BM5.87) |
+| 0x475e0 | 0x575e0 | `elementDamage` | PORTADA | combat.c, combat.h |
+| 0x67038 | 0x77038 | `freeAttackEffectImages` | PORTADA | effectimg.c (effectimg_free_for_weapon; fila duplicada de EFECTOS, corregida u-BM5.89) |
+| 0x604d0 | 0x704d0 | `freeCombatEffectImgs` | PORTADA | zone.c (zone_free_combat_effect_imgs; fila duplicada de CARGA IMAGENES, corregida u-BM5.89) |
+| 0x60638 | 0x70638 | `freeSkillIconImgs` | PORTADA | zone.c (zone_free_skill_icon_imgs; fila duplicada, corregida u-BM5.89) |
 | 0x569b8 | 0x669b8 | `getActiveSkillDetailDataIndex` | PORTADA | blade.c, blade.h |
 | 0x5772c | 0x6772c | `getActiveSkillDetailDataTotalCounter` | PORTADA | blade.c, blade.h |
 | 0x575f0 | 0x675f0 | `getActiveSkillRequireMp` | PORTADA | blade.c, blade.h |
@@ -252,6 +286,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5c0bc | 0x6c0bc | `getBossSkillReadyMotionAnimNumber` | PORTADA | bossanim.h, bossanim_tables.h, main.c |
 | 0x6b974 | 0x7b974 | `getCurrentSkillCount` | PORTADA | skill.c, skill.h |
 | 0x47698 | 0x57698 | `getElementDamageType` | PORTADA (u541: combat_get_element_damage_type en combat.c/h — mapeo cruzado verificado insn a insn: elem 1 -> 3 si d1<0 (ands signo), 2 -> 1 si d3<0, 3 -> 4 si d2<0, 4 -> 2 si d4<0, resto 0; tabla uqi 02 08 0c 11 @0x476b0; golden combatimgs_test.py) | combat.c, combat.h, tests/combatimgs_golden.c, tests/combatimgs_test.py |
+| 0x47698 | 0x57698 | `getElementDamageType` | PORTADA | combat.c (combat_get_element_damage_type, u-BM5.81; golden tests/hudcombat_test.py; ERRATA §6.4: signo INVERTIDO, el asm prueba dX > 0 estricto (d1>0→3, d3>0→1, d2>0→4, d4>0→2; d==0→0), no dX < 0) |
 | 0x58d68 | 0x68d68 | `getHeroSkillMotionAnimNumber` | PORTADA | bossanim.h, bossanim_tables.h, main.c … |
 | 0x56a04 | 0x66a04 | `getMovingSkillIndex` | PORTADA | skill.c, skill.h, blade.c |
 | 0x4b6f0 | 0x5b6f0 | `getNextComboType` | PORTADA | combat.c, combat.h |
@@ -268,9 +303,10 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x46b68 | 0x56b68 | `initCriticalPrint` | PORTADA | hud.c, hud.h |
 | 0x46b80 | 0x56b80 | `initDamagePrint` | PORTADA | hud.c, hud.h |
 | 0x6b838 | 0x7b838 | `initSkillObject` | PORTADA | skill.c, skill.h |
-| 0x66ebc | 0x76ebc | `loadAttackEffectImages` | ENTENDIDO | docs/contract_combate.md §18.4 (u168, sin port) |
+| 0x66ebc | 0x76ebc | `loadAttackEffectImages` | PORTADA | effectimg.c (effectimg_load_for_weapon; fila duplicada de EFECTOS, corregida u-BM5.89) |
 | 0x6048c | 0x7048c | `loadCombatEffectImgs` | PORTADA | objdraw.c |
 | 0x605f4 | 0x705f4 | `loadSkillIconImgs` | PORTADA (u541: combat_load_skill_icon_imgs en combat.c/h — i 0..2: si slot vacio, sprintf(tmpBuffer 0x10675c, "res/img/skillicon/skillicon_%d.png" @0x773b3, i) + createImage 0x60280(&slot, tmpBuffer) como hook; fmt/tbl/tmp verificados con bytes crudos (0x6062c->fmt 0x773b3, 0x60630->0x797dc, 0x60634->0x7922c); golden combatimgs_test.py) | combat.c, combat.h, tests/combatimgs_golden.c, tests/combatimgs_test.py |
+| 0x605f4 | 0x705f4 | `loadSkillIconImgs` | PORTADA | zone.c (zone_load_skill_icon_imgs; fila duplicada, corregida u-BM5.89) |
 | 0x56cd0 | 0x66cd0 | `makeSkillEffect` | PORTADA | skill.c, skill.h, main.c |
 | 0x51634 | 0x61634 | `normalHitUnit` | PORTADA | combat.c, combat.h, main.c … |
 | 0x4b4f8 | 0x5b4f8 | `putMissile` | PORTADA | combat.c, combat.h, rayapp.c … |
@@ -292,13 +328,14 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x48d38 | 0x58d38 | `setWeaponDamageEffect` | PORTADA | combat.c, combat.h, main.c |
 | 0x4ba0c | 0x5ba0c | `shootGrenade` | PORTADA | combat.h |
 | 0x52818 | 0x62818 | `skillHitUnit` | PORTADA | combat.c, combat.h, main.c |
-| 0x6b990 | 0x7b990 | `updateAllSkillObject` | ENTENDIDO | docs/contract_combate.md §8.1 (u159, sin port) |
+| 0x6b990 | 0x7b990 | `updateAllSkillObject` | PORTADA | skill.c `skill_update_all_objects`, skill.h (u-BM5.89) |
 | 0x56eb4 | 0x66eb4 | `updateBoomerangPos` | PORTADA | skill.c, skill.h, main.c |
 | 0x4be14 | 0x5be14 | `updateCombo` | PORTADA | combat.c, combat.h, main.c … |
 | 0x46bd4 | 0x56bd4 | `updateCriticalPrint` | PORTADA | hud.c, hud.h |
 | 0x46734 | 0x56734 | `updateDamagePrint` | PORTADA | hud.c, hud.h |
 | 0x57268 | 0x67268 | `updateGolemCanonPos` | PORTADA | skill.c, skill.h, main.c |
 | 0x525ec | 0x625ec | `updateGrenade` | PORTADO | port/src/combat.c combat_update_grenade (u548) + docs/contract_combate.md §14.1 + golden tests/grenadeupd_test.py |
+| 0x525ec | 0x625ec | `updateGrenade` | PORTADA | combat.c (combat_update_grenade, u-BM5.82; golden tests/grenadewtype_test.py; erratas §14.0/§14.1: equipItemInven = *(0x795c0), currentWeaponType = *(0x799a4); 1er arg de closeUnitBetweenPoint es la x; avance con signo s8; re-target con fallback sub[2]/sub[4] si target==0; slots +0x18/+0x1c modelados u32 1-based) |
 | 0x57170 | 0x67170 | `updateMeteorPos` | PORTADA | skill.c, skill.h, main.c |
 | 0x53bb8 | 0x63bb8 | `updateMissile` | PORTADA | rayapp.c, skill.c, skill.h |
 | 0x57354 | 0x67354 | `updateShurikenAttakPos` | PORTADA | skill.c, skill.h, main.c |
@@ -308,15 +345,16 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4796c | 0x5796c | `warKeyFire` | ENTENDIDO | contract_combate.md §23 (u199, CERRADO 1:1): encola petición de disparo — firePressed 0x110f02=1 + shotReleased 0x110004=0 tras 4 guards (líder[+0x96]!=4, currentWeaponType 0x7d040>=0, comboDataIdx 0x7d028<0 CORRIGE globals.md "-1=sin arma"→"sin combo", granadas 0x10feec inactivas si arma==2); caller único fieldKeyPressed 0x4f5b8 @0x4f668 (teclas -5/0x35 + byte 0x11018c + checkAndDo); emulación rayapp difiere (guard status 2 no existe en binario). Sin port: deuda M2b | rayapp.c (cola de encadenado emulada, sin port 1:1) |
 | 0x47ad8 | 0x57ad8 | `withinRange` | PORTADA | combat.c, combat.h, npcname.c … |
 
-### BOSS — 13 funciones (portadas 11, faltantes 0, entendidas sin port 2)
+### BOSS — 13 funciones (portadas 13, faltantes 0, entendidas sin port 0)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x23810 | 0x33810 | `checkPositionMoveBoss` | PORTADA | boss.c, boss.h (u295a; tail corregido u542, §15.2) |
+| 0x23810 | 0x33810 | `checkPositionMoveBoss` | PORTADA | boss.c `boss_check_position_move_boss` (u295; golden tests/bosstgt_test.py) |
 | 0x5bf4c | 0x6bf4c | `createEventBoss` | PORTADA | camera.h |
 | 0x5becc | 0x6becc | `getBossDataValue` | PORTADA | bossanim.h, bossanim_tables.h, main.c |
 | 0x5c068 | 0x6c068 | `getBossStatusGuardOff` | PORTADA | boss.c, boss.h |
-| 0x5bd5c | 0x6bd5c | `initEventBoss` | ENTENDIDO | docs/contract_combate.md §15.1 (u165, sin port) |
+| 0x5bd5c | 0x6bd5c | `initEventBoss` | PORTADA | boss.c `boss_init_event` (u296; golden tests/bossevt_test.py) |
 | 0x47778 | 0x57778 | `isBoss` | PORTADA | blade.c, combat.c, combat.h |
 | 0x5cc30 | 0x6cc30 | `moveBoss2Target` | PORTADA | boss.h |
 | 0x5c078 | 0x6c078 | `setBossDifficultiy` | PORTADA | boss.c, boss.h, bossanim.h … |
@@ -326,24 +364,29 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5ccb4 | 0x6ccb4 | `spawnBossMonster` | PORTADA | boss.h, bossanim.h, bossanim_tables.h … |
 | 0x5cd68 | 0x6cd68 | `updateBossUnit` | PORTADA | boss.c, boss.h, main.c … |
 
-### BUFFS — 27 funciones (portadas 12, faltantes 0, entendidas sin port 15)
+### BUFFS — 27 funciones (portadas 27, faltantes 0, entendidas sin port 0)
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x577ec | 0x677ec | `checkActivatedSkillBuff` | PORTADA | combat.c, combat.h, move.c |
 | 0x4a71c | 0x5a71c | `clearDialogBuffer` | PORTADA | dialog.c, dialog.h, rayapp.c |
-| 0x6e33c | 0x7e33c | `createBackBuffer` | ENTENDIDO | contract_render §1 (u242: FBO helper — glCheckFramebufferStatusOES(GL_FRAMEBUFFER_OES)==0x8cd5 o __android_log_print(4, "AurumBladeEX", msg, ...) + exit(0x41000); glViewport(0, 0, w, h) + GL_SetCurrentBuffer 0x6e1f0(2, w, h); SIN callers BL — patrón vtable render como u192/u239, no reclasificar OMITIDA red unilateralmente) |
+| 0x6e33c | 0x7e33c | `createBackBuffer` | PORTADA (u-BM5.79: boot.c/boot.h boot_create_back_buffer; errata §1: status==0x8cd5 -> glClear(0x4100)+GL_SetCurrentBuffer(2,a2,a3); fallo -> log KEY_STR_1940 y RETURN, SIN exit) | contract_render §1 (u242: FBO helper — glCheckFramebufferStatusOES(GL_FRAMEBUFFER_OES)==0x8cd5 o __android_log_print(4, "AurumBladeEX", msg, ...) + exit(0x41000); glViewport(0, 0, w, h) + GL_SetCurrentBuffer 0x6e1f0(2, w, h); SIN callers BL — patrón vtable render como u192/u239, no reclasificar OMITIDA red unilateralmente) |
 | 0x6e280 | 0x7e280 | `createTempBuffer` | PORTADA | boot.c |
 | 0x6e180 | 0x7e180 | `deleteBackBuffer` | ENTENDIDO | contract_render §1 (u242: if(arg!=0): GL_DestroyTexture 0x6cc84(*(0x79e84)=buf 0x1ec178), glDeleteRenderbuffersOES(1,&buf)+buf=0, glDeleteFramebuffersOES(1,&fbo 0x1ec17c)+fbo=0; SIN callers BL) |
 | 0x6e1b8 | 0x7e1b8 | `deleteTempBuffer` | ENTENDIDO | contract_render §1 (u242: clon byte a byte de deleteBackBuffer con los buffers TEMP: temp_render 0x1ec170 (slot 0x79e8c) y temp_frame 0x1ec174 (slot 0x79e90); SIN callers BL) |
 | 0x57e50 | 0x67e50 | `drawHeroBuffIcon` | ENTENDIDO | docs/contract_combate.md §10.5 (u160, sin port) |
 | 0x57f20 | 0x67f20 | `drawMonsterBuffIcon` | ENTENDIDO | docs/contract_combate.md §10.6 (u160, sin port) |
 | 0x58018 | 0x68018 | `getPlusAbilityByBuf` | PORTADO | port/src/combat.c combat_get_plus_ability_by_buf (u553) + docs/contract_combate.md §10.2 + golden tests/plusability_test.py |
+| 0x6e180 | 0x7e180 | `deleteBackBuffer` | PORTADA (u-BM5.79: boot.c/boot.h boot_delete_back_buffer; errata §1: GL_DestroyTexture recibe el ARG de la funcion, no *(0x79e84)) | contract_render §1 (u242: if(arg!=0): GL_DestroyTexture 0x6cc84(*(0x79e84)=buf 0x1ec178), glDeleteRenderbuffersOES(1,&buf)+buf=0, glDeleteFramebuffersOES(1,&fbo 0x1ec17c)+fbo=0; SIN callers BL) |
+| 0x6e1b8 | 0x7e1b8 | `deleteTempBuffer` | PORTADA (u-BM5.79: boot.c/boot.h boot_delete_temp_buffer, gemela del back con celdas temp_render/temp_frame) | contract_render §1 (u242: clon byte a byte de deleteBackBuffer con los buffers TEMP: temp_render 0x1ec170 (slot 0x79e8c) y temp_frame 0x1ec174 (slot 0x79e90); SIN callers BL) |
+| 0x57e50 | 0x67e50 | `drawHeroBuffIcon` | PORTADA (u-BM5.79: combat.c/combat.h combat_draw_hero_buff_icon; errata §10.5: COLUMNA vertical x=2, y=0x41+0x14*drawn) |
+| 0x57f20 | 0x67f20 | `drawMonsterBuffIcon` | PORTADA (u-BM5.79: combat.c/combat.h combat_draw_monster_buff_icon; fila horizontal x0+0x14*i con sx=0x12*idx) |
+| 0x58018 | 0x68018 | `getPlusAbilityByBuf` | PORTADA (u-BM5.79: combat.c/combat.h combat_get_plus_ability_by_buf; gates 0x2c/0x2f-0x32/0x35 activado y 0x51-0x53 hp<=40%) |
 | 0x56a84 | 0x66a84 | `getUnitAffectedBuffIndex` | PORTADA | combat.c, combat.h |
 | 0x56a54 | 0x66a54 | `getUnitUseBuffIndex` | PORTADA | combat.c, combat.h |
 | 0x6ba6c | 0x7ba6c | `initBuffStruct` | PORTADA | mystat.c, skill.c, skill.h |
-| 0x56982 | 0x66982 | `initUnitAffectedBuff` | ENTENDIDO | docs/contract_combate.md §8.7 (u159, sin port) |
+| 0x56982 | 0x66982 | `initUnitAffectedBuff` | PORTADA (u-BM5.79: combat.c/combat.h combat_init_unit_affected_buff, 4 structs @+0x1a8) |
 | 0x569a0 | 0x669a0 | `initUnitAllBuffInfo` | PORTADA | mystat.c, mystat.h |
-| 0x56948 | 0x66948 | `initUnitUseBuff` | ENTENDIDO | docs/contract_combate.md §8.7 (u159, sin port) |
+| 0x56948 | 0x66948 | `initUnitUseBuff` | PORTADA (u-BM5.79: combat.c/combat.h combat_init_unit_use_buff, 11 structs @+0xdc) |
 | 0x4a77c | 0x5a77c | `loadDialogBuffer` | PORTADA | dialog.c, dialog.h, main.c … |
 | 0x6b24c | 0x7b24c | `makeTempDataBuffer` | PORTADA | save.c (save_make_temp_data_buffer, u124), save.h |
 | 0x6b200 | 0x7b200 | `makeWriteDataBuffer` | PORTADA (u123: save.c/save.h save_make_write_data_buffer; cur = *(int*)(net+0x12414) @0x6b210; dst = net+cur+0xc14 @0x6b212-1e; n = off-cur @0x6b216; si n>0x3eb @0x6b220-2: memcpy(net+0x24,dst,0x3ec) + cursor+=0x3ec @0x6b22c-3a; si no: memcpy(net+0x24,dst,n) + cursor=off @0x6b224-8; retorna dst (memcpy); caller bl 0x20ab8/0x20b1e (makeDataPacket u123)) | save.c, save.h |
@@ -356,8 +399,26 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6ba7a | 0x7ba7a | `updateBuffStruct` | PORTADA | skill.c, skill.h |
 | 0x57dd8 | 0x67dd8 | `updateSkillBuff` | PORTADA | skill.c, skill.h |
 | 0x577bc | 0x677bc | `writeDataBuff` | PORTADO | docs/contract_combate.md §10.3 (u160, port/src/combat.c combat_write_data_buff + combat_read_data_buff (u552) + golden tests/databuff_test.py) |
+| 0x577d4 | 0x677d4 | `readDataBuff` | PORTADA (ERRATA u-BM5.79: ya estaba portada en save.c como save_read_data_buff; fila desactualizada) |
+| 0x57838 | 0x67838 | `setSkillAffectedBuff` | PORTADA (u-BM5.79: combat.c/combat.h combat_set_skill_affected_buff; errata §7.3: writes/coords sobre arg2 target, caster solo alimenta isHeroUnit) |
+| 0x57958 | 0x67958 | `setSkillAllAffectedBuff` | PORTADA (u-BM5.79: combat.c/combat.h combat_set_skill_all_affected_buff; errata §7.4: modo >= 2 sale antes del loop) |
+| 0x57b18 | 0x67b18 | `setSkillBuff` | PORTADA (u-BM5.79: combat.c/combat.h combat_set_skill_buff; errata §7.5: gate INVERTIDO, rec[0]==1 SALE) |
+| 0x5867c | 0x6867c | `setSummonAffectedBuff` | PORTADA (u-BM5.79: combat.c/combat.h combat_set_summon_affected_buff; errata §11.1: getBladeSkill(4) con resultado descartado) |
+| 0x586b8 | 0x686b8 | `setSummonBuff` | PORTADA (u-BM5.79: combat.c/combat.h combat_set_summon_buff; errata §11.2: rec fijo en offset 0x3f6 de skill_tbl0x12, NO 85*0x12) |
+| 0x6ba7a | 0x7ba7a | `updateBuffStruct` | PORTADA | skill.c, skill.h |
+| 0x57dd8 | 0x67dd8 | `updateSkillBuff` | PORTADA | skill.c, skill.h |
+| 0x577bc | 0x677bc | `writeDataBuff` | PORTADA (ERRATA u-BM5.79: ya estaba portada en save.c como save_write_data_buff; fila desactualizada) |
 
-### EFECTOS/PARTICULAS — 45 funciones (portadas 13, faltantes 0, entendidas sin port 32)
+### EFECTOS/PARTICULAS — 45 funciones (portadas 45, faltantes 0, entendidas sin port 0)
+
+> REV. u-BM5.80: RECONCILIACION COMPLETA — las 32 filas que quedaban como
+> "ENTENDIDO sin port" ya estaban porteadas por unidades anteriores (u83/u84
+> screenfx/effectstate, B-M5.3..B-M5.9 effectobj/particle/effectimg) con
+> auditoria u-BM5.29 CONFORME en screenfx/effectstate; verificado direccion
+> por direccion contra port/src. drawTouchEffect 0x22e6c (la ultima
+> pendiente real) porteada en u-BM5.80 (hud.c, hud_draw_touch_effect, golden
+> tests/hudtouch_test.py; 5 erratas del contrato hud §14 corregidas con
+> trazado capstone fresco). BLOQUE CERRADO 45/45.
 > REV. BRAVO 2026-12-15 ([C04]): el trazado del clúster 0x66b58..0x67158
 > (docs/fase0_efectos_particulas.md §4) añade 6 funciones NO listadas:
 > freeEffectObjectUsingIndex 0x66b68, getEffectObjectUsingIndex 0x66bcc,
@@ -375,57 +436,58 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x4b4b4 | 0x5b4b4 | `clearAllUiEffects` | PORTADA | zone.h |
-| 0x68ed8 | 0x78ed8 | `drawBackAllEffect` | ENTENDIDO | docs/contract_combate.md §18.6 (u168, sin port) |
-| 0x679ac | 0x779ac | `drawBackScreenEffect` | ENTENDIDO | docs/contract_combate.md §18.8 (u168, sin port) |
-| 0x68e64 | 0x78e64 | `drawFrontAllEffect` | ENTENDIDO | docs/contract_combate.md §18.7 (u168, sin port) |
-| 0x67a04 | 0x77a04 | `drawFrontScreenEffect` | ENTENDIDO | docs/contract_combate.md §18.9 (u168, sin port) |
-| 0x22e6c | 0x32e6c | `drawTouchEffect` | ENTENDIDO | contract_hud §14 (u244: gates *(u8)0x106750 load_type 1..4 y **(0x79328)nextFieldMap 0x110efc != 4; switch uqi 0x6e990 sobre *(u8)(0x10ee04) → img obj[0x30]/[0x34]/[0x38] (GRP_SetAlpha 0x7d caso 2); GRP_DrawImageEX 0x69736 (r3=1, [sp]=7, [sp+4]=4); caller ÚNICO paintGame2 0x22ec4 bl @0x22f5e) |
+| 0x68ed8 | 0x78ed8 | `drawBackAllEffect` | PORTADA | effectobj.c (effectobj_draw_back_all, B-M5.9; golden tests/effectobj_test.py) |
+| 0x679ac | 0x779ac | `drawBackScreenEffect` | PORTADA | screenfx.c (screenfx_draw_back, u83; auditoria u-BM5.29 CONFORME; golden tests/screenfx_test.py) |
+| 0x68e64 | 0x78e64 | `drawFrontAllEffect` | PORTADA | effectobj.c (effectobj_draw_front_all, B-M5.9; golden tests/effectobj_test.py) |
+| 0x67a04 | 0x77a04 | `drawFrontScreenEffect` | PORTADA | screenfx.c (screenfx_draw_front, u83; auditoria u-BM5.29 CONFORME; golden tests/screenfx_test.py) |
+| 0x22e6c | 0x32e6c | `drawTouchEffect` | PORTADA | hud.c (hud_draw_touch_effect, u-BM5.80; golden tests/hudtouch_test.py; 5 erratas del contrato hud §14 — ver ESTADO-BRAVO §u-BM5.80). Origen: contract_hud §14 (u244) con 5 erratas corregidas por trazado capstone fresco: gate 1 = game status **(0x793d0)=0x106758 == 4 (no nextFieldMap); gate 2 = contador de press *(0x7932c → 0x1066d0) +0x14 en [1,4] (no load_type); switch uqi 0x6e990 sobre contador-1, tabla @0x22e92 = 02 04 09 06 (SetAlpha 0x7d en caso 3, no caso 2); obj = *(0x792bc) (no 0x792b8/0x10ee04); GRP_DrawImageEX 0x69736 (r3=4, [sp]=7, [sp+4]=1); caller ÚNICO paintGame2 0x22ec4 bl @0x22f5e) |
 | 0x5b464 | 0x6b464 | `drawUnitEffect` | PORTADA | rayapp.c |
-| 0x66e84 | 0x76e84 | `freeAllEffectImages` | ENTENDIDO | docs/contract_combate.md §18.2 (u168, sin port) |
-| 0x67ce0 | 0x77ce0 | `freeAllParticleImages` | ENTENDIDO | docs/contract_combate.md §18.11 (u168, sin port) |
-| 0x66d70 | 0x76d70 | `freeEffectImage` | ENTENDIDO | docs/contract_combate.md §1.4 (u152, sin port) |
-| 0x66f60 | 0x76f60 | `freeEffectImagesByEffectType` | ENTENDIDO | docs/contract_combate.md §1.2 (u152, sin port) |
-| 0x66b58 | 0x76b58 | `getEffectTotalFrame` | ENTENDIDO | docs/contract_combate.md §8.3 (u159, sin port) |
-| 0x23b2c | 0x33b2c | `getMapParticleIndex` | ENTENDIDO | docs/contract_combate.md §18.13 (u168, sin port) |
-| 0x67924 | 0x77924 | `getScreenEffect` | ENTENDIDO | docs/contract_combate.md §8.5 (u159, sin port) |
+| 0x66e84 | 0x76e84 | `freeAllEffectImages` | PORTADA | effectimg.c (effectimg_free_all, B-M5.4) |
+| 0x67ce0 | 0x77ce0 | `freeAllParticleImages` | PORTADA | particle.c (particle_free_images) |
+| 0x66d70 | 0x76d70 | `freeEffectImage` | PORTADA | effectimg.c (release por tipo en effectimg_release_tipo, B-M5.4) |
+| 0x66f60 | 0x76f60 | `freeEffectImagesByEffectType` | PORTADA | effectimg.c (B-M5.4) |
+| 0x66b58 | 0x76b58 | `getEffectTotalFrame` | PORTADA | effectstate.c (effectstate_total_frame, u84; hook combat.h effect_total_frame) |
+| 0x23b2c | 0x33b2c | `getMapParticleIndex` | PORTADA | effectstate.c (effectstate_map_particle_index, u84) |
+| 0x67924 | 0x77924 | `getScreenEffect` | PORTADA | screenfx.c (screenfx_state, u83; auditoria u-BM5.29 CONFORME) |
 | 0x66d60 | 0x76d60 | `getWeaponEffectDataIndex` | PORTADA | combat.c, combat.h |
-| 0x66ce8 | 0x76ce8 | `loadAllEffectImages` | ENTENDIDO | docs/contract_combate.md §18.1 (u168, sin port) |
-| 0x67c7c | 0x77c7c | `loadAllParticleImages` | ENTENDIDO | docs/contract_combate.md §18.12 (u168, sin port) |
-| 0x66be0 | 0x76be0 | `loadEffectImage` | ENTENDIDO | docs/contract_combate.md §1.3 (u152, sin port) |
-| 0x66b80 | 0x76b80 | `releaseAllEffectObjects` | ENTENDIDO | docs/contract_combate.md §18.3 (u168, sin port) |
-| 0x67c28 | 0x77c28 | `releaseAllParticleObjects` | ENTENDIDO | docs/contract_combate.md §18.10 (u168, sin port) |
+| 0x66ce8 | 0x76ce8 | `loadAllEffectImages` | PORTADA | effectimg.c (effectimg_preload_all, B-M5.4) |
+| 0x67c7c | 0x77c7c | `loadAllParticleImages` | PORTADA | particle.c (particle_load_images) |
+| 0x66be0 | 0x76be0 | `loadEffectImage` | PORTADA | effectimg.c (loader dentro de effectimg_make, B-M5.4) |
+| 0x66b80 | 0x76b80 | `releaseAllEffectObjects` | PORTADA | effectimg.c (familia 0x66b80-0x66ea8: effectimg_init/effectimg_free_all, B-M5.4; liberacion en zone.c) |
+| 0x67c28 | 0x77c28 | `releaseAllParticleObjects` | PORTADA | particle.c (particle_release_all) |
 | 0x476de | 0x576de | `resetCardEffect` | PORTADA | enemyai.c |
-| 0x466a4 | 0x566a4 | `resetCutSceneAlphaEffect` | ENTENDIDO | docs/contract_combate.md §13.4 (u163, sin port) |
+| 0x466a4 | 0x566a4 | `resetCutSceneAlphaEffect` | PORTADA | effectstate.c (effectstate_reset_cutscene_alpha, u84) |
 | 0x47712 | 0x57712 | `setBaseWeaponEffect` | PORTADA | blade.c, combat.c, rayapp.c |
-| 0x23b1c | 0x33b1c | `setMapParticleIndex` | ENTENDIDO | docs/contract_combate.md §18.13 (u168, sin port) |
-| 0x67904 | 0x77904 | `setScreenEffect` | ENTENDIDO | docs/contract_combate.md §8.4 (u159, sin port) |
+| 0x23b1c | 0x33b1c | `setMapParticleIndex` | PORTADA | effectstate.c (effectstate_set_map_particle_index, u84) |
+| 0x67904 | 0x77904 | `setScreenEffect` | PORTADA | screenfx.c (screenfx_set, u83; auditoria u-BM5.29 CONFORME) |
 | 0x48124 | 0x58124 | `setShake` | PORTADA | combat.c, combat.h |
 | 0x66d50 | 0x76d50 | `setWeaponEffectDataIndex` | PORTADA | combat.c, combat.h |
-| 0x56a9c | 0x66a9c | `skipMakeEffect` | ENTENDIDO | docs/contract_combate.md §8.2 (u159, sin port) |
-| 0x67930 | 0x77930 | `updateScreenEffect` | ENTENDIDO | docs/contract_combate.md §8.6 (u159, sin port) |
-| 0x48fa8 | 0x58fa8 | `updateShake` | ENTENDIDO | docs/contract_combate.md §13.1 (u163, sin port) |
-| 0x66b68 | 0x76b68 | `freeEffectObjectUsingIndex` | ENTENDIDO | docs/contract_combate.md §18.3 (u168; rec[8]=-1 por índice + lista 0x79d90 a 0) |
-| 0x66bcc | 0x76bcc | `getEffectObjectUsingIndex` | ENTENDIDO | docs/contract_combate.md §18.3 / docs/fase0_efectos_particulas.md §4 |
+| 0x56a9c | 0x66a9c | `skipMakeEffect` | PORTADA | effectstate.c (effectstate_skip_make_effect, u84) |
+| 0x67930 | 0x77930 | `updateScreenEffect` | PORTADA | screenfx.c (screenfx_update, u83; auditoria u-BM5.29 CONFORME) |
+| 0x48fa8 | 0x58fa8 | `updateShake` | PORTADA | screenfx.c (screenfx_update_shake, u83; auditoria u-BM5.29 CONFORME) |
+| 0x66b68 | 0x76b68 | `freeEffectObjectUsingIndex` | PORTADA | skill.c (skill_free_effect_object; rec[8]=-1 por índice + lista 0x79d90 a 0) |
+| 0x66bcc | 0x76bcc | `getEffectObjectUsingIndex` | PORTADA | skill.c (skill_get_effect_object) |
 | 0x66c64 | 0x76c64 | `createEffectObject` | PORTADA | effectimg.c (effectimg_make; golden tests/effectimg_test.py) |
 | 0x66ebc | 0x76ebc | `loadAttackEffectImages` | PORTADA | effectimg.c (effectimg_load_for_weapon; golden loadw) |
 | 0x67038 | 0x77038 | `freeAttackEffectImages` | PORTADA | effectimg.c (effectimg_free_for_weapon; golden freew) |
 | 0x67060 | 0x77060 | `updateAllEffectObject` | PORTADA | effectimg.c (effectimg_tick_all; golden tick_expiry) |
 | 0x67ad0 | 0x77ad0 | `initEffectObject` | PORTADA | effectimg.c (effectimg_init_master; golden initm) |
-| 0x67158 | 0x77158 | `drawRedRushBeam` | ENTENDIDO | docs/contract_combate.md §1.5 (u152, sin port) + fase0_efectos_particulas §12.1 |
-| 0x67190 | 0x77190 | `drawYellowFocusBeam` | ENTENDIDO | docs/contract_combate.md §1.6 (u152, sin port) + fase0_efectos_particulas §12.1 |
-| 0x67260 | 0x77260 | `drawLaser` | ENTENDIDO | docs/contract_combate.md §1.7 (u152, sin port) + fase0_efectos_particulas §12.1 |
-| 0x673dc | 0x773dc | `drawLaserEffect` | ENTENDIDO | docs/contract_combate.md §1.8 (u152, sin port) + fase0_efectos_particulas §12.1 |
-| 0x67568 | 0x77568 | `drawBossSkillLaser` | ENTENDIDO | docs/contract_combate.md §1.9 (u152, sin port) + fase0_efectos_particulas §12.1 |
-| 0x67628 | 0x77628 | `drawBossCanonBeam` | ENTENDIDO | docs/contract_combate.md §1.10 (u152, sin port) + fase0_efectos_particulas §12.1 |
-| 0x676bc | 0x776bc | `drawBossMardukBeam` | ENTENDIDO | docs/contract_combate.md §1.11 (u152, sin port) + fase0_efectos_particulas §12.1 |
+| 0x67158 | 0x77158 | `drawRedRushBeam` | PORTADA | effectobj.c (B-M5.6; golden tests/effectobj_test.py) |
+| 0x67190 | 0x77190 | `drawYellowFocusBeam` | PORTADA | effectobj.c (B-M5.6; golden tests/effectobj_test.py) |
+| 0x67260 | 0x77260 | `drawLaser` | PORTADA | effectobj.c (effectobj_draw_laser, B-M5.7; errata §1.7 corregida) |
+| 0x673dc | 0x773dc | `drawLaserEffect` | PORTADA | effectobj.c (B-M5.8; erratas §1.8 corregidas) |
+| 0x67568 | 0x77568 | `drawBossSkillLaser` | PORTADA | effectobj.c (B-M5.8; erratas §1.9 corregidas) |
+| 0x67628 | 0x77628 | `drawBossCanonBeam` | PORTADA | effectobj.c (B-M5.6) |
+| 0x676bc | 0x776bc | `drawBossMardukBeam` | PORTADA | effectobj.c (B-M5.6; errata §1.11 — sin tabla de tipos) |
 | 0x6776c | 0x7776c | `drawEffectObject` | PORTADA | effectobj.c (effectobj_draw; SIN dynsym — nombre por evidencia; 1:1 contract_combate §19.1 + fase0_efectos_particulas §8; golden tests/effectobj_test.py) |
 
-### UNIDADES/PROGRESION — 117 funciones (portadas 68, faltantes 0, entendidas sin port 49)
+### UNIDADES/PROGRESION — 117 funciones (portadas 75, faltantes 0, entendidas sin port 42)
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x5af28 | 0x6af28 | `addKill` | PORTADA | combat.c, combat.h, kill.c … |
 | 0x46df8 | 0x56df8 | `addNewUnit` | PORTADA | cutscene.c, cutscene.h, event.c … |
 | 0x47088 | 0x57088 | `checkAndRemoveWarUnitToTarget` | PORTADA (u540: unitpool_check_and_remove_war_unit_to_target en unitpool.c/h — grupo 1: for i < (s8)counts[1]: return_unit_to_pool(units + index[0x28+i]*0x1e0); counts[1] = 0; anchors verificados con bytes crudos: 0x470b8 lit 0x32432 -> 0x794c4, 0x470bc lit 0x3227a -> 0x79318; golden cluster12_test.py 6 casos) | unitpool.c, unitpool.h, tests/cluster12_golden.c, tests/cluster12_test.py |
+| 0x47088 | 0x57088 | `checkAndRemoveWarUnitToTarget` | PORTADA | unitpool.c (unitpool_check_and_remove_war_unit_to_target, u-BM5.85; golden tests/fieldunits_test.py; returnUnitToPool 0x46d64 como hook; slots unit_index = indices en host) |
 | 0x4e078 | 0x5e078 | `checkDropObjOk` | PORTADA | drop.c, drop.h |
 | 0x1d34c | 0x2d34c | `checkExperienceNotRegist` | PORTADA (u534: save_check_experience_not_regist en save.c/save.h — SIEMPRE return 0, stub movs r0,#0; bx lr; rama UI desactivada; golden initdropitem_test.py) | save.c, save.h, tests/initdropitem_golden.c, tests/initdropitem_test.py |
 | 0x5fd48 | 0x6fd48 | `checkLevelUp` | PORTADA | levelup.c, levelup.h |
@@ -444,6 +506,19 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x49338 | 0x59338 | `destroyMonster` | PORTADA (u540: unitpool_destroy_monster en unitpool.c/h — grupo 1 desde el SLOT 1 (ldm r6! con r6 = unitIndex+0xa4): for i=1; (s8)i < (s8)counts[1]; i++ con wrap u8: setUnitStatus(units + index[0x28+i]*0x1e0, 4); anchors verificados con bytes crudos: 0x49368 -> 0x79318, 0x4936c -> 0x794c4; setUnitStatus 0x58df0 como hook; golden cluster12_test.py 6 casos) | unitpool.c, unitpool.h, tests/cluster12_golden.c, tests/cluster12_test.py |
 | 0x5ca54 | 0x6ca54 | `drawAlphaUnit` | ENTENDIDO | docs/contract_combate.md §13.3 (u163, sin port) |
 | 0x4eb48 | 0x5eb48 | `drawDropItem` | PORTADA (u538: drop_draw_item en drop.c/h con DropDrawEnv de hooks GRP/strings — 15 records x 0x54 sobre drop_array; skip id==-1; blink (int)f18<=0x13 exige g_nGameCounter&1 y el skip salta TAMBIEN la anim del tail; sx/sy = px/py - (s16)fieldMap[0x519e/0x51a0]; oro -2: sprintf "%d %s" (fmt @0x75b40, KEY_STR_190 @0x75b09), sombra = *(GOT 0x79af0) = itemShadow (shadow_sitem.png, loader 0x60288 — anchor omitido por el contrato), icono = gpi[0x39] UNA deref, color fijo 0xf7f1ed (pool @0x4edb8), FillBox x = sx + (id - len/2); cupon 0x311: icono = gpi[0x45] UNA deref (gpi+0xfc+0x18); item: icono itemIconImg[(s8)ITEM_DATA[id*9+8]], suby (s8)ITEM_DATA[id*9+3]*0x12, color getItemStrColor((s8)rec->+0x10) NO (s8)id; etiqueta withinRange <= 0x384; anim: f14-1, wrap 0x19, frames gpi[0xa - t] con t ORIGINAL; 7 CORRECCIONES anotadas en contract_unidades §7; golden dropdrawitem_test.py 4 casos) | drop.c, drop.h, tests/dropdrawitem_golden.c, tests/dropdrawitem_test.py |
+| 0x47a54 | 0x57a54 | `clearFieldAllUnit` | ENTENDIDO | contract_unidades §3 |
+| 0x23624 | 0x33624 | `clearUnitPosition` | PORTADA | unitpool.c (unitpool_clear_unit_position, u-BM5.85; golden tests/fieldunits_test.py; QUIRK §12.2 CONFIRMADO: bucle exterior DOS pasadas identicas, filas una vez +0x5155, cols por fila +0x5156, buffer +0x472c, 0x33/fila) |
+| 0x47b52 | 0x57b52 | `closeUnitBetween` | PORTADA | combat.c, combat.h |
+| 0x47b22 | 0x57b22 | `closeUnitBetweenO` | PORTADA | unitpool.c (unitpool_close_unit_between_o, u-BM5.85; golden tests/fieldunits_test.py; truco adcs: 1 si radio^2 >= dist^2) |
+| 0x47ae8 | 0x57ae8 | `closeUnitBetweenP` | PORTADA | enemyai.c, rayapp.c |
+| 0x47cfc | 0x57cfc | `closeUnitBetweenPoint` | PORTADA | combat.c, combat.h |
+| 0x47cd0 | 0x57cd0 | `closeUnitBetweenUP` | PORTADA | unitpool.c (unitpool_close_unit_between_up, u-BM5.85; golden tests/fieldunits_test.py; duplicado byte a byte de closeUnitBetweenO — una impl, dos simbolos) |
+| 0x434e4 | 0x534e4 | `createNewUnitImage` | ENTENDIDO | contract_unidades §16 (u244: FILE_GetResourceData 0x6c20c → tabla s16 [n, fw, fh, (x,y)*n]; por sprite i<n: grid 5 col (idiv 5) + GL_CreateSubTextureByImage 0x6cab4; MC_knlFree 0x6bfc4 al final; 10 callers bl región 0x43xxx; fórmula exacta de sy citada por registros, A/B del golden en el port) |
+| 0x49088 | 0x59088 | `deleteGroupUnit` | PORTADA | cutscene.c, cutscene.h, enemyai.h … |
+| 0x4911c | 0x5911c | `deleteUnit` | PORTADA | boss.c, combat.h, enemyai.h … |
+| 0x49338 | 0x59338 | `destroyMonster` | PORTADA | unitpool.c (unitpool_destroy_monster, u-BM5.85; golden tests/fieldunits_test.py; arg1 sin uso CONFIRMADO; entradas 1..n-1 de la lista tipo 1 con setUnitStatus(u,4) port real) |
+| 0x5ca54 | 0x6ca54 | `drawAlphaUnit` | PORTADA | combat.c (combat_draw_alpha_unit, u-BM5.86; golden tests/unitdraw_test.py; u[0xc9]=3, *(int*)(u+0xcc)=0x64, drawUnit(u, u[0x92]-scrollX, u[0x94]-scrollY, -1) 4 args (CONFIRMADO u-BM5.53), u[0xc9]=0 al final) |
+| 0x4eb48 | 0x5eb48 | `drawDropItem` | ENTENDIDO | contract_unidades §7 |
 | 0x3b07c | 0x4b07c | `drawHeroInfo` | ENTENDIDO | contract_unidades §10 (u188: trazado 1:1 completo, 3 tarjetas por heroInfo[0], slots GOT verificados, sin callers estáticos) |
 | 0x5b11c | 0x6b11c | `drawKill` | PORTADA | kill.c, kill.h |
 | 0x22a00 | 0x32a00 | `drawLoadStatus` | PORTADA | boot.c, boot.h |
@@ -453,13 +528,13 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x40adc | 0x50adc | `drawSelectHero` | ENTENDIDO | contract_unidades §12 (u188: trazado 1:1 completo, coordina con selectHeroTouch §11, strings/arrays verificados) |
 | 0x30990 | 0x40990 | `drawStatUpgrade` | ENTENDIDO | contract_ingamemenu §9 (u187: trazado 1:1 completo, strings verificados) |
 | 0x5c83c | 0x6c83c | `drawUnit` | PORTADA | camera.h, main.c, paperdoll.c … |
-| 0x46eb8 | 0x56eb8 | `drawUnitHalo` | ENTENDIDO | docs/contract_combate.md §13.2 (u163, sin port) |
+| 0x46eb8 | 0x56eb8 | `drawUnitHalo` | PORTADA | combat.c (combat_draw_unit_halo, u-BM5.86; golden tests/unitdraw_test.py; tabla halos ELF 0x77840 = {0,4,2,3,-1,2,0,2,0,2,0,2,0,2,0,2,0,2,0,2,4,0}; ERRATAS §13.2: img = combat_imgs[tipo+6] no idx+6; SetAlpha de 1 arg, no (alpha,200); DrawImageEX (img,x,y,4,7,1) no (x,y,img); tipo 0x68 SÍ dibuja — tabla[0x15]=0) |
 | 0x60730 | 0x70730 | `drawUnitImg` | PORTADA | boss.h, paperdoll.c, paperdoll.h |
 | 0x4bfd4 | 0x5bfd4 | `drawWarStat` | PORTADA | hud.c, hud.h, levelup.c … |
 | 0x238cc | 0x338cc | `dropUnit` | PORTADA | cutscene.c, cutscene.h, event.c … |
 | 0x4e0f4 | 0x5e0f4 | `dropValidCheck` | PORTADA | drop.c, drop.h |
 | 0x4ee08 | 0x5ee08 | `getAutoLootState` | PORTADA (u290: drop.c drop_get_auto_loot + drop_auto_loot 0x1101e1; golden droptick_test) | drop.c, drop.h |
-| 0x5b338 | 0x6b338 | `getCurrentWeaponType` | ENTENDIDO | docs/contract_combate.md §14.2 (u164, sin port) |
+| 0x5b338 | 0x6b338 | `getCurrentWeaponType` | PORTADA | combat.c (combat_get_current_weapon_type, u-BM5.82; golden tests/grenadewtype_test.py; errata §14.2: s1==2 devuelve 2 SIN mirar style2 y style2==3 devuelve 0 — el contrato inventaba style2 in {2,3} -> 4) |
 | 0x4e7f8 | 0x5e7f8 | `getDropItem` | PORTADA (u291: drop.c drop_get_item + DropGetEnv con globals inyectados verificados en ELF; CORRECCIONES §16.1: gate solo id==-1, putItemToInven(id,1,(s8)rec[0x10]), GEM llena consume el drop sin dar gema, getWeaponItemType==-1 consume sin copia, mod del ret 3/4 sobre rec[+0x18] % 0xdc; golden dropget_test 13 escenarios con stubs) | drop.c, drop.h |
 | 0x5b44c | 0x6b44c | `getEnemyType` | PORTADA | blade.c, rayapp.c, reward.c … |
 | 0x5fd74 | 0x6fd74 | `getExp` | PORTADA | event.c, levelup.c, levelup.h … |
@@ -616,7 +691,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x281a0 | 0x381a0 | `checkWearItemInven` | PORTADA | shop.c, shop.h |
 | 0x30f54 | 0x40f54 | `drawCharEquip` | ENTENDIDO | contract_inventario §10.2 (u249: héroe *(0x11181c) drawUnit(0,0x78,0x91), paginación de 3 via idiv/idivmod, marco selección GRP_SetScale 0x69241(3)+GRP_DrawSubImageEX 0x69669, nombre sprintf "+%d %s" sobre tmpBuffer 0x10675c con getItemStrColor 0x29b41; caller drawInGameMenuEquipItem bl @0x316b0) |
 | 0x31180 | 0x41180 | `drawEquipDetail` | ENTENDIDO | contract_inventario §10.3 (u249: panel de stats, caja (x+0xe,y+0x73,0xd4,0x4e), labels R.ATK/L.ATK/CRI/DMG/DEF/HIT @0x75f14-2c, bonuses getPlusAbilityByBuf 0x58019(hero,0x2f) en verde 0x2c99bd; caller drawInGameMenuEquipItem bl @0x316a8) |
-| 0x3fb10 | 0x4fb10 | `drawGameUIGemItemBoxIphone` | ENTENDIDO | contract_inventario §9.3 (u248: caja IAP de gems; gating grade>5 return; precios gems [10,22,35,62,125,260] tabla 0xba994 (GOT 0x79454) con "%d Gems"@0x76603; precios USD stride 6 @0xba970 (GOT 0x798b4) con "$ %s"@0x7668d; "Price"@0x75c1f; img *(0x11c784) bss desde gamePlayingImg 0x11c670+0xfc+0x18; caller bl @0x3fcf8) |
+| 0x3fb10 | 0x4fb10 | `drawGameUIGemItemBoxIphone` | PORTADA | shop_draw_gem_item_box_iphone (port/src/shop.c u-BM5.76; gating (u32)idx>5 return @0x3fb1e; errata (a): ambos GL_DrawString a y+h-0x1e, no y+h-0xb). Golden tests/shop_gemdraw_test.py | — |
 | 0x31528 | 0x41528 | `drawInGameMenuEquipItem` | ENTENDIDO | contract_inventario §10.1 (u249: memset buffer 0x90 con literales "NECK"/"HEAD"/"RING"/"R HAND"/"L HAND", bucle 10 entradas con vst2.16, drawEquipDetail 0x31180(0xa, CY-(sp[0x18]>>1)+0x64) + drawCharEquip 0x30f54(0,0); caller gameMenuPaint bl @0x421ea) |
 | 0x31e00 | 0x41e00 | `drawInGameMenuInventory` | ENTENDIDO | contract_inventario §9.2 (u248: caja pantalla completa 0x1ec190/0x1ec18c, título "KEY_STR_9"@0x75c15, switch (s8)*0x10ea3a inventorySelectidx → 3 pestañas {0x123b49/4a main, 0x122e07/8 stuff, 0x120645/6 card}, drawMyInventoryOnMenu 0x31ca4(0,0x39,size,arr), FillBox(CX+0xa,0x28,SCRW/2-0x14,SCRH-0x41), tooltip drawItemSimpleInfo2 0x2e9e8(0x6a,CX+0xa,arr+0x6a*idx,0x1e) si *(s8)0x10eddc==1; caller gameMenuPaint bl @0x42268) |
 | 0x3c0ec | 0x4c0ec | `drawInGameMenuStash` | ENTENDIDO | contract_inventario §12.3 (u262: pantalla STASH, pestañas STASH/INVEN via putMyInvenToStashStatus, drawMyStashInven(0x1e,0x5f) / drawMyInventoryOnMenu, tooltip drawItemSimpleInfo2) |
@@ -986,7 +1061,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x53bb4 | 0x63bb4 | `checkDefenseMode` | PORTADA | combat.c |
 | 0x225a2 | 0x325a2 | `destroyGameInfo` | ENTENDIDO | contract_loop §1 (u252: wrapper 10 B — NET_CloseSocket1(1) @0x6b2a0 dynsym #145; teardown RED → OMITIDA-red; corroborado fase0_loop_principal) |
 | 0x39d50 | 0x49d50 | `drawGage` | PORTADA | hud.h |
-| 0x3ea84 | 0x4ea84 | `drawGameInfo` | ENTENDIDO | contract_ingamemenu §13.3 (u241: página '$' del Help — GRP_FillBox (CX-0x82, y, 0x104, 0x73, 0, 0) color 0x249200 + 6 filas de dos GRP_DrawBox 0x87×0x13 / 0x7d×0x13 blancas con GAME_INFO_LEFT 0xb9420 / GAME_INFO_RIGHT 0xb9360 (stride 32) a y+2; callers: drawInGameMenuHelp @0x3ebb8 + drawMainMenuHelp @0x3ed7a) |
+| 0x3ea84 | 0x4ea84 | `drawGameInfo` | PORTADA | u-BM5.77: ingamemenu.c ingamemenu_draw_game_info (página '$' del Help — c 0x249200 + f(CX-0x82, y, 0x104, 0x73, 0, 0) + 6 filas de dos GRP_DrawBox 0x87×0x13 / 0x7d×0x13 blancas con GAME_INFO_LEFT *(0x798a0)=0xb9420 / GAME_INFO_RIGHT *(0x798a4)=0xb9360 (stride 32) a y+2; slots GOT verificados; callers: drawInGameMenuHelp @0x3ebb8 + drawMainMenuHelp @0x3ed7a) |contract_ingamemenu §13.3 (u241: página '$' del Help — GRP_FillBox (CX-0x82, y, 0x104, 0x73, 0, 0) color 0x249200 + 6 filas de dos GRP_DrawBox 0x87×0x13 / 0x7d×0x13 blancas con GAME_INFO_LEFT 0xb9420 / GAME_INFO_RIGHT 0xb9360 (stride 32) a y+2; callers: drawInGameMenuHelp @0x3ebb8 + drawMainMenuHelp @0x3ed7a) |
 | 0x47de0 | 0x57de0 | `drawHPMPGage` | PORTADA | hud.h, main.c, rayapp.c |
 | 0x61c98 | 0x71c98 | `drawProcessingAni` | PORTADA | popupdraw.c, popupdraw.h |
 | 0x2a7f0 | 0x3a7f0 | `drawViolence` | PORTADA | boot.c |
@@ -1108,18 +1183,18 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5b87c | 0x6b87c | `initAllPet` | PORTADA | combat.c, combat.h, main.c |
 | 0x5ba94 | 0x6ba94 | `updateAllPet` | ENTENDIDO | contract_pets §1 (u243: loop sobre N pets del array *(0x796d8) = 0x11c941 (stride 0x18, límite base+0x18); si pet!=0: *(u16*)(pet+0xac) += 1 (u16 wrap); si > 0x752f?? NO — el umbral r4 = *(pool 0x796d0) = literal 0x752f cargado del pool @0x5bac8 como VALOR 0x752f?? ver §1: pool word 0x752f es el string "KEY_STR_2938"... trazado §1 manda) |
 
-### DUNGEONS ESPECIALES — 8 funciones (portadas 2, faltantes 0, entendidas sin port 6)
+### DUNGEONS ESPECIALES — 8 funciones (portadas 8, faltantes 0, entendidas sin port 0) — CERRADO u-BM5.78
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x49fbc | 0x59fbc | `checkFreePowerDungeon` | PORTADA | ingamemenu.h |
 | 0x49f5c | 0x59f5c | `checkNewFreePowerDungeon` | PORTADA | zone.h |
-| 0x403c4 | 0x503c4 | `drawPowerDungeonMenu` | ENTENDIDO | contract_map §7.16.4 (u247: gemelo de drawSetDungeonMenu; título "KEY_STR_242"@0x766f2, cuerpo "KEY_STR_58"@0x766fe, pie "KEY_STR_59"@0x76709, drawGameUIWidthBox width 0xc8; mismas 2 líneas sprintf con *(s8)0x10ea3d/0x10ea3c sobre tmpBuffer 0x10675c; caller gameMenuPaint bl @0x42f84) |
-| 0x40254 | 0x50254 | `drawSetDungeonMenu` | ENTENDIDO | contract_map §7.16.3 (u247: drawDarkBackground 0x401b4, caja 0x61670(CX-0x8c,CY-0x78,0x118,0xf0), título "KEY_STR_2046"@0x766c0, cuerpo "KEY_STR_2047"@0x766cd, sprintf KEY_STR_60 + *(s8)0x10ea3d y "%s: %d"+KEY_STR_1540 0xff404 + *(s8)0x10ea3c sobre tmpBuffer 0x10675c, pie "KEY_STR_2048"@0x766e5, drawCancelButton; caller gameMenuPaint bl @0x4309e) |
-| 0x261dc | 0x361dc | `freePigDungeonInfo` | ENTENDIDO | contract_map §7.10 (u246: restaura mapId *(u16)0x110efc = *(u16)0x10fdb8, pos héroe +0x92/+0x94 desde 0x10fdb6/0x10fdb4, setUnitStatus 0x58df0, pigMapStatus 0x110a16 = 0, questData 0x110dae[0x14a] = 0, lastAskedQuest 0x110af4 = 0xa5, removeQuestReceiveData 0x46ca4(0), endEvenPlayTime 0x261c8 (OMITIDA red), setGameStatusGameMenu 0x29e14(0), setGamePlayStatus 0x22850(2), closeUI 0x4a8c4(0); callers gameMenuPaint bl @0x42180 + bl @0x43274) |
-| 0x4000c | 0x5000c | `powerDungeonMenuTouch` | ENTENDIDO | contract_map §7.16.1 (u247: readyTouchPress 0x22d60 gate; OK rect (CX-0x64,CY+0x4b,0xc8,0x23) via closePointToRect 0x22fac → setPopupInfo 0x2b334(0,-1,"KEY_STR_61/62/63",0x13FA51,-1,4) según *(s8)0x10ea3d/0x10ea3c; cerrar rect (*(0x1ec190)-0x1f,0,0x1f,0x1f) → setGamePlayStatus 0x22850(2), 0x4a8c4(1), play 0x58a20(0x1b,0); caller gameMenuPaint bl @0x42f94) |
-| 0x49fd8 | 0x59fd8 | `saveUseFreePowerDungeon` | ENTENDIDO | contract_map §7.16.5 (u247: getCurrentTime 0x47d28 resultado NO usado (quirk u117); copia 12 B questData 0x110dae (GOT 0x7949c) → m_stFreeTicket 0x11bbb0 (GOT 0x799e4) [0..2], flag [3]=0, saveJoypad2File 0x49d3c; callers gameMenuPaint bl @0x42fc6 + bl @0x430e2) |
-| 0x400e0 | 0x500e0 | `setDungeonMenuTouch` | ENTENDIDO | contract_map §7.16.2 (u247: GEMELA byte-a-byte de powerDungeonMenuTouch, mismos slots/strings/cierre, solo literales de pool distintos; caller gameMenuPaint bl @0x430ae) |
+| 0x403c4 | 0x503c4 | `drawPowerDungeonMenu` | PORTADA | u-BM5.78: zone.c zone_dungeon_menu_draw_power (gemelo de drawSetDungeonMenu, esqueleto común: dark 0x401b4; U(CX-0x8c, CY-0x78, 0x118, 0xf0, 0, 0); título "KEY_STR_242"@0x766f2 (CX, CY-0x6e, 1) font3 0xded7de; cuerpo "KEY_STR_58"@0x766fe drawSimpleText(CX-0x6e, CY-0x50, 0xdc, 2, 0, 0xc9ab76); GRP_DrawBox(CX-0x6e, CY+0xf, 0xdc, 0x32, 0, 2) 0xaaaaaa font2; línea 1 sprintf(tmp=0x10675c, getLocalizedString("KEY_STR_60"@0x766da) COMO FMT, (s8)*0x10ea3d) + d(CX, CY+0x14, 1) 0xc9ab76 — detalle nuevo vs contrato: el fmt viene de loc; línea 2 sprintf "%s: %d"@0x75e46 (loc("KEY_STR_1540"@0xff404), (s8)*0x10ea3c) + d(CX, CY+0x28, 1); widthbox(CX, CY+0x4b, 0xc8, 1, 0xf); pie "KEY_STR_59"@0x76709 (CX, CY+0x50, 1) font3 0xded7de; font2 + drawCancelButton; caller gameMenuPaint bl @0x42f84) |contract_map §7.16.4 (u247: gemelo de drawSetDungeonMenu; título "KEY_STR_242"@0x766f2, cuerpo "KEY_STR_58"@0x766fe, pie "KEY_STR_59"@0x76709, drawGameUIWidthBox width 0xc8; mismas 2 líneas sprintf con *(s8)0x10ea3d/0x10ea3c sobre tmpBuffer 0x10675c; caller gameMenuPaint bl @0x42f84) |
+| 0x40254 | 0x50254 | `drawSetDungeonMenu` | PORTADA | u-BM5.78: zone.c zone_dungeon_menu_draw_set (gemelo byte a byte de drawPowerDungeonMenu; solo cambian los literales: título "KEY_STR_2046"@0x766c0, cuerpo "KEY_STR_2047"@0x766cd, pie "KEY_STR_2048"@0x766e5 y el ANCHO del widthbox del pie = 0xf0, no 0xc8; mismo fmt línea 1 loc("KEY_STR_60") y misma línea 2 con (s8)*0x10ea3d/0x10ea3c sobre tmpBuffer 0x10675c; caller gameMenuPaint bl @0x4309e) |contract_map §7.16.3 (u247: drawDarkBackground 0x401b4, caja 0x61670(CX-0x8c,CY-0x78,0x118,0xf0), título "KEY_STR_2046"@0x766c0, cuerpo "KEY_STR_2047"@0x766cd, sprintf KEY_STR_60 + *(s8)0x10ea3d y "%s: %d"+KEY_STR_1540 0xff404 + *(s8)0x10ea3c sobre tmpBuffer 0x10675c, pie "KEY_STR_2048"@0x766e5, drawCancelButton; caller gameMenuPaint bl @0x4309e) |
+| 0x261dc | 0x361dc | `freePigDungeonInfo` | PORTADA | u-BM5.78: zone.c zone_dungeon_menu_free_pig (restaura mapId *(u16)0x110efc = *(u16)0x10fdb8 @0x261ec-f0; pos héroe *(u16*)(hero+0x92) = *(u16)0x10fdb6 y +0x94 = *(u16)0x10fdb4 (hero = *(0x79318) = ptr 0x11181c); setUnitStatus 0x58df0(hero, 0); pigMapStatus 0x110a16 = 0 (strh); questData *(u16*)(0x110dae + 0x14a BYTES = índice 0xa5) = 0; lastAskedQuest 0x110af4 = 0xa5; ERRATA §7.16: removeQuestReceiveData 0x46ca4 se llama con r0 = 0xa5 @0x2622c (movs r0,#0xa5 @0x26216 sobrevive), NO con 0; endEvenPlayTime 0x261c8 (OMITIDA red); setGameStatusGameMenu 0x29e14(0); setGamePlayStatus 0x22850(2); setGameStatusGamePlaying 0x4a8c4(0); callers gameMenuPaint bl @0x42180 + bl @0x43274) |contract_map §7.10 (u246: restaura mapId *(u16)0x110efc = *(u16)0x10fdb8, pos héroe +0x92/+0x94 desde 0x10fdb6/0x10fdb4, setUnitStatus 0x58df0, pigMapStatus 0x110a16 = 0, questData 0x110dae[0x14a] = 0, lastAskedQuest 0x110af4 = 0xa5, removeQuestReceiveData 0x46ca4(0), endEvenPlayTime 0x261c8 (OMITIDA red), setGameStatusGameMenu 0x29e14(0), setGamePlayStatus 0x22850(2), closeUI 0x4a8c4(0); callers gameMenuPaint bl @0x42180 + bl @0x43274) |
+| 0x4000c | 0x5000c | `powerDungeonMenuTouch` | PORTADA | u-BM5.78: zone.c zone_dungeon_menu_touch_power (getTouchEvent 0x22e24 + readyTouchPress 0x22d60; !=0 → epilogo; OK rect isTouchInBox 0x22fac (t0, t4[bytes+4], CX-0x64, CY+0x4b, 0xc8, 0x23) → setPopupInfo 0x2b334(0, -1, str, 0xfff9d7, -1, 4) con str = (s8)*0x10ea3d>0 ? "KEY_STR_61"@0x7669f : ((s8)*0x10ea3c>0 ? "KEY_STR_62"@0x766aa : "KEY_STR_63"@0x766b5); cerrar rect ERRATA §7.16.1: (SCRW-0x1f, 0x23, 0x1f, 0x1f) — y = 0x23 heredado de r7 @0x40096 (callee-saved), no y=0 → setGamePlayStatus 0x22850(2), setGameStatusGamePlaying 0x4a8c4(1), play 0x58a20(0x1b, 0x23) — ERRATA: r1 = r7 = 0x23, no flag 0; caller gameMenuPaint bl @0x42f94) |contract_map §7.16.1 (u247: readyTouchPress 0x22d60 gate; OK rect (CX-0x64,CY+0x4b,0xc8,0x23) via closePointToRect 0x22fac → setPopupInfo 0x2b334(0,-1,"KEY_STR_61/62/63",0x13FA51,-1,4) según *(s8)0x10ea3d/0x10ea3c; cerrar rect (*(0x1ec190)-0x1f,0,0x1f,0x1f) → setGamePlayStatus 0x22850(2), 0x4a8c4(1), play 0x58a20(0x1b,0); caller gameMenuPaint bl @0x42f94) |
+| 0x49fd8 | 0x59fd8 | `saveUseFreePowerDungeon` | PORTADA | u-BM5.78: zone.c zone_dungeon_menu_save_use_free (getCurrentTime 0x47d28 resultado NO usado (quirk u117); ERRATA §7.16.5: la copia es 12 B desde *(0x794a0) = 0x10fff0 (obj.currentTime, la MISMA fuente que checkNewFreePowerDungeon u-BM5.67), NO desde questData 0x110dae vía 0x7949c como decía el contrato → m_stFreeTicket 0x11bbb0 [0..2], flag [3]=0; saveJoypad2File 0x49d3c; callers gameMenuPaint bl @0x42fc6 + bl @0x430e2) |contract_map §7.16.5 (u247: getCurrentTime 0x47d28 resultado NO usado (quirk u117); copia 12 B questData 0x110dae (GOT 0x7949c) → m_stFreeTicket 0x11bbb0 (GOT 0x799e4) [0..2], flag [3]=0, saveJoypad2File 0x49d3c; callers gameMenuPaint bl @0x42fc6 + bl @0x430e2) |
+| 0x400e0 | 0x500e0 | `setDungeonMenuTouch` | PORTADA | u-BM5.78: zone.c zone_dungeon_menu_touch_set (GEMELA byte a byte de powerDungeonMenuTouch, mismos slots/rects/strings KEY_STR_61/62/63 y cierre; solo cambia la base del pool GOT; caller gameMenuPaint bl @0x430ae) |contract_map §7.16.2 (u247: GEMELA byte-a-byte de powerDungeonMenuTouch, mismos slots/strings/cierre, solo literales de pool distintos; caller gameMenuPaint bl @0x430ae) |
 
 ### CARGA/GESTION IMAGENES — 5 funciones (portadas 3, faltantes 0, entendidas sin port 2)
 | ELF | Ghidra | Función | Estado | Referencia en port |

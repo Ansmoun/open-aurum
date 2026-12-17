@@ -455,6 +455,45 @@ struct InGameMenu {
     /* pendientes (el original llama a funciones de otros modulos) */
     int pending_play_status;      /* setGamePlayStatus @0x32850 (0=nada) */
     int pending_game_menu_status; /* setGameStatusGameMenu @0x39eac */
+
+    /* campos del port de DELTA (agente bravo) */
+    const char *key_str_211;
+    const char *help_exp_0;
+    const char *game_info_left;
+    const char *game_info_right;
+    const uint8_t *help_flag_106978;
+    char *tmp_10675c;
+    const char *lm_names;
+    const char *lm_descs;
+    const int32_t *gp_792d4;
+    const char *char_name_798b8;
+    const int32_t *coins_10efe8;
+    const int32_t *g_10ead8;
+    const int32_t *gold_79400;
+    const int32_t *ui_79ebc;
+
+    /* hooks de render (bl directos; NULL = no se emite la llamada;
+     * draw_dark_background @0x401b4 ya PORTADA en selecthero/shop: el
+     * wiring la conecta; SetSystem le pasa el puntero rows[3]+12 tal
+     * cual el asm (r0 = retorno del memset @0x41fe2-ff0) y Select el
+     * r0 heredado del caller, modelado como 0). */
+    void (*draw_game_ui_box)(int x, int y, int w, int h, int a, int b);
+    void (*draw_game_ui_width_box)(int x, int y, int w, int a, int b);
+    void (*grp_set_color)(int color);
+    void (*grp_set_alpha)(int alpha);
+    void (*grp_fill_box)(int x, int y, int w, int h, int a, int b);
+    void (*grp_draw_box)(int x, int y, int w, int h, int a, int b);
+    void (*grp_draw_image)(int id, int x, int y, int a, int b);
+    void (*grp_draw_sub_image)(int x, int y, int w, int h, int spr,
+                               int row, int a, int b, int c);
+    void (*gl_set_font_type)(int v);
+    void (*gl_draw_string)(const char *s, int x, int y, int f);
+    void (*draw_simple_text)(const char *txt, int x, int y, int w,
+                             int m, int f, int color);
+    void (*draw_thick_string)(const char *s, int x, int y, int f);
+    void (*draw_cancel_button)(void);
+    void (*draw_dark_background)(const void *arg);
+    const char *(*get_localized_string)(const char *key);
 };
 
 InGameMenu *ingamemenu_init(void);
@@ -474,10 +513,6 @@ void ingamemenu_free(InGameMenu *m);
  *     0x10ea9c). */
 void ingamemenu_set_box_ui_info(InGameMenu *m, int x, int y, int w, int h);
 int *ingamemenu_get_box_ui_info(InGameMenu *m);
-void ingamemenu_set_button_ui_base_info(InGameMenu *m, int x, int y,
-                                        int w, int h, int a5, int a6);
-void ingamemenu_set_button_ui_info_by_box_info(InGameMenu *m, int x,
-                                               int w, int h, int a5);
 int *ingamemenu_get_button_ui_info(InGameMenu *m);
 
 /* setDrawItemInfoStartY2 @0x2cba0: store plano de 32 bits en el global
@@ -683,5 +718,18 @@ void ingamemenu_reset_joypad_4_ipad(const JoyPadEnv *env);
  *   +0x50, +0x5c (las "1" del layout). Destino: touch +0x00..+0x3c
  *   (u32). calcScaledSize = paperdoll_calc_scaled_size @0x4fa5c. */
 void ingamemenu_reset_joypad_touchdata_4_ipad(const JoyPadEnv *env);
+
+/* unidades de draw del port de DELTA (agente bravo) */
+void ingamemenu_draw_help(InGameMenu *m);
+void ingamemenu_draw_game_info(InGameMenu *m, int cx, int y);
+void ingamemenu_draw_lostmemory(InGameMenu *m);
+void ingamemenu_draw_select(InGameMenu *m);
+void ingamemenu_draw_setsystem(InGameMenu *m);
+
+void ingamemenu_set_button_ui_base_info(InGameMenu *m, int x, int y,
+                                        int w, int h, int a5, int a6);
+
+void ingamemenu_set_button_ui_info_by_box_info(InGameMenu *m, int x,
+                                               int w, int h, int a5);
 
 #endif

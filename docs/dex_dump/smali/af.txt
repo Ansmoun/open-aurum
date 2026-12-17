@@ -1,0 +1,5 @@
+class Lcom/oddyarts/AurumBladeEXNative/af; super Ljava/lang/Object; public final
+field AppBaseTheme I public static final
+method <init>()V public
+  invoke-direct v0, Ljava/lang/Object;-><init>()V
+  return-void 

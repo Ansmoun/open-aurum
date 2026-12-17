@@ -1,0 +1,4 @@
+class Lcom/oddyarts/AurumBladeEXNative/z; super Ljava/lang/Object; public final
+method <init>()V public
+  invoke-direct v0, Ljava/lang/Object;-><init>()V
+  return-void 

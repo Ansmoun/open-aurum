@@ -251,6 +251,38 @@ unsigned combat_close_unit_between_o(const unsigned char *u, int x, int y,
 unsigned combat_close_unit_between_up(const unsigned char *u, int x, int y,
                                       int radius);
 
+/* getElementDamageType @0x57698 (contract_combate §6.4, u541 — verificado
+ * insn a insn): u8 segun el 5o arg ((s8)elem, leido del stack @0x4769c).
+ * Mapeo cruzado: elem 1 -> 3 si d1<0; 2 -> 1 si d3<0; 3 -> 4 si d2<0;
+ * 4 -> 2 si d4<0; resto 0. */
+unsigned combat_get_element_damage_type(int d1, int d2, int d3, int d4,
+                                        int elem);
+
+/* Clúster imágenes de combate (contract_combate §6.1-6.3, u541):
+ * freeCombatEffectImgs @0x604d0 (17 entradas step 4 sobre
+ * *(GOT 0x79968) = 0x11c62c: GL_DestroyTexture 0x6cc84 + entrada = 0;
+ * anchors verificados con bytes crudos: lit @0x604fc base 0x604dc ->
+ * 0x79968, lit @0x60500 base 0x604f8 -> 0x79458), freeSkillIconImgs
+ * @0x60638 (3 entradas sobre *(GOT 0x797dc) = 0x11c5e0) y
+ * loadSkillIconImgs @0x605f4 (i 0..2: si slot vacio, sprintf(tmpBuffer,
+ * "res/img/skillicon/skillicon_%d.png" @0x773b3, i) + createImage
+ * 0x60280(&slot, tmpBuffer)). Ambos frees terminan con
+ * *g_nFreeMemory (0x10670c, via slot 0x79458) = 0. */
+typedef struct CombatImgEnv {
+    void **combat_effect_img;   /* *(GOT 0x79968) */
+    void **skill_icon_img;      /* *(GOT 0x797dc) */
+    unsigned int *free_memory;  /* *(GOT 0x79458) -> 0x10670c */
+    char *tmp_buffer;           /* *(GOT 0x7922c) */
+    const char *skillicon_fmt;  /* rodata 0x773b3 */
+
+    void (*gl_destroy_texture)(void *tex);              /* 0x6cc84 */
+    void (*create_image)(void **out, const char *path); /* 0x60280 */
+} CombatImgEnv;
+
+void combat_free_effect_imgs(const CombatImgEnv *env);
+void combat_free_skill_icon_imgs(const CombatImgEnv *env);
+void combat_load_skill_icon_imgs(const CombatImgEnv *env);
+
 /* setHitNewPos @0x673e8: dirs 2/6 intercambian w/h; luego centra la caja. */
 void combat_set_hit_new_pos(int *x, int *y, int *w, int *h, int dir);
 

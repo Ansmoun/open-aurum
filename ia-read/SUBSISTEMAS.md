@@ -240,8 +240,8 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x67190 | 0x77190 | `drawYellowFocusBeam` | ENTENDIDO | docs/contract_combate.md §1.6 (u152, sin port) |
 | 0x475e0 | 0x575e0 | `elementDamage` | PORTADA | combat.c, combat.h |
 | 0x67038 | 0x77038 | `freeAttackEffectImages` | ENTENDIDO | docs/contract_combate.md §1.1 (u152, sin port) |
-| 0x604d0 | 0x704d0 | `freeCombatEffectImgs` | ENTENDIDO | docs/contract_combate.md §6.1 (u157, sin port) |
-| 0x60638 | 0x70638 | `freeSkillIconImgs` | ENTENDIDO | docs/contract_combate.md §6.2 (u157, sin port) |
+| 0x604d0 | 0x704d0 | `freeCombatEffectImgs` | PORTADA (u541: combat_free_effect_imgs en combat.c/h con CombatImgEnv — 17 entradas sobre *(GOT 0x79968) = 0x11c62c: GL_DestroyTexture 0x6cc84 si != 0 y slot = 0; *g_nFreeMemory (via 0x79458) = 0; anchors verificados con bytes crudos (0x604fc->0x79968, 0x60500->0x79458); golden combatimgs_test.py 4 casos) | combat.c, combat.h, tests/combatimgs_golden.c, tests/combatimgs_test.py |
+| 0x60638 | 0x70638 | `freeSkillIconImgs` | PORTADA (u541: combat_free_skill_icon_imgs en combat.c/h — 3 entradas sobre *(GOT 0x797dc) = 0x11c5e0, mismo patrón; *g_nFreeMemory = 0; golden combatimgs_test.py) | combat.c, combat.h, tests/combatimgs_golden.c, tests/combatimgs_test.py |
 | 0x569b8 | 0x669b8 | `getActiveSkillDetailDataIndex` | PORTADA | blade.c, blade.h |
 | 0x5772c | 0x6772c | `getActiveSkillDetailDataTotalCounter` | PORTADA | blade.c, blade.h |
 | 0x575f0 | 0x675f0 | `getActiveSkillRequireMp` | PORTADA | blade.c, blade.h |
@@ -251,7 +251,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5c184 | 0x6c184 | `getBossSkillMotionAnimNumber` | PORTADA | bossanim.h, bossanim_tables.h, main.c |
 | 0x5c0bc | 0x6c0bc | `getBossSkillReadyMotionAnimNumber` | PORTADA | bossanim.h, bossanim_tables.h, main.c |
 | 0x6b974 | 0x7b974 | `getCurrentSkillCount` | PORTADA | skill.c, skill.h |
-| 0x47698 | 0x57698 | `getElementDamageType` | ENTENDIDO | docs/contract_combate.md §6.4 (u157, sin port) |
+| 0x47698 | 0x57698 | `getElementDamageType` | PORTADA (u541: combat_get_element_damage_type en combat.c/h — mapeo cruzado verificado insn a insn: elem 1 -> 3 si d1<0 (ands signo), 2 -> 1 si d3<0, 3 -> 4 si d2<0, 4 -> 2 si d4<0, resto 0; tabla uqi 02 08 0c 11 @0x476b0; golden combatimgs_test.py) | combat.c, combat.h, tests/combatimgs_golden.c, tests/combatimgs_test.py |
 | 0x58d68 | 0x68d68 | `getHeroSkillMotionAnimNumber` | PORTADA | bossanim.h, bossanim_tables.h, main.c … |
 | 0x56a04 | 0x66a04 | `getMovingSkillIndex` | PORTADA | skill.c, skill.h, blade.c |
 | 0x4b6f0 | 0x5b6f0 | `getNextComboType` | PORTADA | combat.c, combat.h |
@@ -270,7 +270,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6b838 | 0x7b838 | `initSkillObject` | PORTADA | skill.c, skill.h |
 | 0x66ebc | 0x76ebc | `loadAttackEffectImages` | ENTENDIDO | docs/contract_combate.md §18.4 (u168, sin port) |
 | 0x6048c | 0x7048c | `loadCombatEffectImgs` | PORTADA | objdraw.c |
-| 0x605f4 | 0x705f4 | `loadSkillIconImgs` | ENTENDIDO | docs/contract_combate.md §6.3 (u157, sin port) |
+| 0x605f4 | 0x705f4 | `loadSkillIconImgs` | PORTADA (u541: combat_load_skill_icon_imgs en combat.c/h — i 0..2: si slot vacio, sprintf(tmpBuffer 0x10675c, "res/img/skillicon/skillicon_%d.png" @0x773b3, i) + createImage 0x60280(&slot, tmpBuffer) como hook; fmt/tbl/tmp verificados con bytes crudos (0x6062c->fmt 0x773b3, 0x60630->0x797dc, 0x60634->0x7922c); golden combatimgs_test.py) | combat.c, combat.h, tests/combatimgs_golden.c, tests/combatimgs_test.py |
 | 0x56cd0 | 0x66cd0 | `makeSkillEffect` | PORTADA | skill.c, skill.h, main.c |
 | 0x51634 | 0x61634 | `normalHitUnit` | PORTADA | combat.c, combat.h, main.c … |
 | 0x4b4f8 | 0x5b4f8 | `putMissile` | PORTADA | combat.c, combat.h, rayapp.c … |

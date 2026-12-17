@@ -10,6 +10,7 @@
 #include "blade.h"
 
 #include <stddef.h>
+#include <stdio.h>
 
 /* --- helpers de lectura del record (short* del original) --- */
 
@@ -1883,5 +1884,77 @@ buff_2d:
 tail_end:
         if (env->skill_gate_byte && *pb < 0x80)
             *env->skill_gate_byte = 0x14;
+    }
+}
+
+/* getElementDamageType @0x47698 (u541; contract_combate §6.4, verificado
+ * insn a insn: tabla uqi @0x476b0 = 02 08 0c 11, signos via asrs/ands
+ * @0x476b4-d8). */
+unsigned combat_get_element_damage_type(int d1, int d2, int d3, int d4,
+                                        int elem)
+{
+    switch ((signed char)elem) {
+    case 1:
+        return d1 < 0 ? 3u : 0u;                /* ands r5,signo @0x476bc */
+    case 2:
+        return d3 < 0 ? 1u : 0u;                /* lsrs #0x1f @0x476c4 */
+    case 3:
+        return d2 < 0 ? 4u : 0u;                /* lsls #2 @0x476cc-cc */
+    case 4:
+        return d4 < 0 ? 2u : 0u;                /* lsls #1 @0x476d6-d8 */
+    default:
+        return 0u;                              /* bhi 0x476da */
+    }
+}
+
+/* freeCombatEffectImgs @0x604d0 (u541; contract_combate §6.1, verificado
+ * insn a insn contra tools/fase0_dis.py 0x604d0 0x60502). */
+void combat_free_effect_imgs(const CombatImgEnv *env)
+{
+    int i;
+
+    for (i = 0; i != 17; i++) {                 /* off 0..0x44 step 4 */
+        void **slot = env->combat_effect_img + i;
+
+        if (*slot) {
+            env->gl_destroy_texture(*slot);     /* bl 0x6cc84 @0x604e4 */
+            *slot = 0;                          /* str r7(0) @0x604e8 */
+        }
+    }
+    *env->free_memory = 0;                      /* str @0x604f8 */
+}
+
+/* freeSkillIconImgs @0x60638 (u541; contract_combate §6.2, verificado
+ * insn a insn contra tools/fase0_dis.py 0x60638 0x60662). */
+void combat_free_skill_icon_imgs(const CombatImgEnv *env)
+{
+    int i;
+
+    for (i = 0; i != 3; i++) {                  /* off 0..0xc step 4 */
+        void **slot = env->skill_icon_img + i;
+
+        if (*slot) {
+            env->gl_destroy_texture(*slot);     /* bl 0x6cc84 @0x6064c */
+            *slot = 0;                          /* str r7(0) @0x60650 */
+        }
+    }
+    *env->free_memory = 0;                      /* str @0x60660 */
+}
+
+/* loadSkillIconImgs @0x605f4 (u541; contract_combate §6.3, verificado
+ * insn a insn contra tools/fase0_dis.py 0x605f4 0x6062a). */
+void combat_load_skill_icon_imgs(const CombatImgEnv *env)
+{
+    int i;
+
+    for (i = 0; i != 3; i++) {                  /* cmp #3 @0x60626 */
+        void **slot = env->skill_icon_img + i;  /* lsls #2 @0x605fe */
+
+        if (!*slot) {
+            sprintf(env->tmp_buffer, env->skillicon_fmt, i);
+                                                    /* blx sprintf @0x60618 */
+            env->create_image(slot, env->tmp_buffer);
+                                                    /* bl 0x60280 @0x60620 */
+        }
     }
 }

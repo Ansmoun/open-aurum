@@ -510,6 +510,27 @@ tests/cluster12_golden.c + cluster12_test.py: 6 casos (war3/war0/
 warneg/dm4/dm0/close). Verificacion: suite 204 corridas verde, make
 all 0 warnings.
 
+## u541 (2026-12-17) — clúster imágenes de combate §6.1-6.3 + getElementDamageType §6.4 portados 1:1 + golden
+
+combat_get_element_damage_type (0x47698), combat_free_effect_imgs
+(0x604d0), combat_free_skill_icon_imgs (0x60638) y
+combat_load_skill_icon_imgs (0x605f4) en combat.c/h con CombatImgEnv
+(hooks GL_DestroyTexture 0x6cc84 y createImage 0x60280). Verificacion
+insn-a-insn + anchors con bytes crudos: getElementDamageType — mapeo
+cruzado 1->3(d1<0), 2->1(d3<0), 3->4(d2<0), 4->2(d4<0), resto 0,
+tabla uqi 02 08 0c 11 @0x476b0; contrato §6.4 sin erratas. frees —
+17/3 entradas sobre combatEffectImg *(0x79968)/skillIconImg *(0x797dc):
+destroy si != 0 + slot = 0; *g_nFreeMemory (0x10670c via 0x79458) = 0;
+NOTA de port: el step 4 del asm es el stride de punteros u32 del
+ARM — en el port (punteros de 64 bits) se indexa por elemento
+(comportamiento observable identico); primer intento del golden falló
+por aritmetica de bytes sobre void** de 8 bytes, corregido antes del
+commit. loadSkillIconImgs — fmt "res/img/skillicon/skillicon_%d.png"
+@0x773b3 verificado, createImage recibe &slot. Contrato §6.1-6.3 sin
+erratas. Golden tests/combatimgs_golden.c + combatimgs_test.py: 4
+casos (elem, freece, freeskill, loadskill). Verificacion: make all 0
+warnings.
+
 
 JORNADA 2026-12-16 (2a sesion, arranque UTC; reloj por /tmp/jornada_inicio)
 — U-F0.116 [C11] + Fase 2 [C05] + [C07]. Rama `agent/alfa` = main `7e286bb`

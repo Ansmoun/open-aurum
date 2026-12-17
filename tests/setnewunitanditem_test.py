@@ -84,6 +84,7 @@ class Ref:
         self.alpha = 0
         self.color = 0
         self.alphaval = 0
+        self.nextmap = -1
         for i in range(0x28):
             self.sim.units[i][0] = i
         for i in range(min(n_used, 0x28)):
@@ -161,6 +162,10 @@ class Ref:
         sim.u32(hero, 0x1c, int.from_bytes(hero[0x20:0x24], "little"))
         sim.u32(hero, 0x24, int.from_bytes(hero[0x28:0x2c], "little"))
         self.log.append("H")
+        sim.u16(hero, 0x92, 0x120)
+        sim.u16(hero, 0x94, 0x1c2)
+        hero[0x97] = 4
+        self.nextmap = 1
         self.log.append("K %d" % s8(self.savepos))
         self.log.append("G")
         self.share_n += 1
@@ -182,6 +187,7 @@ class Ref:
         out.append("INVEN" + "".join(" %02x%02x%02x%02x" % tuple(
             self.inv[i * 0x6a:i * 0x6a + 4]) for i in range(8)))
         out.append("CUT %d %d %d" % (self.alpha, self.color, self.alphaval))
+        out.append("NEXTMAP %d" % self.nextmap)
         out.append("COUNTS %d %d %d" % tuple(self.sim.counts[:3]))
         out.append("INDEX" + "".join(
             " %d" % self.sim.unit_index.get(i, 0) for i in range(0x50)))

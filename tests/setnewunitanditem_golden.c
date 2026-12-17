@@ -5,7 +5,7 @@
  * unitpool_set_new_unit_and_item con hooks que loguean cada llamada del
  * ASM en orden (P/W/S/R/H/K/G/L/B) y reproducen putItemToInven
  * (insercion en inventario de 8 records de 0x6a) + searchItemIdx.
- * Dump: HEROID/STATS/AVAIL/DETAIL/MAX/INVEN/CUT/COUNTS/INDEX/UNITS.
+ * Dump: HEROID/STATS/AVAIL/DETAIL/MAX/INVEN/CUT/NEXTMAP/COUNTS/INDEX/UNITS.
  * Espejo independiente: tests/setnewunitanditem_test.py.
  */
 #include <stdio.h>
@@ -31,6 +31,7 @@ static unsigned char snuai_cbitem[8 * 0xe];
 static unsigned char snuai_inv[8 * 0x6a];
 static unsigned char snuai_max[1];
 static unsigned char snuai_savepos[1];
+static short snuai_nextmap = -1;
 static unsigned char snuai_select;
 static unsigned char snuai_heroid;
 static unsigned short snuai_str, snuai_dex, snuai_int, snuai_vit;
@@ -95,9 +96,10 @@ static void hk_reset(unsigned char *u)
     printf("R %d\n", u[0]);
 }
 
-static void hk_start(void)
+static void hk_start(const UnitPoolEnv *pool, short *next_field_map)
 {
     printf("H\n");
+    unitpool_set_hero_start_pos(pool, next_field_map);
 }
 
 static void hk_rank(int pos)
@@ -186,6 +188,7 @@ int main(int argc, char **argv)
     env.main_item_inven = snuai_inv;
     env.main_inven_max_size = snuai_max;
     env.current_save_pos = snuai_savepos;
+    env.next_field_map = &snuai_nextmap;
     env.cut_scene_alpha = &snuai_alpha;
     env.cut_scene_color = &snuai_color;
     env.cut_scene_alpha_value = &snuai_alphaval;
@@ -214,6 +217,7 @@ int main(int argc, char **argv)
                snuai_inv[i * 0x6a + 1], snuai_inv[i * 0x6a + 2],
                snuai_inv[i * 0x6a + 3]);
     printf("\nCUT %d %u %d\n", snuai_alpha, snuai_color, snuai_alphaval);
+    printf("NEXTMAP %d\n", snuai_nextmap);
     printf("COUNTS %d %d %d\n", snuai_counts[0], snuai_counts[1],
            snuai_counts[2]);
     printf("INDEX");

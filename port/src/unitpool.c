@@ -605,7 +605,8 @@ void unitpool_set_new_unit_and_item(const SetNewUnitAndItemEnv *env)
     env->reset_my_stat(hero);                       /* bl 0x5d174 @0x4d91e */
     *(int *)(hero + 0x1c) = *(int *)(hero + 0x20);  /* 0x4d922-24 */
     *(int *)(hero + 0x24) = *(int *)(hero + 0x28);  /* 0x4d926-28 */
-    env->set_hero_start_pos();                      /* bl 0x58db4 @0x4d92a */
+    env->set_hero_start_pos(env->pool, env->next_field_map);
+                                                    /* bl 0x58db4 @0x4d92a (u530) */
     env->init_ranking_score(
         (signed char)env->current_save_pos[0]);     /* bl 0x1dce8 @0x4d936 */
     env->load_gem_data_from_file();                 /* bl 0x4d510 @0x4d93a */
@@ -643,4 +644,18 @@ void unitpool_new_game_unit(unsigned char *u, int type,
     *(short *)(u + 0x90) = 1;                       /* strh @0x58cc4 */
     *(int *)(u + 0xc0) = 0;                         /* 0x58ccc */
     *(int *)(u + 0xc4) = 0;                         /* 0x58cce */
+}
+
+/* setHeroStartPos @0x58db4 (contract_unidades §3, u530): verificado
+ * insn a insn contra tools/fase0_dis.py 0x58db4 0x58de8. */
+void unitpool_set_hero_start_pos(const UnitPoolEnv *pool,
+                                 short *next_field_map)
+{
+    unsigned char *hero = pool->units +
+        (size_t)*(unsigned int *)pool->unit_index * 0x1e0;
+                                                    /* ldr [GOT 0x79318] @0x58dbc-be */
+    *(short *)(hero + 0x92) = 0x120;                /* strh @0x58dc4 */
+    *(short *)(hero + 0x94) = 0x1c2;                /* strh @0x58dca */
+    hero[0x97] = 4;                                 /* strb @0x58dd0 */
+    *next_field_map = 1;                            /* strh @0x58dda */
 }

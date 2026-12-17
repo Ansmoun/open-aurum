@@ -199,6 +199,7 @@ typedef struct SetNewUnitAndItemEnv {
     const unsigned char *main_item_inven;     /* 0x123b4a */
     const unsigned char *main_inven_max_size; /* 0x123b48, (s8)[0] */
     const unsigned char *current_save_pos;    /* 0x110a20 */
+    short *next_field_map;                    /* 0x110efc (u530) */
     unsigned char *cut_scene_alpha;           /* 0x106995 */
     unsigned int *cut_scene_color;            /* 0x106990 */
     unsigned short *cut_scene_alpha_value;    /* 0x10698c */
@@ -208,7 +209,9 @@ typedef struct SetNewUnitAndItemEnv {
     void (*wear_item)(unsigned char *unit, int idx, int slot); /* 0x5fa70 */
     void (*free_my_shield)(unsigned char *unit);               /* 0x59084 */
     void (*reset_my_stat)(unsigned char *u);                   /* 0x5d174 */
-    void (*set_hero_start_pos)(void);                          /* 0x58db4 */
+    void (*set_hero_start_pos)(const UnitPoolEnv *pool,
+                               short *next_field_map);
+                                                              /* 0x58db4 */
     void (*init_ranking_score)(int pos);                     /* 0x1dce8 */
     void (*load_gem_data_from_file)(void);                   /* 0x4d510 */
     int (*share_load_data)(void);                            /* 0x4d668 */
@@ -235,5 +238,19 @@ void unitpool_set_new_unit_and_item(const SetNewUnitAndItemEnv *env);
  *     @0x58cc4; words +0xc0 y +0xc4 = 0 @0x58ccc-ce. */
 void unitpool_new_game_unit(unsigned char *u, int type,
                             unsigned char *combo_count);
+
+/* setHeroStartPos @0x58db4 (Thumb, fin 0x58ddc, sin pool; caller
+ * setNewUnitAndItem @0x4d92a, contract_unidades §3, u530): posicion
+ * inicial del heroe.
+ *   - hero = unitIndex[0] — en el port, *(u32*)unit_index es el indice
+ *     del record (x0x1e0 sobre units), igual que en spawn_my_unit.
+ *   - halfword +0x92 = 0x120 @0x58dc4 (strh), halfword +0x94 = 0x1c2
+ *     @0x58dca (strh) — tiles (16, 25) con celda de 18 px.
+ *   - byte +0x97 = 4 (direccion) @0x58dd0 (strb).
+ *   - nextFieldMap (0x110efc) = 1 @0x58dda (strh) — anchor verificado:
+ *     lit 0x2054e @0x58de4, base add pc 0x58dda -> slot 0x79328;
+ *     unitIndex: lit 0x2055a @0x58de0, base 0x58dbe -> 0x79318. */
+void unitpool_set_hero_start_pos(const UnitPoolEnv *pool,
+                                 short *next_field_map);
 
 #endif

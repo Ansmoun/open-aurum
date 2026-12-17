@@ -252,6 +252,27 @@ newgameunit_golden.c (fills 0/0x11/0xff/0xa5 x types 0/1/0xa/0xff):
 16 checks OK. Verificacion: suite 194 corridas verde, make all 0
 warnings.
 
+## u530 (2026-12-17) — setHeroStartPos portado 1:1; goBackTownHero descartado (carril DELTA)
+
+unitpool_set_hero_start_pos (0x58db4, fin 0x58ddc, sin pool) en
+unitpool.c/unitpool.h; asm re-verificado insn a insn contra
+contract_unidades §3 SIN erratas: hero = unitIndex[0]
+(literal directa 0x2055a @0x58de0, base 0x58dbe -> slot 0x79318; en
+el port, *(u32*)unit_index es indice x0x1e0 sobre units, patron
+spawn_my_unit), +0x92 = 0x120 (strh @0x58dc4), +0x94 = 0x1c2 (strh
+@0x58dca), +0x97 = 4 (strb @0x58dd0), nextFieldMap = 1 (strh
+@0x58dda; literal 0x2054e @0x58de4, base 0x58dda -> slot 0x79328).
+Integracion: hook set_hero_start_pos de u527 sustituido por llamada
+real — SetNewUnitAndItemEnv gana campo next_field_map (0x110efc) y la
+firma del hook pasa a (pool, next_field_map); el golden
+setnewunitanditem llama a la funcion portada dentro de hk_start y
+anade NEXTMAP al dump (11 casos OK, espejo actualizado).
+DESCARTADO goBackTownHero 0x55e24 (§6) como unidad propia: llama a
+checkDefenseMode 0x53bb4 en la rama type==6 — carril DELTA
+(prohibido). Nota para DELTA: u333 ya midio que checkDefenseMode es
+`bx lr` (no-op), asi que portar goBackTownHero desde su carril es
+trivial. Verificacion: suite 194 corridas verde, make all 0 warnings.
+
 
 JORNADA 2026-12-16 (2a sesion, arranque UTC; reloj por /tmp/jornada_inicio)
 — U-F0.116 [C11] + Fase 2 [C05] + [C07]. Rama `agent/alfa` = main `7e286bb`

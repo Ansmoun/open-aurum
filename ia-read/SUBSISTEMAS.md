@@ -513,7 +513,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x479e0 | 0x579e0 | `setGameReadyStatus` | ENTENDIDO | contract_unidades §2 |
 | 0x29eac | 0x39eac | `setGameStatusGameMenu` | PORTADA | boot.c, boot.h, ingamemenu.c … |
 | 0x4a8c4 | 0x5a8c4 | `setGameStatusGamePlaying` | PORTADA | audio.h, cutscene.c, cutscene.h … |
-| 0x58db4 | 0x68db4 | `setHeroStartPos` | ENTENDIDO | contract_unidades §3 |
+| 0x58db4 | 0x68db4 | `setHeroStartPos` | PORTADA (u530: unitpool_set_hero_start_pos en unitpool.c/h — hero = unitIndex[0] (indice x0x1e0 sobre units, patron spawn_my_unit), +0x92 = 0x120 (strh), +0x94 = 0x1c2 (strh), +0x97 = 4 (strb), nextFieldMap (0x110efc) = 1 (strh; slots 0x79318/0x79328 via literales directas 0x2055a/0x2054e, bases 0x58dbe/0x58dda); caller setNewUnitAndItem @0x4d92a: hook de u527 sustituido por llamada real con env.next_field_map añadido a SetNewUnitAndItemEnv; golden setnewunitanditem ampliado con NEXTMAP + startpos en dump UNITS, 11 casos OK) | unitpool.c, unitpool.h, tests/setnewunitanditem_golden.c, tests/setnewunitanditem_test.py |
 | 0x63bb0 | 0x73bb0 | `setItemLevel` | ENTENDIDO | contract_inventario §6 (u184: trazado 1:1 completo, 6 case tables verificadas byte a byte) |
 | 0x28d90 | 0x38d90 | `setLogoStatus` | PORTADA | boot.c |
 | 0x5fda8 | 0x6fda8 | `setMyStat` | PORTADA | levelup.h, main.c, move.c … |

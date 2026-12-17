@@ -1,0 +1,7 @@
+class Lcom/oddyarts/AurumBladeEXNative/ac; super Ljava/lang/Object; public final
+field exit_button I public static final
+field help I public static final
+field webview I public static final
+method <init>()V public
+  invoke-direct v0, Ljava/lang/Object;-><init>()V
+  return-void 

@@ -1,0 +1,96 @@
+class Lcom/oddyarts/AurumBladeEXNative/a/a/s; super Ljava/lang/Object; public
+field a Ljava/lang/String; private static final
+field b Ljava/lang/String; private static final
+field c Ljava/lang/String; private static final
+method <init>()V public
+  invoke-direct v0, Ljava/lang/Object;-><init>()V
+  return-void 
+method a(Ljava/lang/String;)Ljava/security/PublicKey; public static
+  invoke-static v3, Lcom/oddyarts/AurumBladeEXNative/a/a/a;->a(Ljava/lang/String;)[B
+  move-result-object v0
+  const-string v1, "RSA"
+  invoke-static v1, Ljava/security/KeyFactory;->getInstance(Ljava/lang/String;)Ljava/security/KeyFactory;
+  move-result-object v1
+  new-instance v2, Ljava/security/spec/X509EncodedKeySpec;
+  invoke-direct v2, v0, Ljava/security/spec/X509EncodedKeySpec;-><init>([B)V
+  invoke-virtual v1, v2, Ljava/security/KeyFactory;->generatePublic(Ljava/security/spec/KeySpec;)Ljava/security/PublicKey;
+  move-result-object v0
+  return-object v0
+  move-exception v0
+  new-instance v1, Ljava/lang/RuntimeException;
+  invoke-direct v1, v0, Ljava/lang/RuntimeException;-><init>(Ljava/lang/Throwable;)V
+  throw v1
+  move-exception v0
+  const-string v1, "IABUtil/Security"
+  const-string v2, "Invalid key specification."
+  invoke-static v1, v2, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  new-instance v1, Ljava/lang/IllegalArgumentException;
+  invoke-direct v1, v0, Ljava/lang/IllegalArgumentException;-><init>(Ljava/lang/Throwable;)V
+  throw v1
+  move-exception v0
+  const-string v1, "IABUtil/Security"
+  const-string v2, "Base64 decoding failed."
+  invoke-static v1, v2, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  new-instance v1, Ljava/lang/IllegalArgumentException;
+  invoke-direct v1, v0, Ljava/lang/IllegalArgumentException;-><init>(Ljava/lang/Throwable;)V
+  throw v1
+method a(Ljava/lang/String; Ljava/lang/String; Ljava/lang/String;)Z public static
+  invoke-static v3, Landroid/text/TextUtils;->isEmpty(Ljava/lang/CharSequence;)Z
+  move-result v0
+  if-nez v0, +00eh
+  invoke-static v2, Landroid/text/TextUtils;->isEmpty(Ljava/lang/CharSequence;)Z
+  move-result v0
+  if-nez v0, +008h
+  invoke-static v4, Landroid/text/TextUtils;->isEmpty(Ljava/lang/CharSequence;)Z
+  move-result v0
+  if-eqz v0, +00bh
+  const-string v0, "IABUtil/Security"
+  const-string v1, "Purchase verification failed: missing data."
+  invoke-static v0, v1, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  const/4 v0, 0
+  return v0
+  invoke-static v2, Lcom/oddyarts/AurumBladeEXNative/a/a/s;->a(Ljava/lang/String;)Ljava/security/PublicKey;
+  move-result-object v0
+  invoke-static v0, v3, v4, Lcom/oddyarts/AurumBladeEXNative/a/a/s;->a(Ljava/security/PublicKey; Ljava/lang/String; Ljava/lang/String;)Z
+  move-result v0
+  goto -9h
+method a(Ljava/security/PublicKey; Ljava/lang/String; Ljava/lang/String;)Z public static
+  const/4 v0, 0
+  const-string v1, "SHA1withRSA"
+  invoke-static v1, Ljava/security/Signature;->getInstance(Ljava/lang/String;)Ljava/security/Signature;
+  move-result-object v1
+  invoke-virtual v1, v3, Ljava/security/Signature;->initVerify(Ljava/security/PublicKey;)V
+  invoke-virtual v4, Ljava/lang/String;->getBytes()[B
+  move-result-object v2
+  invoke-virtual v1, v2, Ljava/security/Signature;->update([B)V
+  invoke-static v5, Lcom/oddyarts/AurumBladeEXNative/a/a/a;->a(Ljava/lang/String;)[B
+  move-result-object v2
+  invoke-virtual v1, v2, Ljava/security/Signature;->verify([B)Z
+  move-result v1
+  if-nez v1, +00ah
+  const-string v1, "IABUtil/Security"
+  const-string v2, "Signature verification failed."
+  invoke-static v1, v2, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  return v0
+  const/4 v0, 1
+  goto -2h
+  move-exception v1
+  const-string v1, "IABUtil/Security"
+  const-string v2, "NoSuchAlgorithmException."
+  invoke-static v1, v2, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  goto -bh
+  move-exception v1
+  const-string v1, "IABUtil/Security"
+  const-string v2, "Invalid key specification."
+  invoke-static v1, v2, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  goto -14h
+  move-exception v1
+  const-string v1, "IABUtil/Security"
+  const-string v2, "Signature exception."
+  invoke-static v1, v2, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  goto -1dh
+  move-exception v1
+  const-string v1, "IABUtil/Security"
+  const-string v2, "Base64 decoding failed."
+  invoke-static v1, v2, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  goto -26h

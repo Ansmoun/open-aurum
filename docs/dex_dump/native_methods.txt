@@ -1,0 +1,57 @@
+# Contrato JNI del binario (libGameNDKLIB.so): metodos
+# declarados native en el DEX. 14 metodos.
+NATIVE Lcom/oddyarts/AurumBladeEXNative/Natives; ndkResumeStatus()V
+NATIVE Lcom/oddyarts/AurumBladeEXNative/Natives; nativeStart(I I)V
+NATIVE Lcom/oddyarts/AurumBladeEXNative/Natives; ndkCloseSocket()V
+NATIVE Lcom/oddyarts/AurumBladeEXNative/Natives; ndkKeyPress(I)V
+NATIVE Lcom/oddyarts/AurumBladeEXNative/Natives; ndkKeyRelease(I)V
+NATIVE Lcom/oddyarts/AurumBladeEXNative/Natives; ndkKeyRepeat(I)V
+NATIVE Lcom/oddyarts/AurumBladeEXNative/Natives; ndkOpenGLDraw()V
+NATIVE Lcom/oddyarts/AurumBladeEXNative/Natives; ndkOpenGLInit(Ljava/lang/String; Z)V
+NATIVE Lcom/oddyarts/AurumBladeEXNative/Natives; ndkResultPurchaseInt(I)V
+NATIVE Lcom/oddyarts/AurumBladeEXNative/Natives; ndkResultPurchaseStr([B)V
+NATIVE Lcom/oddyarts/AurumBladeEXNative/Natives; ndkSurfaceChanged(I I)V
+NATIVE Lcom/oddyarts/AurumBladeEXNative/Natives; ndkTouchDrag(I I I)V
+NATIVE Lcom/oddyarts/AurumBladeEXNative/Natives; ndkTouchPress(I I I)V
+NATIVE Lcom/oddyarts/AurumBladeEXNative/Natives; ndkTouchRelease(I I I)V
+
+# Call sites Java (instrucciones invoke* que referencian
+# Lcom/oddyarts/AurumBladeEXNative/Natives;):
+CALL Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity; onDestroy()V :: invoke-virtual v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->exitGame()V
+CALL Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity; onPause()V :: invoke-static Lcom/oddyarts/AurumBladeEXNative/Natives;->pauseGame()V
+CALL Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity; onResume()V :: invoke-static Lcom/oddyarts/AurumBladeEXNative/Natives;->resumeGame()V
+CALL Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity; onWindowFocusChanged(Z)V :: invoke-static Lcom/oddyarts/AurumBladeEXNative/Natives;->resumeGame()V
+CALL Lcom/oddyarts/AurumBladeEXNative/Natives; <init>(Landroid/content/Context; I I)V :: invoke-virtual v4, v6, v7, Lcom/oddyarts/AurumBladeEXNative/Natives;->nativeStart(I I)V
+CALL Lcom/oddyarts/AurumBladeEXNative/Natives; createANSIMultiTextImage([B I I I I I)Landroid/graphics/Bitmap; :: invoke-static v2, v0, v7, v8, Lcom/oddyarts/AurumBladeEXNative/Natives;->getMultiLineCount(Ljava/lang/String; I Landroid/graphics/Paint; [[I)I
+CALL Lcom/oddyarts/AurumBladeEXNative/Natives; createASCIIMultiTextImage([B I I I I)Landroid/graphics/Bitmap; :: invoke-static v3, v0, v8, v9, Lcom/oddyarts/AurumBladeEXNative/Natives;->getMultiLineCount(Ljava/lang/String; I Landroid/graphics/Paint; [[I)I
+CALL Lcom/oddyarts/AurumBladeEXNative/Natives; createBitmapImage(Ljava/lang/String;)Landroid/graphics/Bitmap; :: invoke-static v3, Lcom/oddyarts/AurumBladeEXNative/Natives;->makeBitmapImage(Ljava/lang/String;)Landroid/graphics/Bitmap;
+CALL Lcom/oddyarts/AurumBladeEXNative/Natives; createSubImage(Ljava/lang/String; I I I I)Landroid/graphics/Bitmap; :: invoke-static v2, Lcom/oddyarts/AurumBladeEXNative/Natives;->makeBitmapImage(Ljava/lang/String;)Landroid/graphics/Bitmap;
+CALL Lcom/oddyarts/AurumBladeEXNative/Natives; createUTFMultiTextImage(Ljava/lang/String; I I I I I)Landroid/graphics/Bitmap; :: invoke-static v15, v0, v7, v8, Lcom/oddyarts/AurumBladeEXNative/Natives;->getMultiLineCount(Ljava/lang/String; I Landroid/graphics/Paint; [[I)I
+CALL Lcom/oddyarts/AurumBladeEXNative/Natives; getANSIMultiStringHeight([B I I I)I :: invoke-static v1, v8, v2, v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->getMultiLineCount(Ljava/lang/String; I Landroid/graphics/Paint; [[I)I
+CALL Lcom/oddyarts/AurumBladeEXNative/Natives; getASCIIMultiStringHeight([B I I)I :: invoke-static v1, v8, v2, v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->getMultiLineCount(Ljava/lang/String; I Landroid/graphics/Paint; [[I)I
+CALL Lcom/oddyarts/AurumBladeEXNative/Natives; getDeviceID()[B :: invoke-static Lcom/oddyarts/AurumBladeEXNative/Natives;->checkReadPhonePermission()Z
+CALL Lcom/oddyarts/AurumBladeEXNative/Natives; getLocalizedStr(Ljava/lang/String;)[B :: invoke-static v5, Lcom/oddyarts/AurumBladeEXNative/Natives;->CheckNumber(Ljava/lang/String;)Z
+CALL Lcom/oddyarts/AurumBladeEXNative/Natives; getPhoneNumber()[B :: invoke-static Lcom/oddyarts/AurumBladeEXNative/Natives;->isAirplaneModeOn()Z
+CALL Lcom/oddyarts/AurumBladeEXNative/Natives; getPhoneNumber()[B :: invoke-static Lcom/oddyarts/AurumBladeEXNative/Natives;->checkReadPhonePermission()Z
+CALL Lcom/oddyarts/AurumBladeEXNative/Natives; getUTFMultiStringHeight(Ljava/lang/String; I I I)I :: invoke-static v4, v6, v1, v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->getMultiLineCount(Ljava/lang/String; I Landroid/graphics/Paint; [[I)I
+CALL Lcom/oddyarts/AurumBladeEXNative/Natives; pauseGame()V :: invoke-static Lcom/oddyarts/AurumBladeEXNative/Natives;->isPlayingBGM()Z
+CALL Lcom/oddyarts/AurumBladeEXNative/Natives; pauseGame()V :: invoke-static Lcom/oddyarts/AurumBladeEXNative/Natives;->stopBGMSound()V
+CALL Lcom/oddyarts/AurumBladeEXNative/Natives; resumeGame()V :: invoke-static Lcom/oddyarts/AurumBladeEXNative/Natives;->ndkResumeStatus()V
+CALL Lcom/oddyarts/AurumBladeEXNative/Natives; resumeGame()V :: invoke-static Lcom/oddyarts/AurumBladeEXNative/Natives;->releaseBGMResource()V
+CALL Lcom/oddyarts/AurumBladeEXNative/Natives; resumeGame()V :: invoke-static v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->loadBGMResource(I)V
+CALL Lcom/oddyarts/AurumBladeEXNative/Natives; resumeGame()V :: invoke-static v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->startBGMSound(Z)V
+CALL Lcom/oddyarts/AurumBladeEXNative/Natives; exitGame()V :: invoke-static Lcom/oddyarts/AurumBladeEXNative/Natives;->stopBGMSound()V
+CALL Lcom/oddyarts/AurumBladeEXNative/Natives; exitGame()V :: invoke-virtual v2, Lcom/oddyarts/AurumBladeEXNative/Natives;->ndkCloseSocket()V
+CALL Lcom/oddyarts/AurumBladeEXNative/g; a(Lcom/oddyarts/AurumBladeEXNative/a/a/r; Lcom/oddyarts/AurumBladeEXNative/a/a/p;)V :: invoke-virtual v0, v1, Lcom/oddyarts/AurumBladeEXNative/Natives;->ndkResultPurchaseStr([B)V
+CALL Lcom/oddyarts/AurumBladeEXNative/j; onClick(Landroid/content/DialogInterface; I)V :: invoke-virtual v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->exitGame()V
+CALL Lcom/oddyarts/AurumBladeEXNative/l; onClick(Landroid/content/DialogInterface; I)V :: invoke-virtual v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->exitGame()V
+CALL Lcom/oddyarts/AurumBladeEXNative/w; <init>(Landroid/content/Context; I I)V :: invoke-direct v0, v1, v4, v5, Lcom/oddyarts/AurumBladeEXNative/Natives;-><init>(Landroid/content/Context; I I)V
+CALL Lcom/oddyarts/AurumBladeEXNative/w; a(I)V :: invoke-virtual v0, v2, Lcom/oddyarts/AurumBladeEXNative/Natives;->ndkKeyPress(I)V
+CALL Lcom/oddyarts/AurumBladeEXNative/w; a(I I I)V :: invoke-virtual v0, v2, v3, v4, Lcom/oddyarts/AurumBladeEXNative/Natives;->ndkTouchPress(I I I)V
+CALL Lcom/oddyarts/AurumBladeEXNative/w; b(I)V :: invoke-virtual v0, v2, Lcom/oddyarts/AurumBladeEXNative/Natives;->ndkKeyRelease(I)V
+CALL Lcom/oddyarts/AurumBladeEXNative/w; b(I I I)V :: invoke-virtual v0, v2, v3, v4, Lcom/oddyarts/AurumBladeEXNative/Natives;->ndkTouchRelease(I I I)V
+CALL Lcom/oddyarts/AurumBladeEXNative/w; c(I)V :: invoke-virtual v0, v2, Lcom/oddyarts/AurumBladeEXNative/Natives;->ndkKeyRepeat(I)V
+CALL Lcom/oddyarts/AurumBladeEXNative/w; c(I I I)V :: invoke-virtual v0, v2, v3, v4, Lcom/oddyarts/AurumBladeEXNative/Natives;->ndkTouchDrag(I I I)V
+CALL Lcom/oddyarts/AurumBladeEXNative/w; onDrawFrame(Ljavax/microedition/khronos/opengles/GL10;)V :: invoke-virtual v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->ndkOpenGLDraw()V
+CALL Lcom/oddyarts/AurumBladeEXNative/w; onSurfaceChanged(Ljavax/microedition/khronos/opengles/GL10; I I)V :: invoke-virtual v0, v3, v4, Lcom/oddyarts/AurumBladeEXNative/Natives;->ndkSurfaceChanged(I I)V
+CALL Lcom/oddyarts/AurumBladeEXNative/w; onSurfaceCreated(Ljavax/microedition/khronos/opengles/GL10; Ljavax/microedition/khronos/egl/EGLConfig;)V :: invoke-virtual v1, v0, v2, Lcom/oddyarts/AurumBladeEXNative/Natives;->ndkOpenGLInit(Ljava/lang/String; Z)V

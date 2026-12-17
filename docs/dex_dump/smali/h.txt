@@ -1,0 +1,40 @@
+class Lcom/oddyarts/AurumBladeEXNative/h; super Ljava/lang/Object; 
+field a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity; final constructor
+method <init>(Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;)V 
+  iput-object v1, v0, Lcom/oddyarts/AurumBladeEXNative/h;->a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-direct v0, Ljava/lang/Object;-><init>()V
+  return-void 
+method a(Lcom/oddyarts/AurumBladeEXNative/a/a/p;)V public
+  iget-object v0, v3, Lcom/oddyarts/AurumBladeEXNative/h;->a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  const/4 v1, 0
+  invoke-static v0, v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->a(Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity; Z)V
+  invoke-virtual v4, Lcom/oddyarts/AurumBladeEXNative/a/a/p;->c()Z
+  move-result v0
+  if-nez v0, +017h
+  const-string v0, "IN_APP_V3"
+  new-instance v1, Ljava/lang/StringBuilder;
+  const-string v2, "Problem setting up In-app Billing: "
+  invoke-direct v1, v2, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v1, v4, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-static v0, v1, Landroid/util/Log;->d(Ljava/lang/String; Ljava/lang/String;)I
+  return-void 
+  iget-object v0, v3, Lcom/oddyarts/AurumBladeEXNative/h;->a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-static v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->a(Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;)Lcom/oddyarts/AurumBladeEXNative/a/a/d;
+  move-result-object v0
+  if-eqz v0, -007h
+  const-string v0, "IN_APP_V3"
+  const-string v1, "Setup successful. Querying inventory."
+  invoke-static v0, v1, Landroid/util/Log;->d(Ljava/lang/String; Ljava/lang/String;)I
+  iget-object v0, v3, Lcom/oddyarts/AurumBladeEXNative/h;->a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-static v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->a(Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;)Lcom/oddyarts/AurumBladeEXNative/a/a/d;
+  move-result-object v0
+  iget-object v1, v3, Lcom/oddyarts/AurumBladeEXNative/h;->a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  iget-object v1, v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->d Lcom/oddyarts/AurumBladeEXNative/a/a/o;
+  invoke-virtual v0, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Lcom/oddyarts/AurumBladeEXNative/a/a/o;)V
+  iget-object v0, v3, Lcom/oddyarts/AurumBladeEXNative/h;->a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  const/4 v1, 1
+  invoke-static v0, v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->a(Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity; Z)V
+  goto -23h

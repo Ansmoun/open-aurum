@@ -1,0 +1,134 @@
+class Lcom/oddyarts/AurumBladeEXNative/w; super Ljava/lang/Object; public
+field a Lcom/oddyarts/AurumBladeEXNative/Natives; public
+field b Landroid/content/Context; private
+field c J private
+field d J private
+method <init>(Landroid/content/Context; I I)V public
+  const/4 v0, 0
+  invoke-direct v2, Ljava/lang/Object;-><init>()V
+  iput-object v0, v2, Lcom/oddyarts/AurumBladeEXNative/w;->a Lcom/oddyarts/AurumBladeEXNative/Natives;
+  iput-object v0, v2, Lcom/oddyarts/AurumBladeEXNative/w;->b Landroid/content/Context;
+  iput-object v3, v2, Lcom/oddyarts/AurumBladeEXNative/w;->b Landroid/content/Context;
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/Natives;
+  iget-object v1, v2, Lcom/oddyarts/AurumBladeEXNative/w;->b Landroid/content/Context;
+  invoke-direct v0, v1, v4, v5, Lcom/oddyarts/AurumBladeEXNative/Natives;-><init>(Landroid/content/Context; I I)V
+  iput-object v0, v2, Lcom/oddyarts/AurumBladeEXNative/w;->a Lcom/oddyarts/AurumBladeEXNative/Natives;
+  return-void 
+method a(Ljavax/microedition/khronos/opengles/GL10;)Z private
+  const-string v0, "GL_OES_framebuffer_object"
+  invoke-direct v1, v2, v0, Lcom/oddyarts/AurumBladeEXNative/w;->a(Ljavax/microedition/khronos/opengles/GL10; Ljava/lang/String;)Z
+  move-result v0
+  return v0
+method a(Ljavax/microedition/khronos/opengles/GL10; Ljava/lang/String;)Z private
+  new-instance v0, Ljava/lang/StringBuilder;
+  const-string v1, " "
+  invoke-direct v0, v1, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  const/16 v1, 7939
+  invoke-interface v4, v1, Ljavax/microedition/khronos/opengles/GL10;->glGetString(I)Ljava/lang/String;
+  move-result-object v1
+  invoke-virtual v0, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  const-string v1, " "
+  invoke-virtual v0, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  new-instance v1, Ljava/lang/StringBuilder;
+  const-string v2, " "
+  invoke-direct v1, v2, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v1, v5, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  const-string v2, " "
+  invoke-virtual v1, v2, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-virtual v0, v1, Ljava/lang/String;->indexOf(Ljava/lang/String;)I
+  move-result v0
+  if-ltz v0, +004h
+  const/4 v0, 1
+  return v0
+  const/4 v0, 0
+  goto -2h
+method a()V public
+  return-void 
+method a(I)V public
+  iget-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/w;->a Lcom/oddyarts/AurumBladeEXNative/Natives;
+  invoke-virtual v0, v2, Lcom/oddyarts/AurumBladeEXNative/Natives;->ndkKeyPress(I)V
+  return-void 
+method a(I I I)V public
+  iget-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/w;->a Lcom/oddyarts/AurumBladeEXNative/Natives;
+  invoke-virtual v0, v2, v3, v4, Lcom/oddyarts/AurumBladeEXNative/Natives;->ndkTouchPress(I I I)V
+  return-void 
+method b(I)V public
+  iget-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/w;->a Lcom/oddyarts/AurumBladeEXNative/Natives;
+  invoke-virtual v0, v2, Lcom/oddyarts/AurumBladeEXNative/Natives;->ndkKeyRelease(I)V
+  return-void 
+method b(I I I)V public
+  iget-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/w;->a Lcom/oddyarts/AurumBladeEXNative/Natives;
+  invoke-virtual v0, v2, v3, v4, Lcom/oddyarts/AurumBladeEXNative/Natives;->ndkTouchRelease(I I I)V
+  return-void 
+method c(I)V public
+  iget-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/w;->a Lcom/oddyarts/AurumBladeEXNative/Natives;
+  invoke-virtual v0, v2, Lcom/oddyarts/AurumBladeEXNative/Natives;->ndkKeyRepeat(I)V
+  return-void 
+method c(I I I)V public
+  iget-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/w;->a Lcom/oddyarts/AurumBladeEXNative/Natives;
+  invoke-virtual v0, v2, v3, v4, Lcom/oddyarts/AurumBladeEXNative/Natives;->ndkTouchDrag(I I I)V
+  return-void 
+method onDrawFrame(Ljavax/microedition/khronos/opengles/GL10;)V public
+  const-wide/16 v4, 50
+  invoke-static Ljava/lang/System;->currentTimeMillis()J
+  move-result-wide v0
+  iput-wide v0, v6, Lcom/oddyarts/AurumBladeEXNative/w;->c J
+  iget-object v0, v6, Lcom/oddyarts/AurumBladeEXNative/w;->a Lcom/oddyarts/AurumBladeEXNative/Natives;
+  invoke-virtual v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->ndkOpenGLDraw()V
+  invoke-static Ljava/lang/System;->currentTimeMillis()J
+  move-result-wide v0
+  iget-wide v2, v6, Lcom/oddyarts/AurumBladeEXNative/w;->c J
+  sub-long/2addr v0, v2
+  iput-wide v0, v6, Lcom/oddyarts/AurumBladeEXNative/w;->c J
+  iget-wide v0, v6, Lcom/oddyarts/AurumBladeEXNative/w;->c J
+  cmp-long v0, v0, v4
+  if-gez v0, +00dh
+  iget-wide v0, v6, Lcom/oddyarts/AurumBladeEXNative/w;->c J
+  sub-long v0, v4, v0
+  iput-wide v0, v6, Lcom/oddyarts/AurumBladeEXNative/w;->d J
+  iget-wide v0, v6, Lcom/oddyarts/AurumBladeEXNative/w;->d J
+  invoke-static v0, v1, Ljava/lang/Thread;->sleep(J)V
+  return-void 
+  move-exception v0
+  sget-object v1, Ljava/lang/System;->out Ljava/io/PrintStream;
+  new-instance v2, Ljava/lang/StringBuilder;
+  const-string v3, "onDrawFrame() - Exception "
+  invoke-direct v2, v3, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v2, v0, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v1, v0, Ljava/io/PrintStream;->println(Ljava/lang/String;)V
+  goto -16h
+method onSurfaceChanged(Ljavax/microedition/khronos/opengles/GL10; I I)V public
+  iget-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/w;->a Lcom/oddyarts/AurumBladeEXNative/Natives;
+  invoke-virtual v0, v3, v4, Lcom/oddyarts/AurumBladeEXNative/Natives;->ndkSurfaceChanged(I I)V
+  return-void 
+method onSurfaceCreated(Ljavax/microedition/khronos/opengles/GL10; Ljavax/microedition/khronos/egl/EGLConfig;)V public
+  iget-object v0, v3, Lcom/oddyarts/AurumBladeEXNative/w;->b Landroid/content/Context;
+  invoke-virtual v0, Landroid/content/Context;->getPackageManager()Landroid/content/pm/PackageManager;
+  move-result-object v0
+  const-string v1, "com.oddyarts.AurumBladeEXNative"
+  const/4 v2, 0
+  invoke-virtual v0, v1, v2, Landroid/content/pm/PackageManager;->getApplicationInfo(Ljava/lang/String; I)Landroid/content/pm/ApplicationInfo;
+  move-result-object v0
+  iget-object v0, v0, Landroid/content/pm/ApplicationInfo;->sourceDir Ljava/lang/String;
+  iget-object v1, v3, Lcom/oddyarts/AurumBladeEXNative/w;->a Lcom/oddyarts/AurumBladeEXNative/Natives;
+  invoke-direct v3, v4, Lcom/oddyarts/AurumBladeEXNative/w;->a(Ljavax/microedition/khronos/opengles/GL10;)Z
+  move-result v2
+  invoke-virtual v1, v0, v2, Lcom/oddyarts/AurumBladeEXNative/Natives;->ndkOpenGLInit(Ljava/lang/String; Z)V
+  return-void 
+  move-exception v0
+  invoke-virtual v0, Landroid/content/pm/PackageManager$NameNotFoundException;->printStackTrace()V
+  new-instance v0, Ljava/lang/RuntimeException;
+  const-string v1, "Unable to locate assets, aborting..."
+  invoke-direct v0, v1, Ljava/lang/RuntimeException;-><init>(Ljava/lang/String;)V
+  throw v0

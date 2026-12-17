@@ -1,0 +1,108 @@
+class Lcom/oddyarts/AurumBladeEXNative/a; super Ljava/lang/Object; public
+field a Ljava/lang/String; private static final
+field b Ljava/lang/String; private static final
+field c I private static final
+field d I private static final
+method <init>()V public
+  invoke-direct v0, Ljava/lang/Object;-><init>()V
+  return-void 
+method a(Landroid/content/Context; Landroid/content/SharedPreferences$Editor; Ljava/lang/String; Ljava/lang/String; Ljava/lang/String; Ljava/lang/String;)V public static
+  const/4 v5, 4
+  new-instance v0, Landroid/app/Dialog;
+  invoke-direct v0, v6, Landroid/app/Dialog;-><init>(Landroid/content/Context;)V
+  const-string v1, "S.O.L : STONE OF LIFE"
+  invoke-virtual v0, v1, Landroid/app/Dialog;->setTitle(Ljava/lang/CharSequence;)V
+  new-instance v1, Landroid/widget/LinearLayout;
+  invoke-direct v1, v6, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+  const/4 v2, 1
+  invoke-virtual v1, v2, Landroid/widget/LinearLayout;->setOrientation(I)V
+  new-instance v2, Landroid/widget/TextView;
+  invoke-direct v2, v6, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
+  invoke-virtual v2, v8, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+  const/16 v3, 240
+  invoke-virtual v2, v3, Landroid/widget/TextView;->setWidth(I)V
+  const/4 v3, 0
+  const/16 v4, 10
+  invoke-virtual v2, v5, v3, v5, v4, Landroid/widget/TextView;->setPadding(I I I I)V
+  invoke-virtual v1, v2, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+  new-instance v2, Landroid/widget/Button;
+  invoke-direct v2, v6, Landroid/widget/Button;-><init>(Landroid/content/Context;)V
+  invoke-virtual v2, v9, Landroid/widget/Button;->setText(Ljava/lang/CharSequence;)V
+  new-instance v3, Lcom/oddyarts/AurumBladeEXNative/b;
+  invoke-direct v3, v7, v6, v0, Lcom/oddyarts/AurumBladeEXNative/b;-><init>(Landroid/content/SharedPreferences$Editor; Landroid/content/Context; Landroid/app/Dialog;)V
+  invoke-virtual v2, v3, Landroid/widget/Button;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+  invoke-virtual v1, v2, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+  new-instance v2, Landroid/widget/Button;
+  invoke-direct v2, v6, Landroid/widget/Button;-><init>(Landroid/content/Context;)V
+  invoke-virtual v2, v10, Landroid/widget/Button;->setText(Ljava/lang/CharSequence;)V
+  new-instance v3, Lcom/oddyarts/AurumBladeEXNative/c;
+  invoke-direct v3, v0, Lcom/oddyarts/AurumBladeEXNative/c;-><init>(Landroid/app/Dialog;)V
+  invoke-virtual v2, v3, Landroid/widget/Button;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+  invoke-virtual v1, v2, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+  new-instance v2, Landroid/widget/Button;
+  invoke-direct v2, v6, Landroid/widget/Button;-><init>(Landroid/content/Context;)V
+  invoke-virtual v2, v11, Landroid/widget/Button;->setText(Ljava/lang/CharSequence;)V
+  new-instance v3, Lcom/oddyarts/AurumBladeEXNative/d;
+  invoke-direct v3, v7, v0, Lcom/oddyarts/AurumBladeEXNative/d;-><init>(Landroid/content/SharedPreferences$Editor; Landroid/app/Dialog;)V
+  invoke-virtual v2, v3, Landroid/widget/Button;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+  invoke-virtual v1, v2, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+  invoke-virtual v0, v1, Landroid/app/Dialog;->setContentView(Landroid/view/View;)V
+  invoke-virtual v0, Landroid/app/Dialog;->show()V
+  return-void 
+method a(Landroid/content/Context; Ljava/lang/String; Ljava/lang/String; Ljava/lang/String; Ljava/lang/String;)V public static
+  const/4 v2, 0
+  const-wide/16 v6, 0
+  const-string v0, "com.oddyarts.StoneOfLifeNative"
+  invoke-virtual v8, v0, v2, Landroid/content/Context;->getSharedPreferences(Ljava/lang/String; I)Landroid/content/SharedPreferences;
+  move-result-object v0
+  if-nez v0, +003h
+  return-void 
+  const-string v1, "dontshowagain"
+  invoke-interface v0, v1, v2, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String; Z)Z
+  move-result v1
+  if-nez v1, -007h
+  invoke-interface v0, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+  move-result-object v1
+  const-string v2, "launch_count"
+  invoke-interface v0, v2, v6, v7, Landroid/content/SharedPreferences;->getLong(Ljava/lang/String; J)J
+  move-result-wide v2
+  const-wide/16 v4, 1
+  add-long/2addr v2, v4
+  const-string v4, "launch_count"
+  invoke-interface v1, v4, v2, v3, Landroid/content/SharedPreferences$Editor;->putLong(Ljava/lang/String; J)Landroid/content/SharedPreferences$Editor;
+  const-string v4, "date_firstlaunch"
+  invoke-interface v0, v4, v6, v7, Landroid/content/SharedPreferences;->getLong(Ljava/lang/String; J)J
+  move-result-wide v4
+  invoke-static v4, v5, Ljava/lang/Long;->valueOf(J)Ljava/lang/Long;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/Long;->longValue()J
+  move-result-wide v4
+  cmp-long v4, v4, v6
+  if-nez v4, +013h
+  invoke-static Ljava/lang/System;->currentTimeMillis()J
+  move-result-wide v4
+  invoke-static v4, v5, Ljava/lang/Long;->valueOf(J)Ljava/lang/Long;
+  move-result-object v0
+  const-string v4, "date_firstlaunch"
+  invoke-virtual v0, Ljava/lang/Long;->longValue()J
+  move-result-wide v6
+  invoke-interface v1, v4, v6, v7, Landroid/content/SharedPreferences$Editor;->putLong(Ljava/lang/String; J)Landroid/content/SharedPreferences$Editor;
+  const-wide/16 v4, 7
+  cmp-long v2, v2, v4
+  if-ltz v2, +01ah
+  invoke-static Ljava/lang/System;->currentTimeMillis()J
+  move-result-wide v2
+  invoke-virtual v0, Ljava/lang/Long;->longValue()J
+  move-result-wide v4
+  const-wide/32 v6, 259200000
+  add-long/2addr v4, v6
+  cmp-long v0, v2, v4
+  if-ltz v0, +00ah
+  move-object v0, v8
+  move-object v2, v9
+  move-object v3, v10
+  move-object v4, v11
+  move-object v5, v12
+  invoke-static/range v0 ... v5, Lcom/oddyarts/AurumBladeEXNative/a;->a(Landroid/content/Context; Landroid/content/SharedPreferences$Editor; Ljava/lang/String; Ljava/lang/String; Ljava/lang/String; Ljava/lang/String;)V
+  invoke-interface v1, Landroid/content/SharedPreferences$Editor;->commit()Z
+  goto -5fh

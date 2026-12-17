@@ -1,0 +1,25 @@
+class Lcom/oddyarts/AurumBladeEXNative/a/a/i; super Ljava/lang/Object; 
+field a Lcom/oddyarts/AurumBladeEXNative/a/a/h; final constructor
+field b Lcom/oddyarts/AurumBladeEXNative/a/a/k; private final constructor
+field c Ljava/util/List; private final constructor
+field d Ljava/util/List; private final constructor
+method <init>(Lcom/oddyarts/AurumBladeEXNative/a/a/h; Lcom/oddyarts/AurumBladeEXNative/a/a/k; Ljava/util/List; Ljava/util/List;)V 
+  iput-object v1, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/i;->a Lcom/oddyarts/AurumBladeEXNative/a/a/h;
+  iput-object v2, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/i;->b Lcom/oddyarts/AurumBladeEXNative/a/a/k;
+  iput-object v3, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/i;->c Ljava/util/List;
+  iput-object v4, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/i;->d Ljava/util/List;
+  invoke-direct v0, Ljava/lang/Object;-><init>()V
+  return-void 
+method run()V public
+  const/4 v3, 0
+  iget-object v2, v4, Lcom/oddyarts/AurumBladeEXNative/a/a/i;->b Lcom/oddyarts/AurumBladeEXNative/a/a/k;
+  iget-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/a/a/i;->c Ljava/util/List;
+  invoke-interface v0, v3, Ljava/util/List;->get(I)Ljava/lang/Object;
+  move-result-object v0
+  check-cast v0, Lcom/oddyarts/AurumBladeEXNative/a/a/r;
+  iget-object v1, v4, Lcom/oddyarts/AurumBladeEXNative/a/a/i;->d Ljava/util/List;
+  invoke-interface v1, v3, Ljava/util/List;->get(I)Ljava/lang/Object;
+  move-result-object v1
+  check-cast v1, Lcom/oddyarts/AurumBladeEXNative/a/a/p;
+  invoke-interface v2, v0, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/k;->a(Lcom/oddyarts/AurumBladeEXNative/a/a/r; Lcom/oddyarts/AurumBladeEXNative/a/a/p;)V
+  return-void 

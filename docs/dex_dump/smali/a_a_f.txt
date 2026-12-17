@@ -1,0 +1,42 @@
+class Lcom/oddyarts/AurumBladeEXNative/a/a/f; super Ljava/lang/Object; 
+field a Lcom/oddyarts/AurumBladeEXNative/a/a/d; final constructor
+field b Z private final constructor
+field c Ljava/util/List; private final constructor
+field d Lcom/oddyarts/AurumBladeEXNative/a/a/o; private final constructor
+field e Landroid/os/Handler; private final constructor
+method <init>(Lcom/oddyarts/AurumBladeEXNative/a/a/d; Z Ljava/util/List; Lcom/oddyarts/AurumBladeEXNative/a/a/o; Landroid/os/Handler;)V 
+  iput-object v1, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/f;->a Lcom/oddyarts/AurumBladeEXNative/a/a/d;
+  iput-boolean v2, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/f;->b Z
+  iput-object v3, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/f;->c Ljava/util/List;
+  iput-object v4, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/f;->d Lcom/oddyarts/AurumBladeEXNative/a/a/o;
+  iput-object v5, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/f;->e Landroid/os/Handler;
+  invoke-direct v0, Ljava/lang/Object;-><init>()V
+  return-void 
+method run()V public
+  new-instance v1, Lcom/oddyarts/AurumBladeEXNative/a/a/p;
+  const/4 v0, 0
+  const-string v2, "Inventory refresh successful."
+  invoke-direct v1, v0, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/p;-><init>(I Ljava/lang/String;)V
+  const/4 v0, 0
+  iget-object v2, v5, Lcom/oddyarts/AurumBladeEXNative/a/a/f;->a Lcom/oddyarts/AurumBladeEXNative/a/a/d;
+  iget-boolean v3, v5, Lcom/oddyarts/AurumBladeEXNative/a/a/f;->b Z
+  iget-object v4, v5, Lcom/oddyarts/AurumBladeEXNative/a/a/f;->c Ljava/util/List;
+  invoke-virtual v2, v3, v4, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Z Ljava/util/List;)Lcom/oddyarts/AurumBladeEXNative/a/a/q;
+  move-result-object v0
+  iget-object v2, v5, Lcom/oddyarts/AurumBladeEXNative/a/a/f;->a Lcom/oddyarts/AurumBladeEXNative/a/a/d;
+  invoke-virtual v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->c()V
+  iget-object v2, v5, Lcom/oddyarts/AurumBladeEXNative/a/a/f;->a Lcom/oddyarts/AurumBladeEXNative/a/a/d;
+  iget-boolean v2, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->d Z
+  if-nez v2, +012h
+  iget-object v2, v5, Lcom/oddyarts/AurumBladeEXNative/a/a/f;->d Lcom/oddyarts/AurumBladeEXNative/a/a/o;
+  if-eqz v2, +00eh
+  iget-object v2, v5, Lcom/oddyarts/AurumBladeEXNative/a/a/f;->e Landroid/os/Handler;
+  new-instance v3, Lcom/oddyarts/AurumBladeEXNative/a/a/g;
+  iget-object v4, v5, Lcom/oddyarts/AurumBladeEXNative/a/a/f;->d Lcom/oddyarts/AurumBladeEXNative/a/a/o;
+  invoke-direct v3, v5, v4, v1, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/g;-><init>(Lcom/oddyarts/AurumBladeEXNative/a/a/f; Lcom/oddyarts/AurumBladeEXNative/a/a/o; Lcom/oddyarts/AurumBladeEXNative/a/a/p; Lcom/oddyarts/AurumBladeEXNative/a/a/q;)V
+  invoke-virtual v2, v3, Landroid/os/Handler;->post(Ljava/lang/Runnable;)Z
+  return-void 
+  move-exception v1
+  invoke-virtual v1, Lcom/oddyarts/AurumBladeEXNative/a/a/c;->a()Lcom/oddyarts/AurumBladeEXNative/a/a/p;
+  move-result-object v1
+  goto -21h

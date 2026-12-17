@@ -1,0 +1,20 @@
+class Lcom/oddyarts/AurumBladeEXNative/d; super Ljava/lang/Object; 
+field a Landroid/content/SharedPreferences$Editor; private final constructor
+field b Landroid/app/Dialog; private final constructor
+method <init>(Landroid/content/SharedPreferences$Editor; Landroid/app/Dialog;)V 
+  iput-object v1, v0, Lcom/oddyarts/AurumBladeEXNative/d;->a Landroid/content/SharedPreferences$Editor;
+  iput-object v2, v0, Lcom/oddyarts/AurumBladeEXNative/d;->b Landroid/app/Dialog;
+  invoke-direct v0, Ljava/lang/Object;-><init>()V
+  return-void 
+method onClick(Landroid/view/View;)V public
+  iget-object v0, v3, Lcom/oddyarts/AurumBladeEXNative/d;->a Landroid/content/SharedPreferences$Editor;
+  if-eqz v0, +00fh
+  iget-object v0, v3, Lcom/oddyarts/AurumBladeEXNative/d;->a Landroid/content/SharedPreferences$Editor;
+  const-string v1, "dontshowagain"
+  const/4 v2, 1
+  invoke-interface v0, v1, v2, Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String; Z)Landroid/content/SharedPreferences$Editor;
+  iget-object v0, v3, Lcom/oddyarts/AurumBladeEXNative/d;->a Landroid/content/SharedPreferences$Editor;
+  invoke-interface v0, Landroid/content/SharedPreferences$Editor;->commit()Z
+  iget-object v0, v3, Lcom/oddyarts/AurumBladeEXNative/d;->b Landroid/app/Dialog;
+  invoke-virtual v0, Landroid/app/Dialog;->dismiss()V
+  return-void 

@@ -1,0 +1,145 @@
+class Lcom/oddyarts/AurumBladeEXNative/p; super Ljava/lang/Object; public
+field a Landroid/media/MediaPlayer; public
+field b Landroid/content/Context; private
+field c I private
+method <init>(Landroid/content/Context;)V public
+  const/4 v1, 0
+  const/4 v0, 0
+  invoke-direct v2, Ljava/lang/Object;-><init>()V
+  iput-object v1, v2, Lcom/oddyarts/AurumBladeEXNative/p;->b Landroid/content/Context;
+  iput v0, v2, Lcom/oddyarts/AurumBladeEXNative/p;->c I
+  iput-object v3, v2, Lcom/oddyarts/AurumBladeEXNative/p;->b Landroid/content/Context;
+  iput-object v1, v2, Lcom/oddyarts/AurumBladeEXNative/p;->a Landroid/media/MediaPlayer;
+  invoke-virtual v2, v0, Lcom/oddyarts/AurumBladeEXNative/p;->a(I)V
+  return-void 
+method a()I public
+  iget v0, v1, Lcom/oddyarts/AurumBladeEXNative/p;->c I
+  return v0
+method a(I)V public
+  iput v1, v0, Lcom/oddyarts/AurumBladeEXNative/p;->c I
+  return-void 
+method a(Z)Z public
+  const/4 v0, 0
+  iget-object v1, v5, Lcom/oddyarts/AurumBladeEXNative/p;->a Landroid/media/MediaPlayer;
+  if-nez v1, +003h
+  return v0
+  iget-object v1, v5, Lcom/oddyarts/AurumBladeEXNative/p;->a Landroid/media/MediaPlayer;
+  invoke-virtual v1, v6, Landroid/media/MediaPlayer;->setLooping(Z)V
+  iget-object v1, v5, Lcom/oddyarts/AurumBladeEXNative/p;->a Landroid/media/MediaPlayer;
+  invoke-virtual v1, Landroid/media/MediaPlayer;->start()V
+  const/4 v0, 1
+  goto -ch
+  move-exception v1
+  const-string v2, "playAVSound()"
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "Exception : "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-static v2, v1, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  goto -22h
+method b()Z public
+  const/4 v0, 0
+  iget-object v1, v5, Lcom/oddyarts/AurumBladeEXNative/p;->a Landroid/media/MediaPlayer;
+  if-nez v1, +003h
+  return v0
+  iget-object v1, v5, Lcom/oddyarts/AurumBladeEXNative/p;->a Landroid/media/MediaPlayer;
+  invoke-virtual v1, Landroid/media/MediaPlayer;->release()V
+  const/4 v1, 0
+  iput-object v1, v5, Lcom/oddyarts/AurumBladeEXNative/p;->a Landroid/media/MediaPlayer;
+  const/4 v0, 1
+  goto -ah
+  move-exception v1
+  const-string v2, "releaseAVSoundResource()"
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "Exception : "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-static v2, v1, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  goto -20h
+method b(I)Z public
+  const/4 v6, 0
+  iget-object v0, v8, Lcom/oddyarts/AurumBladeEXNative/p;->a Landroid/media/MediaPlayer;
+  if-eqz v0, +004h
+  move v0, v6
+  return v0
+  new-instance v0, Landroid/media/MediaPlayer;
+  invoke-direct v0, Landroid/media/MediaPlayer;-><init>()V
+  iput-object v0, v8, Lcom/oddyarts/AurumBladeEXNative/p;->a Landroid/media/MediaPlayer;
+  iget-object v0, v8, Lcom/oddyarts/AurumBladeEXNative/p;->b Landroid/content/Context;
+  invoke-virtual v0, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
+  move-result-object v0
+  invoke-virtual v0, Landroid/content/res/Resources;->getAssets()Landroid/content/res/AssetManager;
+  move-result-object v0
+  new-instance v1, Ljava/lang/StringBuilder;
+  const-string v2, "res/sound/"
+  invoke-direct v1, v2, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v1, v9, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+  move-result-object v1
+  const-string v2, ".mp3"
+  invoke-virtual v1, v2, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-virtual v0, v1, Landroid/content/res/AssetManager;->openFd(Ljava/lang/String;)Landroid/content/res/AssetFileDescriptor;
+  move-result-object v7
+  iget-object v0, v8, Lcom/oddyarts/AurumBladeEXNative/p;->a Landroid/media/MediaPlayer;
+  invoke-virtual v7, Landroid/content/res/AssetFileDescriptor;->getFileDescriptor()Ljava/io/FileDescriptor;
+  move-result-object v1
+  invoke-virtual v7, Landroid/content/res/AssetFileDescriptor;->getStartOffset()J
+  move-result-wide v2
+  invoke-virtual v7, Landroid/content/res/AssetFileDescriptor;->getLength()J
+  move-result-wide v4
+  invoke-virtual/range v0 ... v5, Landroid/media/MediaPlayer;->setDataSource(Ljava/io/FileDescriptor; J J)V
+  iget-object v0, v8, Lcom/oddyarts/AurumBladeEXNative/p;->a Landroid/media/MediaPlayer;
+  invoke-virtual v0, Landroid/media/MediaPlayer;->prepare()V
+  invoke-virtual v7, Landroid/content/res/AssetFileDescriptor;->close()V
+  invoke-virtual v8, v9, Lcom/oddyarts/AurumBladeEXNative/p;->a(I)V
+  const/4 v0, 1
+  goto -48h
+  move-exception v0
+  const-string v1, "loadAVSoundResource()"
+  new-instance v2, Ljava/lang/StringBuilder;
+  const-string v3, "Exception : "
+  invoke-direct v2, v3, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v2, v0, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-static v1, v0, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  move v0, v6
+  goto -5fh
+method c()Z public
+  iget-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/p;->a Landroid/media/MediaPlayer;
+  if-nez v0, +004h
+  const/4 v0, 0
+  return v0
+  iget-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/p;->a Landroid/media/MediaPlayer;
+  invoke-virtual v0, Landroid/media/MediaPlayer;->isPlaying()Z
+  move-result v0
+  goto -7h
+method d()Z public
+  const/4 v0, 0
+  iget-object v1, v5, Lcom/oddyarts/AurumBladeEXNative/p;->a Landroid/media/MediaPlayer;
+  if-nez v1, +003h
+  return v0
+  iget-object v1, v5, Lcom/oddyarts/AurumBladeEXNative/p;->a Landroid/media/MediaPlayer;
+  invoke-virtual v1, Landroid/media/MediaPlayer;->stop()V
+  const/4 v0, 1
+  goto -7h
+  move-exception v1
+  const-string v2, "stopAVSound()"
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "Exception : "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-static v2, v1, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  goto -1dh

@@ -1,0 +1,11 @@
+class Lcom/oddyarts/AurumBladeEXNative/t; super Ljava/lang/Object; 
+field a Lcom/oddyarts/AurumBladeEXNative/s; final constructor
+method <init>(Lcom/oddyarts/AurumBladeEXNative/s;)V 
+  iput-object v1, v0, Lcom/oddyarts/AurumBladeEXNative/t;->a Lcom/oddyarts/AurumBladeEXNative/s;
+  invoke-direct v0, Ljava/lang/Object;-><init>()V
+  return-void 
+method onClick(Landroid/view/View;)V public
+  iget-object v0, v2, Lcom/oddyarts/AurumBladeEXNative/t;->a Lcom/oddyarts/AurumBladeEXNative/s;
+  const/4 v1, 0
+  invoke-virtual v0, v1, Lcom/oddyarts/AurumBladeEXNative/s;->a(Z)Z
+  return-void 

@@ -1,0 +1,8 @@
+class Lcom/oddyarts/AurumBladeEXNative/i; super Ljava/lang/Object; 
+field a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity; final constructor
+method <init>(Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;)V 
+  iput-object v1, v0, Lcom/oddyarts/AurumBladeEXNative/i;->a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-direct v0, Ljava/lang/Object;-><init>()V
+  return-void 
+method onClick(Landroid/content/DialogInterface; I)V public
+  return-void 

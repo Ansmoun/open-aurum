@@ -1,0 +1,30 @@
+class Lcom/oddyarts/AurumBladeEXNative/b; super Ljava/lang/Object; 
+field a Landroid/content/SharedPreferences$Editor; private final constructor
+field b Landroid/content/Context; private final constructor
+field c Landroid/app/Dialog; private final constructor
+method <init>(Landroid/content/SharedPreferences$Editor; Landroid/content/Context; Landroid/app/Dialog;)V 
+  iput-object v1, v0, Lcom/oddyarts/AurumBladeEXNative/b;->a Landroid/content/SharedPreferences$Editor;
+  iput-object v2, v0, Lcom/oddyarts/AurumBladeEXNative/b;->b Landroid/content/Context;
+  iput-object v3, v0, Lcom/oddyarts/AurumBladeEXNative/b;->c Landroid/app/Dialog;
+  invoke-direct v0, Ljava/lang/Object;-><init>()V
+  return-void 
+method onClick(Landroid/view/View;)V public
+  iget-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/b;->a Landroid/content/SharedPreferences$Editor;
+  if-eqz v0, +00fh
+  iget-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/b;->a Landroid/content/SharedPreferences$Editor;
+  const-string v1, "dontshowagain"
+  const/4 v2, 1
+  invoke-interface v0, v1, v2, Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String; Z)Landroid/content/SharedPreferences$Editor;
+  iget-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/b;->a Landroid/content/SharedPreferences$Editor;
+  invoke-interface v0, Landroid/content/SharedPreferences$Editor;->commit()Z
+  iget-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/b;->b Landroid/content/Context;
+  new-instance v1, Landroid/content/Intent;
+  const-string v2, "android.intent.action.VIEW"
+  const-string v3, "market://details?id=com.oddyarts.StoneOfLifeNative"
+  invoke-static v3, Landroid/net/Uri;->parse(Ljava/lang/String;)Landroid/net/Uri;
+  move-result-object v3
+  invoke-direct v1, v2, v3, Landroid/content/Intent;-><init>(Ljava/lang/String; Landroid/net/Uri;)V
+  invoke-virtual v0, v1, Landroid/content/Context;->startActivity(Landroid/content/Intent;)V
+  iget-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/b;->c Landroid/app/Dialog;
+  invoke-virtual v0, Landroid/app/Dialog;->dismiss()V
+  return-void 

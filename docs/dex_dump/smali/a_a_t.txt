@@ -1,0 +1,65 @@
+class Lcom/oddyarts/AurumBladeEXNative/a/a/t; super Ljava/lang/Object; public
+field a Ljava/lang/String; 
+field b Ljava/lang/String; 
+field c Ljava/lang/String; 
+field d Ljava/lang/String; 
+field e Ljava/lang/String; 
+field f Ljava/lang/String; 
+field g Ljava/lang/String; 
+method <init>(Ljava/lang/String;)V public
+  const-string v0, "inapp"
+  invoke-direct v1, v0, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/t;-><init>(Ljava/lang/String; Ljava/lang/String;)V
+  return-void 
+method <init>(Ljava/lang/String; Ljava/lang/String;)V public
+  invoke-direct v2, Ljava/lang/Object;-><init>()V
+  iput-object v3, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/t;->a Ljava/lang/String;
+  iput-object v4, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/t;->g Ljava/lang/String;
+  new-instance v0, Lorg/json/JSONObject;
+  iget-object v1, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/t;->g Ljava/lang/String;
+  invoke-direct v0, v1, Lorg/json/JSONObject;-><init>(Ljava/lang/String;)V
+  const-string v1, "productId"
+  invoke-virtual v0, v1, Lorg/json/JSONObject;->optString(Ljava/lang/String;)Ljava/lang/String;
+  move-result-object v1
+  iput-object v1, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/t;->b Ljava/lang/String;
+  const-string v1, "type"
+  invoke-virtual v0, v1, Lorg/json/JSONObject;->optString(Ljava/lang/String;)Ljava/lang/String;
+  move-result-object v1
+  iput-object v1, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/t;->c Ljava/lang/String;
+  const-string v1, "price"
+  invoke-virtual v0, v1, Lorg/json/JSONObject;->optString(Ljava/lang/String;)Ljava/lang/String;
+  move-result-object v1
+  iput-object v1, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/t;->d Ljava/lang/String;
+  const-string v1, "title"
+  invoke-virtual v0, v1, Lorg/json/JSONObject;->optString(Ljava/lang/String;)Ljava/lang/String;
+  move-result-object v1
+  iput-object v1, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/t;->e Ljava/lang/String;
+  const-string v1, "description"
+  invoke-virtual v0, v1, Lorg/json/JSONObject;->optString(Ljava/lang/String;)Ljava/lang/String;
+  move-result-object v0
+  iput-object v0, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/t;->f Ljava/lang/String;
+  return-void 
+method a()Ljava/lang/String; public
+  iget-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/t;->b Ljava/lang/String;
+  return-object v0
+method b()Ljava/lang/String; public
+  iget-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/t;->c Ljava/lang/String;
+  return-object v0
+method c()Ljava/lang/String; public
+  iget-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/t;->d Ljava/lang/String;
+  return-object v0
+method d()Ljava/lang/String; public
+  iget-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/t;->e Ljava/lang/String;
+  return-object v0
+method e()Ljava/lang/String; public
+  iget-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/t;->f Ljava/lang/String;
+  return-object v0
+method toString()Ljava/lang/String; public
+  new-instance v0, Ljava/lang/StringBuilder;
+  const-string v1, "SkuDetails:"
+  invoke-direct v0, v1, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  iget-object v1, v2, Lcom/oddyarts/AurumBladeEXNative/a/a/t;->g Ljava/lang/String;
+  invoke-virtual v0, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  return-object v0

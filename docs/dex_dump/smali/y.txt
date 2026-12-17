@@ -1,0 +1,117 @@
+class Lcom/oddyarts/AurumBladeEXNative/y; super Ljava/lang/Object; 
+field a Lcom/oddyarts/AurumBladeEXNative/x; final constructor
+method <init>(Lcom/oddyarts/AurumBladeEXNative/x;)V 
+  iput-object v1, v0, Lcom/oddyarts/AurumBladeEXNative/y;->a Lcom/oddyarts/AurumBladeEXNative/x;
+  invoke-direct v0, Ljava/lang/Object;-><init>()V
+  return-void 
+method onTouch(Landroid/view/View; Landroid/view/MotionEvent;)Z public
+  const/4 v4, 2
+  const/4 v0, 0
+  const/4 v1, 1
+  iget-object v2, v7, Lcom/oddyarts/AurumBladeEXNative/y;->a Lcom/oddyarts/AurumBladeEXNative/x;
+  iget-object v2, v2, Lcom/oddyarts/AurumBladeEXNative/x;->b Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v2, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->h()Z
+  move-result v2
+  if-eqz v2, +003h
+  return v1
+  invoke-virtual v9, Landroid/view/MotionEvent;->getAction()I
+  move-result v2
+  and-int/lit16 v2, v2, 255
+  invoke-virtual v9, Landroid/view/MotionEvent;->getActionIndex()I
+  move-result v3
+  packed-switch v2, +00000aeh
+  goto -eh
+  iget-object v2, v7, Lcom/oddyarts/AurumBladeEXNative/y;->a Lcom/oddyarts/AurumBladeEXNative/x;
+  invoke-virtual v9, v0, Landroid/view/MotionEvent;->getPointerId(I)I
+  move-result v4
+  iput v4, v2, Lcom/oddyarts/AurumBladeEXNative/x;->c I
+  iget-object v2, v7, Lcom/oddyarts/AurumBladeEXNative/y;->a Lcom/oddyarts/AurumBladeEXNative/x;
+  iget-object v2, v2, Lcom/oddyarts/AurumBladeEXNative/x;->a Lcom/oddyarts/AurumBladeEXNative/w;
+  invoke-virtual v9, v3, Landroid/view/MotionEvent;->getX(I)F
+  move-result v4
+  float-to-int v4, v4
+  invoke-virtual v9, v3, Landroid/view/MotionEvent;->getY(I)F
+  move-result v3
+  float-to-int v3, v3
+  invoke-virtual v2, v0, v4, v3, Lcom/oddyarts/AurumBladeEXNative/w;->a(I I I)V
+  goto -28h
+  iget-object v2, v7, Lcom/oddyarts/AurumBladeEXNative/y;->a Lcom/oddyarts/AurumBladeEXNative/x;
+  iget v2, v2, Lcom/oddyarts/AurumBladeEXNative/x;->c I
+  invoke-virtual v9, v3, Landroid/view/MotionEvent;->getPointerId(I)I
+  move-result v4
+  if-eq v2, v4, +003h
+  move v0, v1
+  iget-object v2, v7, Lcom/oddyarts/AurumBladeEXNative/y;->a Lcom/oddyarts/AurumBladeEXNative/x;
+  iget-object v2, v2, Lcom/oddyarts/AurumBladeEXNative/x;->a Lcom/oddyarts/AurumBladeEXNative/w;
+  invoke-virtual v9, v3, Landroid/view/MotionEvent;->getX(I)F
+  move-result v4
+  float-to-int v4, v4
+  invoke-virtual v9, v3, Landroid/view/MotionEvent;->getY(I)F
+  move-result v3
+  float-to-int v3, v3
+  invoke-virtual v2, v0, v4, v3, Lcom/oddyarts/AurumBladeEXNative/w;->b(I I I)V
+  goto -45h
+  move v2, v0
+  invoke-virtual v9, Landroid/view/MotionEvent;->getPointerCount()I
+  move-result v3
+  if-ge v2, v3, -04bh
+  if-gt v2, v1, -04dh
+  iget-object v3, v7, Lcom/oddyarts/AurumBladeEXNative/y;->a Lcom/oddyarts/AurumBladeEXNative/x;
+  iget v3, v3, Lcom/oddyarts/AurumBladeEXNative/x;->c I
+  invoke-virtual v9, v2, Landroid/view/MotionEvent;->getPointerId(I)I
+  move-result v4
+  if-eq v3, v4, +05fh
+  move v3, v1
+  iget-object v4, v7, Lcom/oddyarts/AurumBladeEXNative/y;->a Lcom/oddyarts/AurumBladeEXNative/x;
+  iget-object v4, v4, Lcom/oddyarts/AurumBladeEXNative/x;->a Lcom/oddyarts/AurumBladeEXNative/w;
+  invoke-virtual v9, v2, Landroid/view/MotionEvent;->getX(I)F
+  move-result v5
+  float-to-int v5, v5
+  invoke-virtual v9, v2, Landroid/view/MotionEvent;->getY(I)F
+  move-result v6
+  float-to-int v6, v6
+  invoke-virtual v4, v3, v5, v6, Lcom/oddyarts/AurumBladeEXNative/w;->c(I I I)V
+  add-int/lit8 v2, v2, 1
+  goto -26h
+  invoke-virtual v9, Landroid/view/MotionEvent;->getPointerCount()I
+  move-result v2
+  if-gt v2, v4, -072h
+  iget-object v2, v7, Lcom/oddyarts/AurumBladeEXNative/y;->a Lcom/oddyarts/AurumBladeEXNative/x;
+  iget v2, v2, Lcom/oddyarts/AurumBladeEXNative/x;->c I
+  invoke-virtual v9, v3, Landroid/view/MotionEvent;->getPointerId(I)I
+  move-result v4
+  if-eq v2, v4, +003h
+  move v0, v1
+  iget-object v2, v7, Lcom/oddyarts/AurumBladeEXNative/y;->a Lcom/oddyarts/AurumBladeEXNative/x;
+  iget-object v2, v2, Lcom/oddyarts/AurumBladeEXNative/x;->a Lcom/oddyarts/AurumBladeEXNative/w;
+  invoke-virtual v9, v3, Landroid/view/MotionEvent;->getX(I)F
+  move-result v4
+  float-to-int v4, v4
+  invoke-virtual v9, v3, Landroid/view/MotionEvent;->getY(I)F
+  move-result v3
+  float-to-int v3, v3
+  invoke-virtual v2, v0, v4, v3, Lcom/oddyarts/AurumBladeEXNative/w;->a(I I I)V
+  goto/16 -090h
+  invoke-virtual v9, Landroid/view/MotionEvent;->getPointerCount()I
+  move-result v2
+  if-gt v2, v4, -096h
+  iget-object v2, v7, Lcom/oddyarts/AurumBladeEXNative/y;->a Lcom/oddyarts/AurumBladeEXNative/x;
+  iget v2, v2, Lcom/oddyarts/AurumBladeEXNative/x;->c I
+  invoke-virtual v9, v3, Landroid/view/MotionEvent;->getPointerId(I)I
+  move-result v4
+  if-eq v2, v4, +003h
+  move v0, v1
+  iget-object v2, v7, Lcom/oddyarts/AurumBladeEXNative/y;->a Lcom/oddyarts/AurumBladeEXNative/x;
+  iget-object v2, v2, Lcom/oddyarts/AurumBladeEXNative/x;->a Lcom/oddyarts/AurumBladeEXNative/w;
+  invoke-virtual v9, v3, Landroid/view/MotionEvent;->getX(I)F
+  move-result v4
+  float-to-int v4, v4
+  invoke-virtual v9, v3, Landroid/view/MotionEvent;->getY(I)F
+  move-result v3
+  float-to-int v3, v3
+  invoke-virtual v2, v0, v4, v3, Lcom/oddyarts/AurumBladeEXNative/w;->b(I I I)V
+  goto/16 -0b4h
+  move v3, v0
+  goto -5dh
+  nop 
+  packed-switch-payload 0 1 2 3 4 5 6

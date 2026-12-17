@@ -1,0 +1,14 @@
+class Lcom/oddyarts/AurumBladeEXNative/j; super Ljava/lang/Object; 
+field a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity; final constructor
+method <init>(Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;)V 
+  iput-object v1, v0, Lcom/oddyarts/AurumBladeEXNative/j;->a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-direct v0, Ljava/lang/Object;-><init>()V
+  return-void 
+method onClick(Landroid/content/DialogInterface; I)V public
+  iget-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/j;->a Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-static v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->b(Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;)Lcom/oddyarts/AurumBladeEXNative/x;
+  move-result-object v0
+  iget-object v0, v0, Lcom/oddyarts/AurumBladeEXNative/x;->a Lcom/oddyarts/AurumBladeEXNative/w;
+  iget-object v0, v0, Lcom/oddyarts/AurumBladeEXNative/w;->a Lcom/oddyarts/AurumBladeEXNative/Natives;
+  invoke-virtual v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->exitGame()V
+  return-void 

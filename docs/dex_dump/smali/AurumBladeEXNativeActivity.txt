@@ -1,0 +1,571 @@
+class Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity; super Landroid/app/Activity; public
+field a Ljava/lang/String; static final
+field b I static final
+field c I static final
+field g Ljava/lang/String; static final
+field k Lcom/oddyarts/AurumBladeEXNative/s; private static
+field d Lcom/oddyarts/AurumBladeEXNative/a/a/o; 
+field e Lcom/oddyarts/AurumBladeEXNative/a/a/m; 
+field f Lcom/oddyarts/AurumBladeEXNative/a/a/k; 
+field h Z 
+field i Landroid/view/Display; private
+field j Lcom/oddyarts/AurumBladeEXNative/x; private
+field l Lcom/oddyarts/AurumBladeEXNative/m; private
+field m Z private
+field n I private
+field o I private
+field p Lcom/oddyarts/AurumBladeEXNative/a/a/d; private
+field q Z private
+field r Ljava/lang/String; private
+method <clinit>()V static
+  const/4 v0, 0
+  sput-object v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->k Lcom/oddyarts/AurumBladeEXNative/s;
+  return-void 
+method <init>()V public
+  const/4 v2, 0
+  const/4 v1, 0
+  invoke-direct v3, Landroid/app/Activity;-><init>()V
+  iput-object v2, v3, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->i Landroid/view/Display;
+  iput-object v2, v3, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->j Lcom/oddyarts/AurumBladeEXNative/x;
+  iput-object v2, v3, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->l Lcom/oddyarts/AurumBladeEXNative/m;
+  iput-boolean v1, v3, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->m Z
+  iput v1, v3, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->n I
+  iput v1, v3, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->o I
+  iput-boolean v1, v3, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->q Z
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/e;
+  invoke-direct v0, v3, Lcom/oddyarts/AurumBladeEXNative/e;-><init>(Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;)V
+  iput-object v0, v3, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->d Lcom/oddyarts/AurumBladeEXNative/a/a/o;
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/f;
+  invoke-direct v0, v3, Lcom/oddyarts/AurumBladeEXNative/f;-><init>(Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;)V
+  iput-object v0, v3, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->e Lcom/oddyarts/AurumBladeEXNative/a/a/m;
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/g;
+  invoke-direct v0, v3, Lcom/oddyarts/AurumBladeEXNative/g;-><init>(Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;)V
+  iput-object v0, v3, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->f Lcom/oddyarts/AurumBladeEXNative/a/a/k;
+  iput-object v2, v3, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->r Ljava/lang/String;
+  iput-boolean v1, v3, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->h Z
+  return-void 
+method a(Landroid/view/Display;)Landroid/graphics/Point; private
+  const/4 v0, 1
+  const/4 v3, 0
+  const/4 v2, 0
+  const-class v1, Landroid/view/Display;
+  const-string v4, "getSize"
+  const/4 v5, 1
+  new-array v5, v5, [Ljava/lang/Class;
+  const/4 v6, 0
+  const-class v7, Landroid/graphics/Point;
+  aput-object v7, v5, v6
+  invoke-virtual v1, v4, v5, Ljava/lang/Class;->getMethod(Ljava/lang/String; [Ljava/lang/Class;)Ljava/lang/reflect/Method;
+  move-result-object v4
+  if-eqz v4, +086h
+  new-instance v1, Landroid/graphics/Point;
+  invoke-direct v1, Landroid/graphics/Point;-><init>()V
+  const/4 v2, 1
+  new-array v2, v2, [Ljava/lang/Object;
+  const/4 v5, 0
+  aput-object v1, v2, v5
+  invoke-virtual v4, v10, v2, Ljava/lang/reflect/Method;->invoke(Ljava/lang/Object; [Ljava/lang/Object;)Ljava/lang/Object;
+  move v8, v0
+  move-object v0, v1
+  move v1, v8
+  if-nez v1, +040h
+  new-instance v1, Landroid/graphics/Point;
+  invoke-direct v1, Landroid/graphics/Point;-><init>()V
+  const-class v0, Landroid/view/Display;
+  const-string v2, "getWidth"
+  const/4 v3, 0
+  new-array v3, v3, [Ljava/lang/Class;
+  invoke-virtual v0, v2, v3, Ljava/lang/Class;->getMethod(Ljava/lang/String; [Ljava/lang/Class;)Ljava/lang/reflect/Method;
+  move-result-object v0
+  if-eqz v0, +011h
+  const/4 v2, 0
+  new-array v2, v2, [Ljava/lang/Object;
+  invoke-virtual v0, v10, v2, Ljava/lang/reflect/Method;->invoke(Ljava/lang/Object; [Ljava/lang/Object;)Ljava/lang/Object;
+  move-result-object v0
+  check-cast v0, Ljava/lang/Integer;
+  invoke-virtual v0, Ljava/lang/Integer;->intValue()I
+  move-result v0
+  iput v0, v1, Landroid/graphics/Point;->x I
+  const-class v0, Landroid/view/Display;
+  const-string v2, "getHeight"
+  const/4 v3, 0
+  new-array v3, v3, [Ljava/lang/Class;
+  invoke-virtual v0, v2, v3, Ljava/lang/Class;->getMethod(Ljava/lang/String; [Ljava/lang/Class;)Ljava/lang/reflect/Method;
+  move-result-object v0
+  if-eqz v0, +041h
+  const/4 v2, 0
+  new-array v2, v2, [Ljava/lang/Object;
+  invoke-virtual v0, v10, v2, Ljava/lang/reflect/Method;->invoke(Ljava/lang/Object; [Ljava/lang/Object;)Ljava/lang/Object;
+  move-result-object v0
+  check-cast v0, Ljava/lang/Integer;
+  invoke-virtual v0, Ljava/lang/Integer;->intValue()I
+  move-result v0
+  iput v0, v1, Landroid/graphics/Point;->y I
+  move-object v0, v1
+  return-object v0
+  move-exception v0
+  move-object v1, v2
+  sget-object v2, Ljava/lang/System;->out Ljava/io/PrintStream;
+  new-instance v4, Ljava/lang/StringBuilder;
+  const-string v5, "getScreenSize()-1 - Exception : "
+  invoke-direct v4, v5, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v4, v0, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v2, v0, Ljava/io/PrintStream;->println(Ljava/lang/String;)V
+  move-object v0, v1
+  move v1, v3
+  goto -59h
+  move-exception v0
+  sget-object v2, Ljava/lang/System;->out Ljava/io/PrintStream;
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "getScreenSize()-2 - Exception : "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v0, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v2, v0, Ljava/io/PrintStream;->println(Ljava/lang/String;)V
+  move-object v0, v1
+  goto -30h
+  move-exception v0
+  goto -2fh
+  move v1, v3
+  move-object v0, v2
+  goto -75h
+method a(Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;)Lcom/oddyarts/AurumBladeEXNative/a/a/d; static constructor
+  iget-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->p Lcom/oddyarts/AurumBladeEXNative/a/a/d;
+  return-object v0
+method a(Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity; Z)V static constructor
+  iput-boolean v1, v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->q Z
+  return-void 
+method b(Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;)Lcom/oddyarts/AurumBladeEXNative/x; static constructor
+  iget-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->j Lcom/oddyarts/AurumBladeEXNative/x;
+  return-object v0
+method i()Lcom/oddyarts/AurumBladeEXNative/s; static constructor
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->k Lcom/oddyarts/AurumBladeEXNative/s;
+  return-object v0
+method j()V private
+  new-instance v0, Landroid/app/AlertDialog$Builder;
+  invoke-direct v0, v4, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;)V
+  const-string v1, "EXIT_GAME"
+  invoke-virtual v4, v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->d(Ljava/lang/String;)Ljava/lang/String;
+  move-result-object v1
+  const-string v2, "POPUP_YES"
+  invoke-virtual v4, v2, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->d(Ljava/lang/String;)Ljava/lang/String;
+  move-result-object v2
+  const-string v3, "POPUP_NO"
+  invoke-virtual v4, v3, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->d(Ljava/lang/String;)Ljava/lang/String;
+  move-result-object v3
+  invoke-virtual v0, v1, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
+  new-instance v1, Lcom/oddyarts/AurumBladeEXNative/j;
+  invoke-direct v1, v4, Lcom/oddyarts/AurumBladeEXNative/j;-><init>(Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;)V
+  invoke-virtual v0, v2, v1, Landroid/app/AlertDialog$Builder;->setPositiveButton(Ljava/lang/CharSequence; Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+  new-instance v1, Lcom/oddyarts/AurumBladeEXNative/k;
+  invoke-direct v1, v4, Lcom/oddyarts/AurumBladeEXNative/k;-><init>(Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;)V
+  invoke-virtual v0, v3, v1, Landroid/app/AlertDialog$Builder;->setNegativeButton(Ljava/lang/CharSequence; Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+  invoke-virtual v0, Landroid/app/AlertDialog$Builder;->create()Landroid/app/AlertDialog;
+  move-result-object v0
+  invoke-virtual v0, Landroid/app/AlertDialog;->show()V
+  return-void 
+method a()I public
+  iget v0, v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->n I
+  return v0
+method a(I Ljava/lang/String;)V public
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->k Lcom/oddyarts/AurumBladeEXNative/s;
+  invoke-virtual v0, v2, Lcom/oddyarts/AurumBladeEXNative/s;->a(I)V
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->k Lcom/oddyarts/AurumBladeEXNative/s;
+  invoke-virtual v0, v3, Lcom/oddyarts/AurumBladeEXNative/s;->a(Ljava/lang/String;)V
+  return-void 
+method a(Ljava/lang/String;)V public
+  iget-boolean v0, v6, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->q Z
+  if-nez v0, +00bh
+  const/4 v0, 3
+  invoke-static v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(I)Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v6, v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->b(Ljava/lang/String;)V
+  return-void 
+  const-string v0, "AurumBlade"
+  const-string v1, "Launching purchase flow for gas."
+  invoke-static v0, v1, Landroid/util/Log;->d(Ljava/lang/String; Ljava/lang/String;)I
+  const-string v5, ""
+  iget-object v0, v6, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->p Lcom/oddyarts/AurumBladeEXNative/a/a/d;
+  const/16 v3, 10001
+  iget-object v4, v6, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->e Lcom/oddyarts/AurumBladeEXNative/a/a/m;
+  move-object v1, v6
+  move-object v2, v7
+  invoke-virtual/range v0 ... v5, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Landroid/app/Activity; Ljava/lang/String; I Lcom/oddyarts/AurumBladeEXNative/a/a/m; Ljava/lang/String;)V
+  goto -15h
+method a(I)Z public
+  iget-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->l Lcom/oddyarts/AurumBladeEXNative/m;
+  invoke-virtual v0, v2, Lcom/oddyarts/AurumBladeEXNative/m;->sendEmptyMessage(I)Z
+  const/4 v0, 1
+  return v0
+method a(Lcom/oddyarts/AurumBladeEXNative/a/a/r;)Z 
+  invoke-virtual v2, Lcom/oddyarts/AurumBladeEXNative/a/a/r;->g()Ljava/lang/String;
+  const/4 v0, 1
+  return v0
+method b()I public
+  iget v0, v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->o I
+  return v0
+method b(Ljava/lang/String;)V 
+  const-string v0, "AurumBlade"
+  new-instance v1, Ljava/lang/StringBuilder;
+  const-string v2, "**** AurumBlade Error: "
+  invoke-direct v1, v2, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v1, v4, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-static v0, v1, Landroid/util/Log;->e(Ljava/lang/String; Ljava/lang/String;)I
+  new-instance v0, Ljava/lang/StringBuilder;
+  const-string v1, "Error: "
+  invoke-direct v0, v1, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v0, v4, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v0
+  invoke-virtual v0, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v0
+  invoke-virtual v3, v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->c(Ljava/lang/String;)V
+  return-void 
+method c()I public
+  invoke-virtual v2, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->getResources()Landroid/content/res/Resources;
+  move-result-object v0
+  invoke-virtual v0, Landroid/content/res/Resources;->getConfiguration()Landroid/content/res/Configuration;
+  move-result-object v0
+  iget-object v0, v0, Landroid/content/res/Configuration;->locale Ljava/util/Locale;
+  invoke-virtual v0, Ljava/util/Locale;->toString()Ljava/lang/String;
+  move-result-object v0
+  const-string v1, "ko_KR"
+  invoke-virtual v0, v1, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+  move-result v1
+  if-nez v1, +00ah
+  const-string v1, "ko"
+  invoke-virtual v0, v1, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+  move-result v1
+  if-eqz v1, +004h
+  const/4 v0, 1
+  return v0
+  const-string v1, "ja_JP"
+  invoke-virtual v0, v1, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+  move-result v1
+  if-nez v1, +00ah
+  const-string v1, "ja"
+  invoke-virtual v0, v1, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+  move-result v0
+  if-eqz v0, +004h
+  const/4 v0, 2
+  goto -12h
+  const/4 v0, 0
+  goto -14h
+method c(Ljava/lang/String;)V 
+  new-instance v0, Landroid/app/AlertDialog$Builder;
+  invoke-direct v0, v4, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;)V
+  invoke-virtual v0, v5, Landroid/app/AlertDialog$Builder;->setMessage(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
+  const-string v1, "OK"
+  const/4 v2, 0
+  invoke-virtual v0, v1, v2, Landroid/app/AlertDialog$Builder;->setNeutralButton(Ljava/lang/CharSequence; Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+  const-string v1, "AurumBlade"
+  new-instance v2, Ljava/lang/StringBuilder;
+  const-string v3, "Showing alert dialog: "
+  invoke-direct v2, v3, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v2, v5, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+  move-result-object v2
+  invoke-virtual v2, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v2
+  invoke-static v1, v2, Landroid/util/Log;->d(Ljava/lang/String; Ljava/lang/String;)I
+  invoke-virtual v0, Landroid/app/AlertDialog$Builder;->create()Landroid/app/AlertDialog;
+  move-result-object v0
+  invoke-virtual v0, Landroid/app/AlertDialog;->show()V
+  return-void 
+method d(Ljava/lang/String;)Ljava/lang/String; 
+  const/4 v0, 0
+  invoke-virtual v5, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->getResources()Landroid/content/res/Resources;
+  move-result-object v1
+  const-string v2, "string"
+  invoke-virtual v5, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->getPackageName()Ljava/lang/String;
+  move-result-object v3
+  invoke-virtual v1, v6, v2, v3, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String; Ljava/lang/String; Ljava/lang/String;)I
+  move-result v1
+  if-nez v1, +003h
+  return-object v6
+  invoke-virtual v5, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->getResources()Landroid/content/res/Resources;
+  move-result-object v2
+  invoke-virtual v2, v1, Landroid/content/res/Resources;->getString(I)Ljava/lang/String;
+  move-result-object v6
+  goto -9h
+  move-exception v1
+  sget-object v2, Ljava/lang/System;->out Ljava/io/PrintStream;
+  new-instance v3, Ljava/lang/StringBuilder;
+  const-string v4, "getStringFromXMLFile(), Exception : "
+  invoke-direct v3, v4, Ljava/lang/StringBuilder;-><init>(Ljava/lang/String;)V
+  invoke-virtual v3, v1, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+  move-result-object v1
+  invoke-virtual v1, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+  move-result-object v1
+  invoke-virtual v2, v1, Ljava/io/PrintStream;->println(Ljava/lang/String;)V
+  move-object v6, v0
+  goto -20h
+method d()Z public
+  const/4 v3, 1
+  const/4 v2, 0
+  const/16 v0, 12
+  new-array v4, v0, [Ljava/lang/String;
+  const-string v0, "cn.mc1.sq"
+  aput-object v0, v4, v2
+  const-string v0, "cn.mc.sq"
+  aput-object v0, v4, v3
+  const/4 v0, 2
+  const-string v1, "cn.maocai.gamekiller"
+  aput-object v1, v4, v0
+  const/4 v0, 3
+  const-string v1, "cn.luomao.gamekiller"
+  aput-object v1, v4, v0
+  const/4 v0, 4
+  const-string v1, "org.aqua.gg"
+  aput-object v1, v4, v0
+  const/4 v0, 5
+  const-string v1, "idv.aqua.bulldog"
+  aput-object v1, v4, v0
+  const/4 v0, 6
+  const-string v1, "com.cih.game_cih"
+  aput-object v1, v4, v0
+  const/4 v0, 7
+  const-string v1, "com.cih.gamecih2"
+  aput-object v1, v4, v0
+  const/16 v0, 8
+  const-string v1, "com.cih.gamecih"
+  aput-object v1, v4, v0
+  const/16 v0, 9
+  const-string v1, "com.google.android.xyz"
+  aput-object v1, v4, v0
+  const/16 v0, 10
+  const-string v1, "com.google.android.kkk"
+  aput-object v1, v4, v0
+  const/16 v0, 11
+  const-string v1, "com.android.xxx"
+  aput-object v1, v4, v0
+  const-string v0, "activity"
+  invoke-virtual v8, v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+  move-result-object v0
+  check-cast v0, Landroid/app/ActivityManager;
+  invoke-virtual v0, Landroid/app/ActivityManager;->getRunningAppProcesses()Ljava/util/List;
+  move-result-object v0
+  invoke-interface v0, Ljava/util/List;->iterator()Ljava/util/Iterator;
+  move-result-object v5
+  invoke-interface v5, Ljava/util/Iterator;->hasNext()Z
+  move-result v0
+  if-nez v0, +003h
+  return v2
+  invoke-interface v5, Ljava/util/Iterator;->next()Ljava/lang/Object;
+  move-result-object v0
+  check-cast v0, Landroid/app/ActivityManager$RunningAppProcessInfo;
+  move v1, v2
+  array-length v6, v4
+  if-ge v1, v6, -00fh
+  iget-object v6, v0, Landroid/app/ActivityManager$RunningAppProcessInfo;->processName Ljava/lang/String;
+  aget-object v7, v4, v1
+  invoke-virtual v6, v7, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+  move-result v6
+  if-eqz v6, +004h
+  move v2, v3
+  goto -16h
+  add-int/lit8 v1, v1, 1
+  goto -11h
+method e()Ljava/lang/String; public
+  iget-object v0, v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->r Ljava/lang/String;
+  return-object v0
+method e(Ljava/lang/String;)V public
+  iput-object v1, v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->r Ljava/lang/String;
+  return-void 
+method f()V public
+  new-instance v0, Landroid/app/AlertDialog$Builder;
+  invoke-direct v0, v3, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;)V
+  invoke-virtual v3, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->e()Ljava/lang/String;
+  move-result-object v1
+  if-nez v1, +003h
+  return-void 
+  invoke-virtual v0, v1, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
+  const-string v1, "OK"
+  new-instance v2, Lcom/oddyarts/AurumBladeEXNative/i;
+  invoke-direct v2, v3, Lcom/oddyarts/AurumBladeEXNative/i;-><init>(Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;)V
+  invoke-virtual v0, v1, v2, Landroid/app/AlertDialog$Builder;->setNeutralButton(Ljava/lang/CharSequence; Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+  invoke-virtual v0, Landroid/app/AlertDialog$Builder;->create()Landroid/app/AlertDialog;
+  move-result-object v0
+  invoke-virtual v0, Landroid/app/AlertDialog;->show()V
+  goto -15h
+method f(Ljava/lang/String;)V public
+  return-void 
+method g()V public
+  new-instance v2, Landroid/app/AlertDialog$Builder;
+  invoke-direct v2, v3, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;)V
+  invoke-virtual v3, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->c()I
+  move-result v0
+  packed-switch v0, +0000025h
+  const-string v1, "치트 관련 앱이 발견되어 게임을 종료합니다!!!"
+  const-string v0, "확인"
+  invoke-virtual v2, v1, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
+  new-instance v1, Lcom/oddyarts/AurumBladeEXNative/l;
+  invoke-direct v1, v3, Lcom/oddyarts/AurumBladeEXNative/l;-><init>(Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;)V
+  invoke-virtual v2, v0, v1, Landroid/app/AlertDialog$Builder;->setNeutralButton(Ljava/lang/CharSequence; Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+  invoke-virtual v2, Landroid/app/AlertDialog$Builder;->create()Landroid/app/AlertDialog;
+  move-result-object v0
+  invoke-virtual v0, Landroid/app/AlertDialog;->show()V
+  return-void 
+  const-string v1, "치트 관련 앱이 발견되어 게임을 종료합니다!!!"
+  const-string v0, "확인"
+  goto -17h
+  const-string v1, "치트 관련 앱이 발견되어 게임을 종료합니다!!!"
+  const-string v0, "확인"
+  goto -1ch
+  nop 
+  packed-switch-payload 1 2
+method g(Ljava/lang/String;)V public
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->k Lcom/oddyarts/AurumBladeEXNative/s;
+  invoke-virtual v0, v2, Lcom/oddyarts/AurumBladeEXNative/s;->b(Ljava/lang/String;)V
+  return-void 
+method h()Z public
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->k Lcom/oddyarts/AurumBladeEXNative/s;
+  invoke-virtual v0, Lcom/oddyarts/AurumBladeEXNative/s;->e()Z
+  move-result v0
+  return v0
+method onActivityResult(I I Landroid/content/Intent;)V public
+  const/16 v0, 10001
+  if-ne v3, v0, +012h
+  iget-object v0, v2, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->p Lcom/oddyarts/AurumBladeEXNative/a/a/d;
+  invoke-virtual v0, v3, v4, v5, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(I I Landroid/content/Intent;)Z
+  move-result v0
+  if-eqz v0, +00ah
+  const-string v0, "IN_APP_V3"
+  const-string v1, "onActivityResult handled by IABUtil."
+  invoke-static v0, v1, Landroid/util/Log;->d(Ljava/lang/String; Ljava/lang/String;)I
+  return-void 
+  invoke-super v2, v3, v4, v5, Landroid/app/Activity;->onActivityResult(I I Landroid/content/Intent;)V
+  goto -4h
+method onCreate(Landroid/os/Bundle;)V public
+  const/16 v1, 1024
+  invoke-super v4, v5, Landroid/app/Activity;->onCreate(Landroid/os/Bundle;)V
+  const/4 v0, 1
+  invoke-virtual v4, v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->requestWindowFeature(I)Z
+  invoke-virtual v4, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->getWindow()Landroid/view/Window;
+  move-result-object v0
+  invoke-virtual v0, v1, v1, Landroid/view/Window;->setFlags(I I)V
+  const-string v0, "window"
+  invoke-virtual v4, v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
+  move-result-object v0
+  check-cast v0, Landroid/view/WindowManager;
+  invoke-interface v0, Landroid/view/WindowManager;->getDefaultDisplay()Landroid/view/Display;
+  move-result-object v0
+  iput-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->i Landroid/view/Display;
+  iget-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->i Landroid/view/Display;
+  invoke-direct v4, v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->a(Landroid/view/Display;)Landroid/graphics/Point;
+  move-result-object v0
+  iget v1, v0, Landroid/graphics/Point;->x I
+  iput v1, v4, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->n I
+  iget v0, v0, Landroid/graphics/Point;->y I
+  iput v0, v4, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->o I
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/s;
+  invoke-direct v0, v4, Lcom/oddyarts/AurumBladeEXNative/s;-><init>(Landroid/content/Context;)V
+  sput-object v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->k Lcom/oddyarts/AurumBladeEXNative/s;
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/x;
+  invoke-direct v0, v4, Lcom/oddyarts/AurumBladeEXNative/x;-><init>(Landroid/content/Context;)V
+  iput-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->j Lcom/oddyarts/AurumBladeEXNative/x;
+  iget-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->j Lcom/oddyarts/AurumBladeEXNative/x;
+  invoke-virtual v4, v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->setContentView(Landroid/view/View;)V
+  const/4 v0, 0
+  iput-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->i Landroid/view/Display;
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/m;
+  invoke-direct v0, v4, Lcom/oddyarts/AurumBladeEXNative/m;-><init>(Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;)V
+  iput-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->l Lcom/oddyarts/AurumBladeEXNative/m;
+  const-string v0, "GAME_RATE_PLEASE"
+  invoke-virtual v4, v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->d(Ljava/lang/String;)Ljava/lang/String;
+  move-result-object v0
+  const-string v1, "GAME_RATE_NOW"
+  invoke-virtual v4, v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->d(Ljava/lang/String;)Ljava/lang/String;
+  move-result-object v1
+  const-string v2, "GAME_RATE_LATER"
+  invoke-virtual v4, v2, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->d(Ljava/lang/String;)Ljava/lang/String;
+  move-result-object v2
+  const-string v3, "GAME_RATE_DONT_SHOW"
+  invoke-virtual v4, v3, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->d(Ljava/lang/String;)Ljava/lang/String;
+  move-result-object v3
+  invoke-static v4, v0, v1, v2, v3, Lcom/oddyarts/AurumBladeEXNative/a;->a(Landroid/content/Context; Ljava/lang/String; Ljava/lang/String; Ljava/lang/String; Ljava/lang/String;)V
+  const-string v0, "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0uzZNQU5/eweSHsnSSJBlS3DnSFiJhTd7DHgJo7CXv0+m19RSHJJsXVMU/2xnO7ctUx6+QQoVQaeA7wMkK0f82NPO0s5MGFgmkbTawgmJyyygl8J4/ri4X9L8LnB7Nd7FeVDMPy+CyiCtMqDYXYwJsQM4RL9vUzMssgaRhno8YECJJxyZT2K1WSWrXrR056wnKHzN4HZKI8cRH8R+JEPDA9/RFV9ACZxIosE+Q2auZ0VXINW4Tak7OzcpWl8y8R+1puPAEZcyGvRmRM+JlzOT/J0MW7AL+zlPsIOw2qniaCF4vf+vYWoH4WNvple2qIKa2JWWynGwdvCp4MgC1vfwwIDAQAB"
+  new-instance v1, Lcom/oddyarts/AurumBladeEXNative/a/a/d;
+  invoke-direct v1, v4, v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;-><init>(Landroid/content/Context; Ljava/lang/String;)V
+  iput-object v1, v4, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->p Lcom/oddyarts/AurumBladeEXNative/a/a/d;
+  iget-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->p Lcom/oddyarts/AurumBladeEXNative/a/a/d;
+  const/4 v1, 0
+  invoke-virtual v0, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Z)V
+  iget-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->p Lcom/oddyarts/AurumBladeEXNative/a/a/d;
+  new-instance v1, Lcom/oddyarts/AurumBladeEXNative/h;
+  invoke-direct v1, v4, Lcom/oddyarts/AurumBladeEXNative/h;-><init>(Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;)V
+  invoke-virtual v0, v1, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a(Lcom/oddyarts/AurumBladeEXNative/a/a/n;)V
+  return-void 
+method onDestroy()V public
+  const/4 v2, 0
+  invoke-super v3, Landroid/app/Activity;->onDestroy()V
+  invoke-virtual v3, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->h()Z
+  move-result v0
+  if-eqz v0, +008h
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->k Lcom/oddyarts/AurumBladeEXNative/s;
+  const/4 v1, 0
+  invoke-virtual v0, v1, Lcom/oddyarts/AurumBladeEXNative/s;->a(Z)Z
+  sget-object v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->k Lcom/oddyarts/AurumBladeEXNative/s;
+  invoke-virtual v0, v2, Lcom/oddyarts/AurumBladeEXNative/s;->a(Ljava/io/File;)V
+  iget-object v0, v3, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->j Lcom/oddyarts/AurumBladeEXNative/x;
+  iget-object v0, v0, Lcom/oddyarts/AurumBladeEXNative/x;->a Lcom/oddyarts/AurumBladeEXNative/w;
+  iget-object v0, v0, Lcom/oddyarts/AurumBladeEXNative/w;->a Lcom/oddyarts/AurumBladeEXNative/Natives;
+  invoke-virtual v0, Lcom/oddyarts/AurumBladeEXNative/Natives;->exitGame()V
+  iget-object v0, v3, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->p Lcom/oddyarts/AurumBladeEXNative/a/a/d;
+  if-eqz v0, +007h
+  iget-object v0, v3, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->p Lcom/oddyarts/AurumBladeEXNative/a/a/d;
+  invoke-virtual v0, Lcom/oddyarts/AurumBladeEXNative/a/a/d;->a()V
+  iput-object v2, v3, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->p Lcom/oddyarts/AurumBladeEXNative/a/a/d;
+  return-void 
+method onKeyUp(I Landroid/view/KeyEvent;)Z public
+  invoke-virtual v3, Landroid/view/KeyEvent;->getAction()I
+  move-result v0
+  packed-switch v0, +0000012h
+  invoke-super v1, v2, v3, Landroid/app/Activity;->onKeyUp(I Landroid/view/KeyEvent;)Z
+  move-result v0
+  return v0
+  packed-switch v2, +0000012h
+  goto -8h
+  invoke-direct v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->j()V
+  const/4 v0, 1
+  goto -9h
+  nop 
+  packed-switch-payload 0 1
+  packed-switch-payload 4
+method onPause()V public
+  invoke-super v0, Landroid/app/Activity;->onPause()V
+  invoke-static Lcom/oddyarts/AurumBladeEXNative/Natives;->pauseGame()V
+  return-void 
+method onRestart()V public
+  invoke-super v0, Landroid/app/Activity;->onRestart()V
+  return-void 
+method onResume()V public
+  invoke-super v1, Landroid/app/Activity;->onResume()V
+  iget-boolean v0, v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->m Z
+  if-nez v0, +005h
+  invoke-static Lcom/oddyarts/AurumBladeEXNative/Natives;->resumeGame()V
+  return-void 
+method onStart()V public
+  invoke-super v0, Landroid/app/Activity;->onStart()V
+  return-void 
+method onStop()V public
+  invoke-super v0, Landroid/app/Activity;->onStop()V
+  return-void 
+method onWindowFocusChanged(Z)V public
+  invoke-super v1, v2, Landroid/app/Activity;->onWindowFocusChanged(Z)V
+  if-eqz v2, +00dh
+  iget-boolean v0, v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->m Z
+  if-eqz v0, +008h
+  const/4 v0, 0
+  iput-boolean v0, v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->m Z
+  invoke-static Lcom/oddyarts/AurumBladeEXNative/Natives;->resumeGame()V
+  return-void 
+  const/4 v0, 1
+  iput-boolean v0, v1, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->m Z
+  goto -4h

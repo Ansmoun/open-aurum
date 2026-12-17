@@ -2688,3 +2688,29 @@ lecturas PT_LOAD):
 - Suite completa 188/188. Matriz: fila 0x697b4 → 1:1+golden
   (grpinit.c/h, pendiente rayapp.c, COORD). initUtil_LIB 0x6be78 deja de
   ser "no aplica" (SUBSISTEMAS): portada aquí como callee de GRP_Init.
+
+## u-BM5.74 (reloj ~45min, 2026-12-17) — classes.dex: volcado deterministico como insumo de contract_jni
+- Pendiente #5 de la cola rev.8. jadx NO disponible en el sandbox (sin
+  JVM; no existe paquete pip "jadx"). Equivalente usado: androguard 4.1.4
+  (pip), parser DEX + bytecode fiel. El decompiler DAD de androguard
+  descarta cuerpos Java (bug conocido: "Error decompiling method %s"), así
+  que el volcado es BYTECODE (smali), 100% determinístico y verificable.
+- Herramienta: tools/dex_dump.py (regenerable: pip install androguard &&
+  python3 tools/dex_dump.py). Salidas en docs/dex_dump/ (1.1 MB):
+  classes.txt (373 clases), methods.txt (2895), fields.txt (3676),
+  native_methods.txt, smali/ (54 clases propias de la app).
+- CONTRATO JNI (insumo directo para contract_jni): 14 métodos native,
+  TODOS en Lcom/oddyarts/AurumBladeEXNative/Natives; — ndkResumeStatus()V,
+  nativeStart(I I)V, ndkCloseSocket()V, ndkKeyPress/Release/Repeat(I)V,
+  ndkOpenGLDraw()V, ndkOpenGLInit(Ljava/lang/String; Z)V,
+  ndkResultPurchaseInt(I)V, ndkResultPurchaseStr([B)V,
+  ndkSurfaceChanged(I I)V, ndkTouchPress/Drag/Release(I I I)V.
+- Call sites Java (invoke* con xref manual por opcode): ciclo de vida en
+  AurumBladeEXNativeActivity (onPause→pauseGame, onResume/onWindowFocus→
+  resumeGame, onDestroy→exitGame), nativeStart se invoca desde
+  Natives.<init>(Context,I,I), y Natives expone wrappers Java no-nativos
+  (createANSI/ASCII/UTFMultiTextImage, getMultiLineCount, makeBitmapImage,
+  getDeviceID, getPhoneNumber, getLocalizedStr, pauseGame/resumeGame).
+- Solo lectura/documentación: NADA se porta al C. DEX sha256
+  3ed9008a...63ea2b (418012 B). Suite sin cambios (188/188, no se toca
+  código).

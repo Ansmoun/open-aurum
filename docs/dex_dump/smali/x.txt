@@ -1,0 +1,37 @@
+class Lcom/oddyarts/AurumBladeEXNative/x; super Landroid/opengl/GLSurfaceView; public
+field a Lcom/oddyarts/AurumBladeEXNative/w; 
+field b Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity; 
+field c I 
+field d Landroid/content/Context; private
+method <init>(Landroid/content/Context;)V public
+  const/4 v0, 0
+  invoke-direct v4, v5, Landroid/opengl/GLSurfaceView;-><init>(Landroid/content/Context;)V
+  iput-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/x;->a Lcom/oddyarts/AurumBladeEXNative/w;
+  iput-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/x;->d Landroid/content/Context;
+  const/4 v0, 0
+  iput v0, v4, Lcom/oddyarts/AurumBladeEXNative/x;->c I
+  invoke-direct v4, Lcom/oddyarts/AurumBladeEXNative/x;->a()V
+  iput-object v5, v4, Lcom/oddyarts/AurumBladeEXNative/x;->d Landroid/content/Context;
+  iget-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/x;->d Landroid/content/Context;
+  check-cast v0, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  iput-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/x;->b Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  const/4 v0, 1
+  invoke-virtual v4, v0, Lcom/oddyarts/AurumBladeEXNative/x;->setEGLContextClientVersion(I)V
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/w;
+  iget-object v1, v4, Lcom/oddyarts/AurumBladeEXNative/x;->d Landroid/content/Context;
+  iget-object v2, v4, Lcom/oddyarts/AurumBladeEXNative/x;->b Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v2, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->a()I
+  move-result v2
+  iget-object v3, v4, Lcom/oddyarts/AurumBladeEXNative/x;->b Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;
+  invoke-virtual v3, Lcom/oddyarts/AurumBladeEXNative/AurumBladeEXNativeActivity;->b()I
+  move-result v3
+  invoke-direct v0, v1, v2, v3, Lcom/oddyarts/AurumBladeEXNative/w;-><init>(Landroid/content/Context; I I)V
+  iput-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/x;->a Lcom/oddyarts/AurumBladeEXNative/w;
+  iget-object v0, v4, Lcom/oddyarts/AurumBladeEXNative/x;->a Lcom/oddyarts/AurumBladeEXNative/w;
+  invoke-virtual v4, v0, Lcom/oddyarts/AurumBladeEXNative/x;->setRenderer(Landroid/opengl/GLSurfaceView$Renderer;)V
+  return-void 
+method a()V private
+  new-instance v0, Lcom/oddyarts/AurumBladeEXNative/y;
+  invoke-direct v0, v1, Lcom/oddyarts/AurumBladeEXNative/y;-><init>(Lcom/oddyarts/AurumBladeEXNative/x;)V
+  invoke-virtual v1, v0, Lcom/oddyarts/AurumBladeEXNative/x;->setOnTouchListener(Landroid/view/View$OnTouchListener;)V
+  return-void 

@@ -2933,3 +2933,149 @@ void inven_check_auto_loot_item(void)
                                            0x312);
     inven_set_auto_loot_state(total != 0 ? 1 : 0);
 }
+
+/* ---- useSlot @0x4f450..0x4f582 (u520) ---------------------------------- */
+
+/* Trazado capstone insn a insn (contract_events §24.3 re-verificado;
+ * correcciones binarias 1 y 2 documentadas en inventory.h). Salidas
+ * tempranas SIN resetSlotSum: @0x4f474 (status 4), @0x4f484/48a
+ * (slot 9), @0x4f492 (t<0), @0x4f49c (cooltime>0), @0x4f4b0
+ * (count<=0). Todo el resto cae al reset @0x4f57a-7c. */
+void inven_use_slot(void *unit, int slot, InvenUseSlotEnv *env)
+{
+    const unsigned char *rec;
+    int t, type, count, cool, idx, ok;
+    unsigned char *rw;
+
+    if ((signed char)((const unsigned char *)unit)[0x96] == 4)
+        return;                                     /* @0x4f46e-74 */
+
+    rec = env->quickslot + slot * 0xa;              /* @0x4f45c-66 */
+
+    if (slot == 9) {                                /* @0x4f476-8a */
+        if (*env->g_b_spawn_unit == 0)
+            *env->g_b_spawn_unit = 1;
+        return;
+    }
+
+    t = (short)(rec[2] | (rec[3] << 8));            /* ldrh+sxth @0x4f468-90 */
+    if (t < 0)
+        return;                                     /* @0x4f490-92 */
+    if ((short)(rec[6] | (rec[7] << 8)) > 0)        /* ldrsh @0x4f494-9a */
+        return;                                     /* @0x4f49c */
+
+    type = (signed char)rec[0];                     /* @0x4f4a0-a4 */
+
+    if (type == 3) {                                /* skill @0x4f4a8 */
+        env->ccusm_count++;
+        if (!env->check_can_use_skill_map()) {      /* bl 0x4f440 @0x4f548 */
+            env->rss_count++;                       /* cola @0x4f57a */
+            env->last_rss_slot = slot;
+            env->reset_slot_sum(slot);
+            return;
+        }
+        env->us_count++;
+        env->last_us_skill = t;
+        ok = env->use_skill(unit, t);               /* bl 0x57674 @0x4f554 */
+        env->last_us_ret = ok;
+        if (ok == 0) {
+            env->rss_count++;
+            env->last_rss_slot = slot;
+            env->reset_slot_sum(slot);
+            return;
+        }
+        cool = (unsigned)(env->skill_data[0x1a * t + 6] |
+                          (env->skill_data[0x1a * t + 7] << 8)) * 0xa;
+        cool &= 0xffff;                             /* u16 @0x4f570-2 */
+        rw = (unsigned char *)(env->quickslot + slot * 0xa);
+        rw[6] = (unsigned char)(cool & 0xff);       /* strh @0x4f576 */
+        rw[7] = (unsigned char)(cool >> 8);
+        rw[8] = (unsigned char)(cool & 0xff);       /* strh @0x4f578 */
+        rw[9] = (unsigned char)(cool >> 8);
+        env->rss_count++;
+        env->last_rss_slot = slot;
+        env->reset_slot_sum(slot);
+        return;
+    }
+
+    count = (short)(rec[4] | (rec[5] << 8));        /* ldrsh @0x4f4ac */
+    if (count <= 0)
+        return;                                     /* @0x4f4b0 */
+
+    if (type != 0) {                                /* @0x4f4b2-b8 */
+        env->rss_count++;
+        env->last_rss_slot = slot;
+        env->reset_slot_sum(slot);
+        return;
+    }
+
+    if ((signed char)env->item_data[9 * t] == 0x18) {   /* scroll @0x4f4bc-c8 */
+        env->cis_count++;
+        env->last_cis = env->can_i_save();          /* bl 0x34614 @0x4f4ca */
+        if (t == 0x309 && *env->current_field_map == 0) {   /* @0x4f4ce-de */
+            env->ssi_count++;
+            env->last_ssi = INVEN_USESLOT_STR_1996; /* @0x4f510-42 */
+            env->set_simple_info(env->last_ssi);
+            env->rss_count++;
+            env->last_rss_slot = slot;
+            env->reset_slot_sum(slot);
+            return;
+        }
+        if (env->last_cis == 0) {                   /* @0x4f4e0-2 */
+            env->ssi_count++;
+            env->last_ssi = INVEN_USESLOT_STR_1996;
+            env->set_simple_info(env->last_ssi);
+            env->rss_count++;
+            env->last_rss_slot = slot;
+            env->reset_slot_sum(slot);
+            return;
+        }
+        env->ufi_count++;
+        env->last_ufi_max = (signed char)*env->inven_size;
+        env->last_ufi_id = t;
+        idx = env->item_use_first_idx(env->inven_base,   /* bl 0x65344 @0x4f4f2 */
+                                      env->last_ufi_max, t);
+        env->last_ufi_ret = idx;
+        env->ui_count++;
+        env->last_ui_id = t;
+        env->last_ui_n = -1;                        /* rsbs @0x4f4fe */
+        ok = env->use_item(t, *env->unit_index, -1); /* bl 0x63150 @0x4f502 */
+        env->last_ui_ret = ok;
+        if (ok != 0) {                              /* @0x4f506-8 */
+            env->sqc_count++;
+            env->last_sqc_slot = slot;
+            env->set_quickslot_cooltime(slot);      /* bl 0x4f318 @0x4f538 */
+        } else {
+            env->ssi_count++;
+            env->last_ssi = INVEN_USESLOT_STR_1994; /* @0x4f50a-e */
+            env->set_simple_info(env->last_ssi);
+        }
+        env->rss_count++;
+        env->last_rss_slot = slot;
+        env->reset_slot_sum(slot);
+        return;
+    }
+
+    env->ufi_count++;                               /* generica @0x4f516-24 */
+    env->last_ufi_max = (signed char)*env->inven_size;
+    env->last_ufi_id = t;
+    idx = env->item_use_first_idx(env->inven_base, env->last_ufi_max, t);
+    env->last_ufi_ret = idx;
+    env->ui_count++;
+    env->last_ui_id = t;
+    env->last_ui_n = idx;
+    ok = env->use_item(t, unit, idx);               /* r1 = ctx @0x4f528-2e */
+    env->last_ui_ret = ok;
+    if (ok != 0) {                                  /* @0x4f532-6 */
+        env->sqc_count++;
+        env->last_sqc_slot = slot;
+        env->set_quickslot_cooltime(slot);
+    } else {
+        env->ssi_count++;
+        env->last_ssi = INVEN_USESLOT_STR_FAIL;     /* @0x4f53e-40 */
+        env->set_simple_info(env->last_ssi);
+    }
+    env->rss_count++;                               /* cola @0x4f57a */
+    env->last_rss_slot = slot;
+    env->reset_slot_sum(slot);
+}

@@ -1,5 +1,48 @@
 # ESTADO - lane ALFA (open-aurum)
 
+JORNADA 2026-12-17 (3a sesion de ALFA; reloj /tmp/jornada_inicio). Rama
+`agent/alfa` = main `888e323` (merge #8). Arranque: make all 0 warnings;
+suite 186/186 (2 fallos iniciales por entorno del sandbox: PIL y capstone
+no instalados al arrancar el corredor; re-corridos OK tras pip install).
+
+## Estado de la cola rev.8 al arranque (verificado con evidencia, sin re-hacer)
+
+- U-F0.116 [C11]: CERRADA en main (u373/u374: docs/fase0_zona_red.md +
+  SUBSISTEMAS nota de cierre + auto-auditoria 14/14 CONFORME).
+- Fase 2 [C05] cola plain: AGOTADA (c05 §70, "Cola plain 1:1: 2 -> 0. COLA
+  [C05] AGOTADA"); regen de matriz hoy: 630 portadas / 590 con golden /
+  0 citas a revisar / 167 omitidas. Las 40 filas que la matriz lista como
+  "1:1" sin golden tienen trazado insn-a-insn en c05 §56-§70 (regla (a) de
+  [C05]) SALVO 0x4ac54 drawDialog y 0x4a0b8 loadDialogHeadImg — carril
+  activo de DELTA (orden §4: no tocar).
+- [C07] contract_shop §setItem: CERRADO en main (§33, u332: rama weapon
+  escribe via setItemLevel; espejo k_weapon alineado).
+- GRP_Init / checkDefenseMode: de DELTA (ORDEN-DELTA3 §3.2-3; el "si
+  agotas" de ORDEN-ALFA3 §3.4 queda sin efecto por §4 de ambas ordenes;
+  decisión conservadora documentada, sin tocar combat.c).
+- Siguiente: BACKLOG Banda 2 (portado real por bloques) en carriles ALFA.
+
+## u520 (2026-12-17) — useSlot @0x4f450 portado 1:1 + golden
+
+Port real en port/src/inventory.c `inven_use_slot` + decl/env en
+inventory.h (patron InvenUseItemEnv: globals inyectables + hooks +
+registro para golden). Trazado capstone propio insn-a-insn
+(0x4f450..0x4f582, pools resueltos: quickSlot GOT 0x795c4 = 0x10ff9e,
+ITEM_DATA 0x792e0 = 0xeeaf0, SKILL_DATA 0x795cc = 0xe339e,
+g_bSpawnUnit 0x79450 = 0x10fedc, currentFieldMap 0x79324 = 0x110efe,
+unitIndex 0x79318 = 0x11181c, inven 0x792e8 = 0x123b4a, size byte
+0x792f8 = 0x123b48; strings KEY_STR_1994 @0x76183, KEY_STR_1996
+@0x76143, "- 사용 실패 -" @0x7717c). DOS correcciones binarias a
+contract_events §24.3 (anotadas in situ): (1) itemUseFirstIdx 0x65344
+lleva 3 args (inven base, (s8)max, id); (2) rama no-scroll llama
+useItem(t, ctx, idx), no *unitIndex (solo la rama scroll 0x18 usa
+*unitIndex con n=-1). Ademas: via de item solo con type==0 exacto
+(tipos 1/2/>3 solo resetSlotSum; cmp #3 @0x4f4b6 inalcanzable). Golden
+nuevo tests/useslot_test.py + tests/useslot_golden.c (espejo ASM
+independiente): 515 checks OK. Verificacion: suite 186/186 + useslot
+515 = 187 corridas verde; make all 0 warnings.
+
+
 JORNADA 2026-12-16 (2a sesion, arranque UTC; reloj por /tmp/jornada_inicio)
 — U-F0.116 [C11] + Fase 2 [C05] + [C07]. Rama `agent/alfa` = main `7e286bb`
 (fast-forward). Corroboracion de arranque: make all + make rayapp 0

@@ -1958,3 +1958,70 @@ void combat_load_skill_icon_imgs(const CombatImgEnv *env)
         }
     }
 }
+
+/* drawCriticalPrint @0x48c50 (Thumb 0x48c50..0x48d20, verificado
+ * insn-a-insn con capstone en u544; contract_combate §5.2 con 4
+ * CORRECCIONES anotadas abajo). Bucle de 10 records de 0xc sobre
+ * criticalPrint (*(GOT 0x79970) = 0x110024; el anchor del contrato
+ * "0x79eb4" era generico: el literal 0x30d16 @0x48d24 con add r4,pc
+ * @0x48c56 da base 0x48c5a -> slot 0x79970), fin rec == base + 0x78.
+ * Camara: ldrh u16 de fieldMap (+0x519e x / +0x51a0 y, GOT 0x79420).
+ *   1. CORRECCION (1): solo tipo == 0 dibuja — bmi @0x48c66 salta
+ *      tipo < 0 y el `cmp r5,#0; bne` @0x48c7e-80 salta TODO tipo != 0
+ *      (el contrato decia ">= 0 dibuja").
+ *   2. subtipo (s8)rec[6] == 9 -> setShake(7,5) (bl 0x48124) +
+ *      createParticleObject((s16)rec[2], (s16)rec[4], 1, 0, 0)
+ *      (bl 0x67b50; r3/sp0 = tipo = 0).
+ *   3. scale = 0xa - subtipo; GRP_SetScale(scale) (0x69240); si
+ *      scale > 6 -> GRP_SetAlpha(0x96) (0x69230).
+ *   4. CORRECCION (2): el -0x2d es sobre Y, no sobre X — x' =
+ *      (s16)((u16)rec[2] - camx) @0x48cc0-c2; y' = (s16)((u16)rec[4] -
+ *      camy) - 0x2d @0x48cc4-cc (str [sp,#0x14] sobrescribe el y crudo).
+ *   5. CORRECCION (3): el icono es combatEffectImg[0] (ldr r0,[r3]
+ *      @0x48cdc SIN offset de registro); el QUIRK "indice scale*2" del
+ *      contrato es la cuenta r2 = (scale - scale*4) << 1 = -6*scale,
+ *      que es el OFFSET Y del icono: GRP_DrawImageEX(icon, x', y' -
+ *      6*scale, 4, 0, 0) (bl 0x69736 @0x48cec).
+ *   6. GRP_SetScale(5); si scale > 6 -> GRP_SetAlpha(0x96).
+ *   7. CORRECCION (4): drawImageNumber @0x6084c con r3 = 4 (el
+ *      contrato decia "r3=3 var_8h"): (valor u32 rec[8], x', y', 4,
+ *      sp0 = 0, sp4 = 0, sp8 = 3, spc = 0) — el 3 va en sp+8
+ *      (@0x48d06 str r3,[sp,#8] con r3 = 3).
+ */
+void combat_draw_critical_print(const CombatPrintEnv *env)
+{
+    const unsigned char *rec = env->critical_print;
+    const unsigned char *end = rec + 0x78;
+    int cam_x = *(const unsigned short *)(env->field_map + 0x519e);
+    int cam_y = *(const unsigned short *)(env->field_map + 0x51a0);
+
+    for (; rec != end; rec += 0xc) {         /* @0x48d16..0x48d1c */
+        int tipo = (signed char)rec[0];      /* @0x48c60-64 */
+
+        if (tipo < 0 || tipo != 0)           /* bmi @0x48c66 + bne @0x48c80 */
+            continue;
+        int x16 = (short)(rec[2] | (rec[3] << 8));
+        int y16 = (short)(rec[4] | (rec[5] << 8));
+        int sub = (signed char)rec[6];       /* ldrsb @0x48c84 */
+
+        if (sub == 9) {                      /* @0x48c86-88 */
+            env->set_shake(7, 5);            /* movs r0,#7 / r1,#5 */
+            env->create_particle(x16, y16, 1, tipo, tipo);
+        }                                    /* ldrsh r0/r1 @0x48c94-98 */
+        int scale = 0xa - sub;               /* @0x48ca8-aa */
+        env->grp_set_scale(scale);
+        if (scale > 6)                       /* ble @0x48cb4 */
+            env->grp_set_alpha(0x96);
+        int x = (short)(((unsigned short)rec[2] |
+                         ((unsigned short)rec[3] << 8)) - cam_x);
+        int y = (short)(((unsigned short)rec[4] |
+                         ((unsigned short)rec[5] << 8)) - cam_y) - 0x2d;
+        env->grp_draw_image_ex(env->combat_effect_img[0], x,
+                               y - 6 * scale, 4, 0, 0);
+        env->grp_set_scale(5);               /* movs r0,#5 @0x48cf0 */
+        if (scale > 6)                       /* ble @0x48cf8 */
+            env->grp_set_alpha(0x96);
+        env->draw_image_number(*(const unsigned int *)(rec + 8), x, y,
+                               4, 0, 0, 3, 0);
+    }
+}

@@ -571,6 +571,30 @@ espejo mirror_check_skill + 5 casos dedicados (skill slot 0/7, tipos
 negativos != 3, id s16 limite) — 831 checks OK. Verificacion: make all
 0 warnings.
 
+## u544 (2026-12-17) — drawCriticalPrint §5.2 portado 1:1 + golden (4 correcciones)
+
+combat_draw_critical_print (0x48c50) en combat.c/h con CombatPrintEnv
+(hooks de handles crudos, patrón DropDrawEnv u538): fieldMap (GOT
+0x79420), criticalPrint (GOT 0x79970 → 0x110024), combatEffectImg (GOT
+0x79968), hooks setShake 0x48124 / createParticleObject 0x67b50 /
+GRP_SetScale 0x69240 / GRP_SetAlpha 0x69230 / GRP_DrawImageEX 0x69736 /
+drawImageNumber 0x6084c. Verificacion insn-a-insn (0x48c50..0x48d20) +
+literales crudos. CORRECCIONES a contract_combate §5.2 (anotadas in
+situ): (1) solo tipo == 0 dibuja — el bmi @0x48c66 y el cmp/bne
+@0x48c7e-80 saltan TODO tipo != 0 (contrato: ">= 0 dibuja"); (2) el
+-0x2d es sobre Y (y' = (s16)((u16)rec[4] - camy) - 0x2d), no sobre X;
+(3) icono = combatEffectImg[0] (ldr r0,[r3] SIN offset) — el "indice
+scale*2" de u156 es el offset Y del icono: y_icono = y' - 6*scale
+((scale - scale*4)<<1); (4) drawImageNumber con r3 = 4 y el 3 en sp+8
+(contrato: "r3=3 var_8h"). Ademas anchor corregido: slot 0x79970 (no el
+universal 0x79eb4) y camara via GOT 0x79420 (no 0x7941c). Truncado u16
+de la resta con camara replicado: x = (s16)((u16)rec[2] - camx). Golden
+tests/critprint_golden.c + critprint_test.py: 15 casos (basico, sub9
+shake+particula, alpha por scale>6, tipo != 0 skip, wrap u16 camara,
+val max, 10 records mixtos; el espejo modela el buffer a cero — los
+records no escritos son tipo 0 y dibujan, como el .bss). Verificacion:
+make all 0 warnings.
+
 
 JORNADA 2026-12-16 (2a sesion, arranque UTC; reloj por /tmp/jornada_inicio)
 — U-F0.116 [C11] + Fase 2 [C05] + [C07]. Rama `agent/alfa` = main `7e286bb`

@@ -786,29 +786,43 @@ Casos 2/4 (0x46958..0x469ce): `base = *(gamePlayingImg slot?? — ldr
 QUIRK: los casos 2/4/7 leen gamePlayingImg (0x792d4), NO
 combatEffectImg — el "icono" viene de la imagen de juego en +0x10/0x14.
 
-### 5.2 drawCriticalPrint() — ELF 0x48c50 / G 0x58c50
+### 5.2 drawCriticalPrint() — ELF 0x48c50 / G 0x58c50 — u544 (PORTADA, 4 correcciones)
 
-ASM 0x48c50..0x48d24. Anchor 0x79eb4 (add r4,pc @0x48c56, base 0x48c5a
-+ 0x30d16). Bucle de 10 records de 0xc sobre criticalPrint (0x110024),
-fin en +0x78 (0x48d16..0x48d1c).
+ASM 0x48c50..0x48d20. Bucle de 10 records de 0xc sobre criticalPrint
+(0x110024), fin en +0x78 (0x48d16..0x48d1c). PORTADA u544 en combat.c/h
+como `combat_draw_critical_print(const CombatPrintEnv*)` (hooks de
+handles crudos, patrón DropDrawEnv); golden tests/critprint_test.py
+(15 casos). Anchor CORREGIDO: NO es el universal 0x79eb4 — literal
+0x30d16 @0x48d24 con `add r4,pc` @0x48c56 (base 0x48c5a) → GOT slot
+0x79970 (→ 0x110024; §5.0 ya lo listaba).
 
-Record: +0 u8 tipo (>=0 dibuja), +2 s16 x, +4 s16 y, +6 u8 subtipo,
-+8 u32 valor.
+Record: +0 u8 tipo, +2 s16 x, +4 s16 y, +6 u8 subtipo, +8 u32 valor.
 
-1. `x = (s16)rec[2] - *(s16*)(fieldMap+0x519e)`; `y = (s16)rec[4] -
-   *(s16*)(fieldMap+0x51a0)` (via 0x7941c/0x116508).
-2. Si `tipo == 0` y `rec[6] == 9`: `setShake(7, 5)`;
-   `createParticleObject(x, y, 1, 0, sp0=0)` (0x48c8c..0x48ca4).
-3. `scale = 0xa - rec[6]`; `GRP_SetScale(scale)`; si scale > 6 →
-   `GRP_SetAlpha(0x96)`.
-4. `x2 = x - 0x2d` (0x48cc8..0x48ccc); `img = *(combatEffectImg(0x79968))`
-   (lit 0x30c90 @0x48d34, add @0x48cd4 → base 0x48cd8);
-   `icon = *(img + scale*2)` — QUIRK: índice scale*2 sobre el array
-   (0x48cda..0x48cdc);
-   `GRP_DrawImageEX(icon, x2, y, 4, sp: 0, 0)` (bl 0x69736).
-5. `GRP_SetScale(5)`; si scale > 6 → SetAlpha(0x96);
-   `drawImageNumber(*(u32*)(rec+8), x2, y, 4, sp: 3, 0, 0, 0)`
-   (r3=3 var_8h; 0x48cf8..0x48d14).
+CORRECCIONES u544 (re-traza capstone insn a insn):
+1. **Solo tipo == 0 dibuja**: `bmi` @0x48c66 salta tipo < 0 y el
+   `cmp r5,#0; bne` @0x48c7e-80 salta TODO tipo != 0 (el contrato
+   decía ">= 0 dibuja"; el tipo actúa como flag de activo).
+2. **El -0x2d es sobre Y, no sobre X**: x' = (s16)((u16)rec[2] -
+   camx) @0x48cc0-c2; y' = (s16)((u16)rec[4] - camy) - 0x2d
+   @0x48cc4-cc (el `str r3,[sp,#0x14]` @0x48ccc sobrescribe el y
+   crudo que había en [sp+0x14]).
+3. **El icono es combatEffectImg[0]**: `ldr r0,[r3]` @0x48cdc SIN
+   offset de registro. El QUIRK "índice scale*2 sobre el array" del
+   trazado u156 es en realidad la cuenta r2 = (scale - scale*4) << 1
+   = -6*scale @0x48cd0-da, que es el OFFSET Y del icono:
+   GRP_DrawImageEX(icon, x', y' - 6*scale, 4, 0, 0) (bl 0x69736
+   @0x48cec).
+4. **drawImageNumber @0x6084c con r3 = 4**: (valor, x', y', 4, sp0=0,
+   sp4=0, sp8=3, spc=0) — el `movs r3,#3` @0x48d00 va a [sp+8]
+   (@0x48d06), no a r3; el contrato decía "r3=3 var_8h".
+
+Sin cambios: subtipo (s8)rec[6] == 9 → setShake(7,5) (bl 0x48124) +
+createParticleObject((s16)rec[2], (s16)rec[4], 1, 0, 0) (bl 0x67b50,
+r3/sp0 = tipo = 0); scale = 0xa - subtipo; GRP_SetScale(scale)
+(0x69240) con GRP_SetAlpha(0x96) (0x69230) si scale > 6, repetido con
+GRP_SetScale(5) antes del número; cámara ldrh u16 de fieldMap
+(GOT 0x79420, literal 0x307ae @0x48d28 → el 0x7941c del trazado u156
+era errata) +0x519e/+0x51a0.
 
 ### 5.3 drawGrenade() — ELF 0x4b5a8 / G 0x5b5a8
 

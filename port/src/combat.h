@@ -469,4 +469,26 @@ void combat_skill_hit_unit(CombatEnv *env, const struct BladeEnv *benv,
  * por hero (0/3, 1/4, 2). Tablas NULL = neutro. */
 void combat_hit_weapon_attack(CombatEnv *env);
 
+/* drawCriticalPrint @0x48c50 (u544, contract_combate §5.2): records de
+ * 0xc de criticalPrint (0x110024 via GOT 0x79970, 10 entradas, fin
+ * +0x78). Hooks de handles crudos (patron DropDrawEnv u538). */
+typedef struct CombatPrintEnv {
+    const unsigned char *field_map;      /* *(GOT 0x79420) */
+    const unsigned char *critical_print; /* *(GOT 0x79970) -> 0x110024 */
+    void *const *combat_effect_img;      /* *(GOT 0x79968) */
+
+    void (*set_shake)(int a, int b);                    /* 0x48124 */
+    void (*create_particle)(int x, int y, int a3, int a4, int a5);
+                                                        /* 0x67b50 */
+    void (*grp_set_scale)(int n);                       /* 0x69240 */
+    void (*grp_set_alpha)(int a);                       /* 0x69230 */
+    void (*grp_draw_image_ex)(void *img, int x, int y, int a4, int a5,
+                              int a6);                  /* 0x69736 */
+    void (*draw_image_number)(unsigned int v, int x, int y, int a4,
+                              int a5, int a6, int a7, int a8);
+                                                        /* 0x6084c */
+} CombatPrintEnv;
+
+void combat_draw_critical_print(const CombatPrintEnv *env);
+
 #endif

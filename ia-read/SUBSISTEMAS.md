@@ -228,7 +228,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x67628 | 0x77628 | `drawBossCanonBeam` | ENTENDIDO | docs/contract_combate.md §1.10 (u152, sin port) |
 | 0x676bc | 0x776bc | `drawBossMardukBeam` | ENTENDIDO | docs/contract_combate.md §1.11 (u152, sin port) |
 | 0x67568 | 0x77568 | `drawBossSkillLaser` | ENTENDIDO | docs/contract_combate.md §1.9 (u152, sin port) |
-| 0x48c50 | 0x58c50 | `drawCriticalPrint` | ENTENDIDO | docs/contract_combate.md §5.2 (u156, sin port) |
+| 0x48c50 | 0x58c50 | `drawCriticalPrint` | PORTADA | combat.c, combat.h (u544, §5.2 con 4 correcciones) |
 | 0x467c8 | 0x567c8 | `drawDamagePrint` | ENTENDIDO | docs/contract_combate.md §5.1 (u156, sin port) |
 | 0x4b5a8 | 0x5b5a8 | `drawGrenade` | ENTENDIDO | docs/contract_combate.md §5.3 (u156, sin port) |
 | 0x333f8 | 0x433f8 | `drawInGameMenuSkillTree` | ENTENDIDO | docs/contract_combate.md §4 (u155, sin port) |

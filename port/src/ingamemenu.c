@@ -4213,10 +4213,14 @@ void ingamemenu_bladesimpleinfo_key(InGameMenu *m)
 void ingamemenu_bladesimpleinfo_touch(InGameMenu *m)
 {
     const OptionTouchPoint *t;
+    const void *tb;
 
     if (m->get_touch_event == NULL)
         return;
-    t = m->get_touch_event();              /* bl 0x22e24 @0x32d4a */
+    tb = m->get_touch_event();             /* bl 0x22e24 @0x32d4a */
+    if (tb == NULL)
+        return;
+    t = (const OptionTouchPoint *)tb;
     if (m->ready_touch_press == NULL ||
         m->ready_touch_press() != 0)       /* bl 0x22d60/bne @0x32d50-6 */
         return;
@@ -4244,6 +4248,7 @@ void ingamemenu_bladesimpleinfo_touch(InGameMenu *m)
 void ingamemenu_stat_upgrade_touch(InGameMenu *m)
 {
     const OptionTouchPoint *t;
+    const void *tb;
     int cx;
     int cy;
     int y;
@@ -4252,9 +4257,10 @@ void ingamemenu_stat_upgrade_touch(InGameMenu *m)
 
     if (m->get_touch_event == NULL)
         return;
-    t = m->get_touch_event();              /* bl 0x22e24 @0x30cb4 */
-    if (t == NULL)
+    tb = m->get_touch_event();             /* bl 0x22e24 @0x30cb4 */
+    if (tb == NULL)
         return;
+    t = (const OptionTouchPoint *)tb;
     cx = m->screen_a;                      /* CX = *0x1ec188 @0x30cba-cc4 */
     cy = m->screen_b;                      /* CY = *0x1ec184 @0x30cc6-cc */
     if (m->ready_touch_press == NULL ||
@@ -4363,4 +4369,296 @@ void ingamemenu_stat_upgrade_touch(InGameMenu *m)
                                             * @0x30e4a-4c */
         do_play(m, 0x1c, 1);               /* movs r1,r6 @0x30e52 */
     }
+}
+
+/* ===== u526: itemSelectPopupKey @0x2db30 / itemSelectPopupTouch
+ * @0x2dc50 (contract_items §2/§3, asm re-verificado insn a insn;
+ * pools 0x2dc3c..0x2deb0 verificados con pyelftools: drawflag
+ * 0x79254->0x1066f8, key 0x79258->0x1066f4, cnt 0x796d8->0x11c941,
+ * sel 0x79638->0x10ea4f, S1 0x79210->0x1ec188, S2 0x79214->0x1ec184,
+ * SCRWIDTH 0x791f8->0x1ec190; par 0x10e978/0x10e97c via add pc
+ * @0x2dc7c). ===== */
+
+/* setDrawItemInfoStartY @0x29e04: m->scroll_start_y (u194). */
+static void isp_set_start_y(InGameMenu *m, int v)
+{
+    set_draw_item_info_start_y(m, v);
+}
+
+void ingamemenu_item_select_popup_key(InGameMenu *m)
+{
+    int total_line;
+    int start_y;
+    int kc;
+    int cnt;
+    int sel;
+
+    total_line = m->item_info_total_line;  /* bl 0x2d968 @0x2db32 */
+    start_y = m->scroll_start_y;           /* bl 0x2cb90 @0x2db3a */
+    if (m->bkey_1066f8 == NULL || *m->bkey_1066f8 == 0)
+        return;                            /* ldrb/cmp/beq @0x2db42-4a */
+    if (m->keycode_1066f4 == NULL)
+        return;
+    kc = *m->keycode_1066f4;               /* ldr @0x2db50 */
+
+    if (kc == -1 || kc == 0x32) {          /* adds #1 beq @0x2db52;
+                                            * cmp 0x32 @0x2db82-6 */
+        if (total_line <= 3)               /* cmp/ble @0x2db94-6 */
+            return;
+        if (start_y + 0x14 <= 0x3e)        /* adds/cmp/ble @0x2db98-9c */
+            isp_set_start_y(m, start_y + 0x14);   /* b 0x2dc0e */
+        else
+            isp_set_start_y(m, 0x3e);      /* movs r0,#0x3e @0x2dc0c */
+        return;
+    }
+    if (kc == -2 || kc == 0x38) {          /* @0x2dba0/0x2db90-2 */
+        int floor_y;
+
+        if (total_line <= 3)
+            return;
+        floor_y = 0x7a - 0x14 * total_line;    /* muls rsbs adds
+                                                * @0x2dba6-b0 */
+        if (floor_y >= start_y - 0x14)     /* cmp/bge @0x2dbb2-4 */
+            isp_set_start_y(m, floor_y);
+        else
+            isp_set_start_y(m, start_y - 0x14);   /* @0x2dbb6 */
+        return;
+    }
+    if (kc == -3 || kc == 0x34) {          /* adds #3 beq @0x2db6e-70;
+                                            * cmp 0x34 @0x2db78-a */
+        cnt = m->g_11c941;                 /* ldrb @0x2dbbe */
+        if ((int8_t)cnt <= 0)              /* lsls/cmp/ble @0x2dbc0-4 */
+            return;
+        sel = m->g_10ea4f;                 /* ldrb @0x2dbca */
+        if (sel != 0)                      /* cmp/bne @0x2dbd4-6 */
+            m->g_10ea4f = (uint8_t)(sel - 1);     /* strb @0x2dbde */
+        else
+            m->g_10ea4f = (uint8_t)(cnt - 1);     /* subs/strb
+                                                   * @0x2dbd8-de */
+        isp_set_start_y(m, 0x3e);          /* b 0x2dc0c */
+        return;
+    }
+    if (kc == -4 || kc == 0x36) {          /* adds #4 beq @0x2db5a-c;
+                                            * cmp 0x36 @0x2db88-a */
+        cnt = m->g_11c941;
+        if ((int8_t)cnt <= 0)              /* lsls/asrs/cmp/ble
+                                            * @0x2dbe8-ee */
+            return;
+        sel = m->g_10ea4f;
+        if ((int8_t)sel == cnt - 1)        /* subs r0,#1 / cmp
+                                            * @0x2dbf2-00 */
+            m->g_10ea4f = 0;               /* movs r3,#0 @0x2dbfa */
+        else
+            m->g_10ea4f = (uint8_t)(sel + 1);     /* adds/strb
+                                                   * @0x2dc04-0a */
+        isp_set_start_y(m, 0x3e);          /* movs r0,#0x3e @0x2dc0c */
+        return;
+    }
+    if (kc == -5 || kc == 0x35) {          /* adds #5 beq @0x2db68-6c;
+                                            * blt @0x2db8c */
+        if (m->set_item_select_index)      /* ldrsb/bl 0x282f8
+                                            * @0x2dc14-1c */
+            m->set_item_select_index((int8_t)m->g_10ea4f);
+        m->selected_button_type = 0x11;    /* movs/bl 0x29b7c
+                                            * @0x2dc20-2 */
+        return;                            /* sin reset de scroll */
+    }
+    if (kc == -0x10 || kc == 0x30) {       /* adds #0x10 beq
+                                            * @0x2db64-6; cmp 0x30
+                                            * @0x2db7e-80 */
+        call_set_popup_type(m, 0);         /* movs/bl @0x2dc28-2a */
+        if (m->free_tmp_item_inven)        /* bl 0x638dc @0x2dc2e */
+            m->free_tmp_item_inven();
+        do_play(m, 0x1c, 0);               /* movs/bl @0x2dc32-6 */
+        return;
+    }
+    /* default: out @0x2dc3a (pop), sin efecto. */
+}
+
+void ingamemenu_item_select_popup_touch(InGameMenu *m)
+{
+    const OptionTouchPoint *t;
+    int total_line;
+    int start_y;
+    int sa;                                /* screen_a *0x1ec188 (S1) */
+    int sb;                                /* screen_b *0x1ec184 (S2) */
+    int r3;                                /* [sp+0xc], se reutiliza */
+    int r14;                               /* [sp+0x14], se reutiliza */
+    int i;
+    int hit;
+
+    const void *tb;
+
+    if (m->get_touch_event == NULL)
+        return;
+    tb = m->get_touch_event();             /* bl 0x22e24 @0x2dc54 */
+    if (tb == NULL)
+        return;
+    t = (const OptionTouchPoint *)tb;
+    total_line = m->item_info_total_line;  /* bl 0x2d968 @0x2dc5a */
+    start_y = m->scroll_start_y;           /* bl 0x2cb90 @0x2dc60 */
+    if (m->set_item_select_index)          /* movs/rsbs/bl 0x282f8
+                                            * @0x2dc66-6c: -1 preventivo */
+        m->set_item_select_index(-1);
+    if (*(const int *)((const uint8_t *)tb + 0x14) == 1)  /* ldr
+                                            * [r4,#0x14]/cmp @0x2dc70-6 */
+        m->item_info_scroll_memo = start_y;    /* str [r3,#4]
+                                                * @0x2dc7e */
+    if (m->ready_touch_press == NULL ||
+        m->ready_touch_press() != 0)       /* bl 0x22d60/bne
+                                            * @0x2dc80-8 */
+        return;
+    if (m->close_point_to_rect == NULL)
+        return;
+    sa = m->screen_a;                      /* S1 @0x2dc8a-94 */
+    sb = m->screen_b;                      /* S2 @0x2dc9a-a0 */
+
+    /* fila 1 info (0x2dc8a..0x2dcca): (S1-0x64, S2+0xa, 0xb4, 0x1e) */
+    if (m->close_point_to_rect(t->x, t->y, sa - 0x64, sb + 0xa, 0xb4,
+                               0x1e) != 0) {
+        if (total_line <= 3)               /* cmp/bgt @0x2dcb8-be */
+            return;
+        if (start_y + 0x14 <= 0x3e)        /* adds/cmp/bgt
+                                            * @0x2dcc0-6 */
+            isp_set_start_y(m, start_y + 0x14);   /* b 0x2de90 */
+        else
+            isp_set_start_y(m, 0x3e);      /* movs @0x2de8e */
+        return;
+    }
+
+    /* fila 2 info (0x2dccc..0x2dd04): (S1-0x64, S2+0x28, 0xb4, 0x1e);
+     * ret guardado en r3 @0x2dce0 (luego es el quirk del Cerrar) */
+    r3 = m->close_point_to_rect(t->x, t->y, sa - 0x64, sb + 0x28, 0xb4,
+                                0x1e);
+    if (r3 != 0) {
+        int floor_y;
+
+        if (total_line <= 3)
+            return;
+        floor_y = 0x7a - 0x14 * total_line;
+        if (floor_y < start_y - 0x14)      /* cmp/blt @0x2dcfc-fe */
+            isp_set_start_y(m, start_y - 0x14);   /* @0x2dd02 */
+        else
+            isp_set_start_y(m, floor_y);   /* b 0x2de90 */
+        return;
+    }
+
+    /* Cerrar (0x2dd06..0x2dd38): (SCRWIDTH-0x1e, r3 = ret fila 2 = 0,
+     * 0x1e, 0x1e) — QUIRK u526: el 4o arg es el ret del rect anterior,
+     * NO screen_b-0x1e (esquina sup. derecha con defaults) */
+    if (m->close_point_to_rect(t->x, t->y, m->scrwidth - 0x1e, r3,
+                               0x1e, 0x1e) != 0) {
+        call_set_popup_type(m, r3);        /* ldr r0,[sp,0xc]/bl
+                                            * @0x2dd26-8: quirk, = 0 */
+        if (m->free_tmp_item_inven)
+            m->free_tmp_item_inven();
+        do_play(m, 0x1c, r3);              /* ldr r1,[sp,0xc] @0x2dd32 */
+        return;
+    }
+
+    /* Confirmar (0x2dd3a..0x2dd6e): (S1-0x32, S2+0x5d, 0x64, 0x1e);
+     * ret guardado en r14 @0x2dd56 */
+    r14 = m->close_point_to_rect(t->x, t->y, sa - 0x32, sb + 0x5d, 0x64,
+                                 0x1e);
+    if (r14 != 0) {
+        if (m->set_item_select_index)      /* ldrsb/bl @0x2dd5c-64 */
+            m->set_item_select_index((int8_t)m->g_10ea4f);
+        m->selected_button_type = 0x11;    /* movs/bl @0x2dd68-a */
+        return;
+    }
+
+    /* Página -5 (0x2dd70..0x2ddc2): (S2-0x4f, S1-0x96, 0x28, 0x1e) —
+     * CORRECCION u526: ejes intercambiados vs contrato (r1 = [sp+0x10]
+     * = S2 para x, r2 = [r5] = S1 para y @0x2dd70-7e); con 480x320 la
+     * y = 384 queda fuera de pantalla (quirk de reutilización) */
+    if (m->close_point_to_rect(t->x, t->y, sb - 0x4f, sa - 0x96, 0x28,
+                               0x1e) != 0) {
+        int cnt = m->g_11c941;             /* ldrb @0x2dd94 */
+
+        if ((int8_t)cnt <= 0)              /* lsls/cmp/bgt
+                                            * @0x2dd96-9c */
+            return;
+        i = m->g_10ea4f;                   /* ldrb @0x2dda2 */
+        if (i != 0) {                      /* cmp/bne @0x2dda6-8 */
+            if ((int8_t)i > 4)             /* lsls/asrs/cmp/ble
+                                            * @0x2ddb0-b8 */
+                m->g_10ea4f = (uint8_t)(i - 5);   /* subs/strb
+                                                   * @0x2ddba-c0 */
+            else
+                m->g_10ea4f = (uint8_t)r14;       /* ldr r3,[sp,0x14]/
+                                                   * strb @0x2ddb4-c0:
+                                                   * quirk = ret Confirmar
+                                                   * (= 0 aqui) */
+        } else {
+            m->g_10ea4f = (uint8_t)(cnt - 1);     /* subs/strb
+                                                   * @0x2ddaa-ac */
+        }
+        isp_set_start_y(m, 0x3e);          /* b 0x2de8e */
+        return;
+    }
+
+    /* Página +5 (0x2ddc4..0x2de1a): (S1+0x6e, S2-0x4f, 0x28, 0x1e) */
+    if (m->close_point_to_rect(t->x, t->y, sa + 0x6e, sb - 0x4f, 0x28,
+                               0x1e) != 0) {
+        int cnt = m->g_11c941;
+
+        if ((int8_t)cnt <= 0)              /* ldrb/lsls/asrs/cmp/ble
+                                            * @0x2dde0-e8 */
+            return;
+        i = m->g_10ea4f;
+        if ((int8_t)i == cnt - 1)          /* ldrsh/cmp/bne
+                                            * @0x2ddf4-fa */
+            m->g_10ea4f = 0x84;            /* BUG del binario: byte
+                                            * bajo de [sp+0x18] = ptr
+                                            * S2 0x1ec184 @0x2ddfc-02,
+                                            * reproducido tal cual */
+        else if ((int8_t)i + 4 >= cnt - 1) /* subs r3,#1/adds r4,#4/
+                                            * cmp/bge @0x2de06-10 */
+            m->g_10ea4f = (uint8_t)(cnt - 1);     /* @0x2de18 */
+        else
+            m->g_10ea4f = (uint8_t)(i + 5);       /* adds/strb
+                                                   * @0x2de12-18 */
+        isp_set_start_y(m, 0x3e);          /* b 0x2de8e */
+        return;
+    }
+
+    /* Grid 5 celdas (0x2de1c..0x2de8c): (S1-0x6e + i*0x2d, S2-0x63,
+     * 0x28, 0x23); primer hit guarda i en r3 ([sp+0xc] init 0xff) */
+    hit = 0xff;
+    {
+        int x0 = m->screen_a - 0x6e;       /* ldr [r5]/subs @0x2de1e-24 */
+        int y0 = sb - 0x63;                /* ldr [sp,0x10]/subs
+                                            * @0x2de1c-22 */
+
+        for (i = 0; i < 5; i++) {          /* r5 u8 0..4 @0x2de46-54 */
+            if (m->close_point_to_rect(t->x, t->y, x0 + i * 0x2d, y0,
+                                       0x28, 0x23) != 0) {
+                if (hit == 0xff)           /* str r5,[sp,0xc]
+                                            * @0x2de44 solo el 1er hit */
+                    hit = i;
+            }
+        }
+    }
+    if (hit > 4)                           /* cmp #4/bhi @0x2de5c-e */
+        return;                            /* sin coda si ninguna celda */
+    {
+        int cnt = m->g_11c941;
+        int sel;
+        int q;
+
+        if ((int8_t)cnt <= 0)              /* ldrb/lsls/asrs/cmp/ble
+                                            * @0x2de64-6c */
+            return;
+        sel = m->g_10ea4f;
+        /* __divsi3 0x6e9b8((s8)sel, 5) @0x2de76: el divisor 5 viaja en
+         * r1 desde el (s8) del indice al salir del bucle (quirk
+         * verificado, halfwords 0x0629/0x1609) */
+        q = (int8_t)sel / 5;
+        sel = (uint8_t)(q * 5 + hit);      /* lsls #2/adds/lsls/lsrs
+                                            * @0x2de7a-82 */
+        if ((int8_t)sel < (int8_t)cnt)     /* lsls/asrs/cmp/bge
+                                            * @0x2de84-8a */
+            m->g_10ea4f = (uint8_t)sel;    /* strb @0x2de8c */
+    }
+    isp_set_start_y(m, 0x3e);              /* coda @0x2de8e-90 */
 }

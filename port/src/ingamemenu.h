@@ -273,6 +273,14 @@ struct InGameMenu {
     int scroll_start_y2;         /* 0x10eaf0 m_nScrollStartY2 */
     int scroll_start_y;          /* 0x10eaf8 m_nScrollStartY (setDraw
                                   * ItemInfoStartY @0x29e04) */
+    int item_info_total_line;    /* 0x10eaf4 m_nItemInfoTotalLine
+                                  * (getItemInfoTotalLine @0x2d968,
+                                  * u194) */
+    int item_info_scroll_memo;   /* 0x10e97c: memoria del scroll entre
+                                  * aperturas del popup de selección
+                                  * (pareja 0x10e978/0x10e97c; aquí
+                                  * solo se ESCRIBE 0x10e97c cuando
+                                  * t->[0x14] == 1, u526) */
 
     int send_gift_inven_index;   /* 0x106404 m_nSendGiftInvenIndex */
     uint8_t send_gift_phone_idx; /* 0x106473 m_bySendGiftPhoneNumberIndex */
@@ -367,10 +375,16 @@ struct InGameMenu {
                                     * u153 es errata) */
     /* hooks touch (getTouchEvent 0x22e24 / readyTouchPress 0x22d60 /
      * closePointToRect 0x22fac) */
-    const OptionTouchPoint *(*get_touch_event)(void);
+    const void *(*get_touch_event)(void);  /* struct touch del motor:
+                                            * x @+0, y @+4, estado @+0x14
+                                            * (int); u524/u525 solo leen
+                                            * x/y (OptionTouchPoint),
+                                            * u526 lee +0x14 */
     int (*ready_touch_press)(void);
     int (*close_point_to_rect)(int px, int py, int x, int y, int w,
                                int h);
+    void (*set_item_select_index)(int v);  /* @0x282f8 (u526) */
+    void (*free_tmp_item_inven)(void);     /* @0x638dc (u526) */
 
     /* string rodata que el original pasa a setPopupInfo @0x308ae
      * (pool 0x30910 + pc): "KEY_STR_1955" en ELF 0x75ed2. */
@@ -499,6 +513,23 @@ void ingamemenu_bladesimpleinfo_touch(InGameMenu *m);
  * al pendiente), boton A copia pendientes->temp, boton B confirma:
  * heroX1 = tempHeroX y devuelve puntos la diff (s16)heroX1-(s16)tempHeroX. */
 void ingamemenu_stat_upgrade_touch(InGameMenu *m);
+
+/* itemSelectPopupKey @0x2db30 (u526, 1:1 asm): teclado del popup de
+ * selección de item. Scrolls solo con totalLine > 3 (rango
+ * [0x7a-0x14*L, 0x3e]); -3/-4 ciclan el cursor 0x10ea4f con cnt
+ * (s8)0x11c941 y resetean scroll a 0x3e; -5 confirma sin reset;
+ * -0x10 cierra con freeTmpItemInven + play(0x1c,0). */
+void ingamemenu_item_select_popup_key(InGameMenu *m);
+
+/* itemSelectPopupTouch @0x2dc50 (u526, 1:1 asm; CORRECCIONES a
+ * contract_items §3: el rect Cerrar es (SCRWIDTH-0x1e, y=ret del rect
+ * fila2 = 0 — quirk de registro, el contrato decía screen_b-0x1e); el
+ * rect Página-5 usa ejes intercambiados (screen_b-0x4f, screen_a-0x96);
+ * Página-5 con (s8)sel <= 4 escribe (u8)[sp+0x14] = ret del rect
+ * Confirmar (siempre 0 en este camino); Página+5 con sel == cnt-1
+ * escribe 0x84 (byte bajo del ptr 0x1ec184 — BUG del binario,
+ * reproducido tal cual). */
+void ingamemenu_item_select_popup_touch(InGameMenu *m);
 
 /* inGameMenuCharInfoKey @0x40738 (Ghidra; ELF 0x30738), unidad 2. */
 void ingamemenu_charinfo_key(InGameMenu *m);

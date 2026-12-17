@@ -146,6 +146,31 @@ retornos inyectados de los 6 rects, tokens t/p/c/R): 539 checks OK.
 Verificacion: suite 191 corridas verde, make all 0 warnings.
 
 
+## u526 (2026-12-17) — itemSelectPopupKey/Touch portados 1:1 + golden
+
+ingamemenu_item_select_popup_key (0x2db30) y ingamemenu_item_select_
+popup_touch (0x2dc50) en ingamemenu.c/ingamemenu.h; asm re-verificado
+insn a insn contra contract_items §2/§3, pools 0x2dc3c..0x2deb0
+verificados con pyelftools (cnt 0x796d8->0x11c941, sel 0x79638->
+0x10ea4f, S1 0x79210, S2 0x79214, SCRWIDTH 0x791f8). TRES correcciones
+al contrato §3 anotadas in situ: (1) rect Cerrar = (SCRWIDTH−0x1e, y =
+ret del rect fila 2 = 0 — quirk de registro, el contrato decía
+screen_b−0x1e; con defaults es la esquina sup. derecha); (2) rect
+Página−5 usa ejes INTERCAMBIADOS (S2−0x4f, S1−0x96 — y = 384 fuera de
+pantalla con 480x320) y su rama sel<=4 escribe (u8)[sp+0x14] = ret del
+rect Confirmar (siempre 0), además de sel==0 → cnt−1 que el contrato
+omitía; (3) el gate (s8)cnt <= 0 del grid sale SIN coda de scroll. El
+BUG de Página+5 (escribe 0x84 = byte bajo del ptr 0x1ec184 tomado de
+[sp+0x18]) está CONFIRMADO y reproducido tal cual. Hook get_touch_event
+ampliado a const void * (la struct touch del motor tiene estado int en
++0x14 que este popup lee; u524/u525 solo leen x/y). Campos nuevos:
+item_info_total_line (0x10eaf4), item_info_scroll_memo (0x10e97c);
+hooks set_item_select_index (0x282f8), free_tmp_item_inven (0x638dc).
+Golden tests/itemselectpopup_test.py + itemselectpopup_golden.c
+(driver key/touch con 12 rects inyectables y tokens t/p/c/I/F): 1027
+checks OK. Verificacion: suite 192 corridas verde, make all 0 warnings.
+
+
 JORNADA 2026-12-16 (2a sesion, arranque UTC; reloj por /tmp/jornada_inicio)
 — U-F0.116 [C11] + Fase 2 [C05] + [C07]. Rama `agent/alfa` = main `7e286bb`
 (fast-forward). Corroboracion de arranque: make all + make rayapp 0

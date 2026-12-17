@@ -29,7 +29,7 @@ static unsigned char g_bkey;
 static int g_kc;
 static unsigned char g_lvl[6];
 static unsigned char g_pts[NPTS];
-static OptionTouchPoint g_tp;
+static unsigned char g_tp[0x20];
 static int g_rtp;
 static int g_cret;
 static char logbuf[128];
@@ -55,10 +55,10 @@ static void hk_play(int id, int flag)
     log_add(t);
 }
 
-static const OptionTouchPoint *hk_touch(void)
+static const void *hk_touch(void)
 {
     log_add("|t");
-    return &g_tp;
+    return g_tp;
 }
 
 static int hk_rtp(void)
@@ -167,8 +167,9 @@ static int run_touch(int argc, char **argv)
         return 2;
     }
 
-    g_tp.x = px;
-    g_tp.y = py;
+    memset(g_tp, 0, sizeof g_tp);
+    *(int *)(g_tp + 0) = px;
+    *(int *)(g_tp + 4) = py;
     for (i = 0; i < 6; i++)
         g_lvl[i] = 1;
     logbuf[0] = 0;

@@ -154,14 +154,24 @@ gameMenuPaint 0x420b8 @0x42244/@0x428f6.
      arriba (igual que key −2/0x38). NOTA: fila 1 (arriba) baja y fila 2
      (abajo) sube — mapeo cruzado tal cual el binario.
    - **Cerrar** (x = SCRWIDTH−0x1e [slot 0x791f8 → g1ec190], y =
-     screen_b−0x1e, 0x1e×0x1e): hit → setPopupType(0) (valor residual 0
-     del isTouchInBox previo — QUIRK), freeTmpItemInven(), play(0x1c, 0)
-     (igual que key −0x10/0x30); out.
+     [sp+0xc] = ret del rect fila 2 = 0 — CORRECCIÓN u526: el 4º arg
+     del isTouchInBox es el ret del rect ANTERIOR, no screen_b−0x1e;
+     asm @0x2dd06-1e; con defaults queda la esquina sup. derecha,
+     0x1e×0x1e): hit → setPopupType([sp+0xc] = 0 — QUIRK del mismo
+     slot), freeTmpItemInven(), play(0x1c, [sp+0xc] = 0) (igual que
+     key −0x10/0x30); out.
    - **Confirmar** (x = screen_a−0x32, y = screen_b+0x5d, 0x64×0x1e): hit
      → setItemSelectIndex((s8)*0x10ea4f) + setSelectedButtonType(0x11)
      (igual que key −5/0x35); out.
-   - **Página −5** (x = screen_a−0x4f, y = screen_b−0x96, 0x28×0x1e): hit
-     → cnt = (s8)*0x11c941, gate <= 0; `sel' = (sel <= 4) ? 0 : sel−5`;
+   - **Página −5** (CORRECCIÓN u526: x = screen_b−0x4f, y =
+     screen_a−0x96 — ejes INTERCAMBIADOS vs este contrato; asm
+     @0x2dd70-7e: r1 = [sp+0x10] = S2 (0x1ec184) para x y r2 = [r5] =
+     S1 (0x1ec188) para y; con 480×320 la y = 384 queda fuera de
+     pantalla, quirk de reutilización de registros; 0x28×0x1e): hit →
+     cnt = (s8)*0x11c941, gate <= 0; CORRECCIÓN u526: `sel == 0 →
+     cnt−1` (como key −3); si no, `(s8)sel > 4 → sel−5`, y `(s8)sel
+     <= 4 → (u8)[sp+0x14]` = ret del rect Confirmar (siempre 0 en
+     este camino — el contrato decía literal 0; asm @0x2ddb4-c0);
      strb a 0x10ea4f; cae al reset de scroll.
    - **Página +5** (x = screen_a+0x6e, y = screen_b−0x96, 0x28×0x1e): hit
      → cnt gate; target = (u8)(cnt−1); si (s8)sel == target →

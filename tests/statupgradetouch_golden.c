@@ -21,7 +21,7 @@
 
 #include "ingamemenu.h"
 
-static OptionTouchPoint g_tp;
+static unsigned char g_tp[0x20];
 static int g_rtp;
 static int g_ret[6];
 static unsigned char g_leader[0x100];
@@ -34,10 +34,10 @@ static void log_add(const char *s)
     strcat(logbuf, s);
 }
 
-static const OptionTouchPoint *hk_touch(void)
+static const void *hk_touch(void)
 {
     log_add("|t");
-    return &g_tp;
+    return g_tp;
 }
 
 static int hk_rtp(void)
@@ -89,8 +89,9 @@ int main(int argc, char **argv)
         return 2;
     }
 
-    g_tp.x = v[0];
-    g_tp.y = v[1];
+    memset(g_tp, 0, sizeof g_tp);
+    *(int *)(g_tp + 0) = v[0];
+    *(int *)(g_tp + 4) = v[1];
     g_rtp = v[2];
     for (i = 0; i < 6; i++)
         g_ret[i] = v[14 + i];

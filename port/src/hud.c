@@ -436,3 +436,37 @@ void hud_update_critical_print(const HudPrintEnv *env)
         }
     }
 }
+
+/* drawTouchEffect @0x22e6c (u-BM5.80): 1:1 con el trazado capstone fresco
+ * (ver hud.h para las 5 erratas del contrato hud §14). */
+void hud_draw_touch_effect(const HudTouchEnv *env)
+{
+    if (*env->game_status == 4)
+        return;                              /* beq 0x22eb6 @0x22e78 */
+
+    unsigned idx = (unsigned)*(const int *)(env->touch + 0x14) - 1u;
+    if (idx > 3)
+        return;                              /* bhi 0x22eb6 @0x22e86 */
+
+    int img;
+    switch ((int)idx) {                      /* uqi 0x6e990, tabla @0x22e92 */
+    case 0:
+        img = *(const int *)(env->draw + 0x30);   /* ldr [r4,#0x30] @0x22e96 */
+        break;
+    case 1:
+        img = *(const int *)(env->draw + 0x34);   /* ldr [r4,#0x34] @0x22e9a */
+        break;
+    case 2:
+        img = *(const int *)(env->draw + 0x38);   /* ldr [r4,#0x38] @0x22ea4 */
+        break;
+    default:
+        env->grp_set_alpha(0x7d);            /* movs r0,#0x7d; bl @0x22e9e-a0 */
+        img = *(const int *)(env->draw + 0x38);   /* ldr [r4,#0x38] @0x22ea4 */
+        break;
+    }
+
+    env->grp_draw_image_ex(img,
+                           *(const int *)env->touch,            /* ldm r5! r1 */
+                           *((const int *)env->touch + 1),      /* ldm r5! r2 */
+                           4, 7, 1);         /* r3=4 @0x22eb0, [sp]=7, [sp+4]=1 */
+}

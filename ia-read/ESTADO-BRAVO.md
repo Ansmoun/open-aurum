@@ -2981,3 +2981,69 @@ lecturas PT_LOAD):
   checks OK en 2 configs (cc base + ASAN+UBSan). Suite completa
   192/192; make 0 warnings. Layout del pool sintético: el id u[0] ES
   el indice del pool (units + id*0x1e0), slots 5/6/7/0x85.
+
+## u-BM5.80 (2026-12-17) — drawTouchEffect 0x22e6c + RECONCILIACION del bloque EFECTOS/PARTICULAS (45/45 CERRADO)
+
+- PIVOTE de la unidad: el sub-bloque "efectos de pantalla" planificado
+  (skipMakeEffect, getEffectTotalFrame, set/get/updateScreenEffect,
+  drawBack/FrontScreenEffect, drawBack/FrontAllEffect — 9 fns de
+  contract_combate §8/§18) ya estaba PORTEADO por unidades anteriores:
+  screenfx.c (u83: 0x67904/0x67924/0x67930/0x679ac/0x67a04/0x48fa8,
+  auditoria u-BM5.29 CONFORME), effectstate.c (u84: 0x56a9c/0x66b58/
+  0x23b2c/0x23b1c/0x466a4) y effectobj.c (B-M5.9: 0x68e64/0x68ed8). La
+  matriz de SUBSISTEMAS.md estaba obsoleta (32 filas "ENTENDIDO sin
+  port" con port existente y auditado). Leccion: verificar contra
+  port/src ANTES de elegir sub-bloque.
+- Auditoria de reconciliacion: las 45 funciones del bloque EFECTOS/
+  PARTICULAS verificadas direccion por direccion contra port/src —
+  44 ya porteadas (u83/u84, B-M5.3..B-M5.9), 1 genuinamente pendiente:
+  drawTouchEffect 0x22e6c. BLOQUE CERRADO 45/45. SUBSISTEMAS.md
+  actualizado: filas -> PORTADA con referencia, cabecera de seccion,
+  fila del resumen (45|45|0|0|0) y TOTAL recomputado (1507|675|0|327|
+  167; el total sube de 1492 a 1507 por las 15 fns del cluster
+  0x66b58..0x67ad0 de la REV 2026-12-15, con dynsym verificado).
+- drawTouchEffect 0x22e6c (dynsym #522, 88 B) port 1:1 en port/src/
+  hud.{h,c} como hud_draw_touch_effect + HudTouchEnv (hooks
+  grp_set_alpha 0x69230 y grp_draw_image_ex 0x69736). Semantica del
+  trazado capstone fresco (fase0_dis 0x22e6c..0x22eb6):
+  (1) game status **(GOT 0x793d0) = 0x106758 == 4 -> return (beq
+  @0x22e78); (2) contador de frames desde el press *(GOT 0x7932c ->
+  struct touch 0x1066d0) campo +0x14: subs #1 / cmp #3 / bhi
+  (@0x22e82-86) -> dibuja solo con contador en [1,4] (gate unsigned:
+  subs con wrap mod 2^32, verificado con ASAN+UBSan que el port usa
+  aritmetica unsigned); (3) switch (contador-1) via trampolin
+  __gnu_thumb1_case_uqi 0x6e990 con tabla uqi @0x22e92 = 02 04 09 06
+  (r0 ya trae contador-1 del gate): caso 0 -> draw[0x30], 1 ->
+  draw[0x34], 2 -> draw[0x38] SIN alpha, 3 -> GRP_SetAlpha(0x7d) +
+  draw[0x38]; (4) cierre @0x22ea6: GRP_DrawImageEX bl 0x69736
+  (img, x = touch[0], y = touch[4] del ldm r5! {r1,r2} @0x22ea8,
+  r3=4, [sp]=7, [sp+4]=1). draw = *(GOT 0x792bc). Caller ÚNICO:
+  paintGame2 0x22ec4 bl @0x22f5e.
+- ERRATAS contract_hud.md §14 (5, verificadas con capstone fresco y
+  literales GOT resueltos pc-rel + addends R_ARM_GLOB_DAT):
+  (1) el gate 1 NO es nextFieldMap (*(0x79328)=0x110efc) == 4; el
+  literal resuelve a GOT 0x793d0 -> game status 0x106758.
+  (2) el gate 2 NO es load_type *(0x106750) en [1,4]; el literal
+  resuelve a GOT 0x7932c -> struct touch 0x1066d0 y el campo leido es
+  +0x14 (contador de press de u229/globals.md), ldr (u32) no ldrb.
+  (3) el switch NO es sobre *(u8*)obj: es sobre contador-1 (r0 del
+  gate); la tabla @0x22e92 = 02 04 09 06 da 4 casos.
+  (4) el SetAlpha(0x7d) va en el CASO 3 (contador 4), no en el caso 2
+  (el caso 2 usa draw[0x38] sin alpha).
+  (5) el struct de imgs NO es *(0x792b8)=0x10ee04 (quest book); es
+  *(GOT 0x792bc). Y los args del DrawImageEX son r3=4, [sp]=7,
+  [sp+4]=1 (el contrato citaba "r3=1, [sp]=7, [sp+4]=4" — r3 y [sp+4]
+  invertidos).
+- Golden: tests/hudtouch_golden.c (driver stdin: gs/cnt/txy/img/call,
+  hooks que emiten A y DX) + tests/hudtouch_test.py (espejo Python
+  INDEPENDIENTE del asm): 5 casos — gate status, gate contador (0/5/-1
+  fuera, 1..4 dentro), borde unsigned (0x80000000 -> return), 4 casos
+  del selector con y sin SetAlpha, coords del touch (positivas y
+  negativas) con literales (4,7,1). OK en 2 configs (cc -O2 base +
+  ASAN+UBSan sin diagnosticos). Suite completa 193/193; make -C port
+  all 0 warnings. pycodestyle OK.
+- Deuda A5 (getEffectTotalFrame): SIN CAMBIO — combat.c ya tiene el
+  hook effect_total_frame con fallback 0 y main.c (COORD) lo cablea a
+  skhit_frame; effectstate_total_frame 0x66b58 queda disponible para
+  cuando COORD decida cablearla (la tabla 0x7f360 slot 0x79d88 es el
+  mismo modelo de datos).

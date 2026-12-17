@@ -40,6 +40,45 @@ void hud_draw_hpmp_gage(Canvas *vp, int x, int y, int value, int max, int type);
 void hud_draw_war_stat(Canvas *vp, const unsigned char *leader,
                        UiTextList *text, int tick);
 
+/* drawTouchEffect @0x22e6c (ELF; dynsym #522, 88 B): efecto visual del
+ * toque en pantalla, 1:1 con trazado capstone fresco (u-BM5.80). Gates:
+ *   1) game status **(GOT 0x793d0) = 0x106758 == 4 -> return (beq
+ *      @0x22e78; el contrato hud §14 lo citaba como nextFieldMap
+ *      0x110efc — ERRATA, la ancla real es 0x793d0);
+ *   2) contador de frames desde el press *(GOT 0x7932c -> struct touch
+ *      0x1066d0) campo +0x14 (int, ver globals.md 0x1066d0 (+1) u229):
+ *      subs #1 / cmp #3 / bhi @0x22e82-86 -> solo dibuja con contador
+ *      en [1,4] (el contrato §14 lo citaba como load_type 0x106750 con
+ *      gate 1..4 — ERRATA, mismo rango por casualidad);
+ *   switch (contador-1) via trampolin __gnu_thumb1_case_uqi 0x6e990,
+ *      tabla uqi @0x22e92 = 02 04 09 06 (r0 ya trae contador-1 del
+ *      gate; el contrato §14 lo citaba como *(u8*)obj — ERRATA):
+ *      0 -> img = draw[0x30] @0x22e96;
+ *      1 -> img = draw[0x34] @0x22e9a;
+ *      2 -> img = draw[0x38] @0x22ea4 (SIN SetAlpha; el contrato §14
+ *           atribuia el alpha al caso 2 — ERRATA);
+ *      3 -> GRP_SetAlpha(0x7d) bl 0x69230 @0x22e9e-a0 y img =
+ *           draw[0x38] @0x22ea4;
+ *   draw = *(GOT 0x792bc) (el contrato §14 citaba 0x792b8/0x10ee04 del
+ *      quest book — ERRATA);
+ *   y cerrando en 0x22ea6: GRP_DrawImageEX bl 0x69736 @0x22eb2 con
+ *      (img, x = touch[0], y = touch[4] del ldm r5! {r1,r2}
+ *      @0x22ea8, r3 = 4, [sp] = 7, [sp+4] = 1) — el contrato §14
+ *      citaba "r3=1, [sp]=7, [sp+4]=4" — ERRATA (r3 y [sp+4]
+ *      invertidos). Caller ÚNICO: paintGame2 0x22ec4 bl @0x22f5e. */
+typedef struct HudTouchEnv {
+    const int *game_status;    /* **(GOT 0x793d0) = 0x106758 */
+    const unsigned char *touch;  /* *(GOT 0x7932c) = 0x1066d0: x [0], y [4],
+                                  * contador de press [0x14] */
+    const unsigned char *draw;   /* *(GOT 0x792bc): imgs [0x30]/[0x34]/[0x38] */
+    void (*grp_set_alpha)(int a);
+    /* GRP_DrawImageEX @0x69736: (img, x, y, p3, flip, flag). */
+    void (*grp_draw_image_ex)(int img, int x, int y, int p3, int flip,
+                              int flag);
+} HudTouchEnv;
+
+void hud_draw_touch_effect(const HudTouchEnv *env);
+
 #endif
 
 /* Prints de dano/critico (A3, u37): logicos sobre el pool .bss

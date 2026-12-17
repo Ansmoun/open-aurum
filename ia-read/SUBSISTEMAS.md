@@ -28,7 +28,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | COMBATE/SKILLS | 100 | 71 | 0 | 0 | 0 |
 | BOSS | 13 | 11 | 0 | 0 | 0 |
 | BUFFS | 27 | 27 | 0 | 0 | 0 |
-| EFECTOS/PARTICULAS | 30 | 7 | 0 | 1 | 0 |
+| EFECTOS/PARTICULAS | 45 | 45 | 0 | 0 | 0 |
 | UNIDADES/PROGRESION | 117 | 68 | 0 | 1 | 0 |
 | ITEMS (DB/INTERFAZ) | 54 | 28 | 1 | 0 | 0 |
 | INVENTARIO/EQUIPO | 67 | 28 | 0 | 0 | 0 |
@@ -54,7 +54,11 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 0 | 2 | 0 |
-| **TOTAL** | **1492** | **622** | **0** | **342** | **167** |
+| **TOTAL** | **1507** | **675** | **0** | **327** | **167** |
+
+> REV. u-BM5.80: el total pasa de 1492 a 1507 (los 1492 del INDEX.txt + las
+> 15 funciones del cluster 0x66b58..0x67ad0 que la REV. BRAVO 2026-12-15
+> anadio con dynsym verificado). TOTAL recomputado de las filas.
 
 ## Detalle (todas las funciones, sin excepcion)
 
@@ -357,7 +361,16 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x57dd8 | 0x67dd8 | `updateSkillBuff` | PORTADA | skill.c, skill.h |
 | 0x577bc | 0x677bc | `writeDataBuff` | PORTADA (ERRATA u-BM5.79: ya estaba portada en save.c como save_write_data_buff; fila desactualizada) |
 
-### EFECTOS/PARTICULAS — 45 funciones (portadas 13, faltantes 0, entendidas sin port 32)
+### EFECTOS/PARTICULAS — 45 funciones (portadas 45, faltantes 0, entendidas sin port 0)
+
+> REV. u-BM5.80: RECONCILIACION COMPLETA — las 32 filas que quedaban como
+> "ENTENDIDO sin port" ya estaban porteadas por unidades anteriores (u83/u84
+> screenfx/effectstate, B-M5.3..B-M5.9 effectobj/particle/effectimg) con
+> auditoria u-BM5.29 CONFORME en screenfx/effectstate; verificado direccion
+> por direccion contra port/src. drawTouchEffect 0x22e6c (la ultima
+> pendiente real) porteada en u-BM5.80 (hud.c, hud_draw_touch_effect, golden
+> tests/hudtouch_test.py; 5 erratas del contrato hud §14 corregidas con
+> trazado capstone fresco). BLOQUE CERRADO 45/45.
 > REV. BRAVO 2026-12-15 ([C04]): el trazado del clúster 0x66b58..0x67158
 > (docs/fase0_efectos_particulas.md §4) añade 6 funciones NO listadas:
 > freeEffectObjectUsingIndex 0x66b68, getEffectObjectUsingIndex 0x66bcc,
@@ -375,49 +388,49 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x4b4b4 | 0x5b4b4 | `clearAllUiEffects` | PORTADA | zone.h |
-| 0x68ed8 | 0x78ed8 | `drawBackAllEffect` | ENTENDIDO | docs/contract_combate.md §18.6 (u168, sin port) |
-| 0x679ac | 0x779ac | `drawBackScreenEffect` | ENTENDIDO | docs/contract_combate.md §18.8 (u168, sin port) |
-| 0x68e64 | 0x78e64 | `drawFrontAllEffect` | ENTENDIDO | docs/contract_combate.md §18.7 (u168, sin port) |
-| 0x67a04 | 0x77a04 | `drawFrontScreenEffect` | ENTENDIDO | docs/contract_combate.md §18.9 (u168, sin port) |
-| 0x22e6c | 0x32e6c | `drawTouchEffect` | ENTENDIDO | contract_hud §14 (u244: gates *(u8)0x106750 load_type 1..4 y **(0x79328)nextFieldMap 0x110efc != 4; switch uqi 0x6e990 sobre *(u8)(0x10ee04) → img obj[0x30]/[0x34]/[0x38] (GRP_SetAlpha 0x7d caso 2); GRP_DrawImageEX 0x69736 (r3=1, [sp]=7, [sp+4]=4); caller ÚNICO paintGame2 0x22ec4 bl @0x22f5e) |
+| 0x68ed8 | 0x78ed8 | `drawBackAllEffect` | PORTADA | effectobj.c (effectobj_draw_back_all, B-M5.9; golden tests/effectobj_test.py) |
+| 0x679ac | 0x779ac | `drawBackScreenEffect` | PORTADA | screenfx.c (screenfx_draw_back, u83; auditoria u-BM5.29 CONFORME; golden tests/screenfx_test.py) |
+| 0x68e64 | 0x78e64 | `drawFrontAllEffect` | PORTADA | effectobj.c (effectobj_draw_front_all, B-M5.9; golden tests/effectobj_test.py) |
+| 0x67a04 | 0x77a04 | `drawFrontScreenEffect` | PORTADA | screenfx.c (screenfx_draw_front, u83; auditoria u-BM5.29 CONFORME; golden tests/screenfx_test.py) |
+| 0x22e6c | 0x32e6c | `drawTouchEffect` | PORTADA | hud.c (hud_draw_touch_effect, u-BM5.80; golden tests/hudtouch_test.py; 5 erratas del contrato hud §14 — ver ESTADO-BRAVO §u-BM5.80). Origen: contract_hud §14 (u244) con 5 erratas corregidas por trazado capstone fresco: gate 1 = game status **(0x793d0)=0x106758 == 4 (no nextFieldMap); gate 2 = contador de press *(0x7932c → 0x1066d0) +0x14 en [1,4] (no load_type); switch uqi 0x6e990 sobre contador-1, tabla @0x22e92 = 02 04 09 06 (SetAlpha 0x7d en caso 3, no caso 2); obj = *(0x792bc) (no 0x792b8/0x10ee04); GRP_DrawImageEX 0x69736 (r3=4, [sp]=7, [sp+4]=1); caller ÚNICO paintGame2 0x22ec4 bl @0x22f5e) |
 | 0x5b464 | 0x6b464 | `drawUnitEffect` | PORTADA | rayapp.c |
-| 0x66e84 | 0x76e84 | `freeAllEffectImages` | ENTENDIDO | docs/contract_combate.md §18.2 (u168, sin port) |
-| 0x67ce0 | 0x77ce0 | `freeAllParticleImages` | ENTENDIDO | docs/contract_combate.md §18.11 (u168, sin port) |
-| 0x66d70 | 0x76d70 | `freeEffectImage` | ENTENDIDO | docs/contract_combate.md §1.4 (u152, sin port) |
-| 0x66f60 | 0x76f60 | `freeEffectImagesByEffectType` | ENTENDIDO | docs/contract_combate.md §1.2 (u152, sin port) |
-| 0x66b58 | 0x76b58 | `getEffectTotalFrame` | ENTENDIDO | docs/contract_combate.md §8.3 (u159, sin port) |
-| 0x23b2c | 0x33b2c | `getMapParticleIndex` | ENTENDIDO | docs/contract_combate.md §18.13 (u168, sin port) |
-| 0x67924 | 0x77924 | `getScreenEffect` | ENTENDIDO | docs/contract_combate.md §8.5 (u159, sin port) |
+| 0x66e84 | 0x76e84 | `freeAllEffectImages` | PORTADA | effectimg.c (effectimg_free_all, B-M5.4) |
+| 0x67ce0 | 0x77ce0 | `freeAllParticleImages` | PORTADA | particle.c (particle_free_images) |
+| 0x66d70 | 0x76d70 | `freeEffectImage` | PORTADA | effectimg.c (release por tipo en effectimg_release_tipo, B-M5.4) |
+| 0x66f60 | 0x76f60 | `freeEffectImagesByEffectType` | PORTADA | effectimg.c (B-M5.4) |
+| 0x66b58 | 0x76b58 | `getEffectTotalFrame` | PORTADA | effectstate.c (effectstate_total_frame, u84; hook combat.h effect_total_frame) |
+| 0x23b2c | 0x33b2c | `getMapParticleIndex` | PORTADA | effectstate.c (effectstate_map_particle_index, u84) |
+| 0x67924 | 0x77924 | `getScreenEffect` | PORTADA | screenfx.c (screenfx_state, u83; auditoria u-BM5.29 CONFORME) |
 | 0x66d60 | 0x76d60 | `getWeaponEffectDataIndex` | PORTADA | combat.c, combat.h |
-| 0x66ce8 | 0x76ce8 | `loadAllEffectImages` | ENTENDIDO | docs/contract_combate.md §18.1 (u168, sin port) |
-| 0x67c7c | 0x77c7c | `loadAllParticleImages` | ENTENDIDO | docs/contract_combate.md §18.12 (u168, sin port) |
-| 0x66be0 | 0x76be0 | `loadEffectImage` | ENTENDIDO | docs/contract_combate.md §1.3 (u152, sin port) |
-| 0x66b80 | 0x76b80 | `releaseAllEffectObjects` | ENTENDIDO | docs/contract_combate.md §18.3 (u168, sin port) |
-| 0x67c28 | 0x77c28 | `releaseAllParticleObjects` | ENTENDIDO | docs/contract_combate.md §18.10 (u168, sin port) |
+| 0x66ce8 | 0x76ce8 | `loadAllEffectImages` | PORTADA | effectimg.c (effectimg_preload_all, B-M5.4) |
+| 0x67c7c | 0x77c7c | `loadAllParticleImages` | PORTADA | particle.c (particle_load_images) |
+| 0x66be0 | 0x76be0 | `loadEffectImage` | PORTADA | effectimg.c (loader dentro de effectimg_make, B-M5.4) |
+| 0x66b80 | 0x76b80 | `releaseAllEffectObjects` | PORTADA | effectimg.c (familia 0x66b80-0x66ea8: effectimg_init/effectimg_free_all, B-M5.4; liberacion en zone.c) |
+| 0x67c28 | 0x77c28 | `releaseAllParticleObjects` | PORTADA | particle.c (particle_release_all) |
 | 0x476de | 0x576de | `resetCardEffect` | PORTADA | enemyai.c |
-| 0x466a4 | 0x566a4 | `resetCutSceneAlphaEffect` | ENTENDIDO | docs/contract_combate.md §13.4 (u163, sin port) |
+| 0x466a4 | 0x566a4 | `resetCutSceneAlphaEffect` | PORTADA | effectstate.c (effectstate_reset_cutscene_alpha, u84) |
 | 0x47712 | 0x57712 | `setBaseWeaponEffect` | PORTADA | blade.c, combat.c, rayapp.c |
-| 0x23b1c | 0x33b1c | `setMapParticleIndex` | ENTENDIDO | docs/contract_combate.md §18.13 (u168, sin port) |
-| 0x67904 | 0x77904 | `setScreenEffect` | ENTENDIDO | docs/contract_combate.md §8.4 (u159, sin port) |
+| 0x23b1c | 0x33b1c | `setMapParticleIndex` | PORTADA | effectstate.c (effectstate_set_map_particle_index, u84) |
+| 0x67904 | 0x77904 | `setScreenEffect` | PORTADA | screenfx.c (screenfx_set, u83; auditoria u-BM5.29 CONFORME) |
 | 0x48124 | 0x58124 | `setShake` | PORTADA | combat.c, combat.h |
 | 0x66d50 | 0x76d50 | `setWeaponEffectDataIndex` | PORTADA | combat.c, combat.h |
-| 0x56a9c | 0x66a9c | `skipMakeEffect` | ENTENDIDO | docs/contract_combate.md §8.2 (u159, sin port) |
-| 0x67930 | 0x77930 | `updateScreenEffect` | ENTENDIDO | docs/contract_combate.md §8.6 (u159, sin port) |
-| 0x48fa8 | 0x58fa8 | `updateShake` | ENTENDIDO | docs/contract_combate.md §13.1 (u163, sin port) |
-| 0x66b68 | 0x76b68 | `freeEffectObjectUsingIndex` | ENTENDIDO | docs/contract_combate.md §18.3 (u168; rec[8]=-1 por índice + lista 0x79d90 a 0) |
-| 0x66bcc | 0x76bcc | `getEffectObjectUsingIndex` | ENTENDIDO | docs/contract_combate.md §18.3 / docs/fase0_efectos_particulas.md §4 |
+| 0x56a9c | 0x66a9c | `skipMakeEffect` | PORTADA | effectstate.c (effectstate_skip_make_effect, u84) |
+| 0x67930 | 0x77930 | `updateScreenEffect` | PORTADA | screenfx.c (screenfx_update, u83; auditoria u-BM5.29 CONFORME) |
+| 0x48fa8 | 0x58fa8 | `updateShake` | PORTADA | screenfx.c (screenfx_update_shake, u83; auditoria u-BM5.29 CONFORME) |
+| 0x66b68 | 0x76b68 | `freeEffectObjectUsingIndex` | PORTADA | skill.c (skill_free_effect_object; rec[8]=-1 por índice + lista 0x79d90 a 0) |
+| 0x66bcc | 0x76bcc | `getEffectObjectUsingIndex` | PORTADA | skill.c (skill_get_effect_object) |
 | 0x66c64 | 0x76c64 | `createEffectObject` | PORTADA | effectimg.c (effectimg_make; golden tests/effectimg_test.py) |
 | 0x66ebc | 0x76ebc | `loadAttackEffectImages` | PORTADA | effectimg.c (effectimg_load_for_weapon; golden loadw) |
 | 0x67038 | 0x77038 | `freeAttackEffectImages` | PORTADA | effectimg.c (effectimg_free_for_weapon; golden freew) |
 | 0x67060 | 0x77060 | `updateAllEffectObject` | PORTADA | effectimg.c (effectimg_tick_all; golden tick_expiry) |
 | 0x67ad0 | 0x77ad0 | `initEffectObject` | PORTADA | effectimg.c (effectimg_init_master; golden initm) |
-| 0x67158 | 0x77158 | `drawRedRushBeam` | ENTENDIDO | docs/contract_combate.md §1.5 (u152, sin port) + fase0_efectos_particulas §12.1 |
-| 0x67190 | 0x77190 | `drawYellowFocusBeam` | ENTENDIDO | docs/contract_combate.md §1.6 (u152, sin port) + fase0_efectos_particulas §12.1 |
-| 0x67260 | 0x77260 | `drawLaser` | ENTENDIDO | docs/contract_combate.md §1.7 (u152, sin port) + fase0_efectos_particulas §12.1 |
-| 0x673dc | 0x773dc | `drawLaserEffect` | ENTENDIDO | docs/contract_combate.md §1.8 (u152, sin port) + fase0_efectos_particulas §12.1 |
-| 0x67568 | 0x77568 | `drawBossSkillLaser` | ENTENDIDO | docs/contract_combate.md §1.9 (u152, sin port) + fase0_efectos_particulas §12.1 |
-| 0x67628 | 0x77628 | `drawBossCanonBeam` | ENTENDIDO | docs/contract_combate.md §1.10 (u152, sin port) + fase0_efectos_particulas §12.1 |
-| 0x676bc | 0x776bc | `drawBossMardukBeam` | ENTENDIDO | docs/contract_combate.md §1.11 (u152, sin port) + fase0_efectos_particulas §12.1 |
+| 0x67158 | 0x77158 | `drawRedRushBeam` | PORTADA | effectobj.c (B-M5.6; golden tests/effectobj_test.py) |
+| 0x67190 | 0x77190 | `drawYellowFocusBeam` | PORTADA | effectobj.c (B-M5.6; golden tests/effectobj_test.py) |
+| 0x67260 | 0x77260 | `drawLaser` | PORTADA | effectobj.c (effectobj_draw_laser, B-M5.7; errata §1.7 corregida) |
+| 0x673dc | 0x773dc | `drawLaserEffect` | PORTADA | effectobj.c (B-M5.8; erratas §1.8 corregidas) |
+| 0x67568 | 0x77568 | `drawBossSkillLaser` | PORTADA | effectobj.c (B-M5.8; erratas §1.9 corregidas) |
+| 0x67628 | 0x77628 | `drawBossCanonBeam` | PORTADA | effectobj.c (B-M5.6) |
+| 0x676bc | 0x776bc | `drawBossMardukBeam` | PORTADA | effectobj.c (B-M5.6; errata §1.11 — sin tabla de tipos) |
 | 0x6776c | 0x7776c | `drawEffectObject` | PORTADA | effectobj.c (effectobj_draw; SIN dynsym — nombre por evidencia; 1:1 contract_combate §19.1 + fase0_efectos_particulas §8; golden tests/effectobj_test.py) |
 
 ### UNIDADES/PROGRESION — 117 funciones (portadas 68, faltantes 0, entendidas sin port 49)

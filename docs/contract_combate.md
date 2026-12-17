@@ -722,13 +722,15 @@ lit&0xffff; u156 corrigió varias filas de §2/§3/§4 por esto).
 | 0x79968 | 0x11c62c | combatEffectImg (tabla; +0x10, +0x14, +0x38 imgs) |
 | 0x792d4 | 0x11c670 | gamePlayingImg |
 | 0x79420 | 0x116508 | fieldMap (struct; +0x519e s16 scroll X, +0x51a0 s16 scroll Y; UNIQUE slot, corregido u204) |
-| 0x79a34 | 0x1106d0 | missileData (10 records de 0x14) |
-| 0x79358 | 0x1119fc | directPoint (celdas; +0xa4 + idx*0x1e0, s16 @+2) |
-| 0x793dc | 0x11c670 | gamePlayingImg (alias, drawMissile) |
+| 0x79a38 | 0x1106d0 | missileData (15 records de 0x14; el 0x79a34 del trazado u156 era errata, corregido u547) |
+| 0x7935c | 0x1119fc | directPoint (celdas; +0xa4 + idx*0x1e0, s16 @+2; el 0x79358 del trazado u156 era errata, corregido u547) |
+| 0x792d4 | 0x11c670 | gamePlayingImg (drawMissile usa este slot; el 0x793dc del trazado u156 era errata, corregido u547) |
 
-Corrección: missileData slot = 0x4b62a + 0x2e40a = 0x79A34 → 0x1106d0.
-directPoint (drawMissile): lit 0x2dd0e, add r3,pc @0x4b646 → base
-0x4b64a → slot 0x79358 → 0x1119fc.
+Corrección (u547): missileData slot = 0x4b62e + 0x2e40a = 0x79A38 →
+0x1106d0 (add rX,pc → base insn+4). directPoint (drawMissile): lit
+0x2dd0e, add r3,pc @0x4b64a → base 0x4b64e → slot 0x7935c → 0x1119fc.
+gamePlayingImg (drawMissile): lit 0x2dc70, add r2,pc @0x4b660 → base
+0x4b664 → slot 0x792d4 → 0x11c670.
 
 Primitivos nuevos: drawImageNumber 0x6084c, GRP_SetAlphaTable 0x69240,
 setShake, createParticleObject, __aeabi_idivmod 0x6ea94,
@@ -855,33 +857,40 @@ Por record: si `rec[0] != 0` y `(s8)rec[1] > 2`:
 
 ### 5.4 drawMissile() — ELF 0x4b620 / G 0x5b620
 
-ASM 0x4b620..0x4b6e4. Anchor 0x79eb4 (add r4,pc @0x4b626, base 0x4b62a
-+ 0x2e40a).
+(u547 PORTADO: `combat_draw_missile` en port/src/combat.{c,h}, golden
+tests/missiledraw_test.py. Verificado insn-a-insn 0x4b620..0x4b6d4 con
+literales crudos. ERRATAS del trazado original, corregidas: el slot de
+missileData es 0x79a38 — 0x4b62e + 0x2e40a; add r4,pc → base insn+4 —
+no 0x79a34; directPoint es 0x7935c (0x4b64e + 0x2dd0e), no 0x79358;
+gamePlayingImg es 0x792d4 (0x4b664 + 0x2dc70) → 0x11c670, no 0x793DC;
+son 15 records de 0x14 (0x12c/0x14 = 15), no 10; el y -= 0x12 es parte
+del setup de argumentos ANTES del bl, no "tras el draw".)
+
+ASM 0x4b620..0x4b6e4. Anchor 0x79eb4 (add r4,pc @0x4b62a, base 0x4b62e
++ 0x2e40a = 0x79a38).
 
 `GRP_SetColor(0xff0000)` al inicio (0xff<<16, 0x4b62c..0x4b632).
 
-Bucle: 10 records de 0x14 en missileData (0x1106d0 via 0x79a34): r5 =
-0..0x12c step 0x14 (0x4b6c8..0x4b6d6).
+Bucle: 15 records de 0x14 en missileData (0x1106d0 via 0x79a38): r5 =
+0..0x12c step 0x14 (0x4b6c8..0x4b6d0).
 
 Por record (r1 = missileData + r5):
 1. `id = (s16)rec[0]`; si `id + 0x64 == 0` (id == -0x64 = libre) →
-   skip (0x4b63c..0x4b642).
-2. `celda = directPoint(0x1119fc via 0x79358) + ((s16)rec[0xa]*16 -
+   skip (0x4b63c..0x4b640).
+2. `celda = directPoint(0x1119fc via 0x7935c) + ((s16)rec[0xa]*16 -
    (s16)rec[0xa])*32 + 0xa4` — o sea
    `directPoint + (rec[0xa]<<4 - rec[0xa])<<5 + 0xa4`
-   (0x4b644..0x4b662: r2 = rec[0xa]<<4; r2 -= rec[0xa]; r2 <<= 5;
-   r3 += r2; r3 += 0xa4); `r6 = (s16)celda[+2]`.
-3. Si `r6 == 0` (0x4b666): `x = (s16)rec[+2] - *(s16*)(fieldMap+0x519e)`;
-   `y = (s16)rec[+4] - *(s16*)(fieldMap+0x51a0) - 0x12`;
-   `img = *(gamePlayingImg(0x11c670 via 0x792d4?? add @0x4b668 base
-   0x4b66c + 0x2dc70 = 0x793DC) + 0xe8)`; — corrección: slot missile
-   gamePlayingImg = 0x4b66c + 0x2dc70 = 0x793DC → 0x11c670;
-   `GRP_DrawSubImage(img, x, y, 0x10, 0x10, sp: ...)` con
-   sp[8]=r6=0, sp[0xc]=1, sp[0x10]=0, r3 = 0x10?? (0x4b66a..0x4b698).
-4. Si `r6 != 0` (0x4b66a rama else 0x4b69c..0x4b698): igual pero
-   x = (s16)rec[+2] - scrollX (sin rec[+2]?? usa rec[2] s16: ldrsh
-   r6,[r1,#2]), y ídem, sp[8]=0, sp[0xc]=1, sp[0x10]=1, r2 = 0x10.
-5. Tras el draw: y -= 0x12 aplicado en ambas ramas (r1 -= 0x12).
+   (0x4b644..0x4b656); `r6 = (s16)celda[+2]` (0x4b65a).
+3. Si `r6 == 0` (0x4b668): `x = (s16)rec[+2] - *(s16*)(fieldMap+0x519e)`;
+   `y = (s16)rec[+4] - *(s16*)(fieldMap+0x51a0) - 0x12` (el -= 0x12 en
+   0x4b690, antes del bl);
+   `img = *(gamePlayingImg(0x11c670 via 0x792d4) + 0xe8)` (0x4b684);
+   `GRP_DrawSubImage 0x69618(img, x, y, r2=0x10, r3=0x10, sp0=img,
+   sp4=0x10, sp8=0, sp0xc=1, sp0x10=1)` (0x4b686..0x4b698).
+4. Si `r6 != 0` (0x4b66a rama else 0x4b69a..0x4b6c2): mismas x/y de
+   rec[2]/rec[4] (ldrsh) e img; `GRP_DrawSubImage(img, x, y, 0x10,
+   0x10, sp0=img, sp4=0, sp8=0, sp0xc=1, sp0x10=1)` — única diferencia
+   con la rama 3: sp4 = 0 en vez de 0x10.
 
 QUIRK: la celda de directPoint se indexa con rec[0xa] (tile objetivo)
 y el tipo de proyectil viene de celda[+2] (r6): 0 → variante de imagen
@@ -1551,7 +1560,7 @@ verificados con capstone.
 | 0x799a0 | 0x11c448 | bossHitStatus (u8[4], init 0xe) (u165) |
 | 0x79c74 | 0x11c450 | bossArea (16 s16: {315, 0x78, 0x46, 0x46} x4) (u165) |
 | 0x79c78 | 0x11c44c | bossAreaIndex (init -1) (u165) |
-| 0x7935c | 0x1119fc | directPoint (alias del slot 0x79358 de §5.0) (u165) |
+| 0x7935c | 0x1119fc | directPoint (slot canónico; §5.0 corregido en u547) (u165) |
 
 (0x79c7c bossSkillNum ya en §10.0.) Anchors: initEventBoss
 (adds @0x5bd64/0x5bd78/0x5be9a/0x5bea2, base 0x5bd68 / 0x5be9e);

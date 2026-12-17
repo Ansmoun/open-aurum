@@ -2244,3 +2244,31 @@ void combat_draw_grenade(const GrenadeDrawEnv *env)
         env->grp_draw_image(img, x, y, 4, 1);    /* bl 0x6964a @0x4b5fc */
     }
 }
+
+void combat_draw_missile(const MissileDrawEnv *env)
+{
+    env->grp_set_color(0xff0000);                /* bl 0x69228 @0x4b62c */
+    for (unsigned int off = 0; off != 0x12c; off += 0x14) {
+        const unsigned char *rec = env->missile_data + off;
+
+        if ((short)*(const short *)rec + 0x64 == 0)   /* @0x4b63e-40 */
+            continue;
+        int t = (short)*(const short *)(rec + 0xa);
+        const unsigned char *celda = env->direct_point +
+                                     ((t << 4) - t) * 0x20 +
+                                     0xa4;       /* @0x4b64c-56 */
+        int r6 = (short)*(const short *)(celda + 2);  /* @0x4b65a */
+        int cam_x = (short)*(const short *)(env->field_map + 0x519e);
+        int cam_y = (short)*(const short *)(env->field_map + 0x51a0);
+        void *img = env->game_playing_img[0xe8 / 4];  /* *(gpi+0xe8) */
+        int x = (short)*(const short *)(rec + 2) - cam_x;
+        int y = (short)*(const short *)(rec + 4) - cam_y - 0x12;
+                                                             /* @0x4b690/b2 */
+        if (r6 == 0)                              /* @0x4b668 */
+            env->grp_draw_subimage(x, y, 0x10, 0x10, img, 0x10, 0, 1, 1);
+                                                                     /* 0x4b66c-98 */
+        else
+            env->grp_draw_subimage(x, y, 0x10, 0x10, img, 0, 0, 1, 1);
+                                                                     /* 0x4b69a-c2 */
+    }
+}

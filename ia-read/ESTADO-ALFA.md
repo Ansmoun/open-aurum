@@ -6750,3 +6750,24 @@ truncado u16 posterior, a diferencia de §5.1/5.2); GRP_DrawImage 0x6964a
 grenadedraw_test.py: 7 casos (records persistentes limpiados por el
 driver entre casos, modulo signed con cnt=0xFFFFFFFF, cam 0x8000/0xFFFF,
 tipos limite 2/0x80/0xff). Verificacion: make all 0 warnings.
+## u547 (2026-12-17) — drawMissile §5.4 portado 1:1 + golden 7 casos (5 erratas)
+
+combat_draw_missile (0x4b620) en combat.c/h con MissileDrawEnv:
+GRP_SetColor 0x69228 (0xff0000) y 15 records de 0x14 (0x12c/0x14 = 15,
+no 10) en missileData (*(GOT 0x79a38) = 0x1106d0). Por record: id =
+(s16)rec[0], skip si id + 0x64 == 0; celda = directPoint (*(GOT 0x7935c)
+= 0x1119fc) + (rec[0xa]<<4 - rec[0xa])<<5 + 0xa4, r6 = (s16)celda[+2];
+img = *(gamePlayingImg (*(GOT 0x792d4) = 0x11c670) + 0xe8); x/y = ldrsh
+de rec[2]/rec[4] menos camara, y -= 0x12 antes del bl (setup de args);
+GRP_DrawSubImage 0x69618(img, x, y, 0x10, 0x10, img, sp4, 0, 1, 1) con
+sp4 = 0x10 si r6 == 0, 0 si no (unica diferencia entre ramas).
+CORRECCIONES a §5.4 (anotadas in situ): (1) slot missileData 0x79a38, no
+0x79a34 (0x79a38 = 0x4b62e + 0x2e40a; 0x79a34 = 0x110afe, otro dato);
+(2) directPoint 0x7935c, no 0x79358; (3) gamePlayingImg 0x792d4, no
+0x793DC; (4) 15 records, no 10; (5) sp0x10 = 1 en la rama r6 == 0
+(el contrato decia 0) y sp4 = 0x10 olvidado. Verificacion: literales
+crudos del pool 0x4b6d8-0x4b6f0 + slots inicializados en fichero
+(0x79a38→0x1106d0, 0x7935c→0x1119fc, 0x792d4→0x11c670). Golden
+tests/missiledraw_golden.c + missiledraw_test.py: 7 casos (records a
+cero dibujan con id 0, id -0x64 libre, tiles 0..5 y -1/-2, cam
+0x8000/0xFFFF, r6 0/7/0x8000). Verificacion: make all 0 warnings.

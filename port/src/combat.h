@@ -534,4 +534,23 @@ typedef struct GrenadeDrawEnv {
 
 void combat_draw_grenade(const GrenadeDrawEnv *env);
 
+/* drawMissile @0x4b620 (u547, contract_combate §5.4): 10 records de 0x14
+ * en missileData (*(GOT 0x79a38) = 0x1106d0; el §5.4 decía 0x79a34,
+ * errata). directPoint (*(GOT 0x7935c) = 0x1119fc; el §5.4 decía
+ * 0x79358) y gamePlayingImg (*(GOT 0x792d4) = 0x11c670; el §5.4 decía
+ * 0x793DC). Hooks de handles crudos. */
+typedef struct MissileDrawEnv {
+    const unsigned char *missile_data;   /* *(GOT 0x79a38) -> 0x1106d0 */
+    const unsigned char *direct_point;   /* *(GOT 0x7935c) -> 0x1119fc */
+    const unsigned char *field_map;      /* *(GOT 0x79420) -> 0x116508 */
+    void *const *game_playing_img;       /* *(GOT 0x792d4) -> 0x11c670 */
+
+    void (*grp_set_color)(int c);                       /* 0x69228 */
+    void (*grp_draw_subimage)(int x, int y, int w, int h, void *img,
+                              int a6, int a7, int a8, int a9);
+                                                        /* 0x69618 */
+} MissileDrawEnv;
+
+void combat_draw_missile(const MissileDrawEnv *env);
+
 #endif

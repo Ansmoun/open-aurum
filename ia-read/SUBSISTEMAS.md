@@ -234,7 +234,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x333f8 | 0x433f8 | `drawInGameMenuSkillTree` | ENTENDIDO | docs/contract_combate.md §4 (u155, sin port) |
 | 0x67260 | 0x77260 | `drawLaser` | ENTENDIDO | docs/contract_combate.md §1.7 (u152, sin port) |
 | 0x673dc | 0x773dc | `drawLaserEffect` | ENTENDIDO | docs/contract_combate.md §1.8 (u152, sin port) |
-| 0x4b620 | 0x5b620 | `drawMissile` | ENTENDIDO | docs/contract_combate.md §5.4 (u156, sin port) |
+| 0x4b620 | 0x5b620 | `drawMissile` | PORTADO | port/src/combat.c combat_draw_missile (u547) + docs/contract_combate.md §5.4 + golden tests/missiledraw_test.py |
 | 0x67158 | 0x77158 | `drawRedRushBeam` | ENTENDIDO | docs/contract_combate.md §1.5 (u152, sin port) |
 | 0x32da4 | 0x42da4 | `drawSkillSimpleInfo` | ENTENDIDO | docs/contract_combate.md §3 (u154, sin port) |
 | 0x67190 | 0x77190 | `drawYellowFocusBeam` | ENTENDIDO | docs/contract_combate.md §1.6 (u152, sin port) |

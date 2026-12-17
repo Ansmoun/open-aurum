@@ -437,6 +437,32 @@ resetmapboard_test.py: 4 casos (clear3x2, clear0, clearneg con w=-1,
 reset5x7 que cubre ambos). Verificacion: suite 201 corridas verde,
 make all 0 warnings.
 
+## u538 (2026-12-17) — drawDropItem portado 1:1 + golden; 7 correcciones al contrato §7
+
+drop_draw_item (0x4eb48, fin 0x4ed8a) en drop.c/h con DropDrawEnv de
+hooks (GRP_DrawImage/SubImage/SetColor/SetAlpha/FillBox,
+GL_DrawString, getImageStringLength, getLocalizedString,
+getItemStrColor, withinRange 0x47ad8 como hook). Verificacion
+insn-a-insn + pool crudo + strings. 7 CORRECCIONES anotadas in situ
+en contract_unidades §7: (1) la sombra sale del slot GOT 0x79af0 (lit
+0xfffffc3c @0x4eda4), omitido por el contrato — es itemShadow,
+cargada de res/img/shadow/shadow_sitem.png por el loader 0x60288
+(slot vecino 0x7998c = shadow_normal.png); (2) icono oro = UNA deref,
+*(gamePlayingImg + 0xe4) = gpi[0x39] (el "[+0xfc]->" del contrato
+sobra); (3) icono cupon = UNA deref, *(gpi + 0x114) = gpi[0x45] (no
+"[+0xfc]->+0x18"); (4) color de etiqueta item/cupon =
+getItemStrColor((s8)rec->+0x10) (byte f10, ldrb @0x4eb82), NO (s8)id;
+(5) FillBox oro: el asm reutiliza id (-2) como offset de centrado, x
+= sx + (id - len/2) ≡ sx - len/2 - 2; (6) los skips (id==-1 y blink)
+saltan TAMBIEN el tail de anim — la anim solo corre en records
+dibujados, y el frame usa t = valor ORIGINAL de f14; (7) strings y
+constantes verificadas: KEY_STR_190 @0x75b09, "%d %s" @0x75b40,
+0xf7f1ed @pool 0x4edb8, campo cupon 0x311 @0x4edbc. Blink: (int)f18
+<= 0x13 exige g_nGameCounter & 1. Golden tests/dropdrawitem_golden.c
++ dropdrawitem_test.py: 4 casos (near/far/blinkskip/animframe) con
+hooks que logean tokens. Verificacion: suite 202 corridas verde, make
+all 0 warnings.
+
 
 JORNADA 2026-12-16 (2a sesion, arranque UTC; reloj por /tmp/jornada_inicio)
 — U-F0.116 [C11] + Fase 2 [C05] + [C07]. Rama `agent/alfa` = main `7e286bb`

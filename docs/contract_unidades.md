@@ -199,6 +199,14 @@ Caller: `drawMap` @0x23c38. Arg: (unit* hero) — se usa solo para el gate de et
 - Anim de recogida: `rec->+0x14 (word)` decrementa; si `< 0` → wrap a 0x19 (25); si `<= 2` → frames de parpadeo `GRP_DrawImage(gamePlayingImg[(0xa - r2) << 2], sx, sy, 4, sp0=1)`.
 - Anchors (TODOS verificados): GOT base r6 = **0x79eb4** (lit 0x2b360 @0x4ed8c, base 0x4eb54); slots: stDropItem 0x79ab4, g_nGameCounter 0x79250, fieldMap 0x79420, gamePlayingImg 0x792d4, itemIconImg 0x792dc, ITEM_DATA 0x792e0, tmpBuffer 0x7922c.
 - Estructura del record stDropItem (0x54): +0x00 id (s16; -1 vacío, -2 oro), +0x04 x (word), +0x08 y (word), +0x0c cantidad (word), +0x10 id byte, +0x14 anim counter (word), +0x18 expiración (word), +0x22 nombre (string).
+- CORRECCIONES u538 (portado 1:1, verificado con capstone + pool crudo + strings):
+  1. **Sombra**: el slot GOT es **0x79af0** (lit 0xfffffc3c @0x4eda4; `ldr r0,[r3]` @0x4ebd8/0x4ec74), no 0x792d4 — faltaba en la lista de anchors. Es la global itemShadow, cargada de `res/img/shadow/shadow_sitem.png` por el loader 0x60288 (bl @0x60310, fmt @0x772c2; el vecino 0x7998c carga shadow_normal.png).
+  2. **Icono oro**: UNA deref — `*(gamePlayingImg + 0xe4)` = `gpi[0x39]` (adds r3,#0xe4; ldr @0x4ebf0-f2). El `[+0xfc]->` del contrato sobra: el +0xfc pertenece al cupón.
+  3. **Icono cupón**: UNA deref — `*(gamePlayingImg + 0xfc + 0x18)` = `*(gpi + 0x114)` = `gpi[0x45]` (adds r3,#0xfc; ldr [r3,#0x18] @0x4ec90-92), no `[+0xfc]->+0x18` (dos derefs).
+  4. **Color de texto item normal/cupón**: `getItemStrColor((s8)rec->+0x10)` — byte f10 (ldrb @0x4eb82, sp+0x3c; = ITEM_DATA[id*9+1] al crear el drop), NO `(s8)id` (ldr [sp,#0x3c] @0x4ed28).
+  5. **FillBox oro**: `x = sx + (id - len/2)` — el asm reutiliza el registro de id (-2) como offset de centrado (subs r0,r2,r0 con r2=[sp+0x20]=id @0x4ec3e); equivale a `sx - len/2 - 2` (rama normal @0x4ed18-1a).
+  6. Los skips (id == -1 @0x4eb68 y blink @0x4eb80) saltan TAMBIÉN el tail de anim (b 0x4ed72): la anim solo corre en records dibujados. El frame de parpadeo usa `t` = valor ORIGINAL de rec->+0x14 (antes del decremento).
+  7. Strings verificados: "KEY_STR_190" @0x75b09, "%d %s" @0x75b40; color fijo 0xf7f1ed = pool @0x4edb8 (ldr r0,[pc,#0x164] @0x4ec52); campo cupón 0x311 = pool @0x4edbc.
 
 ## §8 Creación del héroe (nueva partida)
 

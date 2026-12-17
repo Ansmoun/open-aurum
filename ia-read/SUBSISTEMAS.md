@@ -443,7 +443,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4911c | 0x5911c | `deleteUnit` | PORTADA | boss.c, combat.h, enemyai.h … |
 | 0x49338 | 0x59338 | `destroyMonster` | ENTENDIDO | docs/contract_combate.md §12.5 (u162, sin port) |
 | 0x5ca54 | 0x6ca54 | `drawAlphaUnit` | ENTENDIDO | docs/contract_combate.md §13.3 (u163, sin port) |
-| 0x4eb48 | 0x5eb48 | `drawDropItem` | ENTENDIDO | contract_unidades §7 |
+| 0x4eb48 | 0x5eb48 | `drawDropItem` | PORTADA (u538: drop_draw_item en drop.c/h con DropDrawEnv de hooks GRP/strings — 15 records x 0x54 sobre drop_array; skip id==-1; blink (int)f18<=0x13 exige g_nGameCounter&1 y el skip salta TAMBIEN la anim del tail; sx/sy = px/py - (s16)fieldMap[0x519e/0x51a0]; oro -2: sprintf "%d %s" (fmt @0x75b40, KEY_STR_190 @0x75b09), sombra = *(GOT 0x79af0) = itemShadow (shadow_sitem.png, loader 0x60288 — anchor omitido por el contrato), icono = gpi[0x39] UNA deref, color fijo 0xf7f1ed (pool @0x4edb8), FillBox x = sx + (id - len/2); cupon 0x311: icono = gpi[0x45] UNA deref (gpi+0xfc+0x18); item: icono itemIconImg[(s8)ITEM_DATA[id*9+8]], suby (s8)ITEM_DATA[id*9+3]*0x12, color getItemStrColor((s8)rec->+0x10) NO (s8)id; etiqueta withinRange <= 0x384; anim: f14-1, wrap 0x19, frames gpi[0xa - t] con t ORIGINAL; 7 CORRECCIONES anotadas en contract_unidades §7; golden dropdrawitem_test.py 4 casos) | drop.c, drop.h, tests/dropdrawitem_golden.c, tests/dropdrawitem_test.py |
 | 0x3b07c | 0x4b07c | `drawHeroInfo` | ENTENDIDO | contract_unidades §10 (u188: trazado 1:1 completo, 3 tarjetas por heroInfo[0], slots GOT verificados, sin callers estáticos) |
 | 0x5b11c | 0x6b11c | `drawKill` | PORTADA | kill.c, kill.h |
 | 0x22a00 | 0x32a00 | `drawLoadStatus` | PORTADA | boot.c, boot.h |

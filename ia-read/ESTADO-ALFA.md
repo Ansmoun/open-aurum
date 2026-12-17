@@ -128,6 +128,24 @@ el asm): 667 checks OK. Verificacion: suite 190 corridas verde,
 make all 0 warnings.
 
 
+## u525 (2026-12-17) — statUpgradeTouch @0x30cb0 portado 1:1 + golden
+
+ingamemenu_stat_upgrade_touch en ingamemenu.c/ingamemenu.h; asm
+re-verificado insn a insn contra contract_ingamemenu §10, pools
+0x30e5c..0x30e8c verificados mecánicamente (GOT 0x79eb4; CX 0x79210,
+CY 0x79214, unitIndex 0x79318, cap 399, los 8 slots de stats/temp).
+CORRECCIÓN al contrato anotada in situ: closePointToRect recibe
+(w, h) en args 5/6 — celdas w=0xaa h=0x1e, botones w=0x50 h=0x23 (el
+contrato listaba "0x1e, 0xaa"/"0x23, 0x50" intercambiados). El signo
+del diff del botón B del contrato es CORRECTO (diff = (s16)heroX1 −
+(s16)tempHeroX, leído antes de heroX1 = tempHeroX); una primera
+lectura del asm que lo invertía se descartó al verificar los slots
+con pyelftools. Golden tests/statupgradetouch_test.py +
+statupgradetouch_golden.c (driver con líder simulado a líder+0xc0,
+retornos inyectados de los 6 rects, tokens t/p/c/R): 539 checks OK.
+Verificacion: suite 191 corridas verde, make all 0 warnings.
+
+
 JORNADA 2026-12-16 (2a sesion, arranque UTC; reloj por /tmp/jornada_inicio)
 — U-F0.116 [C11] + Fase 2 [C05] + [C07]. Rama `agent/alfa` = main `7e286bb`
 (fast-forward). Corroboracion de arranque: make all + make rayapp 0

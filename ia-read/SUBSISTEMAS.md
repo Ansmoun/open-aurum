@@ -529,7 +529,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x58df0 | 0x68df0 | `setUnitStatus` | PORTADA | blade.c, boss.c, boss.h … |
 | 0x4926c | 0x5926c | `spawnMonster` | PORTADA | main.c, unitpool.c, unitpool.h … |
 | 0x5b898 | 0x6b898 | `spawnMyUnit` | ENTENDIDO | contract_unidades §4 |
-| 0x30cb0 | 0x40cb0 | `statUpgradeTouch` | ENTENDIDO | contract_ingamemenu §10 (u188: trazado 1:1 completo, slots GOT verificados) |
+| 0x30cb0 | 0x40cb0 | `statUpgradeTouch` | PORTADA (u525: ingamemenu.c ingamemenu_stat_upgrade_touch; asm re-verificado insn a insn + pools 0x30e5c..0x30e8c con pyelftools: celdas i=0..3 rects (CX+0x23, CY-0x46+i*0x26, w=0xaa, h=0x1e) — CORRECCION §10: arg5=w arg6=h, el contrato los listaba intercambiados; hit -> pts=líder+0xc0 > 0, (s16)stat <= 399 (lit 0x30e6c, máx 400), stat+=1, pts-=1, resetMyStat, play(0x1e,0); botón A (CX+0x21, CY+0x50, 0x50, 0x23) -> temp=pend + setPopupType([sp+0x14] quirk=0) + play(0x1c,0); botón B (CX+0x7f, CY+0x50, 0x50, 0x23) -> por stat: diff += (s16)heroX1-(s16)tempHeroX ANTES de heroX1=tempHeroX, pts+=diff, resetMyStat, setPopupType(1), play(0x1c,1). Golden tests/statupgradetouch_test.py 539 checks) | ingamemenu.c, ingamemenu.h |
 | 0x54808 | 0x64808 | `unitWarMove` | PORTADA | main.c, move.c, move.h … |
 | 0x570b0 | 0x670b0 | `updateChaseEnemyPos` | PORTADA | skill.c, skill.h, main.c |
 | 0x54710 | 0x64710 | `updateEnemyParty` | ENTENDIDO | contract_combate §21 (u185: dispatcher, gate de pausa, estados muerte 9/10) |

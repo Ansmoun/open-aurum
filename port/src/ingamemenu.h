@@ -494,6 +494,12 @@ void ingamemenu_bladesimpleinfo_key(InGameMenu *m);
  * (t.x, t.y)). */
 void ingamemenu_bladesimpleinfo_touch(InGameMenu *m);
 
+/* statUpgradeTouch @0x30cb0 (u525): touch del reparto de puntos.
+ * Loop 1 celdas STR/DEX/INT/VIT (cap (s16)399, gasta 1 punto y suma
+ * al pendiente), boton A copia pendientes->temp, boton B confirma:
+ * heroX1 = tempHeroX y devuelve puntos la diff (s16)heroX1-(s16)tempHeroX. */
+void ingamemenu_stat_upgrade_touch(InGameMenu *m);
+
 /* inGameMenuCharInfoKey @0x40738 (Ghidra; ELF 0x30738), unidad 2. */
 void ingamemenu_charinfo_key(InGameMenu *m);
 

@@ -4231,3 +4231,136 @@ void ingamemenu_bladesimpleinfo_touch(InGameMenu *m)
     call_set_popup_type(m, 0);             /* bl 0x29e14 @0x32d8a */
     do_play(m, 0x1b, 0);                   /* movs/bl @0x32d8e-92 */
 }
+
+/* ===== u525: statUpgradeTouch @0x30cb0 (contract_ingamemenu §10, asm
+ * re-verificado insn a insn; pools 0x30e5c..0x30e8c verificados con
+ * pyelftools: GOT 0x79eb4, CX 0x79210->0x1ec188, CY 0x79214->0x1ec184,
+ * unitIndex 0x79318->0x11181c, cap 399 lit @0x30e6c, heroStr1 0x79708,
+ * tempHeroStr 0x7970c, heroDex1 0x79710, tempHeroDex 0x79714,
+ * heroInt1 0x79718, tempHeroInt 0x7971c, heroVit1 0x79720,
+ * tempHeroVit 0x79724). CORRECCION §10: closePointToRect recibe
+ * (w, h) en args 5/6 — celdas w=0xaa h=0x1e, botones w=0x50 h=0x23
+ * (el contrato lista "0x1e, 0xaa"/"0x23, 0x50" intercambiados). ===== */
+void ingamemenu_stat_upgrade_touch(InGameMenu *m)
+{
+    const OptionTouchPoint *t;
+    int cx;
+    int cy;
+    int y;
+    int last_rect;
+    int i;
+
+    if (m->get_touch_event == NULL)
+        return;
+    t = m->get_touch_event();              /* bl 0x22e24 @0x30cb4 */
+    if (t == NULL)
+        return;
+    cx = m->screen_a;                      /* CX = *0x1ec188 @0x30cba-cc4 */
+    cy = m->screen_b;                      /* CY = *0x1ec184 @0x30cc6-cc */
+    if (m->ready_touch_press == NULL ||
+        m->ready_touch_press() != 0)       /* bl 0x22d60/bne @0x30cce-d6 */
+        return;
+
+    /* loop 1 (0x30cd8..0x30d58): celdas STR/DEX/INT/VIT */
+    y = cy - 0x46;                         /* subs #0x46 @0x30cde */
+    last_rect = 0;
+    for (i = 0; i < 4; i++) {              /* r6 = 0..3 @0x30cdc */
+        int ret;
+
+        ret = m->close_point_to_rect(t->x, t->y, cx + 0x23, y, 0xaa,
+                                     0x1e);/* bl 0x22fac @0x30cf6;
+                                            * arg5 w=0xaa, arg6 h=0x1e */
+        last_rect = ret;                   /* str [sp+0x14] @0x30cfa */
+        if (ret != 0) {
+            const void *leader;
+            uint16_t *stat;
+            int pts;
+
+            if (m->unit_index_11181c == NULL)
+                return;                    /* AVISO: slot siempre valido */
+            leader = *(void *const *)m->unit_index_11181c;
+            if (leader == NULL)
+                return;                    /* AVISO: lider siempre valido */
+            /* pts = *(s32*)(lider+0xc0) @0x30d08-0a; cmp/bgt @0x30d0c */
+            pts = *(const int *)((const uint8_t *)leader + 0xc0);
+            if (pts <= 0)
+                return;
+            /* switch @0x30d14-2c (lits 0x30e70/74/78/7c): mismo orden
+             * STR/DEX/INT/VIT que drawStatUpgrade §9 */
+            stat = (i == 1) ? &m->g_11c596
+                 : (i == 2) ? &m->g_11c590
+                 : (i == 3) ? &m->g_11c58a : &m->g_11c59c;
+            if ((int16_t)*stat > 399)      /* ldrh/lsls/asrs/cmp/ble
+                                            * @0x30d30-3a; lit 0x30e6c */
+                return;
+            *stat = (uint16_t)(*stat + 1); /* adds r6,#1; strh
+                                            * @0x30d3e-40 */
+            *(int *)((uint8_t *)leader + 0xc0) = pts - 1;  /* subs r2,#1;
+                                                            * str @0x30d3c/42 */
+            m->reset_stat_count++;         /* bl 0x5d174 @0x30d44 */
+            m->last_reset_unit = leader;
+            if (m->reset_my_stat)
+                m->reset_my_stat(leader);
+            do_play(m, 0x1e, 0);           /* movs r0,r7(0x1e)/bl
+                                            * @0x30d48-4c */
+            return;                        /* b 0x30e54 */
+        }
+        y += 0x26;                         /* adds #0x26 @0x30d52 */
+    }
+
+    /* boton A (0x30d5a..0x30db4): guardar en espejos temp */
+    if (m->close_point_to_rect(t->x, t->y, cx + 0x21, cy + 0x50, 0x50,
+                               0x23) != 0) {/* bl 0x22fac @0x30d72;
+                                             * arg5 w=0x50, arg6 h=0x23 */
+        m->g_11c586 = m->g_11c59c;         /* strh @0x30d84-6 */
+        m->g_11c584 = m->g_11c596;         /* @0x30d8e-92 */
+        m->g_11c582 = m->g_11c590;         /* @0x30d98-9e */
+        m->g_11c580 = m->g_11c58a;         /* @0x30da4-aa */
+        /* QUIRK: r0 del bl 0x29e14 = [sp+0x14] = resultado del ultimo
+         * rect del loop 1 = 0 @0x30dac; play r1 = mismo slot
+         * @0x30db0-b4 */
+        call_set_popup_type(m, last_rect);
+        do_play(m, 0x1c, last_rect);
+        return;
+    }
+
+    /* boton B (0x30db6..0x30e52): confirmar (ldm r5!,{r0,r1} recarga
+     * touch y avanza r5 — sin consecuencia @0x30dba) */
+    if (m->close_point_to_rect(t->x, t->y, cx + 0x7f, cy + 0x50, 0x50,
+                               0x23) == 0) /* bl 0x22fac/beq
+                                            * @0x30dc4-ca */
+        return;
+    {
+        const void *leader;
+        int pts;
+        int diff;
+
+        if (m->unit_index_11181c == NULL)
+            return;                        /* AVISO: slot siempre valido */
+        leader = *(void *const *)m->unit_index_11181c;  /* @0x30dcc-d0 */
+        if (leader == NULL)
+            return;                        /* AVISO: lider siempre valido */
+        /* r5 = lider+0xc0 @0x30dd4-dd8; pts = [r5] @0x30dea */
+        /* diff = (s16)heroX1 - (s16)tempHeroX (ldrsh/subs ANTES del
+         * strh), heroX1 = tempHeroX (strh u16), por stat Str/Dex/Int/
+         * Vit @0x30dda-30e44 */
+        diff = (int16_t)m->g_11c59c - (int16_t)m->g_11c586;
+        m->g_11c59c = m->g_11c586;         /* strh r1,[r7] @0x30dec:
+                                            * heroStr1 = tempHeroStr */
+        diff += (int16_t)m->g_11c596 - (int16_t)m->g_11c584;
+        m->g_11c596 = m->g_11c584;         /* strh @0x30e0c */
+        diff += (int16_t)m->g_11c590 - (int16_t)m->g_11c582;
+        m->g_11c590 = m->g_11c582;         /* strh @0x30e20 */
+        diff += (int16_t)m->g_11c58a - (int16_t)m->g_11c580;
+        pts = *(const int *)((const uint8_t *)leader + 0xc0);
+        *(int *)((uint8_t *)leader + 0xc0) = pts + diff;  /* str @0x30e42 */
+        m->g_11c58a = m->g_11c580;         /* strh r7,[r4] @0x30e44 */
+        m->reset_stat_count++;             /* bl 0x5d174 @0x30e46 */
+        m->last_reset_unit = leader;
+        if (m->reset_my_stat)
+            m->reset_my_stat(leader);
+        call_set_popup_type(m, 1);         /* movs r0,r6(ret=1)/bl
+                                            * @0x30e4a-4c */
+        do_play(m, 0x1c, 1);               /* movs r1,r6 @0x30e52 */
+    }
+}

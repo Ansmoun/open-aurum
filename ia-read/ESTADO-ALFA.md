@@ -6874,3 +6874,20 @@ crudos (el caller cierra sobre su SaveCtx). Golden tests/databuff_golden.c
 + databuff_test.py: 6 casos (write basico/cero/extremos int, read con
 colas, read sin colas, boolean 256 envuelto a 1). Suite 234 corridas,
 0 fallos. Verificacion: make all 0 warnings.
+## u553 (2026-12-17) — getPlusAbilityByBuf §10.2 portado 1:1 + golden 9 casos
+
+combat_get_plus_ability_by_buf (0x58018..0x58092) en combat.c/h con
+PlusAbilityEnv: isHeroUnit (0x58d48, hook), mySkillLevel
+*(GOT 0x795ec) = 0x11c37f + addSkillLevel *(GOT 0x797ec) = 0x11c31d
+(ldrsb s8; literales crudos verificados: pool @0x58094 = 0x215bc y
+@0x58098 = 0x217b4), checkActivatedSkillBuff (0x577ec, hook),
+getSkillDetailDataValue (0x5757c, hook). Logica: hero -> lvl = suma
+s8, lvl <= 0 -> return 0 (gate solo en rama hero, r6 = 1 si no hero);
+buf en {0x2c, 0x2f..0x32, 0x35} -> chk != 0 -> return value(buf, lvl);
+buf en {0x51..0x53} -> si (u32)unit[+0x1c] <= 0x28*(u32)unit[+0x20]/100
+(uidivmod 0x6e9b8; r0 = 0 @0x5807e antes del cmp, el §10.2 correcto) ->
+return value(buf, lvl); otros buf -> 0. Golden tests/plusability_golden.c
++ plusability_test.py: 9 casos (no hero lvl 1, suma hero, lvl 0,
+chk 0, gate 40% pasa/falla, buf fuera, buf 0x53 borde hpmax 0, my 200
+envuelto a s8 -56). Suite 243 corridas, 0 fallos. Verificacion: make
+all 0 warnings.

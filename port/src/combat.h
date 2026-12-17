@@ -705,4 +705,28 @@ void combat_write_data_buff(const unsigned char *rec,
 void combat_read_data_buff(unsigned char *rec,
                            const DataBuffReadEnv *env);
 
+/* getPlusAbilityByBuf @0x58018 (u553, contract_combate §10.2): bonus de
+ * ability por buf. hero = isHeroUnit(unit) (0x58d48, hook): si hero,
+ * lvl = (s8)mySkillLevel[buf] (*(GOT 0x795ec) = 0x11c37f) +
+ * (s8)addSkillLevel[buf] (*(GOT 0x797ec) = 0x11c31d) y lvl <= 0 ->
+ * return 0; si no hero lvl = 1. buf ∈ {0x2c, 0x2f..0x32, 0x35} ->
+ * checkActivatedSkillBuff(unit, buf) (0x577ec, hook) != 0 -> return
+ * getSkillDetailDataValue(buf, lvl) (0x5757c, hook); buf ∈
+ * {0x51..0x53} -> si (u32)unit[+0x1c] <= 0x28*(u32)unit[+0x20]/0x64
+ * (uidivmod 0x6e9b8; r0 = 0 antes del cmp @0x5807e) -> return
+ * getSkillDetailDataValue(buf, lvl); otros buf -> 0. */
+typedef struct PlusAbilityEnv {
+    const signed char *my_skill_level;   /* *(GOT 0x795ec) -> 0x11c37f */
+    const signed char *add_skill_level;  /* *(GOT 0x797ec) -> 0x11c31d */
+
+    int (*is_hero_unit)(const unsigned char *u);        /* 0x58d48 */
+    int (*check_activated_skill_buff)(const unsigned char *u, int skill);
+                                                        /* 0x577ec */
+    int (*get_skill_detail_data_value)(int skill, int lvl);
+                                                        /* 0x5757c */
+} PlusAbilityEnv;
+
+int combat_get_plus_ability_by_buf(const unsigned char *unit, int buf,
+                                   const PlusAbilityEnv *env);
+
 #endif

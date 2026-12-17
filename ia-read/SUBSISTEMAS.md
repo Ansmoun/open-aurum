@@ -337,7 +337,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6e1b8 | 0x7e1b8 | `deleteTempBuffer` | ENTENDIDO | contract_render §1 (u242: clon byte a byte de deleteBackBuffer con los buffers TEMP: temp_render 0x1ec170 (slot 0x79e8c) y temp_frame 0x1ec174 (slot 0x79e90); SIN callers BL) |
 | 0x57e50 | 0x67e50 | `drawHeroBuffIcon` | ENTENDIDO | docs/contract_combate.md §10.5 (u160, sin port) |
 | 0x57f20 | 0x67f20 | `drawMonsterBuffIcon` | ENTENDIDO | docs/contract_combate.md §10.6 (u160, sin port) |
-| 0x58018 | 0x68018 | `getPlusAbilityByBuf` | ENTENDIDO | docs/contract_combate.md §10.2 (u160, sin port) |
+| 0x58018 | 0x68018 | `getPlusAbilityByBuf` | PORTADO | port/src/combat.c combat_get_plus_ability_by_buf (u553) + docs/contract_combate.md §10.2 + golden tests/plusability_test.py |
 | 0x56a84 | 0x66a84 | `getUnitAffectedBuffIndex` | PORTADA | combat.c, combat.h |
 | 0x56a54 | 0x66a54 | `getUnitUseBuffIndex` | PORTADA | combat.c, combat.h |
 | 0x6ba6c | 0x7ba6c | `initBuffStruct` | PORTADA | mystat.c, skill.c, skill.h |

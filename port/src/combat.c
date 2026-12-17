@@ -2564,3 +2564,37 @@ void combat_read_data_buff(unsigned char *rec,
     *(int *)(rec + 4) = env->read_int();                 /* bl 0x49a94 */
     *(int *)(rec + 8) = env->read_int();                 /* bl 0x49a94 */
 }
+
+int combat_get_plus_ability_by_buf(const unsigned char *unit, int buf,
+                                   const PlusAbilityEnv *env)
+{
+    int lvl = 1;                                         /* movs r6,#1 */
+    int kind;
+    unsigned thr;
+
+    if (env->is_hero_unit(unit) != 0) {                  /* bl 0x58d48 */
+        lvl = (int)env->my_skill_level[buf] +
+              (int)env->add_skill_level[buf];            /* ldrsb 0x58030 */
+        if (lvl <= 0)                                    /* ble 0x5803e */
+            return 0;
+    }
+    if (buf == 0x35 || buf == 0x2c ||                    /* 0x58040-54 */
+        (unsigned)(buf - 0x2f) <= 3)
+        kind = 0;
+    else if ((unsigned)(buf - 0x51) <= 2)                /* 0x58056-5e */
+        kind = 1;
+    else
+        return 0;                                        /* movs 0x5808e */
+    if (kind == 0) {                                     /* 0x58060 */
+        if (env->check_activated_skill_buff(unit, buf) == 0)
+                                                             /* bl 0x577ec */
+            return 0;
+        return env->get_skill_detail_data_value(buf, lvl);
+                                                             /* bl 0x5757c */
+    }
+    thr = *(const unsigned *)(unit + 0x20) * 0x28 / 0x64u;
+                                                             /* blx 0x6e9b8 */
+    if (*(const unsigned *)(unit + 0x1c) > thr)          /* bgt 0x58082 */
+        return 0;
+    return env->get_skill_detail_data_value(buf, lvl);   /* bl 0x5757c */
+}

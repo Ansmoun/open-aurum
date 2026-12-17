@@ -1499,6 +1499,21 @@ heroID.)
 
 ### 14.1 updateGrenade() — ELF 0x525ec / G 0x625ec
 
+(u548 PORTADO: `combat_update_grenade` en port/src/combat.{c,h} con
+GrenadeUpdateEnv (hooks de handles crudos; lista de unidades del env
+con ENTRADAS = PUNTEROS crudos a record de unidad — ldm + uso directo,
+a diferencia de hitTargetByLauncher que indexa), golden
+tests/grenadeupd_test.py, 7 casos. CORRECCIONES/precisiones: (1) vel y
+es (s8)rec[+5] (ldrsb), no (u8); (2) createEffectObject real = (x, y,
+r2=1, r3=0, sp0=0x18, sp4=total) — el "(1, total, 0x18, 0)" del
+trazado mezclaba el orden; (3) el -0x14 de la cámara de impacto aplica
+TAMBIÉN en la rama del objetivo (ldrsh + subs #0x14); (4) historial:
++0x12 = sub[+6] (x del tick anterior, copiada ANTES de refrescar
+sub[+6] = rec[+6]), +0x14 = +0x10, +0x10 = sub[0] (y actual).
+DEPENDENCIA CORREGIDA: getTargetDirection 0x60da2 (G 0x70da2) — el dx
+== 0 usa lsrs (shift lógico → +4 si dy < 0); el port devolvía -4
+(shift aritmético de C), corregido en skill.c + skill_test.)
+
 Tick de las granadas en vuelo. Caller: updateGamePlaying @+0x4a0.
 grenadeSlot 0x10feec: 2 records de 0x24. Por record (r4 = base,
 r5 = base+8 = pos actual, r7 = base con historial):

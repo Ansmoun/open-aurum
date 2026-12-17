@@ -113,6 +113,7 @@ def main():
          os.path.join(SRC, "blade.c"), os.path.join(SRC, "unitstatus.c"),
          os.path.join(SRC, "rng.c"), os.path.join(SRC, "item.c"),
          os.path.join(SRC, "question.c"),
+         os.path.join(SRC, "effectstate.c"),
          "-o", BIN, "-lm"], capture_output=True, text=True)
     if cc.returncode != 0:
         print(cc.stderr)

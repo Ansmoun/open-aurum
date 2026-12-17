@@ -73,7 +73,7 @@ def build():
     srcs = ["combatimgs_golden.c", "combat.c", "skill.c", "move.c",
             "event.c", "unitpool.c", "paperdoll.c", "unitstat.c", "atlas.c",
             "raster.c", "datfile.c", "blade.c", "unitstatus.c", "rng.c",
-            "item.c", "question.c"]
+            "item.c", "question.c", "effectstate.c"]
     seen = []
     for s in srcs:
         if s not in seen:

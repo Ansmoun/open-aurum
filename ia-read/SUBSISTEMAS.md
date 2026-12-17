@@ -298,7 +298,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x46bd4 | 0x56bd4 | `updateCriticalPrint` | PORTADA | hud.c, hud.h |
 | 0x46734 | 0x56734 | `updateDamagePrint` | PORTADA | hud.c, hud.h |
 | 0x57268 | 0x67268 | `updateGolemCanonPos` | PORTADA | skill.c, skill.h, main.c |
-| 0x525ec | 0x625ec | `updateGrenade` | ENTENDIDO | docs/contract_combate.md §14.1 (u164, sin port) |
+| 0x525ec | 0x625ec | `updateGrenade` | PORTADO | port/src/combat.c combat_update_grenade (u548) + docs/contract_combate.md §14.1 + golden tests/grenadeupd_test.py |
 | 0x57170 | 0x67170 | `updateMeteorPos` | PORTADA | skill.c, skill.h, main.c |
 | 0x53bb8 | 0x63bb8 | `updateMissile` | PORTADA | rayapp.c, skill.c, skill.h |
 | 0x57354 | 0x67354 | `updateShurikenAttakPos` | PORTADA | skill.c, skill.h, main.c |

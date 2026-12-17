@@ -6771,3 +6771,27 @@ crudos del pool 0x4b6d8-0x4b6f0 + slots inicializados en fichero
 tests/missiledraw_golden.c + missiledraw_test.py: 7 casos (records a
 cero dibujan con id 0, id -0x64 libre, tiles 0..5 y -1/-2, cam
 0x8000/0xFFFF, r6 0/7/0x8000). Verificacion: make all 0 warnings.
+## u548 (2026-12-17) — updateGrenade §14.1 portado 1:1 + golden 7 casos (+ fix getTargetDirection)
+
+combat_update_grenade (0x525ec) en combat.c/h con GrenadeUpdateEnv
+(hooks crudos: setShake 0x48124, createEffectObject 0x66c64,
+hitTargetByLauncher 0x52560, getRandom 0x6baf4; slots grenadeSlot
+0x799ac, unitIndex 0x79318, unitCounts 0x794c4, tmpGrenadeX/Y 0x79b68/
+0x79b6c, launcherBulletCount 0x79a70, dirResult 0x79490,
+getEffectTotalFrame via EffectState). Trazado insn a insn 0x525ec..
+0x527f0 + literales crudos (anchor 0x79eb4 via 0x525f8 + 0x278bc; el
+literal 0x1081 de hitTargetByLauncher va directo en r2, no es GOT).
+Hallazgos: (1) la lista de unidades (unitIndex+0xa0) guarda PUNTEROS
+crudos (ldm + uso directo), a diferencia de hitTargetByLauncher que
+indexa; (2) vel y = (s8)rec[+5]; (3) createEffectObject real = (x, y,
+1, 0, 0x18, total); (4) el -0x14 aplica tambien en la rama del
+objetivo; (5) historial +0x12 = sub[+6] antes de refrescar sub[+6].
+DEPENDENCIA: getTargetDirection 0x60da2 (G 0x70da2, ya portada) tenia
+un bug — dx == 0 usa lsrs LOGICO (+4 si dy < 0) y el port devolvia -4;
+corregido skill.c + espejo skill_test (gtd_arr 10,19,10,10 → 4).
+Los tests que compilan combat.c añaden effectstate.c (cluster12,
+combatimgs, critprint, dmgprint). Golden tests/grenadeupd_golden.c +
+grenadeupd_test.py: 7 casos (explota por timer 0x1f, hit por lista,
+tgt muerto → NULL + retarget, close sin tgt, record inactivo + historial,
+velx/vely 0x80/0x7f, wraps u16, cola de getRandom). Suite 213 corridas
+0 fallos. Verificacion: make all 0 warnings.

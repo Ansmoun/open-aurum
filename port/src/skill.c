@@ -71,13 +71,15 @@ void skill_clear_missile(const SkillEnv *env)
         m[i * SKILL_MISSILE_STRIDE] = -100;
 }
 
-/* getTargetDirection @0x70da2 (4 args; el pdc de 6 era espurio). */
+/* getTargetDirection @0x70da2 (4 args; el pdc de 6 era espurio).
+ * CORRECCION u548: dx == 0 usa lsrs (shift LOGICO, +4 si dy < 0), no el
+ * shift aritmetico de C (que daba -4). */
 int skill_get_target_direction(int x1, int y1, int x2, int y2)
 {
     int dy = y2 - y1;
 
     if (x2 == x1)
-        return (dy >> 31) << 2;
+        return (int)(((unsigned)dy >> 31) << 2);
     if (x2 - x1 < 1) {
         if (dy < 1)
             return 3 - (int)(dy == 0);

@@ -8,8 +8,10 @@
 #include "skill.h"
 #include "move.h"
 #include "blade.h"
+#include "effectstate.h"
 
 #include <stddef.h>
+#include <stdint.h>
 #include <stdio.h>
 
 /* --- helpers de lectura del record (short* del original) --- */
@@ -2270,5 +2272,120 @@ void combat_draw_missile(const MissileDrawEnv *env)
         else
             env->grp_draw_subimage(x, y, 0x10, 0x10, img, 0, 0, 1, 1);
                                                                      /* 0x4b69a-c2 */
+    }
+}
+
+void combat_update_grenade(const GrenadeUpdateEnv *env)
+{
+    for (int off = 0; off != 0x48; off += 0x24) {   /* @0x527de-ec */
+        unsigned char *rec = env->grenade_slot + off;
+        unsigned char *sub = rec + 8;
+
+        if (rec[0] == 0)                 /* @0x52604-0a */
+            continue;
+        *(unsigned short *)(rec + 0x12) = *(unsigned short *)(sub + 6);
+        *(unsigned short *)(rec + 0x14) = *(unsigned short *)(rec + 0x10);
+        *(unsigned short *)(sub + 6) = *(unsigned short *)(rec + 6);
+        *(unsigned short *)(rec + 0x10) = *(unsigned short *)(sub + 0);
+                                                             /* @0x52610-22 */
+        int hit = 0;
+        int n = (signed char)env->unit_counts[1];
+        const uintptr_t *list = (const uintptr_t *)(env->unit_index + 0xa0);
+        for (int i = 0; i < n; i++) {        /* @0x52632-90 */
+            const unsigned char *u = (const unsigned char *)list[i];
+            int d;
+
+            if ((signed char)u[0x96] == 4)
+                continue;
+            d = combat_within_range(
+                (short)*(const short *)(rec + 6),
+                (short)*(const short *)(sub + 0),
+                (short)*(const short *)(u + 0x92),
+                (short)*(const short *)(u + 0x94) - 0x14);
+            /* adcs @0x5266c-6e: hit si d < 0 o (u32)0x270 >= (u32)d */
+            if ((int)((unsigned)d >> 31) +
+                ((unsigned)0x270 >= (unsigned)d)) {
+                hit = 1;
+                break;
+            }
+        }
+        if (!hit) {                          /* @0x52692-f8 */
+            unsigned char *tgt = *(unsigned char **)(rec + 0x1c);
+
+            if (tgt) {
+                if ((signed char)tgt[0x96] == 4)
+                    *(unsigned char **)(rec + 0x1c) = (unsigned char *)0;
+                else if (combat_within_range(
+                             (short)*(const short *)(rec + 6),
+                             (short)*(const short *)(sub + 0),
+                             (short)*(const short *)(tgt + 0x92),
+                             (short)*(const short *)(tgt + 0x94) - 0x14)
+                         <= 0x270)           /* ble @0x526d4 */
+                    hit = 1;
+            } else if (combat_close_unit_between_point(
+                           (short)*(const short *)(rec + 6),
+                           (short)*(const short *)(sub + 0),
+                           0x26, 0x26,
+                           (short)*(const short *)(sub + 2),
+                           (short)*(const short *)(sub + 4)) != 0) {
+                hit = 1;                     /* @0x526f4-8 */
+            }
+        }
+        unsigned int timer = (unsigned int)(unsigned char)(rec[1] + 1);
+        rec[1] = (unsigned char)timer;       /* @0x526fa-702 */
+        if ((int)(signed char)timer > 0x1e || hit) {   /* @0x52708-e */
+            int x = (short)*(const short *)(rec + 6);
+            int y = (short)*(const short *)(sub + 0);
+            int total;
+
+            env->set_shake(2, 4);            /* bl 0x48124 @0x52714 */
+            *env->tmp_grenade_x = x;         /* @0x52728 */
+            *env->tmp_grenade_y = y;         /* @0x52730 */
+            total = (int)effectstate_total_frame(env->effects, 0x18);
+                                                             /* bl 0x66b58 */
+            env->create_effect_object(x, y, 1, 0, 0x18, total);
+                                                             /* bl 0x66c64 */
+            env->hit_target_by_launcher(x, y, 0x1081,
+                (int)*(unsigned int *)(rec + 0x18));
+                                                             /* bl 0x52560 */
+            rec[0] = 0;                      /* @0x5275e */
+            *env->launcher_bullet_count = 1; /* @0x52764 */
+        } else {                             /* avanza @0x52768-de */
+            int dir = (signed char)rec[3];
+            int velx = (signed char)rec[4];
+            int vely = (signed char)rec[5];
+            unsigned int nx = (unsigned int)*(unsigned short *)(rec + 6) +
+                (unsigned int)(velx *
+                    (signed char)env->dir_result[dir * 2]);
+            unsigned int ny = (unsigned int)*(unsigned short *)(sub + 0) +
+                (unsigned int)(vely *
+                    (signed char)env->dir_result[dir * 2 + 1]);
+            unsigned int pasos;
+            unsigned char *tgt;
+            int x2, y2, nd;
+
+            *(unsigned short *)(rec + 6) = (unsigned short)nx;
+            *(unsigned short *)(sub + 0) = (unsigned short)ny;
+                                                             /* @0x5277e-94 */
+            pasos = (unsigned int)(unsigned char)(rec[2] - 1);
+            rec[2] = (unsigned char)pasos;   /* @0x52796-9e */
+            if ((signed char)pasos < 0) {    /* bpl @0x527a2 */
+                tgt = *(unsigned char **)(rec + 0x1c);
+                if (tgt) {
+                    x2 = (short)*(const short *)(tgt + 0x92);
+                    y2 = (short)*(const short *)(tgt + 0x94);
+                } else {
+                    x2 = (short)*(const short *)(sub + 2);
+                    y2 = (short)*(const short *)(sub + 4);
+                }
+                nd = skill_get_target_direction(
+                    (short)*(const short *)(rec + 6) + 0xf,
+                    (short)*(const short *)(sub + 0) + 0xf, x2, y2);
+                                                             /* bl 0x60da2 */
+                rec[3] = (unsigned char)nd;  /* @0x527d2 */
+                rec[2] = (unsigned char)(env->get_random(2) + 1);
+                                                             /* @0x527d4-dc */
+            }
+        }
     }
 }

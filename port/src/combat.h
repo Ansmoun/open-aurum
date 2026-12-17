@@ -553,4 +553,31 @@ typedef struct MissileDrawEnv {
 
 void combat_draw_missile(const MissileDrawEnv *env);
 
+/* updateGrenade @0x525ec (u548, contract_combate §14.1): tick de las
+ * 2 granadas (0x24 bytes) de grenadeSlot (*(GOT 0x799ac) = 0x10feec).
+ * Historial +0x10/+0x12/+0x14, deteccion de impacto sobre la lista de
+ * unidades (unitIndex (*(GOT 0x79318) = 0x11181c) + 0xa0, entradas = punteros
+ * crudos a record de unidad; count = (s8)unitCounts[1], GOT 0x794c4 ->
+ * 0x111818), objetivo crudo en rec[+0x1c] y rec[+0x18] = arg fly de
+ * hitTargetByLauncher. Hooks de handles crudos. */
+typedef struct GrenadeUpdateEnv {
+    unsigned char *grenade_slot;         /* *(GOT 0x799ac) -> 0x10feec */
+    const unsigned char *unit_index;     /* *(GOT 0x79318) -> 0x11181c */
+    const unsigned char *unit_counts;    /* *(GOT 0x794c4) -> 0x111818 */
+    int *tmp_grenade_x;                  /* *(GOT 0x79b68) */
+    int *tmp_grenade_y;                  /* *(GOT 0x79b6c) */
+    int *launcher_bullet_count;          /* *(GOT 0x79a70) */
+    const signed char *dir_result;       /* *(GOT 0x79490), 2 s8 por dir */
+    const struct EffectState *effects;   /* getEffectTotalFrame 0x66b58 */
+
+    void (*set_shake)(int a, int b);                    /* 0x48124 */
+    void (*create_effect_object)(int px, int py, int a, int dir,
+                                 int type, int frames); /* 0x66c64 */
+    void (*hit_target_by_launcher)(int px, int py, int range2, int fly);
+                                                        /* 0x52560 */
+    int (*get_random)(int n);                           /* 0x6baf4 */
+} GrenadeUpdateEnv;
+
+void combat_update_grenade(const GrenadeUpdateEnv *env);
+
 #endif

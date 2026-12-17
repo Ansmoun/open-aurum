@@ -397,6 +397,25 @@ corregidas: ya estaban PORTADAS preexistente en save.c (save.c:170/
 save.c:353), filas desactualizadas. Verificacion: suite 199 corridas
 verde, make all 0 warnings.
 
+## u536 (2026-12-17) — searchUnit + searchUnitByPos + setGameReadyStatus portados 1:1 + golden
+
+unitpool_search_unit (0x491e4), unitpool_search_unit_by_pos (0x49220)
+y unitpool_set_game_ready_status (0x479e0) en unitpool.c/h
+(contract_unidades §2, sin erratas). searchUnit: barrido de 40
+records desde directPoint (env->units, slot 0x7935c); type = ldrh
+[rec+2] leido como s16, (s16)<=0xe se trata como unidad vacia (0);
+match -> rec base, agotado -> 0; anchor lit 0x3016e @0x4921c (base
+0x491ee) verificado. searchUnitByPos: match si
+cPtO((s16)[rec+0x92])==x && cPtO((s16)[rec+0x94])==y; anchor lit
+0x30130 @0x49268 (base 0x4922c, slot 0x7935c compartido). En el port
+los offsets +0x92/+0x94 son campos del record del pool. setGameReadyStatus: r0 -> byte m_byGPlayReadyStatus 0x1101e0, nuevo
+campo gplay_ready_status en UnitPoolEnv; anchor lit 0x31fca @0x479ec
+(base 0x479e6 -> 0x799b0) verificado. Golden
+tests/searchunit_golden.c + searchunit_test.py: 4 casos OK. Filas
+SUBSISTEMAS corregidas ademas: spawnMyUnit (0x5b898) y
+resetOurUnitStat (0x5ad1a) ya estaban PORTADAS preexistente en
+unitpool.c (filas desactualizadas), corregidas sin cambios de codigo.
+
 
 JORNADA 2026-12-16 (2a sesion, arranque UTC; reloj por /tmp/jornada_inicio)
 — U-F0.116 [C11] + Fase 2 [C05] + [C07]. Rama `agent/alfa` = main `7e286bb`

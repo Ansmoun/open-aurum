@@ -776,3 +776,47 @@ void unitpool_remove_unit_from_group(const UnitPoolEnv *pool, int group,
     pool->unit_counts[group] = (unsigned char)(count - 1);
                                                     /* strb ip-1 @0x47dce */
 }
+
+/* searchUnit @0x491e4 (contract_unidades §2, u536): verificado insn a
+ * insn contra tools/fase0_dis.py 0x491e4 0x4921c. */
+unsigned char *unitpool_search_unit(const UnitPoolEnv *env, int type)
+{
+    unsigned char *base = env->units;               /* directPoint 0x7935c */
+    int i;
+
+    for (i = 0; i != 0x28; i++) {                   /* 0x491f0-0x49216 */
+        unsigned char *rec = base + i * 0x1e0;
+        short t = *(short *)(rec + 2);              /* ldrh @0x491f0 */
+
+        if ((int)t <= 0xe)                          /* cmp/bgt @0x491f6-fa */
+            t = 0;
+        if ((int)t == type)                         /* cmp r4,r0 @0x49200 */
+            return rec;                             /* base + i*0x1e0 */
+    }
+    return 0;                                       /* movs r0,#0 @0x49218 */
+}
+
+/* searchUnitByPos @0x49220 (contract_unidades §2, u536): verificado
+ * insn a insn contra tools/fase0_dis.py 0x49220 0x49266. */
+unsigned char *unitpool_search_unit_by_pos(const UnitPoolEnv *env,
+                                           int x, int y)
+{
+    unsigned char *base = env->units;
+    int i;
+
+    for (i = 0; i != 0x28; i++) {                   /* 0x49234-52 */
+        unsigned char *rec = base + i * 0x1e0;
+
+        if (unitpool_c_pto((int)*(short *)(rec + 0x92)) == x &&
+            unitpool_c_pto((int)*(short *)(rec + 0x94)) == y)
+            return rec;                             /* 0x4925a-62 */
+    }
+    return 0;                                       /* 0x49256 */
+}
+
+/* setGameReadyStatus @0x479e0 (contract_unidades §2, u536): verificado
+ * insn a insn contra tools/fase0_dis.py 0x479e0 0x479f2. */
+void unitpool_set_game_ready_status(const UnitPoolEnv *env, int v)
+{
+    *env->gplay_ready_status = (unsigned char)v;    /* strb @0x479e6 */
+}

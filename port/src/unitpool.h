@@ -52,6 +52,8 @@ typedef struct UnitPoolEnv {
     unsigned short *spawn_monster_count_out;
     UnitStatHooks *status_hooks;
     unsigned char *pause_byte;
+    unsigned char *gplay_ready_status;
+                                                              /* 0x1101e0 */
     /* hook de funcion grande aun no portada */
     void (*set_my_stat)(unsigned char *u, int is_enemy);
 } UnitPoolEnv;
@@ -334,5 +336,29 @@ void unitpool_remove_unit_from_group(const UnitPoolEnv *pool, int group,
                                      int slot, int do_return_unit,
                                      void (*return_unit_to_pool)(
                                          unsigned char *rec));
+
+/* searchUnit @0x491e4 (Thumb, fin 0x4921c, pool 0x4921c; callers
+ * checkDialogHeadAndEmoticon @0x4a286, 0x4a4e6, 0x4a5d2,
+ * contract_unidades §2, u536): barrido de los 40 records de
+ * directPoint (0x1119fc, slot 0x7935c — en el port, env->units);
+ * type = ldrh [rec+2] con (s16); si (s16)type <= 0xe se trata como
+ * vacio (0); match -> return rec base (i*0x1e0); agotado -> 0.
+ * Anchor verificado: lit 0x3016e @0x4921c, base 0x491ee -> 0x7935c. */
+unsigned char *unitpool_search_unit(const UnitPoolEnv *env, int type);
+
+/* searchUnitByPos @0x49220 (Thumb, fin 0x49264, pool 0x49268; callers
+ * checkDialogHeadAndEmoticon @0x4a2e2, 0x4a542, 0x4a62c,
+ * contract_unidades §2, u536): match si cPtO((s16)rec+0x92) == x &&
+ * cPtO((s16)rec+0x94) == y (cPtO = division s16/0x12); return rec
+ * base o 0. Anchor verificado: lit 0x30130 @0x49268, base 0x4922c ->
+ * 0x7935c (slot compartido con searchUnit). */
+unsigned char *unitpool_search_unit_by_pos(const UnitPoolEnv *env,
+                                           int x, int y);
+
+/* setGameReadyStatus @0x479e0 (Thumb, fin 0x479e8; callers setLoadType
+ * +0x7c, setGameStatusGamePlaying +0xa2, contract_unidades §2, u536):
+ * r0 -> byte m_byGPlayReadyStatus 0x1101e0. Anchor verificado: lit
+ * 0x31fca @0x479ec, base 0x479e6 -> slot 0x799b0 -> 0x1101e0. */
+void unitpool_set_game_ready_status(const UnitPoolEnv *env, int v);
 
 #endif

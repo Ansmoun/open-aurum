@@ -4840,3 +4840,90 @@ void ingamemenu_item_select_popup_touch2(InGameMenu *m)
     }
     isp_set_start_y(m, 0x3e);              /* coda @0x2e0c8-ca */
 }
+
+/* resetJoyPad4iPad @0x4fa8c (contract_unidades §4, u535): verificado
+ * insn a insn contra tools/fase0_dis.py 0x4fa8c 0x4fb4c. */
+void ingamemenu_reset_joypad_4_ipad(const JoyPadEnv *env)
+{
+    unsigned int *jp = env->joypad_data;            /* r2 @0x4fa96-a2 */
+    unsigned int *jd = env->joypad_data2;           /* r3 @0x4fa98-a0 */
+    int w = env->scr_width;                         /* r4, doble ind @0x4faa4-b4 */
+    int h = env->scr_height;                        /* r0 @0x4fab6 */
+    int v;
+
+    jp[0] = jd[0] = 0x50;                           /* str WORD @0x4faa6-8 */
+    v = h - 0x50;
+    jp[1] = jd[1] = v;                              /* @0x4fafe-b00 */
+    jp[2] = jd[2] = 1;                              /* @0x4fb04-6 */
+    v = w - 0x3c;
+    jp[3] = jd[3] = v;                              /* @0x4fabc-be */
+    jd[4] = h - 0x3c;                               /* @0x4fac4 */
+    v = w - 0xe6;
+    jp[6] = jd[6] = v;                              /* @0x4faca-c */
+    jp[4] = h - 0x2d;                               /* @0x4fad2 */
+    jd[7] = h - 0x2d;                               /* @0x4fad4 */
+    v = w - 0xa8;
+    jp[9] = jd[9] = v;                              /* @0x4fada-c */
+    v = h - 0x32;
+    jp[10] = jd[10] = v;                            /* @0x4fae2-4 */
+    v = w - 0x93;
+    jp[12] = jd[12] = v;                            /* @0x4faea-c */
+    v = h - 0x69;
+    jp[13] = jd[13] = v;                            /* @0x4faf6-8 */
+    v = w - 0x69;
+    jp[15] = jd[15] = v;                            /* @0x4fb16-8 */
+    jp[5] = jd[5] = 1;                              /* +0x14 @0x4fb08-a */
+    jp[8] = jd[8] = 1;                              /* +0x20 @0x4fb0c-e */
+    jp[11] = jd[11] = 1;                            /* +0x2c @0x4fb10-2 */
+    jp[14] = 1;                                     /* +0x38 @0x4fb14 */
+    v = h - 0x93;
+    jp[16] = jd[16] = v;                            /* @0x4fb22-4 */
+    jd[14] = 1;                                     /* +0x38 @0x4fb28 */
+    jp[17] = jd[17] = 1;                            /* +0x44 @0x4fb2a-c */
+    v = w - 0x32;
+    jp[18] = jd[18] = v;                            /* @0x4fb2e-30 */
+    v = h - 0xa8;
+    jp[19] = jd[19] = v;                            /* @0x4fb32-4 */
+    jp[20] = jd[20] = 1;                            /* +0x50 @0x4fb36-8 */
+    v = w - 0x32;
+    jp[21] = jd[21] = v;                            /* @0x4fb3a-c */
+    v = h - 0xd4;
+    jp[22] = jd[22] = v;                            /* @0x4fb3e-40 */
+    jp[23] = jd[23] = 1;                            /* +0x5c @0x4fb42-4 */
+    env->load_joypad_from_file();                   /* bl 0x49e30 @0x4fb46 */
+}
+
+/* resetJoyPadTouchdata4iPad @0x4fb5c (contract_unidades §4, u535):
+ * verificado insn a insn contra tools/fase0_dis.py 0x4fb5c 0x4fc58. */
+void ingamemenu_reset_joypad_touchdata_4_ipad(const JoyPadEnv *env)
+{
+    unsigned int *const *gpi = env->game_playing_img;
+                                                    /* r6 @0x4fb5e-66 */
+    const unsigned int *jp = env->joypad_data;      /* r4 @0x4fb60/76 */
+    unsigned int *td = env->joypad_touch_data;      /* r5 @0x4fb62/7e */
+    const unsigned int *img;
+
+    img = gpi[0x47];                                /* [r7+0x20] @0x4fb70 */
+    td[0] = env->calc_scaled_size((int)img[5], (int)jp[2]);
+                                                    /* bl 0x6cc9a/0x4fa5c */
+    td[1] = env->calc_scaled_size((int)img[6], (int)jp[2]);
+                                                    /* bl 0x6cc9e/0x4fa5c */
+    img = gpi[0x1e];                                /* [r6+0x78] @0x4fb90 */
+    td[2] = env->calc_scaled_size((int)img[5], (int)jp[5]);
+    td[3] = env->calc_scaled_size((int)img[6], (int)jp[5]);
+    img = gpi[0x14];                                /* [r6+0x50] @0x4fbac */
+    td[4] = env->calc_scaled_size((int)img[5], (int)jp[8]);
+    td[5] = env->calc_scaled_size((int)img[6], (int)jp[8]);
+    gpi += 1;                                       /* adds r6,#4 @0x4fbc6 */
+    img = gpi[0x1f];                                /* [r6+0x7c]=gpi+0x80 */
+    td[6] = env->calc_scaled_size((int)img[5], (int)jp[11]);
+    td[7] = env->calc_scaled_size((int)img[6], (int)jp[11]);
+    td[8] = env->calc_scaled_size((int)img[5], (int)jp[14]);
+    td[9] = env->calc_scaled_size((int)img[6], (int)jp[14]);
+    td[10] = env->calc_scaled_size((int)img[5], (int)jp[17]);
+    td[11] = env->calc_scaled_size((int)img[6], (int)jp[17]);
+    td[12] = env->calc_scaled_size((int)img[5], (int)jp[20]);
+    td[13] = env->calc_scaled_size((int)img[6], (int)jp[20]);
+    td[14] = env->calc_scaled_size((int)img[5], (int)jp[23]);
+    td[15] = env->calc_scaled_size((int)img[6], (int)jp[23]);
+}

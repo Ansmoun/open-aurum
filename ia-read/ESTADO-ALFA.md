@@ -372,6 +372,31 @@ Golden tests/initdropitem_golden.c + initdropitem_test.py (array
 ensuciado por LCG, dump DROP/LOOT/REG/CHK): 3 casos OK.
 Verificacion: suite 198 corridas verde, make all 0 warnings.
 
+## u535 (2026-12-17) — resetJoyPad4iPad + resetJoyPadTouchdata4iPad portados 1:1 + golden
+
+ingamemenu_reset_joypad_4_ipad (0x4fa8c, fin 0x4fb4a) y
+ingamemenu_reset_joypad_touchdata_4_ipad (0x4fb5c, fin 0x4fc56) en
+ingamemenu.c/h con struct JoyPadEnv (globals 0x10fe1c/0x10fe7c/
+0x10fddc + gamePlayingImg + SCRWIDTH/SCRHEIGHT + hook
+load_joypad_from_file 0x49e30). DOS CORRECCIONES anotadas in situ en
+contract_unidades §4: (1) el store de 0x50 en +0 es WORD (str
+@0x4faa6-8), no byte, y JOYPAD_DATA +0x10 = SCRHEIGHT-0x3c (str
+@0x4fac4) no estaba listado; (2) en touchdata los punteros de imagen
+exactos son gamePlayingImg[0x47] (par 1 = [gpi+0xfc]+0x20), [0x1e]
+(par 2), [0x14] (par 3) y — tras adds r6,#4 @0x4fbc6 — [0x20] (=
+*(gpi+0x80), pares 4-8); el "+0x7c" del contrato era relativo al
+puntero ya incrementado. Getters 0x6cc9a/0x6cc9e = [img+0x14]/
+[img+0x18] verificados. Tabla del layout re-trazada store a store
+(23 words comunes + quirk +0x10/+0x1c), escalas +8..+0x5c,
+calcScaledSize = paperdoll_calc_scaled_size (port existente u76).
+Golden tests/resetjoypad_golden.c + resetjoypad_test.py (dirty LCG
+intercalado jp/jd, imagenes fake, dump L/JP/JD/TD): 3 casos OK — el
+primer intento del ESPEJO tenia el LCG en bloques y jd[4]=w-0x3c;
+corregido contra el C. Filas SUBSISTEMAS de writeDataUnit/readDataUnit
+corregidas: ya estaban PORTADAS preexistente en save.c (save.c:170/
+save.c:353), filas desactualizadas. Verificacion: suite 199 corridas
+verde, make all 0 warnings.
+
 
 JORNADA 2026-12-16 (2a sesion, arranque UTC; reloj por /tmp/jornada_inicio)
 — U-F0.116 [C11] + Fase 2 [C05] + [C07]. Rama `agent/alfa` = main `7e286bb`

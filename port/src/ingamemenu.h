@@ -635,4 +635,53 @@ void ingamemenu_equipitem_touch(InGameMenu *m);
 void ingamemenu_stash_key(InGameMenu *m);
 void ingamemenu_stash_touch(InGameMenu *m);
 
+/* Layout de joypad iPad (contract_unidades §4, u535). Globals del
+ * original modeladas en JoyPadEnv:
+ *   joypadData 0x10fe1c y JOYPAD_DATA 0x10fe7c — arrays de words (el
+ *     ASM escribe con str, WORD); joypadTouchData 0x10fddc — 8 pares
+ *     (w,h) de u32; gamePlayingImg 0x11c670 — array de punteros a
+ *     imagen (width en +0x14, height en +0x18, getters GL_GetImage*
+ *     0x6cc9a/0x6cc9e); SCRWIDTH/SCRHEIGHT (0x1ec190/0x1ec194, via
+ *     doble indirección GOT). */
+typedef struct JoyPadEnv {
+    unsigned int *joypad_data;       /* 0x10fe1c */
+    unsigned int *joypad_data2;      /* 0x10fe7c */
+    unsigned int *joypad_touch_data; /* 0x10fddc */
+    unsigned int *const *game_playing_img; /* 0x11c670 */
+    int scr_width;                   /* 0x1ec190 */
+    int scr_height;                  /* 0x1ec194 */
+    void (*load_joypad_from_file)(void); /* 0x49e30 */
+    int (*calc_scaled_size)(int size, int scale); /* 0x4fa5c */
+} JoyPadEnv;
+
+/* resetJoyPad4iPad @0x4fa8c (Thumb, fin 0x4fb4a; caller initGamePlaying
+ * @0x5399c, contract_unidades §4, u535): gate isPad() bl 0x6c090
+ * (ldrb de g_bScreenScale 0x1ec180) != 0. CORRECCION u535: el store
+ * inicial de 0x50 es WORD (str @0x4faa6/0x4faa8), no byte. Tabla
+ * completa (word offsets, ambos structs en paralelo):
+ *   común:  +0=0x50, +4=SCH-0x50, +8=1, +0xc=SCW-0x3c, +0x14=1,
+ *           +0x18=SCW-0xe6, +0x20=1, +0x24=SCW-0xa8, +0x28=SCH-0x32,
+ *           +0x2c=1, +0x30=SCW-0x93, +0x34=SCH-0x69, +0x38=1,
+ *           +0x3c=SCW-0x69, +0x40=SCH-0x93, +0x44=1, +0x48=SCW-0x32,
+ *           +0x4c=SCH-0xa8, +0x50=1, +0x54=SCW-0x32, +0x58=SCH-0xd4,
+ *           +0x5c=1
+ *   quirk:  joypadData +0x10 = SCH-0x2d; JOYPAD_DATA +0x10 = SCH-0x3c
+ *           y +0x1c = SCH-0x2d (joypadData +0x1c no se escribe).
+ * Termina loadJoypadFromFile() bl 0x49e30 @0x4fb46 (hook). */
+void ingamemenu_reset_joypad_4_ipad(const JoyPadEnv *env);
+
+/* resetJoyPadTouchdata4iPad @0x4fb5c (Thumb, fin 0x4fc56; callers
+ * gameMenuPaint @0x42746, controlCustomTouch @0x50376/0x5040c,
+ * loadPlayingImgs @0x60430, contract_unidades §4, u535). 8 pares
+ * (w,h) = calcScaledSize(GL_GetImageW/H(img), joypadData[+8 k]):
+ *   CORRECCION u535: los punteros de imagen exactos son
+ *   gamePlayingImg[0x47] (= *(gpi+0x11c), par 1), [0x1e] (par 2),
+ *   [0x14] (par 3) y — tras adds r6,#4 @0x4fbc6 — [0x20] (= *(gpi+
+ *   0x80), pares 4-8); el contrato decía "+0xfc/+0x78/+0x50/+0x7c" a
+ *   secas. Getters: [img+0x14] (0x6cc9a) / [img+0x18] (0x6cc9e).
+ *   Escalas: joypadData +8, +0x14, +0x20, +0x2c, +0x38, +0x44,
+ *   +0x50, +0x5c (las "1" del layout). Destino: touch +0x00..+0x3c
+ *   (u32). calcScaledSize = paperdoll_calc_scaled_size @0x4fa5c. */
+void ingamemenu_reset_joypad_touchdata_4_ipad(const JoyPadEnv *env);
+
 #endif

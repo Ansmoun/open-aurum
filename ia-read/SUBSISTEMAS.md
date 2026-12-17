@@ -487,11 +487,11 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x58c80 | 0x68c80 | `newGameUnit` | PORTADA (u529: unitpool_new_game_unit en unitpool.c; 6 words +0x14..+0x28=1, +0x11=0, +0x2c=1, +0x2d=1, +0x2e=0, +0x83=9, word +0x88=0, WORD +0x8c=0xa — CORRECCION u529: el contrato decía byte, el str limpia también +0x8d..+0x8f —, +0x96/0x97=0, +0xc8=0xff, u[0]=type, +0x90=1, +0xc0/+0xc4=0, comboCount 0x11c48c=0 via slot 0x79c2c doble indirección (lit 0x20f70 @0x58cd4, base 0x58cbc, verificado); caller updateLoad +0xba; golden tests/newgameunit_test.py 16 checks) | unitpool.c, unitpool.h, tests/newgameunit_test.py |
 | 0x4b3f0 | 0x5b3f0 | `nextAlert` | PORTADA | alert.c, alert.h, popup.c … |
 | 0x4b350 | 0x5b350 | `putNewAlert` | PORTADA | alert.c, alert.h, event.c … |
-| 0x5aace | 0x6aace | `readDataUnit` | ENTENDIDO | contract_unidades §5 |
+| 0x5aace | 0x6aace | `readDataUnit` | PORTADA (preexistente en save.c save_read_data_unit @save.c:353, orden/offsets del pdc + hooks loadMy* con gates != -1; fila desactualizada, corregida u535 sin cambios de código) | save.c, save.h |
 | 0x47d78 | 0x57d78 | `removeUnitFromGroup` | PORTADA (u533: unitpool_remove_unit_from_group en unitpool.c/h — arg3!=0 -> returnUnitToPool(unitIndex[g*0x28+slot]) hook (bl 0x46d64 @0x47d94); count = (u8)unitIndexCount[g] ldrb; compactación j = slot+1 .. (s8)count-1 desplazando u32 hacia la izquierda; store (u8)(count-1) — QUIRK: bound del bucle usa count CON signo, el store SIN signo: count=0 -> 0xff, count=0xff -> 0xfe; anchors GOT base 0x79eb4 (lit 0x32130 @0x47dd4), 0x79318 (0xfffff464), 0x794c4 (0xfffff610) verificados; golden removeunitfromgroup_test.py 10 casos) | unitpool.c, unitpool.h, tests/removeunitfromgroup_golden.c, tests/removeunitfromgroup_test.py |
 | 0x23598 | 0x33598 | `removeUnitPosition` | PORTADA | camera.c, camera.h, combat.c … |
-| 0x4fa8c | 0x5fa8c | `resetJoyPad4iPad` | ENTENDIDO | contract_unidades §4 |
-| 0x4fb5c | 0x5fb5c | `resetJoyPadTouchdata4iPad` | ENTENDIDO | contract_unidades §4 |
+| 0x4fa8c | 0x5fa8c | `resetJoyPad4iPad` | PORTADA (u535: ingamemenu_reset_joypad_4_ipad en ingamemenu.c/h, JoyPadEnv {joypad_data 0x10fe1c, joypad_data2 0x10fe7c, joypad_touch_data 0x10fddc, game_playing_img, scr_width/height, hook load_joypad_from_file 0x49e30}; gate isPad() bl 0x6c090 (ldrb g_bScreenScale 0x1ec180); **CORRECCIONES u535 al contract_unidades §4**: store 0x50 es WORD no byte, y JOYPAD_DATA +0x10 = SCRHEIGHT-0x3c (añadido); tabla común 23 words + quirk joypadData+0x10=SCH-0x2d / JOYPAD_DATA+0x10=SCH-0x3c, +0x1c=SCH-0x2d; golden resetjoypad_test.py 3 casos) | ingamemenu.c, ingamemenu.h, tests/resetjoypad_golden.c, tests/resetjoypad_test.py |
+| 0x4fb5c | 0x5fb5c | `resetJoyPadTouchdata4iPad` | PORTADA (u535: ingamemenu_reset_joypad_touchdata_4_ipad en ingamemenu.c/h; 8 pares (w,h) u32 = paperdoll_calc_scaled_size(GL_GetImageW/H(img), joypadData[k]); **CORRECCION u535**: imágenes exactas gamePlayingImg[0x47] (par 1), [0x1e] (2), [0x14] (3) y tras adds r6,#4 @0x4fbc6 [0x20] (pares 4-8) — el "+0x7c" del contrato es relativo al puntero ya incrementado; getters 0x6cc9a=[img+0x14] / 0x6cc9e=[img+0x18]; escalas +8/+0x14/+0x20/+0x2c/+0x38/+0x44/+0x50/+0x5c; golden resetjoypad_test.py) | ingamemenu.c, ingamemenu.h, tests/resetjoypad_golden.c, tests/resetjoypad_test.py |
 | 0x5aeb4 | 0x6aeb4 | `resetKill` | PORTADA | kill.c, kill.h, zone.c … |
 | 0x691c4 | 0x791c4 | `resetLCDInfo` | ENTENDIDO | contract_unidades §1 |
 | 0x2366c | 0x3366c | `resetMapBoard` | ENTENDIDO | contract_unidades §2 |
@@ -539,7 +539,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5bacc | 0x6bacc | `updateOurUnit` | ENTENDIDO | contract_combate §22 (u186: seguidor/invocación, 6 estados, caller itera unitIndex[1..] excluyendo héroe) |
 | 0x58ecc | 0x68ecc | `updateUnitActionCount` | PORTADA | main.c, rayapp.c, selecthero.c … |
 | 0x56f88 | 0x66f88 | `updateUnitMovingForward` | PORTADA | skill.c, skill.h, main.c, unitpool.c |
-| 0x5a8f6 | 0x6a8f6 | `writeDataUnit` | ENTENDIDO | contract_unidades §5 |
+| 0x5a8f6 | 0x6a8f6 | `writeDataUnit` | PORTADA (preexistente en save.c save_write_data_unit @save.c:170; fila desactualizada, corregida u535 sin cambios de código) | save.c, save.h |
 
 ### ITEMS (DB/INTERFAZ) — 54 funciones (portadas 28, faltantes 1, entendidas sin port 25)
 | ELF | Ghidra | Función | Estado | Referencia en port |

@@ -2,6 +2,7 @@
  * Convencion M2a/M2b: tabla NULL = no-op neutral; deudas documentadas en
  * docs/contract_combat.md §12. */
 #include <stddef.h>
+#include <stdio.h>
 
 #include "blade.h"
 #include "skill.h"
@@ -417,4 +418,256 @@ int blade_get_blade_skill(const BladeEnv *env, int type)
         return 0;
     val = blade_get_blade_skill_value(env, idx);
     return (int)(short)(unsigned short)(val & 0xffff);
+}
+
+/* ---- cluster menú blade / skill-info (u153, u-BM5.83) ----
+ * Trazado capstone fresco insn a insn (fase0_dis) de las 4 funciones;
+ * GOT base 0x79eb4 verificada con literales crudos (pool del draw en
+ * 0x32b84: r6 = 0x47698 + 0x3281c = 0x79eb4; pools de key/touch en
+ * 0x32d28 y 0x32d98). Los fmt de rodata (0x75d7e..0x7600b) verificados
+ * byte a byte contra el ELF. */
+
+int blade_info_check_regist_quickslot_skill(const BladeInfoEnv *env,
+                                            int skill_id)
+{
+    int off;
+
+    if (!env->quickslots)
+        return 0;
+    for (off = 0; off < BLADE_INFO_QUICKSLOT_ROWS *
+                   BLADE_INFO_QUICKSLOT_STRIDE;
+         off += BLADE_INFO_QUICKSLOT_STRIDE) {
+        if ((int)(signed char)env->quickslots[off] == 3 &&
+            rd_s16(env->quickslots, off + 2) == skill_id)
+            return 1;                               /* 0x2999a */
+    }
+    return 0;                                       /* 0x29996 */
+}
+
+void blade_info_draw_blade_simple_info(BladeInfoEnv *env)
+{
+    int idx;
+    int cx;
+    const unsigned char *sum;
+    int step;
+    int id;
+    int locale;
+    const char *name;
+
+    if (!env->select_idx || !env->cx || !env->summon_data)
+        return;
+    idx = (int)(signed char)*env->select_idx;       /* sxtb @0x32826 */
+    cx = *env->cx;                                  /* ldr [r3] @0x32828 */
+    env->gl_set_font_type(1);                       /* bl 0x6c278 */
+    sum = env->summon_data + idx * 0xa;             /* 0x32840-46 */
+    step = rd_u16(sum, 2);                          /* ldrh [sum+2] */
+    env->grp_draw_image(
+        env->gp_792d4 ?
+        (const void *)(intptr_t)*(const int32_t *)((const char *)
+        env->gp_792d4 + 0x8c) : 0,
+        cx + 0xc, 0x30, 0, 0);                      /* bl 0x6964a */
+    id = env->skill_data ?
+         rd_s16(env->skill_data, 0x1a) : 0;         /* QUIRK: id fija */
+    env->grp_draw_sub_image(
+        cx + 0xf, 0x33, 0x12, 0x12,
+        env->skill_icon_img ? env->skill_icon_img[id] : 0,
+        BLADE_INFO_ICON_SRCOFF_BASE + idx *
+        BLADE_INFO_ICON_SRCOFF_STRIDE, 0, 0, 0);    /* bl 0x69618 */
+    locale = env->locale ? *env->locale : 0;        /* ldrb @0x328a0 */
+    name = env->get_localized_string(               /* bl 0x1cc74 */
+        env->blade_name + idx * BLADE_INFO_NAME_STRIDE);
+    if (locale == 2)                                /* cmp @0x328b2 */
+        sprintf(env->tmp_buffer, "%s\n(STEP %d)", name,
+                (int)(signed char)env->blade_level[idx]);
+    else
+        sprintf(env->tmp_buffer, "%s (STEP %d)", name,
+                (int)(signed char)env->blade_level[idx]);
+    env->draw_simple_text(env->tmp_buffer, cx + 0xf, 0x36, 0xb4, 3, 0,
+                          0xffffff);                /* bl 0x622ac */
+    if (locale == 2) {                              /* 0x32908 */
+        const char *cn = env->get_localized_string( /* bl @0x32912 */
+            env->char_name + step * BLADE_INFO_CHAR_NAME_STRIDE);
+        int v9 = env->get_blade_data_value(idx, 9); /* bl @0x3291c */
+
+        sprintf(env->tmp_buffer, "%s LV %d", cn, v9);
+    } else {
+        const char *k171 = env->get_localized_string( /* @0x32934 */
+            "KEY_STR_171");
+        const char *cn = env->get_localized_string( /* @0x32944 */
+            env->char_name + step * BLADE_INFO_CHAR_NAME_STRIDE);
+        int v9 = env->get_blade_data_value(idx, 9); /* @0x3294c */
+
+        sprintf(env->tmp_buffer, "%s [%s] LV %d", k171, cn, v9);
+    }
+    env->draw_simple_text(env->tmp_buffer, cx + 0xf, 0x5e, 0xf0, 3, 0,
+                          0x12c709);                /* [sp+8] @0x32bd0 */
+    {
+        int v3 = env->get_blade_data_value(idx, 3); /* @0x3297e */
+        int v4 = env->get_blade_data_value(idx, 4); /* @0x32988 */
+        int v5 = env->get_blade_data_value(idx, 5); /* @0x32992 */
+
+        sprintf(env->tmp_buffer, "ATK:%d DEF:%d HP:%d", v3, v4, v5);
+    }
+    env->draw_simple_text(env->tmp_buffer, cx + 0xf, 0x72, 0xf0, 3, 0,
+                          0xffffff);
+    {
+        const char *k161 = env->get_localized_string( /* @0x329c2 */
+            "KEY_STR_161");
+        int v1 = env->get_blade_data_value(idx, 1); /* RAW @0x329d0 */
+        const char *k160 = env->get_localized_string( /* @0x329d6 */
+            "KEY_STR_160");
+        int v0 = env->get_blade_data_value(idx, 0) / 0xa; /* idiv @0x329f0 */
+
+        /* ERRATA contrato §2.2 paso 8: solo v0 (KEY_160) se divide por
+         * 0xa (una unica blx __aeabi_idiv); v1 (KEY_161) va RAW. */
+        sprintf(env->tmp_buffer, "%s [%d] %s [%d sec]", k161, v1, k160,
+                v0);
+    }
+    env->draw_simple_text(env->tmp_buffer, cx + 0xf, 0x86, 0xf0, 3, 0,
+                          0xffffff);
+    {
+        int skill_id2 = rd_s16(sum, 8);             /* ldrsh [sum+8] */
+        int flags;
+
+        if (locale == 2) {                          /* 0x32a28 */
+            env->draw_simple_text(
+                env->blade_skill_name +
+                skill_id2 * BLADE_INFO_NAME_STRIDE,
+                cx + 0xf, 0x9a, 0xf0, 3, 0, 0xfee86d);
+        } else {
+            const char *k162 = env->get_localized_string( /* @0x32a4c */
+                "KEY_STR_162");
+            const char *sn = env->get_localized_string( /* @0x32a64 */
+                env->blade_skill_name +
+                skill_id2 * BLADE_INFO_NAME_STRIDE);
+
+            sprintf(env->tmp_buffer, "%s [%s]", k162, sn);
+            env->draw_simple_text(env->tmp_buffer, cx + 0xf, 0x9a, 0xf0,
+                                  3, 0, 0xfee86d);
+        }
+        if ((unsigned int)skill_id2 <= 5) {         /* bhi @0x32a9a */
+            const char *en;
+            int sv;
+
+            flags = 1 << skill_id2;                 /* lsls @0x32aa2 */
+            en = env->get_localized_string(         /* bl 0x1cc74 */
+                env->blade_skill_exp +
+                skill_id2 * BLADE_INFO_NAME_STRIDE);
+            sv = env->get_blade_skill_value(idx);   /* bl 0x584cc */
+            if (flags & 0x24)
+                sprintf(env->tmp_buffer, "%s [%d]", en, sv);
+            else if (flags & 0x1b)
+                sprintf(env->tmp_buffer, "%s [%d%s]", en, sv, "%");
+        }
+        /* bhi (skillId2 > 5): el tmp NO se limpia — drawSimpleText con
+         * el contenido previo (ERRATA del contrato: no es fila vacia). */
+        env->draw_simple_text(env->tmp_buffer, cx + 0xf, 0xae, 0xdc,
+                              3, 0, 0xfee86d);
+    }
+    {
+        const char *k167 = env->get_localized_string( /* @0x32b18 */
+            "KEY_STR_167");
+        int v8 = env->get_blade_data_value(idx, 8); /* @0x32b22 */
+
+        sprintf(env->tmp_buffer, "%s : %d", k167, v8);
+    }
+    env->draw_simple_text(env->tmp_buffer, cx + 0xe1, 0xc2, 0xf0, 3, 2,
+                          0x4348b);                 /* QUIRK: [sp+4]=2 */
+    {
+        int lvl = (int)(signed char)env->blade_level[idx];
+        const char *bname = env->get_localized_string( /* @0x32b5c */
+            env->blade_name + idx * BLADE_INFO_NAME_STRIDE);
+
+        if (lvl <= 0x13) {                          /* bgt @0x32b5a */
+            const char *k169 = env->get_localized_string( /* @0x32b66 */
+                "KEY_STR_169");
+
+            sprintf(env->tmp_buffer, "%s %s", bname, k169);
+            env->draw_simple_text(env->tmp_buffer, cx + 0xf, 0xd6, 0xdc,
+                                  3, 0, 0xfee86d);
+        } else {
+            const char *k170 = env->get_localized_string( /* @0x32c22 */
+                "KEY_STR_170");
+
+            sprintf(env->tmp_buffer, "%s %s", bname, k170);
+            env->draw_simple_text(env->tmp_buffer, cx + 0xf, 0xd6, 0xdc,
+                                  3, 0, 0x878181);
+        }
+    }
+    env->grp_draw_image(
+        env->gp_792d4 ?
+        (const void *)(intptr_t)*(const int32_t *)((const char *)
+        env->gp_792d4 + 0xc0) : 0,
+        cx + 0x78,
+        (env->scrheight ? *env->scrheight : 0) - 0x3c, 1, 0);
+    env->grp_set_color(0x443419);                   /* bl 0x69228 */
+    env->draw_thick_string("KEY_STR_259", cx + 0x78,
+                           (env->scrheight ? *env->scrheight : 0) - 0x30,
+                           4);                      /* bl 0x61e82 */
+}
+
+void blade_info_blade_simple_info_key(BladeInfoEnv *env)
+{
+    int kc;
+
+    if (!env->bkey || !*env->bkey)                  /* ldrb @0x32ca6 */
+        return;
+    if (!env->keycode)
+        return;
+    kc = *env->keycode;                             /* ldr @0x32cb0 */
+    if (kc != -5) {                                 /* beq @0x32cb4 */
+        if (kc + 5 > 0) {                           /* bgt @0x32cb8 */
+            if (kc == 0x30)                         /* beq @0x32cc2 */
+                goto close_popup;
+            if (kc != 0x35)                         /* bne @0x32cc6 */
+                return;
+        } else {
+            if (kc != -0x10)                        /* bne @0x32cbc */
+                return;
+            goto close_popup;
+        }
+    }
+    {
+        int idx2 = *env->select_idx2;               /* ldrb @0x32ccc */
+        int idx = (int)(signed char)*env->select_idx;
+
+        if (idx2 == 3) {                            /* bne @0x32cd8 */
+            *env->select_blade = (uint8_t)idx;      /* strb @0x32ce2 */
+            env->set_popup_type(0);                 /* bl 0x29e14 */
+        } else {                                    /* 0x32cea: subir nivel */
+            int lvl = (int)(signed char)env->blade_level[idx];
+
+            if (lvl > 1) {                          /* ble @0x32cfc */
+                int p;
+
+                env->blade_level[idx] = (uint8_t)(lvl - 1);
+                p = env->blade_points[(int)(signed char)idx * 4];
+                env->blade_points[(int)(signed char)idx * 4] =
+                    (uint8_t)(p + 1);               /* strb @0x32d10 */
+            }
+        }
+        env->play(0x1b, 0);                         /* bl 0x58a20 */
+        return;
+    }
+close_popup:
+    env->set_popup_type(0);                         /* bl 0x29e14 */
+    env->play(0x1c, 0);                             /* movs r0,#0x1c */
+}
+
+void blade_info_blade_simple_info_touch(BladeInfoEnv *env)
+{
+    const int *t;
+    int press;
+    int y;
+
+    t = env->get_touch_event();                     /* bl 0x22e24 */
+    press = env->ready_touch_press();               /* bl 0x22d60 */
+    if (press != 0)                                 /* bne @0x32d56 */
+        return;
+    y = (env->scrheight ? *env->scrheight : 0) - 0x41;
+    if (!env->close_point_to_rect(t[0], t[1], 0x136, y, 0x64, 0x23))
+        return;                                     /* beq @0x32d76 */
+    *env->select_blade = *env->select_idx;          /* strb @0x32d88 */
+    env->set_popup_type(0);                         /* bl 0x29e14 */
+    env->play(0x1b, press);                         /* r1 = r5 (press) */
 }

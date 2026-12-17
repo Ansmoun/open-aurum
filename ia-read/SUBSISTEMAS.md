@@ -25,7 +25,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | TIENDA/ALQUIMIA/CRAFT | 36 | 34 | 2 | 0 | 0 |
 | MENU IN-GAME | 16 | 12 | 0 | 4 | 0 |
 | SAVE/LOAD/DATOS | 55 | 48 | 1 | 1 | 2 |
-| COMBATE/SKILLS | 100 | 78 | 0 | 0 | 0 |
+| COMBATE/SKILLS | 100 | 82 | 0 | 0 | 0 |
 | BOSS | 13 | 11 | 0 | 0 | 0 |
 | BUFFS | 27 | 27 | 0 | 0 | 0 |
 | EFECTOS/PARTICULAS | 45 | 45 | 0 | 0 | 0 |
@@ -54,7 +54,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | UTIL/LOCALIZACION | 35 | 12 | 0 | 23 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 165 | 0 | 0 | 0 | 165 |
 | OTROS | 5 | 3 | 0 | 2 | 0 |
-| **TOTAL** | **1507** | **682** | **0** | **327** | **167** |
+| **TOTAL** | **1507** | **686** | **0** | **327** | **167** |
 
 > REV. u-BM5.80: el total pasa de 1492 a 1507 (los 1492 del INDEX.txt + las
 > 15 funciones del cluster 0x66b58..0x67ad0 que la REV. BRAVO 2026-12-15
@@ -207,7 +207,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x496b8 | 0x596b8 | `writeDataLong` | PORTADA | save.c `save_write_data_long` (u116) |
 | 0x49428 | 0x59428 | `writeDataShort` | PORTADA | save.c `save_write_data_short` (entrada STALE: ya estaba portada, verificado u116) |
 
-### COMBATE/SKILLS — 100 funciones (portadas 78, faltantes 0, entendidas sin port 22)
+### COMBATE/SKILLS — 100 funciones (portadas 82, faltantes 0, entendidas sin port 18)
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
@@ -216,19 +216,19 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x531bc | 0x631bc | `attackEnemyInCircle` | PORTADA | combat.c (walk + skillHit/normalHit + fly), combat.h, main.c (op aec) |
 | 0x532e0 | 0x632e0 | `attackEnemyInRect` | PORTADA | combat.c (walk + skillHit/normalHit + fly), combat.h, main.c (op aer) |
 | 0x57418 | 0x67418 | `attackEnemyUsingSkill` | PORTADA | combat.c (req + mult dir_tbl + setHitNewPos + search/skillHit + fly; area via rect/circle), combat.h, main.c (op aeu) |
-| 0x32c9c | 0x42c9c | `bladeSimpleInfoKey` | ENTENDIDO | docs/contract_combate.md §2.3 (u153, sin port) |
-| 0x32d48 | 0x42d48 | `bladeSimpleInfoTouch` | ENTENDIDO | docs/contract_combate.md §2.4 (u153, sin port) |
+| 0x32c9c | 0x42c9c | `bladeSimpleInfoKey` | PORTADA | blade.c (blade_info_blade_simple_info_key, u-BM5.83; golden tests/bladeinfo_test.py; stride 4 del bladePoints (idx*4) y gate lvl > 1 verificados) |
+| 0x32d48 | 0x42d48 | `bladeSimpleInfoTouch` | PORTADA | blade.c (blade_info_blade_simple_info_touch, u-BM5.83; golden tests/bladeinfo_test.py; rect (0x136, SCRHEIGHT-0x41, 0x64, 0x23) confirmado) |
 | 0x5caa0 | 0x6caa0 | `callBossReadyAttackEffect` | ENTENDIDO | docs/contract_combate.md §10.1 (u160, sin port) |
 | 0x47734 | 0x57734 | `canBossDamage` | PORTADA | combat.c, combat.h |
 | 0x4f440 | 0x5f440 | `checkCanUseSkillMap` | PORTADA | skill.c, skill.h |
-| 0x29974 | 0x39974 | `checkRegistQuickSlotSkill` | ENTENDIDO | docs/contract_combate.md §2.1 (u153, sin port) |
+| 0x29974 | 0x39974 | `checkRegistQuickSlotSkill` | PORTADA | blade.c (blade_info_check_regist_quickslot_skill, u-BM5.83; golden tests/bladeinfo_test.py; tabla *(0x795c4) filas 0xa, tipo s8 + id s16 @2) |
 | 0x4b87c | 0x5b87c | `checkSpecialComboKey` | PORTADA | combat.c, combat.h, main.c |
 | 0x4b494 | 0x5b494 | `clearMissile` | PORTADA | skill.c, skill.h |
 | 0x22fec | 0x32fec | `createAttackEffect` | PORTADA | combat.c (tablas 0x89444/0x89448/0x8944c + hooks effect), combat.h, main.c (op cae) |
 | 0x56b5c | 0x66b5c | `createSkillEffect` | ENTENDIDO | docs/contract_combate.md §7.2 (u158, sin port) |
 | 0x6b8b8 | 0x7b8b8 | `createSkillObject` | PORTADA | skill.c, skill.h, main.c |
 | 0x56ad8 | 0x66ad8 | `createSkillScreenEffect` | ENTENDIDO | docs/contract_combate.md §7.1 (u158, sin port) |
-| 0x32810 | 0x42810 | `drawBladeSimpleInfo` | ENTENDIDO | docs/contract_combate.md §2.2 (u153, sin port) |
+| 0x32810 | 0x42810 | `drawBladeSimpleInfo` | PORTADA | blade.c (blade_info_draw_blade_simple_info, u-BM5.83; golden tests/bladeinfo_test.py; erratas §2.2: solo v0/KEY_160 se divide por 10, color 0xfee86d en ambas ramas y=0x9a, skillId2>5 dibuja tmp SIN limpiar (no fila vacia), fila peso [sp]=3/[sp+4]=2 con 7o arg 0x4348b; icono id fija SKILL_DATA+0x1a y srcoff 0x276+idx*0x12) |
 | 0x67628 | 0x77628 | `drawBossCanonBeam` | ENTENDIDO | docs/contract_combate.md §1.10 (u152, sin port) |
 | 0x676bc | 0x776bc | `drawBossMardukBeam` | ENTENDIDO | docs/contract_combate.md §1.11 (u152, sin port) |
 | 0x67568 | 0x77568 | `drawBossSkillLaser` | ENTENDIDO | docs/contract_combate.md §1.9 (u152, sin port) |

@@ -3177,3 +3177,56 @@ lecturas PT_LOAD):
   0, 0) en locales con nombre, nunca tok() inline en expresiones con
   mas de una lectura.
 - Deuda A5 (getEffectTotalFrame): SIN CAMBIO.
+
+## u-BM5.83 (2026-12-17) — clúster menú blade / skill-info (contract_combate §2, 4 fns)
+
+- Port 1:1 (trazado capstone fresco insn a insn re-hecho sobre el
+  contrato u153) de las 4 funciones del sub-bloque §2 en
+  port/src/blade.{h,c}: checkRegistQuickSlotSkill 0x29974
+  (blade_info_check_regist_quickslot_skill), drawBladeSimpleInfo
+  0x32810 (blade_info_draw_blade_simple_info + BladeInfoEnv),
+  bladeSimpleInfoKey 0x32c9c y bladeSimpleInfoTouch 0x32d48. Bloque
+  COMBATE/SKILLS: 82/100 portadas (SUBSISTEMAS.md actualizado, TOTAL
+  686).
+- Verificación de GOT: la tabla de punteros del draw vive en el pool
+  0x32b84 (r6 = lit 0x47698 + 0x3281c = 0x79eb4, la base habitual);
+  todos los slots del contrato §2.0 confirmados con words crudos
+  (0x796f0/0x79210/0x795bc/0x792d4/0x795cc/0x797dc/0x793e8/0x79568/
+  0x7922c/0x79550/0x7958c/0x797e0/0x797e4/0x797e8/0x79200/0x79254/
+  0x79258/0x79590/0x796fc/0x795c4). El literal 0x276 del icono NO es
+  un slot: es el offset de sub-imagen (patron identico al blade
+  gauge de drawQuickSlot: srcoff = idx*0x12 + 0x276). Los 19 fmt de
+  rodata (0x75d7e..0x7600b) verificados byte a byte contra el ELF.
+- ERRATAS contract_combate.md §2 (4, por trazado fresco): §2.2 (1)
+  paso 8: solo v0 (KEY_STR_160 / getBladeDataValue(idx,0)) se divide
+  por 0xa (UNA unica blx __aeabi_idiv); v1 (KEY_STR_161) va RAW — el
+  contrato decia "ambos divididos por 10"; (2) paso 9: el color
+  0xfee86d ([sp+8]) se pasa en AMBAS ramas de la fila y=0x9a (locale
+  2 y resto; r3 = 0xf0 en ambas) — el contrato asignaba 0xf0 a la
+  rama resto; (3) paso 10: skillId2 > 5 (unsigned) NO deja la fila
+  y=0xae vacia: cae al drawSimpleText comun con el tmpBuffer SIN
+  limpiar (redibuja el texto previo de la fila y=0x9a o y=0x86); (4)
+  paso 11: la fila peso tiene [sp]=3 y [sp+4]=2 (el contrato decia
+  "sp[0]=2") y el 7º arg es el word literal 0x4348b (igual en ambas
+  apariciones). Quirks §2.3 confirmados: bladePoints con stride 4
+  (pts[idx*4] += 1 con idx extendido con signo) y gate lvl > 1 (con
+  lvl <= 1 NO hay play); quirk §2.2 confirmado: la id del icono se
+  lee de SKILL_DATA+0x1a FIJA (no depende de idx).
+- Nota de orden: los hooks dentro de sprintf se secuencian en locals
+  con el orden EXACTO del asm (getLocalizedString antes que
+  getBladeDataValue, etc.); el orden de evaluacion de argumentos de
+  C no es especificado y el golden compara la secuencia de hooks.
+- Golden: tests/bladeinfo_golden.c (driver stdin: si/si2/bkey/kc/lv/
+  pt/qs/sum/sd/loc/cx/sh/icon/gp/bd/bs/cpr/rtp/tev/call r|d|k|t/
+  dump; hooks emiten FT/DI/SI/SC/TX/TH/LOC/BDV/BSV/PT/PLAY/RTP/CPR;
+  stubs openimgs/audio) + tests/bladeinfo_test.py (espejo Python
+  INDEPENDIENTE): 6 casos — quickslot-regist (match tipo 3, sin
+  match, tipo distinto), draw-base (locale!=2 con bits 0x1b/0x24 y
+  doble call para el tmp persistente), draw-locale2 (fmts
+  alternativos + skill directo + skillId2 = 6 con tmp previo),
+  draw-lvl-alto (KEY_STR_170 color 0x878181), key (cerrar 0x30/
+  -0x10, seleccionar idx2==3, subir nivel con stride 4, gates) y
+  touch (press gate, rect dentro/fuera). OK en 2 configs (cc -O2
+  base + ASAN+UBSan sin diagnosticos). Suite completa 196/196;
+  make -C port all 0 warnings. pycodestyle OK.
+- Deuda A5 (getEffectTotalFrame): SIN CAMBIO.

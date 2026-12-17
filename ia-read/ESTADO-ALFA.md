@@ -416,6 +416,27 @@ SUBSISTEMAS corregidas ademas: spawnMyUnit (0x5b898) y
 resetOurUnitStat (0x5ad1a) ya estaban PORTADAS preexistente en
 unitpool.c (filas desactualizadas), corregidas sin cambios de codigo.
 
+## u537 (2026-12-17) — resetMapBoard + clearUnitPosition portados 1:1 + golden
+
+move_reset_map_board (0x2366c) y move_clear_unit_position (0x23624)
+en move.c/h (junto a los helpers de tile del board ya existentes:
+removeUnitPosition 0x23598, checkPositionMove 0x2369c). resetMapBoard:
+byte +0x5155 = x, byte +0x5156 = y, halfword +0x5158 = 0x12*x,
+halfword +0x515a = 0x12*y (muls por 0x12), termina con
+clearUnitPosition; literales directos del pool 0x5155/0x5158/0x5156/
+0x515a @0x2368c..0x23698 verificados por decodificacion de las
+instrucciones-pool (str r5,[r2,r5] = 0x5155, etc.) — contrato sin
+erratas. clearUnitPosition: w = (s8)board[0x5155] se lee UNA vez (mov
+ip,r6 @0x2362c), h = (s8)board[0x5156] se re-lee por iteracion
+exterior (ldrsb @0x2364c); board[0x472c + 0x33*i + j] = 0xff.
+QUIRK de contract_combate §12.2 RESUELTO con capstone: las DOS
+pasadas del bucle exterior son REALES (movs r2,#2 @0x23628; subs
+r2,#1 / cmp / beq @0x23652-0x23656), idempotente; CORRECCION anotada
+in situ en el contrato. Golden tests/resetmapboard_golden.c +
+resetmapboard_test.py: 4 casos (clear3x2, clear0, clearneg con w=-1,
+reset5x7 que cubre ambos). Verificacion: suite 201 corridas verde,
+make all 0 warnings.
+
 
 JORNADA 2026-12-16 (2a sesion, arranque UTC; reloj por /tmp/jornada_inicio)
 — U-F0.116 [C11] + Fase 2 [C05] + [C07]. Rama `agent/alfa` = main `7e286bb`

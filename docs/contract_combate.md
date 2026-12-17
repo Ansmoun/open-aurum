@@ -1349,7 +1349,12 @@ Limpia el tablero de ocupación de unidades. Caller: resetMapBoard
 0x33/fila), por col j < board[+0x5156]: board[0x472c + 0x33*i + j] =
 0xff (libre). QUIRK: el pdc muestra el bucle exterior con r2 = 2
 (dos pasadas idénticas sobre el mismo buffer) — posible capa perdida
-por r2dec; re-verificar con capstone al portear.
+por r2dec; re-verificar con capstone al portear. CORRECCION u537
+(capstone, portado): las DOS pasadas son REALES — `movs r2,#2`
+@0x23628, `subs r2,#1; cmp; beq pop` @0x23652-0x23656; idempotente
+(escribe 0xff dos veces). w = (s8)board[+0x5155] se lee UNA vez
+(mov ip,r6 @0x2362c, nunca re-leído); h = (s8)board[+0x5156] se
+re-lee en cada iteración exterior (ldrsb @0x2364c).
 
 ### 12.3 closeUnitBetweenO(unit, x, y, radio) — ELF 0x47b22 / G 0x57b22
 

@@ -2729,3 +2729,49 @@ lecturas PT_LOAD):
   ALFA, no de código: sin acción. Cierre anotado en
   docs/fase0_efectos_particulas.md §36.95.1.
 - Sin cambios de código (solo docs). Suite 188/188 intacta.
+
+## u-BM5.76 (reloj ~180min, 2026-12-17) — drawGemShop 0x3fc30 + drawGameUIGemItemBoxIphone 0x3fb10 + drawCrystalEqupInvenQuestionPopup 0x28078: los 2 últimos FALTANTES del censo, PORTADOS
+- Cierre del censo SUBSISTEMAS (TIENDA/ALQUIMIA/CRAFT 36): las 2 únicas
+  entradas que quedaban ENTENDIDO/RENDER-ONLY (regla 4 [G] de §30/§31)
+  pasan a PORTADAS en port/src/shop.{h,c}.
+- drawGameUIGemItemBoxIphone @0x3fb10 (shop_draw_gem_item_box_iphone):
+  gating (u32)idx>5 return @0x3fb1e; U(x,y,w,h,0,0xb); c 0xd3f39;
+  f(x+3,y+3,0x12,0x12,0,2); I(atlas=word@(*0x792d4+0x114), x+2,y+2,0,0);
+  sprintf "%d Gems" T_GEMS[idx] (0xba994 {10,22,35,62,125,260}); d(x+0x28,
+  y+0xc,3); f(x+3,y+h-0x13,w-6,0x10,0,2); "Price" + "$ %s" T_PRICES[idx]
+  (0xba970 stride 6) ambos a y+h-0x1e.
+- drawGemShop @0x3fc30 (shop_draw_gem_shop): B=getBoxUIInfo/P=
+  getButtonUIInfo/sel=getSelectIndex (0x10ea98); U 0x9 + U(bx+5,by+0x2d,
+  bw-0xa,bh-0x49) 0xa; font 2; W(bx+4,by+8,0xb4,0,0x11); scale 3;
+  X(atlas,bx+0x12,by+0x11,4,0,0); c 0xadc6bd; thick(key,bx+0x69,by+0x12,4);
+  bucle 6 celdas (col x0=P[0xc], gap P[0x1c]>>1, filas P[0x10]/P[0x20])
+  con el helper + ActiveBox6(sel: cell-2, cell-2, P0+4, P4+4, 0, 0xc);
+  cancel; a 0x96; c 0x709f70; GRP_DrawBox(cx+0x50,by+0xc,0xc8,0x1a,1,2);
+  sprintf "%s: %d" loc("Gem"):*(0x110ae8); c 0xffbe31; dos layouts según
+  bOnlyGemShop *(u8*)0x10e988 (flag=0: d(cx-0xa,...,0) + icono +0x80 en
+  cx+0xaa,by+0xf; flag!=0: d(cx,...,1) sin icono).
+- drawCrystalEqupInvenQuestionPopup @0x28078
+  (shop_draw_crystal_equip_inven_question_popup): Q=getPopupInfo,
+  A=getPopupArea; Q NULL -> return (sustitución documentada, el asm
+  crashería); U(A[8],A[0xc],A[0x10],A[0x14],0,1); icono *(0x792bc)+0x44
+  en (A[8]+A[0x10]-0x19, A[0xc]+8); getStrHalfHeight(pregunta,
+  A[0x10]-0x14); drawSimpleText(pregunta, A[4]-(A[0x14]>>3)-h,
+  A[0x10]-0x28, A[0x10]-0x28, 3, 1, word@(Q+0x84)); 2 widthbox
+  (A[0x20]/A[0x28], A[0x24]/A[0x2c], A[0x30], 0, 0x10); c 0xcccccc;
+  KEY_STR_8/KEY_STR_9 (0x75c0b/0x75c15) centrados; cursor *(0x792bc)+0x18
+  según (s8)0x10ede0 en (A20|A28)+A30-0x14, (A24|A2c)+A34-0xa.
+- ERRATAS del doc corregidas con el binario (trazado capstone fresco,
+  documentadas en shop.h): (a) y de "Price"/precio = y+h-0x1e (subs
+  encadenados 0x3fba6+0x3fbbe), no y+h-0xb; (b) drawSimpleText: y = w
+  = A[0x10]-0x28, 5º=3, 6º=1, 7º=word@(Q+0x84) — el A[0xc]+8 de §31 era
+  el y del icono; (c) Q[0x88] se usa COMO char* directamente (r3=Q+0x88
+  @0x2808a), no como contenido.
+- Hooks nuevos en Shop: get_popup_info 0x2785c, get_str_half_height
+  0x62622 (+gshh_*), grp_draw_box 0x69468 (+gdb_*),
+  draw_game_ui_active_box_ex 0x617a4 variante 6 args (+gabx_*).
+- Golden: tests/shop_gemdraw_golden.c (driver standalone con hooks que
+  graban, patrón raydlg/grpinit — main.c intocable) +
+  tests/shop_gemdraw_test.py (espejo Python insn a insn: 8 casos —
+  helper idx 0..5 y fuera de rango, drawGemShop flag 0/1 × sel dentro/
+  fuera de rango, popup cursor 0/1 y Q NULL). 16 checks OK en 2 configs
+  (cc base + ASAN+UBSan). Suite completa 189/189; make 0 warnings.

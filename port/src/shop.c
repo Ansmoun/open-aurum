@@ -8918,3 +8918,401 @@ void shop_get_item_list(Shop *s, int n)
         }
     }
 }
+
+/* =====================================================================
+ * u-BM5.76 — drawGemShop @0x3fc30 + drawGameUIGemItemBoxIphone @0x3fb10
+ * + drawCrystalEqupInvenQuestionPopup @0x28078 (cierra los 2 ultimos
+ * FALTANTES del censo; trazado fresco capstone, contratos §30/§31 con
+ * 3 erratas corregidas — ver shop.h). RENDER-ONLY: solo dibujo y
+ * lecturas de layout/globales; hooks NULL = solo registro.
+ * ===================================================================== */
+
+/* T_GEMS = *(GOT 0x79454) = .data 0xba994 (word a word @0xba994..a8). */
+static const int32_t gemshop_t_gems[6] = {
+    10, 22, 35, 62, 125, 260,
+};
+
+/* T_PRICES = *(GOT 0x798b4) = .data 0xba970 (bytes @0xba970..93,
+ * stride 6). */
+static const char gemshop_t_prices[6][6] = {
+    "0.99", "1.99", "2.99", "4.99", "9.99", "19.99",
+};
+
+/* Lectura de campo del area/popup con hook NULL -> 0 (sustitucion
+ * documentada en §29.2: el asm dereferencia sin check). */
+static int gemshop_area(const void *a, int off)
+{
+    return a ? *(const int32_t *)((const char *)a + off) : 0;
+}
+
+/* drawGameUIGemItemBoxIphone @0x3fb10 (288 B, dynsym 0x3fb11):
+ * (x=r0, y=r1, w=r2, h=r3, idx=[sp]) — el 6º arg no se lee. */
+void shop_draw_gem_item_box_iphone(Shop *s, int x, int y, int w, int h,
+                                   int idx)
+{
+    char *tmp = s->inv_namebuf;       /* r5 = *(GOT 0x7922c)
+                                             * @0x3fb58-76 */
+    int atlas = s->inv_assets ?
+        *(const int32_t *)((const char *)s->inv_assets + 0x114) : 0;
+                                            /* slot 0x792d4 (W 0x3977c +
+                                             * pc 0x3fb58); r3 = *(G)+
+                                             * 0xfc; img = [r3,#0x18]
+                                             * @0x3fb4e-5c */
+
+    if ((uint32_t)idx > 5)                  /* cmp #5; bhi @0x3fb1e-20 */
+        return;
+    if (s->draw_game_ui_box)                /* bl 0x61670 @0x3fb2e:
+                                             * [sp]=0, [sp,4]=0xb */
+        ds_ui_box(s, x, y, w, h, 0, 0xb);
+    if (s->grp_set_color)                   /* ldr r0,W@0x3fc04 (=0xd3f39)
+                                             * @0x3fb32-4 */
+        inv_set_color(s, 0xd3f39);
+    if (s->grp_fill_box)                    /* bl 0x69370 @0x3fb4a:
+                                             * r0=x+3, r1=y+3, r2=r3=0x12,
+                                             * [sp]=0, [sp,4]=2 */
+        inv_fill_box(s, x + 3, y + 3, 0x12, 0x12, 0, 2);
+    ds_image_full(s, atlas, x + 2, y + 2, 0, 0);
+                                            /* bl 0x6964a @0x3fb62: r3=0,
+                                             * [sp]=0 (idx NO selecciona
+                                             * sprite, 4º arg = 0) */
+    if (s->grp_set_color)                   /* W@0x3fc10 (=0xffbe31)
+                                             * @0x3fb66-8 */
+        inv_set_color(s, 0xffbe31);
+    if (tmp)                                /* sprintf blx 0x1ad34
+                                             * @0x3fb82: "%d Gems"
+                                             * @0x76603 (W@0x3fc18 + pc
+                                             * 0x3fb82), T_GEMS[idx] */
+        sprintf(tmp, "%d Gems", gemshop_t_gems[idx]);
+    if (s->gl_draw_string)                  /* bl 0x6c414 @0x3fb92:
+                                             * r1=x+0x28, r2=y+0xc, r3=3 */
+        ds_str(s, tmp, x + 0x28, y + 0xc, 3);
+    if (s->grp_set_color)                   /* W@0x3fc1c (=0x27887c)
+                                             * @0x3fb96-8 */
+        inv_set_color(s, 0x27887c);
+    if (s->grp_fill_box)                    /* bl 0x69370 @0x3fbb2:
+                                             * r1=y+h-0x13 (adds r4,r4,r3
+                                             * @0x3fba2 + subs #0x13
+                                             * @0x3fba6), r2=w-6, r3=0x10,
+                                             * [sp]=0, [sp,4]=2 */
+        inv_fill_box(s, x + 3, y + h - 0x13, w - 6, 0x10, 0, 2);
+    if (s->grp_set_color)                   /* W@0x3fc04 (0xd3f39 otra vez)
+                                             * @0x3fbb6-8 */
+        inv_set_color(s, 0xd3f39);
+    if (s->gl_draw_string)                  /* bl 0x6c414 @0x3fbca:
+                                             * "Price" @0x75c1f (W@0x3fbbc
+                                             * + pc), r1=x+0xa, r2=y+h-0x1e
+                                             * (subs #0xb @0x3fbbe
+                                             * ENCadenado al -0x13;
+                                             * ERRATA (a) de §30.2), r3=3 */
+        ds_str(s, "Price", x + 0xa, y + h - 0x1e, 3);
+    if (s->grp_set_color)                   /* W@0x3fc10 (0xffbe31)
+                                             * @0x3fbce-d0 */
+        inv_set_color(s, 0xffbe31);
+    if (tmp)                                /* sprintf @0x3fbe8: "$ %s"
+                                             * @0x7668d (W@0x3fc28 + pc
+                                             * 0x3fbe2), T_PRICES+idx*6
+                                             * (muls r2,r3,#6 @0x3fbda +
+                                             * adds r2,r2,r3 @0x3fbe6;
+                                             * T_PRICES = *(0x798b4)
+                                             * @0x3fbdc-e4) */
+        sprintf(tmp, "$ %s", gemshop_t_prices[idx]);
+    if (s->gl_draw_string)                  /* bl 0x6c414 @0x3fbfa:
+                                             * r1=x+w-0x12 (adds r6,r6,r0
+                                             * @0x3fbf2 + subs #0x12),
+                                             * r2=y+h-0x1e (r4), r3=5 */
+        ds_str(s, tmp, x + w - 0x12, y + h - 0x1e, 5);
+}
+
+/* drawGemShop @0x3fc30 (532 B, dynsym 0x3fc31): (char* key). */
+void shop_draw_gem_shop(Shop *s, const char *key)
+{
+    const void *b = s->get_box_ui_info ? s->get_box_ui_info() : 0;
+                                            /* bl 0x28cf4 @0x3fc36 (r4) */
+    const void *p = s->get_button_ui_info ? s->get_button_ui_info() : 0;
+                                            /* bl 0x28d64 @0x3fc3c
+                                             * ([sp,0x10]) */
+    int sel = s->select_index_10ea98;       /* bl 0x28d80 @0x3fc42
+                                             * ([sp,0x14]; reader de
+                                             * 0x10ea98, §29.2) */
+    int bx = gemshop_area(b, 8);            /* r0 = [r4,#8] @0x3fc52 */
+    int by = gemshop_area(b, 0xc);          /* r1 = [r4,#0xc] @0x3fc48 */
+    int bw = gemshop_area(b, 0);            /* r2 = [r4] @0x3fc4a */
+    int bh = gemshop_area(b, 4);            /* r3 = [r4,#4] @0x3fc4c */
+    int p0 = gemshop_area(p, 0);            /* P[0] = cell w */
+    int p4 = gemshop_area(p, 4);            /* P[4] = cell h */
+    int p10 = gemshop_area(p, 0x10);        /* P[0x10] = grid y0 */
+    int p1c = gemshop_area(p, 0x1c);        /* P[0x1c] = col-gap base */
+    int p20 = gemshop_area(p, 0x20);        /* P[0x20] = row pitch */
+    int atlas = s->inv_assets ?
+        *(const int32_t *)((const char *)s->inv_assets + 0x114) : 0;
+                                            /* W@0x3fe14 (=0xfffff420 ->
+                                             * slot 0x792d4) + pc 0x3fc9e;
+                                             * r3 = *(G)+0xfc, img =
+                                             * [r3,#0x18] @0x3fc9c-a6 */
+    int count = s->gem_money_110ae8;        /* *(0x110ae8) via slot
+                                             * 0x79400 (W 0xfffff54c)
+                                             * @0x3fd3e + ldr [r4] @0x3fd7c */
+    char *tmp = s->inv_namebuf;       /* r7 = *(GOT 0x7922c)
+                                             * (W 0xfffff378) @0x3fd38 */
+    int flag = s->s2_10e988_0;              /* (u8)*0x10e988 via slot
+                                             * 0x79740 (W 0xfffff88c)
+                                             * @0x3fd2a-34 */
+    int cx = bx + (bw >> 1);                /* asrs r2,#1 + adds r3 @0x3fd46-8
+                                             * (recalculado igual en la
+                                             * rama flag!=0 @0x3fdb8-c) */
+    int i;
+
+    if (s->draw_game_ui_box)                /* bl 0x61670 @0x3fc58:
+                                             * [sp]=0, [sp,4]=9 */
+        ds_ui_box(s, bx, by, bw, bh, 0, 9);
+    if (s->draw_game_ui_box)                /* @0x3fc72: r0=bx+5, r1=by+
+                                             * 0x2d, r2=bw-0xa, r3=bh-0x49,
+                                             * [sp]=0, [sp,4]=0xa */
+        ds_ui_box(s, bx + 5, by + 0x2d, bw - 0xa, bh - 0x49,
+                            0, 0xa);
+    if (s->gl_set_font_type)                /* movs r0,#2; bl 0x6c278
+                                             * @0x3fc76-8 */
+        ds_font(s, 2);
+    if (s->draw_game_ui_width_box)          /* bl 0x61964 @0x3fc8c:
+                                             * r0=bx+4, r1=by+8, r2=0xb4,
+                                             * r3=0, [sp]=0x11 */
+        ds_ui_width_box(s, bx + 4, by + 8, 0xb4, 0, 0x11);
+    if (s->grp_set_scale)                   /* movs r0,#3; bl 0x69240
+                                             * @0x3fc92-4 */
+        inv_set_scale(s, 3);
+    s->gdx_count++;                         /* bl 0x69736 @0x3fcb0:
+                                             * r1=bx+0x12, r2=by+0x11,
+                                             * r3=4, [sp]=0, [sp,4]=0 */
+    s->gdx_last[0] = atlas;
+    s->gdx_last[1] = bx + 0x12;
+    s->gdx_last[2] = by + 0x11;
+    s->gdx_last[3] = 4;
+    s->gdx_last[4] = 0;
+    s->gdx_last[5] = 0;
+    if (s->grp_draw_image_ex)
+        s->grp_draw_image_ex(atlas, bx + 0x12, by + 0x11, 4, 0, 0);
+    if (s->grp_set_color)                   /* W@0x3fe18 (=0xadc6bd)
+                                             * @0x3fcb4-6 */
+        inv_set_color(s, 0xadc6bd);
+    if (s->draw_thick_string)               /* bl 0x61e82 @0x3fcc6:
+                                             * r0=key ([sp,0xc]), r1=bx+
+                                             * 0x69, r2=by+0x12, r3=4 */
+        ds_thick_string(s, key, bx + 0x69, by + 0x12, 4);
+    for (i = 0; i < 6; i++) {               /* r7=0..5 @0x3fcce-d2 */
+        int cellx = gemshop_area(p, 0xc) +
+                    (i & 1) * (p0 + (p1c >> 1));
+                                            /* ands r3,r7 / asrs r1,#1 /
+                                             * muls @0x3fcd0-dc */
+        int celly = p10 + (i >> 1) * p20;   /* asrs r3,r7,#1 / muls
+                                             * @0x3fce2-e8 */
+
+        shop_draw_gem_item_box_iphone(s, cellx, celly, p0, p4, i);
+                                            /* bl 0x3fb10 @0x3fcf8: r2=P[0]
+                                             * (vivo desde 0x3fcd2), r3=P[4]
+                                             * ([r5,#4] @0x3fcf4), [sp]=i */
+        if (i == sel) {                     /* cmp r7,r1 @0x3fcfe */
+            s->gabx_count++;                /* bl 0x617a4 @0x3fd1e: r0=
+                                             * cellx-2, r1=celly-2, r2=
+                                             * P[0]+4, r3=P[4]+4, [sp]=0,
+                                             * [sp,4]=0xc */
+            s->gabx_last[0] = cellx - 2;
+            s->gabx_last[1] = celly - 2;
+            s->gabx_last[2] = p0 + 4;
+            s->gabx_last[3] = p4 + 4;
+            s->gabx_last[4] = 0;
+            s->gabx_last[5] = 0xc;
+            if (s->draw_game_ui_active_box_ex)
+                s->draw_game_ui_active_box_ex(cellx - 2, celly - 2,
+                                              p0 + 4, p4 + 4, 0, 0xc);
+        }
+    }
+    if (s->draw_cancel_button)              /* bl 0x60bdc @0x3fd26 */
+        s->draw_cancel_button();
+    if (s->grp_set_alpha)                   /* movs r0,#0x96; bl 0x69230
+                                             * @0x3fd4e (flag==0) /
+                                             * @0x3fdbe (!=0) */
+        inv_set_alpha(s, 0x96);
+    if (s->grp_set_color)                   /* W@0x3fe28 (=0x709f70)
+                                             * @0x3fd52-4 / @0x3fdc2-4 */
+        inv_set_color(s, 0x709f70);
+    s->gdb_count++;                         /* bl 0x69468 @0x3fd6c:
+                                             * r0=cx+0x50, r1=by+0xc
+                                             * (r5 = [r4,#0xc] @0x3fd2e),
+                                             * r2=0xc8, r3=0x1a, [sp]=1,
+                                             * [sp,4]=2 (igual @0x3fddc) */
+    s->gdb_last[0] = cx + 0x50;
+    s->gdb_last[1] = by + 0xc;
+    s->gdb_last[2] = 0xc8;
+    s->gdb_last[3] = 0x1a;
+    s->gdb_last[4] = 1;
+    s->gdb_last[5] = 2;
+    if (s->grp_draw_box)
+        s->grp_draw_box(cx + 0x50, by + 0xc, 0xc8, 0x1a, 1, 2);
+    if (tmp) {                              /* sprintf blx 0x1ad34
+                                             * @0x3fd82 / @0x3fdf2:
+                                             * getLocalizedString("Gem")
+                                             * bl 0x1cc74 @0x3fd74 ("Gem"
+                                             * @0x7660b, W@0x3fe2c + pc
+                                             * 0x3fd76), fmt "%s: %d"
+                                             * @0x75e46 (W@0x3fe30 + pc
+                                             * 0x3fd82), count = [r4] */
+        const char *gem = s->get_localized_string ?
+            s->get_localized_string("Gem") : "Gem";
+                                            /* NULL -> la clave como
+                                             * texto (sustitucion §29.2) */
+        sprintf(tmp, "%s: %d", gem, count);
+    }
+    if (s->grp_set_color)                   /* W@0x3fe34 (=0xffbe31)
+                                             * @0x3fd86-8 / @0x3fdf6-8 */
+        inv_set_color(s, 0xffbe31);
+    if (flag == 0) {                        /* cmp r1,#0; bne @0x3fd42-4 */
+        int icon = s->forge_grp_792bc ?
+            *(const int32_t *)((const char *)s->forge_grp_792bc +
+            0x80) : 0;                      /* slot 0x792bc (W 0xfffff408
+                                             * @0x3fd9c); r3 = *(G2)+4,
+                                             * img = [r3,#0x7c] @0x3fda2-aa
+                                             * (G2+0x80) */
+        if (s->gl_draw_string)              /* bl 0x6c414 @0x3fd98:
+                                             * r1=cx-0xa, r2=by+0x11, r3=0 */
+            ds_str(s, tmp, cx - 0xa, by + 0x11, 0);
+        ds_image_full(s, icon, cx + 0xaa, by + 0xf, 2, 0);
+                                            /* bl 0x6964a @0x3fdb2:
+                                             * r1=cx+0xaa, r2=by+0xf,
+                                             * r3=2, [sp]=0 (r5=[sp,0x10]
+                                             * = flag = 0) */
+    } else {
+        if (s->gl_draw_string)              /* bl 0x6c414 @0x3fe06:
+                                             * r1=cx (r6, SIN -0xa),
+                                             * r2=by+0x11, r3=1 — sin
+                                             * icono */
+            ds_str(s, tmp, cx, by + 0x11, 1);
+    }
+}
+
+/* drawCrystalEqupInvenQuestionPopup @0x28078 (296 B, dynsym 0x28079),
+ * sin args. Caller: handleItemInvenPopup bl @0x3e51e. */
+void shop_draw_crystal_equip_inven_question_popup(Shop *s)
+{
+    const void *q = s->get_popup_info ? s->get_popup_info() : 0;
+                                            /* bl 0x2785c @0x2807c
+                                             * ([sp,0x18]) */
+    const void *a = s->get_popup_area ? s->get_popup_area() : 0;
+                                            /* bl 0x277bc @0x28082 (r4) */
+    const char *qtxt = q ? (const char *)q + 0x88 : 0;
+                                            /* adds r3,#0x88 @0x2808a;
+                                             * el puntero SE USA como
+                                             * string (ERRATA (c)) */
+    int color6;
+
+    if (q == NULL || qtxt == NULL)          /* cmp r3,#0; beq @0x2808e-90
+                                             * (sustitucion documentada:
+                                             * hook NULL -> sin dibujo; el
+                                             * asm con Q=0 crasheria en el
+                                             * ldr [r0,#8] @0x28094) */
+        return;
+    color6 = *(const int32_t *)((const char *)q + 0x84);
+                                            /* adds r0,#8 + ldr [r0,#0x7c]
+                                             * @0x280e6-e8 (word@(Q+0x84),
+                                             * 7º arg de drawSimpleText) */
+    if (s->draw_game_ui_box)                /* bl 0x61670 @0x280a6:
+                                             * r0=A[8], r1=A[0xc], r2=A[0x10],
+                                             * r3=A[0x14], [sp]=0, [sp,4]=1 */
+        ds_ui_box(s, gemshop_area(a, 8), gemshop_area(a, 0xc),
+                            gemshop_area(a, 0x10), gemshop_area(a, 0x14),
+                            0, 1);
+    ds_image_full(s, s->forge_grp_792bc ?
+                  *(const int32_t *)((const char *)s->forge_grp_792bc +
+                  0x44) : 0,                /* ldr r5,[W 0x51214 + pc]
+                                             * -> 0x792bc; img = [r5,#0x44]
+                                             * @0x280ae-b4 */
+                  gemshop_area(a, 8) + gemshop_area(a, 0x10) - 0x19,
+                                            /* adds r1,r1,r3 + subs #0x19
+                                             * @0x280b2-b8 */
+                  gemshop_area(a, 0xc) + 8, /* adds r2,#8 @0x280b6 */
+                  0, 1);                    /* r3=0 (r6), [sp]=1 (r7) */
+    {
+        int h;                              /* bl 0x62622 @0x280cc:
+                                             * r1 = A[0x10]-0x14 */
+
+        s->gshh_count++;
+        s->gshh_last[0] = gemshop_area(a, 0x10) - 0x14;
+        s->gshh_last[1] = h = s->get_str_half_height ?
+                s->get_str_half_height(qtxt, gemshop_area(a, 0x10) -
+                0x14) : 0;
+        if (s->draw_simple_text)            /* bl 0x622ac @0x280f2:
+                                             * r0=qtxt, r1=A[4]-(A[0x14]>>3)
+                                             * -h (asrs #3 @0x280d6 + 2
+                                             * subs), r2=A[0x10]-0x28
+                                             * (ERRATA (b): el A[0xc]+8 de
+                                             * §31 era el y del icono),
+                                             * r3=A[0x10]-0x28 (4º arg w),
+                                             * [sp]=3 (5º), [sp,4]=1 (6º),
+                                             * [sp,8]=word@(Q+0x84) (7º) */
+            ds_simple_text(s, qtxt,
+                                gemshop_area(a, 4) -
+                                (gemshop_area(a, 0x14) >> 3) - h,
+                                gemshop_area(a, 0x10) - 0x28,
+                                gemshop_area(a, 0x10) - 0x28, 3, 1,
+                                color6);
+    }
+    if (s->draw_game_ui_width_box)          /* bl 0x61964 @0x28100:
+                                             * r0=A[0x20], r1=A[0x24],
+                                             * r2=A[0x30], r3=0, [sp]=0x10 */
+        ds_ui_width_box(s, gemshop_area(a, 0x20),
+                                  gemshop_area(a, 0x24),
+                                  gemshop_area(a, 0x30), 0, 0x10);
+    if (s->draw_game_ui_width_box)          /* @0x2810e: A[0x28], A[0x2c],
+                                             * A[0x30], 0, 0x10 */
+        ds_ui_width_box(s, gemshop_area(a, 0x28),
+                                  gemshop_area(a, 0x2c),
+                                  gemshop_area(a, 0x30), 0, 0x10);
+    if (s->grp_set_color)                   /* W@0x28190 (=0xcccccc)
+                                             * @0x28112-4 */
+        inv_set_color(s, 0xcccccc);
+    if (s->gl_draw_string)                  /* bl 0x6c414 @0x2812e:
+                                             * "KEY_STR_8" @0x75c0b
+                                             * (W@0x28194 + pc 0x2812c),
+                                             * r1=A[0x20]+(A[0x30]>>1),
+                                             * r2=A[0x24]+(A[0x34]>>1),
+                                             * r3=4 */
+        ds_str(s, "KEY_STR_8",
+                          gemshop_area(a, 0x20) +
+                          (gemshop_area(a, 0x30) >> 1),
+                          gemshop_area(a, 0x24) +
+                          (gemshop_area(a, 0x34) >> 1), 4);
+    if (s->gl_draw_string)                  /* @0x28148: "KEY_STR_9"
+                                             * @0x75c15 (W@0x28198 + pc
+                                             * 0x28146), A[0x28]+(A[0x30]>>1),
+                                             * A[0x2c]+(A[0x34]>>1), 4 */
+        ds_str(s, "KEY_STR_9",
+                          gemshop_area(a, 0x28) +
+                          (gemshop_area(a, 0x30) >> 1),
+                          gemshop_area(a, 0x2c) +
+                          (gemshop_area(a, 0x34) >> 1), 4);
+    {
+        int flag = (int8_t)s->g_10ede0;     /* ldrb+sxtb @0x28158-c;
+                                             * slot 0x79238 (W 0x510e2 +
+                                             * pc 0x28156) -> 0x10ede0 */
+        int img = s->forge_grp_792bc ?
+                  *(const int32_t *)((const char *)s->forge_grp_792bc +
+                  0x18) : 0;                /* ldr r0,[r5,#0x18]
+                                             * @0x28156 (G2+0x18) */
+        int x = flag == 0 ? gemshop_area(a, 0x20) +
+                             gemshop_area(a, 0x30) - 0x14
+                          : gemshop_area(a, 0x28) +
+                            gemshop_area(a, 0x30) - 0x14;
+                                            /* r1 = A20/A28 + A30 - 0x14
+                                             * (A30 SIN >>1; subs #0x14
+                                             * @0x2816c/0x28178) */
+        int y = flag == 0 ? gemshop_area(a, 0x24) +
+                            gemshop_area(a, 0x34) - 0xa
+                          : gemshop_area(a, 0x2c) +
+                            gemshop_area(a, 0x34) - 0xa;
+                                            /* r2 = A24/A2c + A34 - 0xa
+                                             * (subs #0xa @0x2816e/0x2817e) */
+
+        ds_image_full(s, img, x, y, 0, 0);  /* bl 0x6964a @0x28182:
+                                             * r3=0 y [sp]=0 en AMBOS
+                                             * caminos (@0x28166/0x2817a) */
+    }
+}

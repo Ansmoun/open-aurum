@@ -301,6 +301,28 @@ rama fallback; dump FLD/COUNTS/INDEX/UNITS/BOARD con
 setUnitMapObjPosition/dropUnit corriendo reales): 12 casos OK.
 Verificacion: suite 195 corridas verde, make all 0 warnings.
 
+## u532 (2026-12-17) — clearFieldAllUnit portado 1:1 + golden; errata de semantica invertida en el contrato
+
+unitpool_clear_field_all_unit (0x47a54, fin 0x47aaa, pool
+0x47aac-0x47ab4) en unitpool.c/unitpool.h; asm re-verificado insn a
+insn. **UNA CORRECCION importante anotada in situ en contract_unidades
+§3: la semantica estaba INVERTIDA.** El ASM limpia el grupo 0 cuando
+flag != 0 (bne 0x47a72 -> bloque de borrado 0x47a82) y lo PRESERVA
+cuando flag == 0 (b 0x47a74 -> 0x47a98); el contrato decia lo
+contrario. flag = mode >= 1 (subs r3,r0,#1 + sbcs r0,r3 — r0 sigue
+siendo mode en el sbcs, strb del byte). Callers corroboran la
+lectura: updateGamePlaying @0x55798 pasa mode=0 (preserva al grupo
+propio, limpia enemigos/NPC), updateLoad @0x22c8e pasa mode=1 (borra
+los 3 grupos). Resto confirmado: count = (s8)unitIndexCount[g] leido
+UNA vez antes del bucle, returnUnitToPool(unitIndex[g][j]) como hook
+(R, la cadena de 12 freeMy<Slot> de contract_paperdoll §3.2 sigue sin
+port), unitIndexCount[g] = 0, y *(u32*)spawnUnit (0x110020) = 0 al
+final (lit 0x31edc @0x47ab4 base 0x47aa8 -> 0x79984). Anchors
+0x79318/0x794c4 verificados mecanicamente. Golden
+tests/clearfieldallunit_golden.c + clearfieldallunit_test.py (counts/
+indices LCG, modes 0/1/2, dump R/COUNTS/INDEX/SPAWN): 9 casos OK.
+Verificacion: suite 196 corridas verde, make all 0 warnings.
+
 
 JORNADA 2026-12-16 (2a sesion, arranque UTC; reloj por /tmp/jornada_inicio)
 — U-F0.116 [C11] + Fase 2 [C05] + [C07]. Rama `agent/alfa` = main `7e286bb`

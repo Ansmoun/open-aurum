@@ -431,7 +431,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5fd48 | 0x6fd48 | `checkLevelUp` | PORTADA | levelup.c, levelup.h |
 | 0x635b4 | 0x735b4 | `checkUseStatInit` | PORTADA | inventory.c (u145, inven_check_use_stat_init), inventory.h |
 | 0x4e038 | 0x5e038 | `clearDropItem` | ENTENDIDO (cuerpo) | docs/contract_combate.md §16.4 (u166, sin port); call-site zone.c @0x55792 ya cableado |
-| 0x47a54 | 0x57a54 | `clearFieldAllUnit` | ENTENDIDO (PENDIENTE de portar: necesita returnUnitToPool 0x46d64 (12 frees + g_nFreeMemory=0), aún ENTENDIDO; contract_unidades §3) | — |
+| 0x47a54 | 0x57a54 | `clearFieldAllUnit` | PORTADA (u532: unitpool_clear_field_all_unit en unitpool.c/h; flag = mode>=1 (subs/sbcs, r0 sigue siendo mode); **CORRECCION u532 al contract_unidades §3: semántica INVERTIDA** — el grupo 0 se limpia con flag != 0 (bne 0x47a72 → borrado 0x47a82) y se preserva con flag == 0 (b 0x47a74 → 0x47a98); callers: updateGamePlaying mode=0 (preserva grupo propio, limpia enemigos/NPC), updateLoad mode=1 (borra los 3); count (s8) ldrsb leído UNA vez, returnUnitToPool hook (R), count[g]=0 strb; spawnUnit (0x110020) = 0 word; anchors 0x79318/0x794c4/0x79984 verificados; golden clearfieldallunit_test.py 9 casos (modes 0/1/2)) | unitpool.c, unitpool.h, tests/clearfieldallunit_golden.c, tests/clearfieldallunit_test.py |
 | 0x23624 | 0x33624 | `clearUnitPosition` | ENTENDIDO | docs/contract_combate.md §12.2 (u162, sin port) |
 | 0x47b52 | 0x57b52 | `closeUnitBetween` | PORTADA | combat.c, combat.h |
 | 0x47b22 | 0x57b22 | `closeUnitBetweenO` | ENTENDIDO | docs/contract_combate.md §12.3 (u162, sin port) |
@@ -500,7 +500,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x5ad1a | 0x6ad1a | `resetOurUnitStat` | ENTENDIDO | contract_unidades §9 |
 | 0x284cc | 0x384cc | `resetSlotSum` | PORTADA (u113: inven_reset_copy_sum en inventory.c; worker de la copy tab @0x10ff9e: t==3 o (s16)rec[2]<0 -> rec[4]=0; si no rec[4] = getItemTotalCount del cat del item bl 0x65018 @0x28520; hook save.c → real con fallback) | inventory.c, inventory.h, save.c |
 | 0x28548 | 0x38548 | `resetSlotSumItemId` | PORTADA (u113: inven_reset_slot_sum_item_id en inventory.c; scan 8 records de la copy tab @0x10ff9e salta t==3, primer (s16)rec[2]==id → resetSlotSum((s8)i); callers @0x6529e/@0x652fe/@0x62ffc) | inventory.c, inventory.h, main.c |
-| 0x46d64 | 0x56d64 | `returnUnitToPool` | ENTENDIDO | contract_unidades §2 |
+| 0x46d64 | 0x56d64 | `returnUnitToPool` | ENTENDIDO (PENDIENTE de portar: cadena de 12 freeMy<Slot> (contract_paperdoll §3.2, todos sin port, dependen de checkAndFree<Slot> de la caché de imágenes) + g_nFreeMemory (0x10670c) = 0; en u532 queda como hook de unitpool_clear_field_all_unit) | — |
 | 0x47b80 | 0x57b80 | `searchAndSetEnemyTarget` | PORTADA | combat.c, enemyai.c, enemyai.h |
 | 0x491e4 | 0x591e4 | `searchUnit` | ENTENDIDO | contract_unidades §2 |
 | 0x49220 | 0x59220 | `searchUnitByPos` | ENTENDIDO | contract_unidades §2 |

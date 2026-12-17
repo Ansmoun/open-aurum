@@ -720,3 +720,32 @@ void unitpool_set_all_unit_position(const SetAllUnitPositionEnv *env)
                    unitpool_c_pto((int)*(short *)(hero + 0x94)));
                                                     /* bl 0x245dc @0x475c6 */
 }
+
+/* clearFieldAllUnit @0x47a54 (contract_unidades §3, u532): verificado
+ * insn a insn contra tools/fase0_dis.py 0x47a54 0x47ab8. La semantica
+ * del contrato estaba invertida (ver unitpool.h). */
+void unitpool_clear_field_all_unit(int mode, const UnitPoolEnv *pool,
+                                   void (*return_unit_to_pool)(
+                                       unsigned char *rec))
+{
+    unsigned int *list = (unsigned int *)pool->unit_index;
+    int flag = mode >= 1;                           /* subs/sbcs @0x47a58-5a */
+    int g;
+
+    for (g = 0; g != 3; g++) {
+        int j;
+        int count;
+
+        if (g == 0 && flag == 0)                    /* 0x47a66-74 */
+            continue;
+        count = (signed char)pool->unit_counts[g];  /* ldrsb @0x47a8e */
+        for (j = 0; j < count; j++) {
+            unsigned char *rec = pool->units +
+                (size_t)list[g * 0x28 + j] * 0x1e0; /* ldr [r4,r3] @0x47a76-8 */
+
+            return_unit_to_pool(rec);               /* bl 0x46d64 @0x47a7a */
+        }
+        pool->unit_counts[g] = 0;                   /* strb @0x47a96 */
+    }
+    *(unsigned int *)pool->spawn_unit_out = 0;      /* str @0x47aa8 */
+}

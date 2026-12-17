@@ -76,12 +76,12 @@ Estructura central: array de unidades en **directPoint (0x1119fc)** — 40 recor
 Grupos (corroborado aquí): `unitIndex (0x11181c)` = u32[3 grupos × 40], stride de grupo **0xa0**; `unitIndexCount (0x111818)` = byte[3] (grupo 0 = nuestros, 1 = enemigos, 2 = NPC/otros).
 
 ### clearFieldAllUnit — 0x47a54 (Thumb)
-- Args: (mode). flag = `mode >= 1` (`subs r3,r0,#1; sbcs r0,r3` — verificado con capstone).
-- Bucle de 3 grupos (stride 0xa0): si es el grupo 0 y flag != 0 → se preserva; si no: `returnUnitToPool(unitIndex[g][j])` para j < `(s8)unitIndexCount[g]` (ldrsb), luego `unitIndexCount[g] = 0` (byte).
+- Args: (mode). flag = `mode >= 1` (`subs r3,r0,#1; sbcs r0,r3` — verificado con capstone; ojo: r0 sigue siendo `mode` en el sbcs).
+- Bucle de 3 grupos (stride 0xa0): **CORRECCION u532 (semántica invertida en esta línea)**: el grupo 0 se limpia cuando flag != 0 y se PRESERVA cuando flag == 0 (`bne 0x47a72` → bloque de borrado 0x47a82; `b 0x47a74` → salta a 0x47a98). El texto previo decía "si es el grupo 0 y flag != 0 → se preserva" — invertido. Callers corroboran: `updateGamePlaying` @0x55798 pasa mode=0 (preserva al grupo propio, limpia enemigos/NPC), `updateLoad` @0x22c8e pasa mode=1 (borra los 3 grupos). Si no: `returnUnitToPool(unitIndex[g][j])` para j < `(s8)unitIndexCount[g]` (ldrsb, leído UNA vez antes del bucle), luego `unitIndexCount[g] = 0` (byte).
 - Termina: `spawnUnit (0x110020) = 0`.
 - Anchors (verificados): unitIndex lit 0x318b6 @0x47aac, base 0x47a62 → slot **0x79318**; unitIndexCount lit 0x31a3a @0x47ab0, base 0x47a8a → slot **0x794c4**; spawnUnit lit 0x31edc @0x47ab4, base 0x47aa8 → slot **0x79984 → 0x110020**.
 - Callers: `setLoadType` +0x62, `updateLoad` @0x22c8e, `updateGamePlaying` @0x55798.
-- Semántica: `mode != 0` limpia solo enemigos/NPC; `mode == 0` limpia los 3 grupos.
+- Semántica: **CORRECCION u532 (invertida)** — `mode == 0` limpia SOLO enemigos/NPC (preserva el grupo 0/nuestros); `mode != 0` limpia los 3 grupos.
 
 ### loadFieldEnemy — 0x47ab8 (Thumb)
 - Args: (board*). Pone a 0 treinta halfwords: `for i in 0..29: *(s16*)(board + 0x523e + i*0xa) = 0` (literal directo 0x523e @0x47ad4 verificado; stride 0xa, cota 0x12c = 0x96<<1).

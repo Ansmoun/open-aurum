@@ -291,4 +291,29 @@ typedef struct SetAllUnitPositionEnv {
 
 void unitpool_set_all_unit_position(const SetAllUnitPositionEnv *env);
 
+/* clearFieldAllUnit @0x47a54 (Thumb, fin 0x47aaa, pool 0x47aac-0x47ab4;
+ * callers setLoadType +0x62, updateLoad @0x22c8e, updateGamePlaying
+ * @0x55798, contract_unidades §3, u532):
+ *   - flag = (mode >= 1) — subs r3,r0,#1 + sbcs r0,r3 @0x47a58-5a
+ *     (r0 sigue siendo mode en el sbcs; strb del byte @0x47a64).
+ *   - Bucle de 3 grupos (r4 += 0xa0 por grupo): grupo 0 SOLO se limpia
+ *     si flag != 0 — CORRECCION u532: el contrato decia "si es el
+ *     grupo 0 y flag != 0 -> se preserva", invertido. El ASM va con
+ *     flag != 0 al bloque de borrado (bne 0x47a72 -> 0x47a82) y con
+ *     flag == 0 salta al siguiente grupo (b 0x47a74 -> 0x47a98).
+ *     Callers corroboran: updateGamePlaying pasa mode=0 (preserva al
+ *     grupo propio, limpia enemigos/NPC), updateLoad mode=1 (borra los
+ *     3 grupos).
+ *   - Por grupo: count = (s8)unitIndexCount[g] (ldrsb @0x47a8e, leido
+ *     UNA vez antes del bucle); returnUnitToPool(unitIndex[g][j]) para
+ *     j < count (bl 0x46d64 @0x47a7a, hook); unitIndexCount[g] = 0
+ *     (strb @0x47a96).
+ *   - Final: *(u32*)spawnUnit (0x110020) = 0 (str @0x47aa8; lit
+ *     0x31edc @0x47ab4, base 0x47aa8 -> 0x79984). Anchors verificados:
+ *     unitIndex lit 0x318b6 @0x47aac base 0x47a62 -> 0x79318;
+ *     unitIndexCount lit 0x31a3a @0x47ab0 base 0x47a8a -> 0x794c4. */
+void unitpool_clear_field_all_unit(int mode, const UnitPoolEnv *pool,
+                                   void (*return_unit_to_pool)(
+                                       unsigned char *rec));
+
 #endif

@@ -2644,3 +2644,47 @@ lecturas PT_LOAD):
   combat.c es carril de ALFA/COORD: no se toca; anotado aquí.
 - Pendiente #2 de la cola rev.8: CERRADO (verificación, sin cambios de
   código). Suite 187/187 sin cambios.
+
+## u-BM5.73 (reloj ~26min, 2026-12-17) — GRP_Init 0x697b4: PORT 1:1 + golden (5 tablas + CRC + estado)
+- Pendiente #3 de la cola rev.8. Trazado propio completo (203 insns,
+  capstone) + resolución independiente de los 10 slots GOT con anchor
+  r4 = 0x79eb4 (idiom add r4,pc @0x697ca, PC crudo 0x697ce). Coincide con
+  el retrazado §63 u340 de ALFA salvo 1 precisión: setTouchPhone recibe
+  r0 = RETORNO de isTouchScreenSupport (= 1, movs r0,#1 @0x691a0; no hay
+  movs entre 0x697b8 y 0x697bc), no 0.
+- Validación estructural: las 5 tablas + estado forman un bloque .bss
+  CONTIGUO coherente con los propios sizes de los bucles — t5 0x13100c
+  (256w, +0x400) → t4 0x13140c (4096w, +0x4000) → t3 0x13540c (1024w,
+  +0x1000) → t2 0x13640c (131072w, +0x80000) → t1 0x1b640c (32768w,
+  +0x20000) → 0x1d640c touchPhone (byte) / 0x1d6424 word a cero /
+  0x1d6430 viewType (word) / 0x1d6434 bloque SetBufferEffect (0x24) /
+  0x1d6458 buf (0x44); tabla CRC @0x1e9d00 (256w).
+- Port (port/src/grpinit.{h,c}): grp_is_touch_screen_support 0x691a0
+  (movs r0,#1; bx lr), set/getTouchPhone 0x691a4/0x691b2 (strb/ldrb
+  *(GOT 0x79dd8)=0x1d640c), setViewType 0x691c8 (str *(GOT
+  0x79ddc)=0x1d6430), grp_init_util_lib 0x6be78 (memset 0x400 +
+  generador 0x6be3c: CRC-32 reflejado poly word @0x6be74 = 0xedb88320,
+  8 pasadas bit LSB, 256 words), grp_set_buffer_effect 0x69788 insn a
+  insn (9 args → +0/+4/+8/+0xc/+0x10 = a5(byte)..a9, +0x14..+0x20 =
+  r0..r3), y grp_init 0x697b4: orden exacto 0x697b8..0x69920
+  (touch=1, view=2, *(0x1d6424)=0, memset be 0x24,
+  SetBufferEffect(0,0,0,0, 0,0,-1,-1,-1), memset buf 0x44, initUtil_LIB,
+  t1→t5). Bucles espejo: t1 (r5=pasada*0x20, r0=-pasada, v=fil +
+  (acc>>5) clamp 0x1f, 32x32x32), t2 (r3=pasada*0x20, r5=-pasada-1,
+  clamp 0x3f, 64x64x32), t3 (filas r2-=0x1f hasta -0x3e0, r1=-0x1f+
+  nº_fila, v=0x1f-((r2+0x3c1+r5)>>5) sin clamp, 32x32), t4 (r2-=0x3f
+  hasta -0xfc0, r1=-0x3f+nº_fila, v=0x3f-((r2+0xf81+r5)>>6), 64x64),
+  t5 (t5[i]=(i*0x20)/0xff vía __divsi3 0x6e9b8).
+- Golden: tests/grpinit_golden.c + grpinit_test.py (157 checks): hashes
+  FNV-1a32 COMPLETOS de las 6 tablas × 3 inits contra espejo Python
+  escrito desde los bucles ASM (independiente del C), 25 muestras × 3,
+  estado exacto (touch=1, view=2, be=(0,0,-1,-1,-1,0,0,0,0)), setters
+  con truncado strb (0x1ff→0xff, -1→0xff), bloque SetBufferEffect con
+  9 args arbitrarios, idempotencia init1==init2==init3, valores CRC-32
+  estándar (crc[1]=0x77073096, crc[128]=0xEDB88320, crc[255]=0x2D02EF8D),
+  invariante t5 rampa (t5[255]=32), ASAN+UBSan idéntico a -O2.
+- make all sin cambios (grpinit.c no está en el Makefile: patrón
+  raydlg.c — se compila vía su test; integración Makefile = COORD).
+- Suite completa 188/188. Matriz: fila 0x697b4 → 1:1+golden
+  (grpinit.c/h, pendiente rayapp.c, COORD). initUtil_LIB 0x6be78 deja de
+  ser "no aplica" (SUBSISTEMAS): portada aquí como callee de GRP_Init.

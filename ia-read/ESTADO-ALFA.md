@@ -43,6 +43,28 @@ independiente): 515 checks OK. Verificacion: suite 186/186 + useslot
 515 = 187 corridas verde; make all 0 warnings.
 
 
+## u521 (2026-12-17) — optionDataTouch @0x2d7e8 portado 1:1 + golden
+
+Port real en port/src/optiontouch.c `option_data_touch` + decl/env en
+optiontouch.h (patron InvenUseSlotEnv u520: OptionTouchEnv con globals
+inyectables CX 0x1ec188 / CY 0x1ec184 / inGameStatus 0x10ea41 +
+SCRWIDTH literal 480 @0x2d8b0, y hooks get_touch_event 0x22e24,
+ready_touch_press 0x22d60, close_point_to_rect 0x22fac,
+press_touch_key_event 0x22f88, change_in_game_menu 0x2cbb0,
+is_pad 0x6c090). Trazado capstone propio re-verificado insn-a-insn
+(0x2d7e8..0x2d8a8, pool 0x2d8ac..0x2d8b8) contra contract_save §6
+(u188): SIN desviaciones; se confirma el quirk r1=[sp+0xc] (resultado
+del ULTIMO rect del loop 1, siempre 0 al llegar al branch del pad) y
+que pressTouchKeyEvent recibe el id negado en el caller (r0=5 → rsbs
+@0x2d8a0 → −5; 0x10 → −0x10). Modulo NUEVO (optionsmenu.c tiene
+commits directos del admin — no tocado); Makefile NO tocado (carril
+COORD): el golden compila optiontouch.c directo con cc, cableado en
+rayapp pendiente para COORD. Golden nuevo tests/opttouch_test.py +
+tests/opttouch_golden.c (espejo ASM independiente, log de hooks con
+rects completos): 559 checks OK. Verificacion: suite 187 corridas
+verde (186 previas + opttouch), 0 fallos.
+
+
 JORNADA 2026-12-16 (2a sesion, arranque UTC; reloj por /tmp/jornada_inicio)
 — U-F0.116 [C11] + Fase 2 [C05] + [C07]. Rama `agent/alfa` = main `7e286bb`
 (fast-forward). Corroboracion de arranque: make all + make rayapp 0

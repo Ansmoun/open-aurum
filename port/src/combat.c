@@ -2389,3 +2389,35 @@ void combat_update_grenade(const GrenadeUpdateEnv *env)
         }
     }
 }
+
+void combat_call_boss_ready_attack_effect(const unsigned char *boss,
+                                          int arg2,
+                                          const BossReadyEnv *env)
+{
+    int type16 = (short)*(const short *)(boss + 2);
+    int v0 = env->get_boss_data_value(type16, (signed char)boss[0],
+                                      *env->boss_skill_num * 3 + 7);
+                                                             /* bl 0x5becc */
+    int x, y, dir, total;
+
+    if (type16 != 0x72)                  /* @0x5cabc-be */
+        return;
+    if (v0 == 0x23 && arg2 == 1) {       /* @0x5cac0-cc */
+        x = (short)*(const short *)(boss + 0x92);
+        y = (short)*(const short *)(boss + 0x94) + 0x3c;
+        dir = (signed char)boss[0x97];
+        total = (int)effectstate_total_frame(env->effects, 0x14);
+                                                             /* bl 0x66b58 */
+        env->create_effect_object(x, y, 0, dir, 0x14, total);
+                                                             /* bl 0x66c64 */
+    } else if (v0 == 0x24 && (arg2 == 5 || arg2 == 2)) {
+                                                             /* @0x5caf8-fe */
+        x = (short)*(const short *)(boss + 0x92) - 0x3c;
+        y = (short)*(const short *)(boss + 0x94) - 0x73;
+        dir = (signed char)boss[0x97];
+        total = (int)effectstate_total_frame(env->effects, 0x5b);
+                                                             /* bl 0x66b58 */
+        env->create_effect_object(x, y, 1, dir, 0x5b, total);
+                                                             /* bl 0x66c64 */
+    }
+}

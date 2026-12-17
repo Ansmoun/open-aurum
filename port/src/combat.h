@@ -580,4 +580,22 @@ typedef struct GrenadeUpdateEnv {
 
 void combat_update_grenade(const GrenadeUpdateEnv *env);
 
+/* callBossReadyAttackEffect @0x5caa0 (u549, contract_combate §10.1):
+ * efecto de preparacion de ataque del boss (solo tipo 0x72; v0 de
+ * getBossDataValue @0x5becc con idx = 3*bossSkillNum + 7, slot
+ * *(GOT 0x79c7c) = 0x11c444). Hooks de handles crudos. */
+typedef struct BossReadyEnv {
+    const int *boss_skill_num;           /* *(GOT 0x79c7c) -> 0x11c444 */
+    const struct EffectState *effects;   /* getEffectTotalFrame 0x66b58 */
+
+    void (*create_effect_object)(int px, int py, int flag, int dir,
+                                 int type, int frames); /* 0x66c64 */
+    int (*get_boss_data_value)(int boss_id, int fase, int idx);
+                                                        /* 0x5becc */
+} BossReadyEnv;
+
+void combat_call_boss_ready_attack_effect(const unsigned char *boss,
+                                          int arg2,
+                                          const BossReadyEnv *env);
+
 #endif

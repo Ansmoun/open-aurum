@@ -6795,3 +6795,19 @@ grenadeupd_test.py: 7 casos (explota por timer 0x1f, hit por lista,
 tgt muerto → NULL + retarget, close sin tgt, record inactivo + historial,
 velx/vely 0x80/0x7f, wraps u16, cola de getRandom). Suite 213 corridas
 0 fallos. Verificacion: make all 0 warnings.
+## u549 (2026-12-17) — callBossReadyAttackEffect §10.1 portado 1:1 + golden 7 casos
+
+combat_call_boss_ready_attack_effect (0x5caa0) en combat.c/h con
+BossReadyEnv: getBossDataValue via hook (boss_data_value de bossanim.c:
+(s8)tabla[boss-0x6f][fase*19 + idx] con tipo = (s16)boss[+2] y fase =
+(s8)boss[+0]), idx = 3*bossSkillNum + 7 (slot *(GOT 0x79c7c) =
+0x11c444; anchor literal 0x1d1d0 @0x5cb30 verificado crudo), y
+createEffectObject hook con orden (x, y, flag, dir, type, total) —
+consistente con el layout corregido en u548. Ramas: tipo (s16) 0x72;
+v0 == 0x23 y arg2 == 1 → FX((s16)boss[+0x92], (s16)boss[+0x94] + 0x3c,
+0, (s8)boss[+0x97], 0x14, total(0x14)); v0 == 0x24 y arg2 ∈ {5,2} →
+FX(x - 0x3c, y - 0x73, 1, dir, 0x5b, total(0x5b)). v0 == 0x23 con
+arg2 != 1 → return sin caer a la rama 0x24 (bne @0x5cac6). Golden
+tests/bossready_golden.c + bossready_test.py: 7 casos (tipos 0x71/0x72/
+0x74, arg2 1/2/3/5, dir 0xfe/0xff/0x80, bsn 0..4, bdv ausente = 0).
+Verificacion: make all 0 warnings.

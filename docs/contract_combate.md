@@ -1239,6 +1239,14 @@ s8).
 
 ### 10.1 callBossReadyAttackEffect(boss, arg2) — ELF 0x5caa0 / G 0x6caa0
 
+(u549 PORTADO: `combat_call_boss_ready_attack_effect` en
+port/src/combat.{c,h} con BossReadyEnv — hooks createEffectObject
+0x66c64 y getBossDataValue 0x5becc (via boss_data_value de bossanim.c),
+getEffectTotalFrame via EffectState; golden tests/bossready_test.py,
+7 casos. Verificado insn a insn 0x5caa0..0x5cb2e: anchor literal
+0x1d1d0 @0x5cb30, base 0x5caac → 0x79c7c ✓. El orden del createEffect
+es (x, y, flag, dir, type, total) — mismo layout corregido en §7.2/u548.)
+
 Efecto de preparación de ataque del boss. Caller: updateBossUnit
 @+0xb0 (0x5cd68, PORTADA).
 

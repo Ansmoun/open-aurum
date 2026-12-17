@@ -65,6 +65,26 @@ rects completos): 559 checks OK. Verificacion: suite 187 corridas
 verde (186 previas + opttouch), 0 fallos.
 
 
+## u522 (2026-12-17) — clúster gemas-escritura portado 1:1 + golden
+
+5 funciones en save.c/save.h (clúster u171, contract_inventario §1.1-§1.5,
+asm re-verificado insn a insn): save_add_gem (0x49cd0),
+save_fake_save_gem_data (0x49cec), save_save_gem_data_2_file (0x4cdd0),
+save_save_temp_gem_file (0x4ce7c), save_save_gem_data (0x4cf0c). Todos
+sobre SaveCtx (buf/pos compartidos = slots 0x7945c/0x79460) con myGEM
+como puntero (slot 0x79400). TRES hallazgos binarios, anotados in situ
+en contract_inventario: (1) addGem retorna la suma SIN cap (quirk
+r0); (2) saveGemData2File escribe 3 pares + byte de ruido final
+(pos=24), no "4 pares" como decia §1.3; (3) fakeSaveGemData es un fake
+REAL: writePoint=4 hace que el int caiga en buf[4..7] y
+FILE_SaveNSData guarda buf[0..3] NO escritos (señuelo anti-tamper;
+slots verificados con los pools 0x49d2c/0x49d30). Golden nuevo
+tests/gemwrite_test.py + tests/gemwrite_golden.c (espejo ASM
+independiente con LCG determinista y malloc-patrón; salidas
+byte-exactas de los 3 ficheros via hook file_save_ns): 67 checks OK.
+Verificacion: suite 188 corridas verde, make all 0 warnings.
+
+
 JORNADA 2026-12-16 (2a sesion, arranque UTC; reloj por /tmp/jornada_inicio)
 — U-F0.116 [C11] + Fase 2 [C05] + [C07]. Rama `agent/alfa` = main `7e286bb`
 (fast-forward). Corroboracion de arranque: make all + make rayapp 0

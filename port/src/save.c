@@ -2889,3 +2889,101 @@ comun:                                         /* @0x224c4-dc */
         s->set_dead_server_time();
     return;                                    /* b 0x2250c @0x224de */
 }
+
+/* ===== u522: cluster gemas — escritura (contract_inventario §1.1-§1.5)
+ * ===== Todas usan los globals compartidos buf/pos (slots GOT
+ * 0x7945c/0x79460 = SaveCtx.buf/pos) y myGEM (slot 0x79400 -> 0x110ae8,
+ * pasado como puntero). */
+
+/* addGem @0x49cd0: *my_gem += n; si el resultado > 0x3e8 (0xfa<<2)
+ * -> *my_gem = 0x3e8. QUIRK de retorno: r0 queda con la suma SIN cap
+ * (el cap solo escribe memoria @0x49ce4); aqui se devuelve igual. */
+int save_add_gem(int32_t *my_gem, int n)
+{
+    int v = *my_gem + n;                       /* adds r0,r0,r2 @0x49cd8 */
+
+    *my_gem = v;                               /* str @0x49cdc */
+    if (v > 0x3e8)                             /* cmp r0,0xfa<<2 @0x49ce0 */
+        *my_gem = 0x3e8;                       /* str r2 @0x49ce4 */
+    return v;
+}
+
+/* fakeSaveGemData @0x49cec: espejo CRUDO de myGEM en "shareGData":
+ * buf = malloc(0x3e8); pos = 4; writeDataInt(myGEM); FILE_SaveNSData
+ * ("shareGData", buf, 4); MC_knlFree. Sin valor de retorno observable
+ * (r0 = retorno de MC_knlFree en el binario). */
+void save_fake_save_gem_data(SaveCtx *s, int32_t *my_gem)
+{
+    uint8_t *buf = s->mem_alloc(0x3e8);        /* blx 0x1acb0 @0x49cf2 */
+
+    s->buf = buf;                              /* str r0,[r4] @0x49d0a */
+    s->pos = 4;                                /* str r3,[r5] @0x49d04 */
+    save_write_data_int(s, (uint32_t)*my_gem); /* bl 0x49470 @0x49d12 */
+    s->file_save_ns("shareGData", buf, 4);     /* bl 0x6c214 @0x49d1e */
+    s->mem_free(buf);                          /* bl 0x6bfc4 @0x49d24 */
+}
+
+/* saveGemData2File @0x4cdd0: persistencia ofuscada de myGEM en
+ * "bladex.png": buf = malloc(0x3e8); pos = 8; 3 pares (byte de ruido
+ * (s8)getRandom(0x64), int ofuscado myGEM+0x2f4 / +0xed / -0xaa-0xff)
+ * + byte de ruido final @0x4ce3c-46 (el contrato u171 dice "4 pares":
+ * son 3 pares + 1 byte, pos final 24); encapData(buf, pos);
+ * FILE_SaveNSData("bladex.png", buf, pos); MC_knlFree;
+ * fakeSaveGemData (bl 0x49cec @0x4ce64); return 1. */
+int save_save_gem_data_2_file(SaveCtx *s, int32_t *my_gem)
+{
+    uint8_t *buf = s->mem_alloc(0x3e8);        /* blx 0x1acb0 @0x4cdd6 */
+
+    s->buf = buf;                              /* str r0,[r5] @0x4cdea */
+    s->pos = 8;                                /* str r3,[r6] @0x4cdec */
+    save_write_data_byte(s, (int8_t)s->get_random(0x64)); /* @0x4cdfc */
+    save_write_data_int(s, (uint32_t)(*my_gem + 0x2f4));  /* @0x4ce0a */
+    save_write_data_byte(s, (int8_t)s->get_random(0x64)); /* @0x4ce18 */
+    save_write_data_int(s, (uint32_t)(*my_gem + 0xed));   /* @0x4ce20 */
+    save_write_data_byte(s, (int8_t)s->get_random(0x64)); /* @0x4ce2e */
+    save_write_data_int(s, (uint32_t)(*my_gem - 0xaa - 0xff));
+                                                          /* @0x4ce38 */
+    save_write_data_byte(s, (int8_t)s->get_random(0x64)); /* @0x4ce46 */
+    save_encap_data(s, buf, (uint32_t)s->pos); /* bl 0x4cd5c @0x4ce4e */
+    s->file_save_ns("bladex.png", buf, s->pos);/* bl 0x6c214 @0x4ce5a */
+    s->mem_free(buf);                          /* bl 0x6bfc4 @0x4ce60 */
+    save_fake_save_gem_data(s, my_gem);        /* bl 0x49cec @0x4ce64 */
+    return 1;
+}
+
+/* saveTempGemFile @0x4ce7c: copia temporal de myGEM en "tempdata":
+ * buf = malloc(0x400); memset(buf, 0, 0x400); pos = 8; bucle i=2..0x3f
+ * (62 ints): i == 0x3c -> writeDataInt((myGEM + 0x603) << 1) (offset
+ * real (0x3c-2)*4+8 = 0xf0); resto -> writeDataInt(getRandom(myGEM +
+ * 0x5c7)); encapData(buf, pos); FILE_SaveNSData("tempdata", buf, pos);
+ * MC_knlFree; return 1. */
+int save_save_temp_gem_file(SaveCtx *s, int32_t *my_gem)
+{
+    uint8_t *buf = s->mem_alloc(0x400);        /* blx 0x1acb0 @0x4ce82 */
+    int i;                                     /* r7 = 2 @0x4ceac */
+
+    memset(buf, 0, 0x400);                     /* blx 0x1ad10 @0x4ce98 */
+    s->buf = buf;                              /* str r3,[r5] @0x4cea6 */
+    s->pos = 8;                                /* str r3,[r6] @0x4ceaa */
+    for (i = 2; i < 0x40; i++) {
+        if (i == 0x3c)                         /* cmp r7,#0x3c @0x4ceb0 */
+            save_write_data_int(s,
+                (uint32_t)((*my_gem + 0x603) << 1)); /* @0x4cebc */
+        else
+            save_write_data_int(s,
+                (uint32_t)s->get_random(*my_gem + 0x5c7)); /* @0x4cecc */
+    }
+    save_encap_data(s, buf, (uint32_t)s->pos); /* bl 0x4cd5c @0x4ced8 */
+    s->file_save_ns("tempdata", buf, s->pos);  /* bl 0x6c214 @0x4cee4 */
+    s->mem_free(buf);                          /* bl 0x6bfc4 @0x4ceea */
+    return 1;
+}
+
+/* saveGemData @0x4cf0c: wrapper — saveGemData2File + saveTempGemFile
+ * en ese orden (push {r3,lr}; bl 0x4cdd0; bl 0x4ce7c; pop); retorna el
+ * r0 del segundo (= 1). */
+int save_save_gem_data(SaveCtx *s, int32_t *my_gem)
+{
+    save_save_gem_data_2_file(s, my_gem);      /* bl @0x4cf0e */
+    return save_save_temp_gem_file(s, my_gem); /* bl @0x4cf12 */
+}

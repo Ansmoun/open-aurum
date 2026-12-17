@@ -2421,3 +2421,94 @@ void combat_call_boss_ready_attack_effect(const unsigned char *boss,
                                                              /* bl 0x66c64 */
     }
 }
+
+void combat_create_skill_screen_effect(const unsigned char *unit, int frame,
+                                       const SkillScreenEffectEnv *env)
+{
+    int skill = *(const int *)(unit + 4);                /* ldr @0x56ae8 */
+    int fila, col, idx, color_idx, color, alpha, total;
+
+    for (fila = 0; fila < 3; fila++) {                   /* @0x56af4 */
+        if ((int)env->skill_data[fila] == skill)
+            break;                                       /* @0x56b02 */
+    }
+    if (fila == 3)                                       /* @0x56b06 */
+        return;
+    for (col = 0; col < 5; col++) {                      /* @0x56b14 */
+        int b = (signed char)env->start_frame[fila * 5 + col];
+                                                             /* ldrsb */
+        if (b < 0)                                           /* bmi 0x56b28 */
+            return;
+        if (b == frame)                                      /* @0x56b2c */
+            break;
+    }
+    if (col == 5)                                        /* @0x56b34 */
+        return;
+    idx = fila * 5 + col;                                /* @0x56b36 */
+    color_idx = (signed char)env->color_grid[idx];       /* ldrsb 0x56b3c */
+    color = env->colorset[color_idx];                    /* ldr <<2 */
+    alpha = (short)env->alpha_data[idx];                 /* ldrsh 0x56b4e */
+    total = (signed char)env->total_data[idx];           /* ldrsb 0x56b52 */
+    env->set_screen_effect(0, 0, color, alpha, total);   /* bl 0x67904 */
+}
+
+void combat_create_skill_effect(unsigned char *unit, int frame,
+                                const SkillEffectEnv *env)
+{
+    int r7 = (unsigned char)unit[0x30];                  /* ldrb 0x56b60 */
+    int skill, i;
+
+    env->create_skill_screen_effect(unit, frame);        /* bl 0x56b78 */
+    skill = *(const int *)(unit + 4);                    /* ldr 0x56b84 */
+    if (skill == 3 || skill == 0x14)                     /* @0x56b88 */
+        r7 = 0;
+    for (i = 0; i < 0x28; i++) {                         /* @0x56ba2 */
+        int f = (signed char)env->frame_data[skill * 0x28 + i];
+                                                             /* ldrsb 0x56bb4 */
+        int type, total, view, handle;
+
+        if (f < 0)                                       /* bmi 0x56c76 */
+            return;
+        if (f != frame)                                  /* @0x56bc2 */
+            continue;
+        type = (short)env->type_data[skill * 0x28 + i];  /* ldrsh 0x56bb6 */
+        if ((signed char)unit[0xd] > 0 &&                /* ldrsb 0x56bbc */
+            effectstate_skip_make_effect(env->effects, skill, type) != 0)
+                                                             /* bl 0x56a9c */
+            continue;
+        if (type == 0x7b &&                              /* @0x56c6e */
+            ((unsigned char)unit[0xc] & 1) != 0)         /* ldrb sp0x14 */
+            continue;
+        if (type == 0x7c &&                              /* @0x56bde */
+            ((unsigned char)unit[0xc] & 1) == 0)
+            continue;
+        total = (signed char)env->moving_data[skill * 0x28 + i];
+                                                             /* ldrsb 0x56bb8 */
+        if (total <= 1)                                  /* @0x56bfe */
+            total = (short)env->hit_data[skill * 0x12] - f;
+                                                             /* ldrsh 0x56c04 */
+        else
+            total = (int)effectstate_total_frame(env->effects, type);
+                                                             /* bl 0x66b58 */
+        view = (unsigned char)env->view_data[skill * 0x28 + i];
+                                                             /* ldrb 0x56c22 */
+        handle = env->create_effect_object(
+            *(const int *)(unit + 0x20), *(const int *)(unit + 0x24),
+            view, (signed char)unit[0xc], type, total);  /* bl 0x66c64 */
+        if (handle < 0)                                  /* blt 0x56c38 */
+            return;
+        if ((env->moving_data[skill * 0x28 + i] & 1) == 0) {
+                                                             /* ands 0x56c40 */
+            int off = ((signed char)r7 + 0xc) * 4;
+                                                             /* lsls 0x56c48 */
+            *(int *)(unit + off + 4) = handle;           /* str 0x56c4e */
+        } else {
+            continue;                                    /* bne 0x56c66 */
+        }
+        if ((signed char)r7 == 9)                        /* cmp 0x56c52 */
+            r7 = 0;                                      /* adds 0x56c5e */
+        else
+            r7 = (unsigned char)(r7 + 1);                /* 0x56c56 */
+        unit[0x30] = (unsigned char)r7;                  /* strb 0x56c60 */
+    }
+}

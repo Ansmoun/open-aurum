@@ -221,9 +221,9 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4b87c | 0x5b87c | `checkSpecialComboKey` | PORTADA | combat.c, combat.h, main.c |
 | 0x4b494 | 0x5b494 | `clearMissile` | PORTADA | skill.c, skill.h |
 | 0x22fec | 0x32fec | `createAttackEffect` | PORTADA | combat.c (tablas 0x89444/0x89448/0x8944c + hooks effect), combat.h, main.c (op cae) |
-| 0x56b5c | 0x66b5c | `createSkillEffect` | ENTENDIDO | docs/contract_combate.md §7.2 (u158, sin port) |
+| 0x56b5c | 0x66b5c | `createSkillEffect` | PORTADO | port/src/combat.c combat_create_skill_effect (u550) + docs/contract_combate.md §7.2 + golden tests/skillexec_test.py |
 | 0x6b8b8 | 0x7b8b8 | `createSkillObject` | PORTADA | skill.c, skill.h, main.c |
-| 0x56ad8 | 0x66ad8 | `createSkillScreenEffect` | ENTENDIDO | docs/contract_combate.md §7.1 (u158, sin port) |
+| 0x56ad8 | 0x66ad8 | `createSkillScreenEffect` | PORTADO | port/src/combat.c combat_create_skill_screen_effect (u550) + docs/contract_combate.md §7.1 + golden tests/skillexec_test.py |
 | 0x32810 | 0x42810 | `drawBladeSimpleInfo` | ENTENDIDO | docs/contract_combate.md §2.2 (u153, sin port) |
 | 0x67628 | 0x77628 | `drawBossCanonBeam` | ENTENDIDO | docs/contract_combate.md §1.10 (u152, sin port) |
 | 0x676bc | 0x776bc | `drawBossMardukBeam` | ENTENDIDO | docs/contract_combate.md §1.11 (u152, sin port) |

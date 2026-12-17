@@ -598,4 +598,63 @@ void combat_call_boss_ready_attack_effect(const unsigned char *boss,
                                           int arg2,
                                           const BossReadyEnv *env);
 
+/* createSkillScreenEffect @0x56ad8 (u550, contract_habilidades §7.1):
+ * elige la fila del skill ((u32)unit[+4], ldr word) en SKILL_DATA
+ * (*(GOT 0x79bd4) = 0xd91a5, 3 s8 de ids) y escanea su fila de
+ * START_FRAME (*(GOT 0x79bd8) = 0xd9196, 3x5 s8); byte < 0 = RETURN
+ * inmediato (bmi, el §7.1 decia "siguiente fila"). Al match de frame,
+ * idx = fila*5 + col: color = colorset[(s8)grid[idx]] (colorset
+ * *(GOT 0x79bdc) = 0x7d864, grid *(GOT 0x79be0) = 0xd9178), alpha =
+ * (s16)alpha[idx] (*(GOT 0x79be4) = 0xd915a), total = (s8)total[idx]
+ * (*(GOT 0x79be8) = 0xd9187) y setScreenEffect(0, 0, color, alpha,
+ * total) @0x67904. Errata: los slots SI van por GOT (el §7.1 decia
+ * "rodata sin GOT"). */
+typedef struct SkillScreenEffectEnv {
+    const signed char *skill_data;       /* *(GOT 0x79bd4) -> 0xd91a5 */
+    const signed char *start_frame;      /* *(GOT 0x79bd8) -> 0xd9196 */
+    const int *colorset;                 /* *(GOT 0x79bdc) -> 0x7d864 */
+    const signed char *color_grid;       /* *(GOT 0x79be0) -> 0xd9178 */
+    const short *alpha_data;             /* *(GOT 0x79be4) -> 0xd915a */
+    const signed char *total_data;       /* *(GOT 0x79be8) -> 0xd9187 */
+
+    void (*set_screen_effect)(int tipo, int modo, int color, int nivel,
+                              int duracion);            /* 0x67904 */
+} SkillScreenEffectEnv;
+
+void combat_create_skill_screen_effect(const unsigned char *unit, int frame,
+                                       const SkillScreenEffectEnv *env);
+
+/* createSkillEffect @0x56b5c (u550, contract_habilidades §7.2):
+ * r7 = (u8)unit[+0x30] (contador circular de 10 handles);
+ * createSkillScreenEffect(unit, frame) @0x56b78; skill = (u32)unit[+4];
+ * si skill == 3 o 0x14 -> r7 = 0. Loop i 0..0x27: f = (s8)FRAME_DATA
+ * [skill*0x28+i] (*(GOT 0x79bec) = 0xdc634), f < 0 = RETURN (bmi);
+ * type = (s16)TYPE_DATA[skill*0x28+i] (*(GOT 0x79bf0) = 0xdb284);
+ * si (s8)unit[+0xd] > 0, skipMakeEffect(skill, type) @0x56a9c != 0
+ * salta; tipos 0x7b/0x7c espejados por bit0 de (u8)unit[+0xc];
+ * moving = (s8)MOVING[i] (*(GOT 0x79bf4) = 0xd9ed4): <= 1 -> total =
+ * (s16)HIT_DATA[skill*0x12] - f (*(GOT 0x79bf8) = 0xd9a66), si no ->
+ * getEffectTotalFrame(type); view = (u8)VIEW_DATA[i] (*(GOT 0x79bfc) =
+ * 0xda8ac); createEffectObject(*(u32)unit[+0x20], *(u32)unit[+0x24],
+ * view, (s8)unit[+0xc], type, total) — orden real (el contrato decia
+ * "view, total, type"); handle < 0 = RETURN; si (MOVING[i] & 1) == 0
+ * guarda handle en unit[((s8)r7+0xc)*4+4] (gate real, el contrato
+ * decia "arg3[i]&1"); r7 == 9 -> 0, si no r7++; unit[+0x30] = (u8)r7. */
+typedef struct SkillEffectEnv {
+    const signed char *frame_data;       /* *(GOT 0x79bec) -> 0xdc634 */
+    const short *type_data;              /* *(GOT 0x79bf0) -> 0xdb284 */
+    const signed char *moving_data;      /* *(GOT 0x79bf4) -> 0xd9ed4 */
+    const short *hit_data;               /* *(GOT 0x79bf8) -> 0xd9a66 */
+    const unsigned char *view_data;      /* *(GOT 0x79bfc) -> 0xda8ac */
+    const struct EffectState *effects;   /* 0x66b58 / 0x56a9c */
+
+    void (*create_skill_screen_effect)(const unsigned char *unit, int frame);
+                                                        /* 0x56ad8 */
+    int (*create_effect_object)(int px, int py, int flag, int dir,
+                                int type, int frames);  /* 0x66c64 */
+} SkillEffectEnv;
+
+void combat_create_skill_effect(unsigned char *unit, int frame,
+                                const SkillEffectEnv *env);
+
 #endif

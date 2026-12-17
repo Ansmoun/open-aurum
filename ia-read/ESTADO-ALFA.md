@@ -6811,3 +6811,36 @@ arg2 != 1 → return sin caer a la rama 0x24 (bne @0x5cac6). Golden
 tests/bossready_golden.c + bossready_test.py: 7 casos (tipos 0x71/0x72/
 0x74, arg2 1/2/3/5, dir 0xfe/0xff/0x80, bsn 0..4, bdv ausente = 0).
 Verificacion: make all 0 warnings.
+## u550 (2026-12-17) — createSkillScreenEffect + createSkillEffect §7.1/§7.2 portados 1:1 + golden 8 casos
+
+combat_create_skill_screen_effect (0x56ad8) y combat_create_skill_effect
+(0x56b5c) en combat.c/h. ScreenEffectEnv: SKILL_DATA *(GOT 0x79bd4) =
+0xd91a5 (3 s8 de ids — el §7.1 decia "3 filas de 5", errata),
+START_FRAME *(GOT 0x79bd8) = 0xd9196 (3x5 s8; byte < 0 = RETURN
+inmediato bmi, no "siguiente fila"), colorset *(GOT 0x79bdc) = 0x7d864,
+grid *(GOT 0x79be0) = 0xd9178, alpha *(GOT 0x79be4) = 0xd915a (s16),
+total *(GOT 0x79be8) = 0xd9187; hook setScreenEffect 0x67904(0, 0,
+color, alpha, total). Errata: los slots SI van por GOT (el §7.1 decia
+"rodata sin GOT"); literales crudos verificados (anchor r4 = 0x79eb4
+via 0x56ae4 + lit @0x56b40 = 0x233d0). SkillEffectEnv: FRAME_DATA
+*(GOT 0x79bec) = 0xdc634, TYPE_DATA *(GOT 0x79bf0) = 0xdb284, MOVING
+*(GOT 0x79bf4) = 0xd9ed4, HIT *(GOT 0x79bf8) = 0xd9a66, VIEW
+*(GOT 0x79bfc) = 0xda8ac (anchor r6 = 0x56b82 + lits 0x56c7c..0x56c90
+verificados crudos: offsets -0x2c8..-0x2b8 sobre 0x79eb4); hooks
+createSkillScreenEffect 0x56ad8 y createEffectObject 0x66c64 (retorna
+handle), EffectState para skipMakeEffect 0x56a9c / getEffectTotalFrame
+0x66b58. Logica: r7 = (u8)unit[+0x30]; skill = (u32)unit[+4]; skill 3
+o 0x14 → r7 = 0; loop 0x28: f = (s8)FRAME_DATA[skill*0x28+i], f < 0 →
+RETURN (bmi); type = (s16)TYPE_DATA[skill*0x28+i]; (s8)unit[+0xd] > 0
+→ skipMakeEffect(skill, type) != 0 salta; tipos 0x7b/0x7c espejados
+por bit0 de (u8)unit[+0xc]; moving <= 1 → total = (s16)HIT[skill*0x12]
+- f, si no total(type); createEffectObject(*(u32)unit[+0x20],
+*(u32)unit[+0x24], view, (s8)unit[+0xc], type, total) — orden real
+(el §7.2 decia "view, total, type"); handle < 0 → RETURN; gate de
+guardado = (MOVING[i] & 1) == 0 (el §7.2 decia "arg3[i]&1") →
+unit[((s8)r7+0xc)*4+4] = handle; r7 == 9 → 0, si no r7++;
+unit[+0x30] = (u8)r7. Golden tests/skillexec_golden.c +
+skillexec_test.py: 8 casos (SCR match, bmi return, skill ausente,
+reset r7 con skill 3, espejo 0x7b/0x7c bit0=1 y bit0=0,
+skipMakeEffect + handle negativo, moving impar + wrap r7 9→0).
+Suite 221 corridas, 0 fallos. Verificacion: make all 0 warnings.

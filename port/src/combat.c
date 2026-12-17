@@ -8,6 +8,7 @@
 #include "skill.h"
 #include "move.h"
 #include "blade.h"
+#include "effectstate.h"
 
 #include <stddef.h>
 
@@ -2518,4 +2519,109 @@ void combat_draw_alpha_unit(const CombatUnitDrawEnv *env, unsigned char *unit)
     if (env->draw_unit)
         env->draw_unit(env->ud, unit, x, y, -1);        /* bl 0x5c83c */
     unit[0xc9] = 0;                                     /* strb @0x5ca90 */
+}
+
+/* ===== u-BM5.87: skill effects (contract_combate §7.1/§7.2) ===== */
+
+void combat_create_skill_screen_effect(const CombatSkillFxEnv *env,
+                                       const unsigned char *unit, int frame)
+{
+    int skill;
+    int row;
+
+    if (!env->fx_skill_tbl || !env->fx_start_tbl || !env->fx_color_set ||
+        !env->fx_color_tbl || !env->fx_alpha_tbl || !env->fx_total_tbl)
+        return;                     /* neutro: slots sin cablear */
+    skill = rd_s32(unit, 4);                            /* ldr @0x56ae4 */
+    for (row = 0; row < 3; row++) {
+        int f;
+
+        if ((int)(signed char)env->fx_skill_tbl[row] != skill)
+            continue;                                   /* bne 0x56b34 */
+        for (f = 0; f < 5; f++) {
+            int sf = (int)(signed char)env->fx_start_tbl[row * 5 + f];
+            int idx;
+            int color;
+
+            if (sf < 0)
+                return;                                 /* bmi 0x56b3c */
+            if (sf != frame)
+                continue;                               /* @0x56afa */
+            idx = row * 5 + f;                          /* @0x56b0e-12 */
+            color = env->fx_color_set[(int)(signed char)
+                                      env->fx_color_tbl[idx]];
+                                            /* ldrsb @0x56b14 + ldr @0x56b18 */
+            if (env->set_screen_effect)
+                env->set_screen_effect(env->ud, 0, 0, color,
+                                       env->fx_alpha_tbl[idx],
+                                       (int)(signed char)
+                                       env->fx_total_tbl[idx]);
+                                            /* bl 0x67904 @0x56b2e */
+            return;
+        }
+    }
+}
+
+void combat_create_skill_effect(const CombatSkillFxEnv *env,
+                                unsigned char *unit, int frame)
+{
+    int skill;
+    unsigned char cnt;
+    const unsigned char *frow;
+    int i;
+
+    if (!env->frame_data || !env->frame_type_data || !env->moving_data ||
+        !env->hit_data || !env->view_data)
+        return;                     /* neutro: slots sin cablear */
+    skill = rd_s32(unit, 4);                            /* ldr @0x56b64 */
+    cnt = unit[0x30];                                   /* ldrb @0x56b76 */
+    combat_create_skill_screen_effect(env, unit, frame); /* bl 0x56ad8 */
+    if (skill == 3 || skill == 0x14)                    /* @0x56b80-88 */
+        cnt = 0;
+    frow = env->frame_data + skill * 0x28;              /* @0x56b90-9c */
+    for (i = 0; i < 0x28; i++) {
+        int f = (int)(signed char)frow[i];
+        int type;
+        int dur;
+        int handle;
+
+        if (f < 0)
+            break;                                      /* bmi 0x56ba6 */
+        if (f != frame)
+            continue;                                   /* bne 0x56c66 */
+        type = env->frame_type_data[skill * 0x28 + i];  /* ldrsh @0x56bbc */
+        if ((int)(signed char)unit[0xd] > 0 &&          /* ldrsb @0x56bc0 */
+            (!env->estate ||
+             effectstate_skip_make_effect(env->estate, skill,
+                                          type) != 0))
+            continue;                                   /* bl 0x56a9c */
+        if (type == 0x7b && (unit[0xc] & 1))            /* @0x56bd6-da */
+            continue;
+        if (type == 0x7c && !(unit[0xc] & 1))           /* @0x56bde-e8 */
+            continue;
+        if ((int)(signed char)env->moving_data[skill * 0x28 + i] <= 1) {
+                                                        /* ldrsb @0x56bf4 */
+            dur = env->hit_data[skill * 9] - f;         /* ldrsh @0x56c04 */
+        } else {
+            dur = env->effect_total_frame
+                  ? env->effect_total_frame(env->ud, type)
+                  : 0;                                  /* bl 0x66b58 */
+        }
+        handle = env->create_effect_object
+            ? env->create_effect_object(env->ud,
+                                        rd_s32(unit, 0x20),
+                                        rd_s32(unit, 0x24),
+                                        env->view_data[skill * 0x28 + i],
+                                        (int)(signed char)unit[0xc],
+                                        type, dur)
+            : -1;                                       /* bl 0x66c64 */
+        if (handle < 0)
+            break;                                      /* blt 0x56c76 */
+        if (env->moving_data[skill * 0x28 + i] & 1)     /* @0x56c3a-42 */
+            continue;
+        *(int *)(unit + ((int)(signed char)cnt + 0xc) * 4 + 4) = handle;
+                                                        /* @0x56c4a-50 */
+        cnt = (cnt == 9) ? 1 : (unsigned char)(cnt + 1); /* @0x56c52-5c */
+        unit[0x30] = cnt;                               /* strb @0x56c64 */
+    }
 }

@@ -693,7 +693,8 @@ def main():
                    "-fno-sanitize-recover=all"]):
         srcs = ["combat.c", "blade.c", "move.c", "skill.c", "unitpool.c",
                 "event.c", "paperdoll.c", "unitstat.c", "unitstatus.c",
-                "rng.c", "atlas.c", "raster.c", "datfile.c", "boot.c"]
+                "rng.c", "atlas.c", "raster.c", "datfile.c", "boot.c",
+                "effectstate.c"]
         binp = "/tmp/buffs_bin" + ("_san" if "sanitize" in
                                    " ".join(flags) else "")
         cc = subprocess.run(["cc"] + flags + ["-I", SRC,

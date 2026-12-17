@@ -29,7 +29,8 @@ BIN = os.path.join(TESTS, "unitdraw_golden")
 SRCS = ("unitpool.c", "unitstat.c", "blade.c", "skill.c", "combat.c",
         "move.c", "event.c", "paperdoll.c", "unitstatus.c", "rng.c",
         "atlas.c", "raster.c", "datfile.c", "boot.c", "grp.c",
-        "uitext.c", "strtable.c")
+        "uitext.c", "strtable.c",
+        "effectstate.c")
 
 HALO_TABLE = [0x00, 0x04, 0x02, 0x03, 0xFF, 0x02, 0x00, 0x02, 0x00, 0x02,
               0x00, 0x02, 0x00, 0x02, 0x00, 0x02, 0x00, 0x02, 0x00, 0x02,

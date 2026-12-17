@@ -28,7 +28,8 @@ BIN = os.path.join(TESTS, "fieldunits_golden")
 SRCS = ("unitpool.c", "unitstat.c", "blade.c", "skill.c", "combat.c",
         "move.c", "event.c", "paperdoll.c", "unitstatus.c", "rng.c",
         "atlas.c", "raster.c", "datfile.c", "boot.c", "grp.c",
-        "uitext.c", "strtable.c")
+        "uitext.c", "strtable.c",
+        "effectstate.c")
 
 
 def s8(v):

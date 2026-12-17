@@ -297,7 +297,7 @@ def main():
                 "unitpool.c", "event.c", "paperdoll.c", "unitstat.c",
                 "unitstatus.c", "rng.c", "atlas.c", "raster.c",
                 "datfile.c", "boot.c", "grp.c", "uitext.c",
-                "strtable.c"]
+                "strtable.c", "effectstate.c"]
         binp = BIN + ("_san" if "sanitize" in " ".join(flags) else "")
         cc = subprocess.run(["cc"] + flags + ["-I", SRC,
                             os.path.join(TESTS, "hudcombat_golden.c")] +

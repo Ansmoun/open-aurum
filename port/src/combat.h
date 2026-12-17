@@ -688,6 +688,72 @@ void combat_draw_unit_halo(const CombatUnitDrawEnv *env,
  * r3 = -1 — CONFIRMADO u-BM5.53); al final unit[0xc9] = 0. */
 void combat_draw_alpha_unit(const CombatUnitDrawEnv *env, unsigned char *unit);
 
+/* ===== Clúster skill effects de combate (u-BM5.87, contract_combate
+ * §7.1/§7.2) — 1:1 con trazado capstone fresco (fase0_dis 0x56ad8..0x56b3c
+ * y 0x56b5c..0x56c78). setSkillAffectedBuff/AllAffected/Buff ya portadas
+ * (combat_set_skill_*_buff); quedan las 2 creadoras de efectos. ===== */
+
+struct EffectState;
+
+/* Slots §7.0 verificados con words crudos (anchor 0x79eb4: add r6,pc
+ * @0x56b7e, 0x56b82 + 0x23332; r4 = 0x56ae4 + 0x233d0 en §7.1):
+ * 0x79bd4 skill por fila / 0x79bd8 start / 0x79bdc colorSet /
+ * 0x79be0 color idx / 0x79be4 alpha / 0x79be8 total / 0x79bec frame /
+ * 0x79bf0 tipo / 0x79bf4 moving / 0x79bf8 hit / 0x79bfc view. */
+typedef struct CombatSkillFxEnv {
+    const unsigned char *fx_skill_tbl;  /* s8 por fila (3 filas) */
+    const unsigned char *fx_start_tbl;  /* s8[5] por fila; < 0 = aborta */
+    const unsigned int *fx_color_set;   /* colores u32, idx<<2 */
+    const signed char *fx_color_tbl;    /* s8[15]: idx = fila*5 + frame */
+    const short *fx_alpha_tbl;          /* s16[15] (ldrsh) */
+    const signed char *fx_total_tbl;    /* s8[15] */
+    const unsigned char *frame_data;    /* u8[0x28] por skill; < 0 = fin */
+    const short *frame_type_data;       /* s16[0x28] por skill */
+    const unsigned char *moving_data;   /* u8[0x28] por skill */
+    const short *hit_data;              /* s16 stride 0x12 (9 entradas) */
+    const unsigned char *view_data;     /* u8[0x28] por skill */
+
+    const struct EffectState *estate;   /* skipMakeEffect (port real u84);
+                                         * NULL = nunca salta */
+    void *ud;
+    void (*set_screen_effect)(void *ud, int tipo, int modo, int color,
+                              int nivel, int dur);       /* 0x67904 */
+    int (*create_effect_object)(void *ud, int a1, int a2, int view,
+                                int a4, int type, int dur); /* 0x66c64 */
+    int (*effect_total_frame)(void *ud, int type); /* 0x66b58 (deuda A5) */
+} CombatSkillFxEnv;
+
+/* createSkillScreenEffect @0x56ad8 (0xc4 B): efecto de pantalla de la
+ * skill *(int*)(unit+4). 3 filas: si (s8)fx_skill_tbl[fila] == skill,
+ * busca frame en (s8)fx_start_tbl[fila*5 + f] (f = 0..4); un byte < 0
+ * aborta TODO (bmi @0x56af8, pop); al acertar:
+ *   idx = fila*5 + f; color = fx_color_set[(s8)fx_color_tbl[idx]];
+ *   setScreenEffect(0, 0, color, (s16)fx_alpha_tbl[idx],
+ *   (s8)fx_total_tbl[idx]) — ERRATA §7.1: el contrato no menciona los
+ *   2 primeros args a 0 (r0/r1 en el bl @0x56b2e). */
+void combat_create_skill_screen_effect(const CombatSkillFxEnv *env,
+                                       const unsigned char *unit, int frame);
+
+/* createSkillEffect @0x56b5c (0x11e B): objetos de efecto de la skill
+ * *(int*)(unit+4) en el frame dado. Llama SIEMPRE a
+ * createSkillScreenEffect; skills 3/0x14 resetean el contador unit[0x30].
+ * Por efecto i = 0..0x27 con f = (s8)frame_data[skill*0x28+i]:
+ *   f < 0 -> fin; f != frame -> siguiente;
+ *   si (s8)unit[0xd] > 0 y skipMakeEffect(skill, tipo) -> siguiente
+ *   (port real effectstate_skip_make_effect, estate);
+ *   tipo == 0x7b requiere bit0 de unit[0xc] EN 0 y tipo == 0x7c en 1
+ *   (@0x56bd6-da / @0x56be4-e8, condiciones OPUESTAS);
+ *   dur = (s8)moving_data[...] <= 1
+ *         ? (s16)hit_data[skill*9] - f
+ *         : effectTotalFrame(tipo) (hook, deuda A5);
+ *   handle = createEffectObject(*(int*)(unit+0x20), *(int*)(unit+0x24),
+ *            (u8)view_data[...], (s8)unit[0xc], tipo, dur);
+ *   handle < 0 -> fin; bit0 de moving_data -> no guarda;
+ *   *(int*)(unit + (cnt+0xc)*4 + 4) = handle; cnt = (cnt == 9) ? 1 :
+ *   (u8)(cnt+1); unit[0x30] = cnt. */
+void combat_create_skill_effect(const CombatSkillFxEnv *env,
+                                unsigned char *unit, int frame);
+
 /* getCurrentWeaponType @0x5b338 (0xfe B): estilo combinado de las dos
  * armas equipadas. t1/t2 = (s16)equip[+0x13e]/[+0x1a8]; aX = tX >= 0 ?
  * ITEM_DATA[tX*9] : 0xff. s1 = weaponStyle((s8)a1):

@@ -3178,6 +3178,58 @@ lecturas PT_LOAD):
   mas de una lectura.
 - Deuda A5 (getEffectTotalFrame): SIN CAMBIO.
 
+## u-BM5.87 (2026-12-17) — skill effects de combate (contract_combate §7.1/§7.2, 2 fns)
+
+- Alcance: del clúster §7 (5 fns ENTENDIDO), setSkillAffectedBuff
+  0x57838 / setSkillAllAffectedBuff 0x57958 / setSkillBuff 0x57b18 ya
+  estaban portadas (combat_set_skill_*_buff, u-BM5.79 — filas stale);
+  se portan las 2 creadoras en port/src/combat.{h,c}:
+  createSkillScreenEffect 0x56ad8 (combat_create_skill_screen_effect)
+  y createSkillEffect 0x56b5c (combat_create_skill_effect), con env
+  nuevo CombatSkillFxEnv (10 tablas: fx_* 0x79bd4..0x79be8 y
+  frame/type/moving/hit/view 0x79bec..0x79bfc; skipMakeEffect vía port
+  real effectstate_skip_make_effect con EffectState*; hooks
+  setScreenEffect 0x67904 / createEffectObject 0x66c64 /
+  effectTotalFrame 0x66b58 — deuda A5). Bloque COMBATE/SKILLS: 85/100
+  portadas; TOTAL 698 (SUBSISTEMAS.md actualizado).
+- Anchors verificados con words crudos: §7.1 r4 = 0x56ae4 + 0x233d0 =
+  0x79eb4, slots 0x79bd4/0x79bd8/0x79bdc/0x79be0/0x79be4/0x79be8 (lits
+  0xfffffd20..0xfffffd34, pool 0x56b40); §7.2 r6 = 0x56b82 + 0x23332 =
+  0x79eb4, slots 0x79bec..0x79bfc (lits 0xfffffd38..0xfffffd48, pool
+  0x56c7c). Tamaños reales: createSkillScreenEffect 0xc4 B
+  (0x56ad8..0x56b3c) y createSkillEffect 0x11e B (0x56b5c..0x56c78,
+  mucho menor que sugería el contrato).
+- Erratas/notas de trazado sobre §7: (1) setScreenEffect se llama con
+  r0 = 0 y r1 = 0 (2 primeros args a 0, el contrato no los menciona;
+  firma real screenfx.h: tipo, modo, color, nivel, duración);
+  (2) color = fx_color_set[(s8)fx_color_tbl[fila*5+f]] — el índice
+  sale del byte de COLOR_DATA y entra al colorSet (el contrato lo
+  describía al revés); (3) un byte de start < 0 hace RETURN de TODA
+  createSkillScreenEffect (bmi @0x56af8 → pop), no solo de la fila;
+  (4) gates §7.2 verificados: tipo 0x7b exige bit0 de unit[0xc] EN 0
+  (bmi @0x56bda salta) y tipo 0x7c lo exige EN 1 (bpl @0x56be8 salta)
+  — condiciones OPUESTAS; (5) dur = (s16)hit_data[skill*9] -
+  (s8)frame_data[...] para moving <= 1, effectTotalFrame(tipo) para
+  moving > 1; (6) handle < 0 corta el bucle (blt @0x56c38), bit0 de
+  moving_data impide el store, contador cnt = (cnt == 9) ? 1 :
+  (u8)(cnt+1) con store en unit + (cnt+0xc)*4 + 4 y unit[0x30] = cnt;
+  (7) skills 3/0x14 resetean el contador ANTES del bucle.
+- Golden: tests/skillfx_golden.c (driver stdin: fxb/tyb/mvb/vwb/hit/
+  srow/sst/cidx/cset/alpha/ftot/skip/hnd/etf/ub/uw/call se|ce/dump;
+  hooks SE/CEO/ETF; skipMakeEffect = port real) + tests/skillfx_test.py
+  (espejo Python INDEPENDIENTE con la semántica EXACTA de
+  skipMakeEffect @0x56a9c: última entrada con id que gane, frame ==
+  entry[3] -> 0, si no (frame != entry[2]) != 0, sin match -> 0): 6
+  casos — screen-hit (acierto/fallo de skill y frame/abort por
+  terminador), ce-basico (dur = hit - f, store unit+0x34), ce-wrap9
+  (wrap 9->1, f < 0 corta), ce-skip (unit[0xd] gate),
+  ce-gates (0x7b/0x7c + ETF + bit0 de moving) y ce-neg-reset (handle
+  < 0 corta, reset 3/0x14). OK en 2 configs (cc -O2 base + ASAN+UBSan
+  sin diagnósticos). Los SRCS de 6 goldens previos que compilan
+  combat.c añaden effectstate.c (nueva dependencia de enlace).
+  Suite completa 199/199; make -C port all 0 warnings. pycodestyle OK.
+- Deuda A5 (getEffectTotalFrame): SIN CAMBIO (sigue como hook).
+
 ## u-BM5.86 (2026-12-17) — clúster shake/halo/alpha de unidad (contract_combate §13, 2 fns)
 
 - Hallazgo de alcance: de las 4 funciones del §13, updateShake 0x48fa8

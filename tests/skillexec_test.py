@@ -40,7 +40,7 @@ class Sim:
         self.mv = [0] * (NSKILL * 0x28)
         self.ht = [0] * (NSKILL * 0x12)
         self.vw = [0] * (NSKILL * 0x28)
-        self.tft = [0] * 64
+        self.tft = [0] * 256
         self.skip = [0] * 32
         self.frame = 4
         self.fx_mode = 0

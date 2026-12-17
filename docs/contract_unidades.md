@@ -318,10 +318,51 @@ Coordenadas de los rects de selectHeroTouch (§11) consistentes con este dibujo:
 ## PENDIENTES
 
 
-## 16. createNewUnitImage 0x434e4 (152 B) — u244 (CERRADO trazado 1:1, sin port)
+## 16. createNewUnitImage 0x434e4 (152 B) — u244 / CORREGIDO y PORTADO u539
 
 dynsym #1303 (0x434e5, 152 B). Creador de texturas sub-imagen a partir
-de un recurso de atlas.
+de un recurso de atlas. **CORRECCION u539 (capstone insn-a-insn)**: el
+trazado u244 de abajo invirtió los args y leyó mal el count; la
+semántica correcta (coincide con `docs/c05_fase2_retrazado.md:3524`):
+
+```
+createNewUnitImage(img /*r0*/, res /*r1*/, texOut /*r2*/):
+FILE_GetResourceData 0x6c20c(res /*r1 de entrada*/, &buf /*sp[0x24]*/) @0x434f4;
+T     = UTIL_ByteToInt 0x6bd74(buf, 0);       @0x434fc  (BE s32 @buf[0] —
+                                               es el OFFSET del header, NO el count)
+count = UTIL_ByteToShort 0x6bd9e(buf, T);     @0x43506  → sp[0xc] (cota del bucle, BE s16)
+cw    = UTIL_ByteToShort(buf, T+2);           @0x43510  → sp[0x10] (celda X)
+ch    = UTIL_ByteToShort(buf, T+4);           @0x4351a  → sp[0x14] (celda Y)
+tabla = buf + T + 6;                           @0x4351e (r5)
+for (i = 0; i < count; i++) {                  @0x43522-72
+    w_i = UTIL_ByteToShort(buf, tabla+0);      @0x43528  → r6
+    h_i = UTIL_ByteToShort(buf, tabla+2);      @0x43532  → sp[0x18]
+    __aeabi_idivmod 0x6ea94(i, 5) @0x4353c → r1 = i%5;
+    r2 = (i%5) * sp[0x10] (cw)                 @0x43548  → sp[0x1c]
+    __aeabi_idiv 0x6e9b8(i, 5) @0x4354e → r0 = i/5;
+    GL_CreateSubTextureByImage 0x6cab4(
+        r0 = texOut — AVANZA 4 por sprite (adds r7,#4 @0x4356a), se pasa
+             el PUNTERO al slot, no el valor;
+        r1 = img (el r0 de entrada, ldr [sp,#8] @0x43554);
+        r2 = sp[0x1c] = (i%5)*cw;
+        r3 = sp[0x14] * (i/5) = ch*(i/5)       @0x4355a;
+        sp[0] = w_i, sp[4] = h_i)              @0x43566;
+    tabla += 4;                                @0x43544
+}
+MC_knlFree 0x6bfc4(buf);                        @0x43574 (r0 = buf, ldr @0x4356e)
+```
+
+Es decir: rejilla de 5 columnas — sprite i en ((i%5)*cw, (i/5)*ch) con
+tamaño (w_i, h_i) leído del recurso. Erratas del trazado u244 original
+(dejado abajo como registro): llamaba "n" al ByteToInt y lo usaba de
+count (el count real es el primer s16 del header en buf+T); invertía
+r0/r1 (el recurso es r1, no r0; el img va a GL_ como r1); y citaba
+ambiguamente la fórmula de sy. 10 callers bl @0x436fa, 0x438fa,
+0x43af8, 0x43d18, 0x43f56, ... (openPaint/gameMenu región 0x43xxx).
+Port: `atlas_create_new_unit_image` en atlas.c/h (u539, hooks FILE_/
+UTIL_/GL_/MC_); golden tests/createnewunitimage_test.py 4 casos.
+
+--- trazado u244 original (con erratas, ver arriba) ---
 
 ```
 createNewUnitImage(res /*r0*/, img /*r1*/, texOut /*r2*/):

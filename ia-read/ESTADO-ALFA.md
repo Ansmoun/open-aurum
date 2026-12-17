@@ -463,6 +463,31 @@ constantes verificadas: KEY_STR_190 @0x75b09, "%d %s" @0x75b40,
 hooks que logean tokens. Verificacion: suite 202 corridas verde, make
 all 0 warnings.
 
+## u539 (2026-12-17) — createNewUnitImage portado 1:1 + golden; trazado u244 corregido
+
+atlas_create_new_unit_image (0x434e4, 152 B) en atlas.c/h con
+AtlasUnitImgEnv de hooks (FILE_GetResourceData 0x6c20c,
+UTIL_ByteToInt 0x6bd74, UTIL_ByteToShort 0x6bd9e,
+GL_CreateSubTextureByImage 0x6cab4, MC_knlFree 0x6bfc4) — va en
+atlas.c porque el Makefile (intocable) tiene lista explicita de
+fuentes. Verificacion insn-a-insn: **CORRECCION mayor al trazado u244
+de contract_unidades §16** — (1) UTIL_ByteToInt(buf, 0) NO es el
+count: es el OFFSET del header (T, BE s32); el count es el primer BE
+s16 en buf+T y es la cota del bucle (sp+0xc, cmp/blt @0x43570);
+(2) args reales: r0=img (pasa a GL_CreateSubTextureByImage como r1),
+r1=res (el recurso que lee FILE_GetResourceData), r2=texOut (puntero
+que AVANZA 4 por sprite, se pasa el puntero al slot); (3) rejilla de
+5 columnas exacta: (i%5)*cw con idivmod 0x6ea94 y (i/5)*ch con idiv
+0x6e9b8, tamano (w_i, h_i) = par BE s16 en buf+T+6+4i; (4) fw/fh del
+trazado viejo eran cw (celda X, buf+T+2) y ch (celda Y, buf+T+4).
+La semantica correcta ya estaba en c05_fase2_retrazado.md:3524 — el
+contrato u244 quedo reescrito con el trazado verificado y las erratas
+registradas. Golden tests/createnewunitimage_golden.c +
+createnewunitimage_test.py: 4 casos (g7, g12, g0, gneg). Nota: dos
+intentos de compilacion fallidos por "/*" dentro del comentario de
+bloque del header (errata conocida); corregido antes del commit.
+Verificacion: make all 0 warnings.
+
 
 JORNADA 2026-12-16 (2a sesion, arranque UTC; reloj por /tmp/jornada_inicio)
 — U-F0.116 [C11] + Fase 2 [C05] + [C07]. Rama `agent/alfa` = main `7e286bb`

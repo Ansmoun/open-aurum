@@ -165,13 +165,19 @@ void boss_set_guard_off(unsigned char *flag, int v)
  *   (@0x2386a..0x23880; cualquier fallo devuelve 0);
  *   occ == -1 -> 1 (@0x23884 adds r2,occ,#1 + beq); occ == unit_idx ->
  *   1 (@0x2388c); occ == 0x7f -> 0 (@0x23892); tipo de occ == 2 -> 0
- *   (@0x238aa); resto: sbcs @0x238b0 = carry de cmp tipo,#2, es decir
- *   (u32)tipo > 2 (el 5o arg entra en flag y se cancela en la resta). */
+ *   (@0x238aa).
+ *   COLA CORREGIDA en u542 (re-traza capstone del epilogo): el sbcs
+ *   @0x238b0 usa el carry del subs r3,r0,#1 INMEDIATAMENTE anterior
+ *   (@0x238ae), que pisa el carry del cmp tipo,#2 @0x238a8. Con
+ *   C = (dir != 0): sbcs r0,r3 = dir - (dir-1) - !C = C. El retorno es
+ *   (strict != 0); el tipo SOLO veta por igualdad (beq tipo==2). El
+ *   hipotesis u295a "(u32)tipo > 2" era incorrecta: el 5o arg NO se
+ *   cancela en la resta. El unico caller (moveBoss2Target @0x5cca4,
+ *   verificado por scan de BL) pasa strict = 0 -> la cola devuelve 0. */
 int boss_check_position_move_boss(const unsigned char *units,
                                   unsigned char *board, int x, int y,
                                   int unit_idx, unsigned char strict)
 {
-    (void)strict;
     if (y < 0 || x < 0)
         return 0;
     int w = (signed char)board[0x5155];
@@ -195,7 +201,7 @@ int boss_check_position_move_boss(const unsigned char *units,
     int type = (short)*(const short *)(units + (size_t)occ * 0x1e0 + 0xa6);
     if (type == 2)
         return 0;
-    return (unsigned int)type > 2;
+    return strict != 0;
 }
 
 /* setBossTargetArea @ELF 0x5cb34: idx = bossAreaIndex (global 0x11c44c

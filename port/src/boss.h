@@ -66,8 +66,9 @@ int boss_get_status_guard_off(const unsigned char *flag);
 /* checkPositionMoveBoss @ELF 0x23810: valida el tile (x,y) del board para
  * la unidad unit_idx (variante boss de checkPositionMoveO @0x23728: sin
  * consulta de walkable +0xd y margen interior solo para tipo 1).
- * strict es el 5o arg del binario; el resultado final no depende de el
- * (sbcs @0x238b0 solo usa el carry de cmp tipo,#2). */
+ * strict es el 5o arg del binario y decide la cola: tipo del ocupante == 2
+ * -> 0, resto (strict != 0) (u542: el carry del sbcs @0x238b0 viene del
+ * subs dir-1 previo, que pisa el del cmp tipo,#2). */
 int boss_check_position_move_boss(const unsigned char *units,
                                   unsigned char *board, int x, int y,
                                   int unit_idx, unsigned char strict);

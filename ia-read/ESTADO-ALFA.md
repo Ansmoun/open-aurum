@@ -531,6 +531,30 @@ erratas. Golden tests/combatimgs_golden.c + combatimgs_test.py: 4
 casos (elem, freece, freeskill, loadskill). Verificacion: make all 0
 warnings.
 
+## u542 (2026-12-17) — CORRECCIÓN del tail de checkPositionMoveBoss (§15.2, refina u295a)
+
+Re-traza capstone completa de 0x23810..0x238c8 (literales crudos
+verificados: 0x5155/0x5156/0x4728 @0x238b8-c0; directPoint GOT 0x7935c
+en AMBAS consultas — el 2o literal 0x55abe @0x238c8 con add r3,pc
+@0x2389a da base 0x2389e, no 0x2389c). Hallazgo: el sbcs @0x238b0 usa
+el carry del `subs r3, r0, #1` @0x238ae INMEDIATAMENTE anterior, que
+pisa el carry del `cmp tipo, #2` @0x238a8 → retorno = (dir != 0),
+no "(u32)tipo > 2" como portó u295a (el 5o arg NO se cancela: ES el
+resultado; el tipo solo veta por beq == 2). Unico caller verificado
+por scan de BL: moveBoss2Target @0x5cca4 con dir = 0 → la cola
+devuelve 0 (cambia m2t: tile ocupado por tipo != 2 ahora = "llego",
+antes "en ruta"). Semantica completa consolidada: bounds → 0;
+occ == 0xff → 1 (adds r4+1+beq, NO "u<0 → 1" del pdc); occ == 0x7f →
+0 (cae a la cola, con escape occ == unit_idx antes); margen interior
+solo para occ ∈ [0,0x7e] con tipo de unit_idx == 1; cola común:
+occ == unit_idx → 1, occ == 0x7f → 0, tipo de occ == 2 → 0, resto
+(strict != 0). Corregidos: port/src/boss.{c,h} (tail + comentarios),
+espejo tests/bosstgt_test.py (boss_check_pos con 5o arg, m2t pasa 0),
+docs/contract_combate.md §15.2 (QUIRK RESUELTO) + índice u165.
+Verificacion: bosstgt_test.py 0 fallos (espejo y driver corregidos en
+paralelo), boss/bossanim/bossevt ok, suite 205 corridas verde, make
+all 0 warnings.
+
 
 JORNADA 2026-12-16 (2a sesion, arranque UTC; reloj por /tmp/jornada_inicio)
 — U-F0.116 [C11] + Fase 2 [C05] + [C07]. Rama `agent/alfa` = main `7e286bb`

@@ -1556,23 +1556,30 @@ Inicializa el estado del boss de evento. Caller: createEventBoss
 3. bossAreaIndex = -1; bossSkillNum = -1 (@0x5be94..0x5bea6, cola
    incondicional — también para idx > 5).
 
-### 15.2 checkPositionMoveBoss(board, x, y, arg4, dir) — ELF 0x23810 / G 0x33810
+### 15.2 checkPositionMoveBoss(board, x, y, arg4, dir) — ELF 0x23810 / G 0x33810 — u542 (RESUELTO, corrige u295a)
 
 Valida el movimiento del boss a la celda (x, y) del tablero. Caller:
-moveBoss2Target @0x5cca4. Tablero: +0x5155 u8 filas, +0x5156 u8 cols,
-celda = board + 0x33*x + y + 0x4728, unidad en celda[+4] (u8).
+moveBoss2Target @0x5cca4 (único BL a 0x23810, verificado por scan).
+Tablero: +0x5155 u8 filas, +0x5156 u8 cols, celda = board + 0x33*x + y
++ 0x4728, unidad en celda[+4] (u8). occ = (s8)unidad.
 - Fuera de rango (x < 0, y < 0, x >= filas o y >= cols) → 0.
-- celda libre (u == 0x7f) o u < 0 → 1.
-- Consulta directPoint (slot 0x7935c): dp = directPoint + 0xa4 +
-  y*480 (y*15<<5); (s16)dp[+2]:
-  - == 1 → si x > 0 e y > 0 re-checkea celda vecina (x < filas-1,
-    y < cols-1) antes de resolver.
-  - != 2 → resultado = sbcs con dir (var_4h): comparación
-    (dir - 1) que decide el retorno final.
-- Return 0/1 según esas ramas. QUIRK: la lógica fina de retorno
-  (0x23882..0x238b2) está mangled en el pdc (sbcs con arg de stack);
-  re-verificar con capstone al portear. El caller moveBoss2Target
-  (PORTADA) ya consume el resultado.
+- occ == 0xff → 1 (celda libre; @0x23884 adds r2,occ,#1 + beq).
+- occ ∈ [0,0x7e] y tipo de unit_idx (@0x23864, s16 @directPoint +
+  unit_idx*0x1e0 + 0xa6) == 1 → exige interior (y > 0, x > 0,
+  x < filas-1, y < cols-1; fallo → 0). occ == 0x7f u occ < 0 saltan
+  esta consulta (@0x23848 beq / @0x2384e bpl).
+- Cola común (@0x23888..0x238b2): occ == unit_idx → 1; occ == 0x7f → 0;
+  tipo de occ (@0x238a6, s16 @directPoint + occ*0x1e0 + 0xa6) == 2 → 0;
+  resto → retorno = carry del sbcs @0x238b0.
+- CORRECCIÓN u542 (re-traza capstone del epílogo; la hipótesis u295a
+  "sbcs = carry de cmp tipo,#2 → (u32)tipo > 2" era INCORRECTA): el
+  carry del sbcs r0,r3 viene del `subs r3, r0, #1` @0x238ae
+  INMEDIATAMENTE anterior, que pisa el carry del cmp @0x238a8. Con
+  r0 = (u8)dir (5º arg) y C = (dir != 0): r0 = dir - (dir-1) - !C = C.
+  Retorno final = (dir != 0); el tipo SOLO veta por igualdad (beq == 2).
+  El único caller pasa dir = 0 (@0x5cc7c movs r5,#0; @0x5cca2 str
+  [sp]) → la cola devuelve 0. Port: boss.c
+  boss_check_position_move_boss; espejo: tests/bosstgt_test.py.
 
 ### 15.3 createEventBoss — ELF 0x5bf4c — u296 (PORTADO)
 
@@ -2171,7 +2178,9 @@ drawInGameBagButton real: ver contract_hud §4 (u228).
 11. u165: jumptable de initEventBoss (¿áreas distintas por boss?,
     §15.1) y lógica fina de retorno de checkPositionMoveBoss (§15.2) —
     RESUELTO en u295 (§15.2) y u296 (§15.1: tablas por boss, no hay
-    "mismas coords"; ver §15.3 createEventBoss).
+    "mismas coords"; ver §15.3 createEventBoss). RE-RESUELTO en u542:
+    el retorno fino de §15.2 es (dir != 0) (sbcs con el carry del subs
+    dir-1 previo), no (u32)tipo > 2 como portó u295a.
 12. u166: conflicto de nombre en *slot 0x11c444 (bossSkillNum §10.1 vs
     myGEM §16.0) y *slot exactos de currentMainInvenSize/mainItemInven
     — resolver con relocations al portear.

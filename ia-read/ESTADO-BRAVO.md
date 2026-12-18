@@ -3635,3 +3635,25 @@ lecturas PT_LOAD):
   respuesta 4x). u-D1/u-D2/u-D3 en local en agent/bravo.
 - Siguiente: u-D4 (correccion erratas 1-2 + golden optionDataKey) o
   createChangePaletteImage @0x601d4 (atlas.c).
+
+## WIP u-D4 (DELTA) — createChangePaletteImage @0x601d4: primeros 74 insn trazados + dynsym resuelto (preparacion, jornada rev. 8)
+
+- Dynsym de los callees: 0x1b490 JNI_CreateImage, 0x6c20c
+  FILE_GetResourceData, 0x6bec0 PNG_Get_PLTE_POS, 0x6befc
+  PNG_Get_PLTE_Count, 0x6bd74 UTIL_ByteToInt, 0x6bf3c PNG_Write_CRC,
+  0x1b698 JNI_CreateDataImage, 0x6bfc4 MC_knlFree, 0x1ad04 = memcpy
+  (blx PLT).
+- Flujo preliminar (0x601d4..0x6027e, 74 insn): firma (r0 = recurso A,
+  r1 = recurso B, r2 = id de paleta s32). Si r2 < 0 → return
+  JNI_CreateImage(r0, r1) (imagen sin cambiar paleta). Si no:
+  FILE_GetResourceData(r1, &sp[8]) (PNG base) + FILE_GetResourceData(r0,
+  &sp[0xc]) (MAPA de paletas); PLTE_POS/PLTE_Count del PNG base
+  (r5 = pos, r7 = len = 3*n); loop sobre records de 5 B del mapa
+  (bound (s8)map[4], id en (s8)map[5k+5], UTIL_ByteToInt(map, 5k+6) al
+  match — la aritmetica offset/id del mapa queda POR CERRAR: header vs
+  stride, verificar con un mapa real de los assets); memcpy(mapa + off,
+  base + r5 + 8, 3*r7) via blx 0x1ad04; PNG_Write_CRC(base) 0x6bf3c;
+  JNI_CreateDataImage(base, sp[4]) 0x1b698 → r4 (resultado); MC_knlFree
+  de mapa y base (0x6bfc4 x2); return r4.
+- PENDIENTE u-D4: cerrar layout del mapa de paletas (dump de un recurso
+  real), port en atlas.c, golden espejo, fila SUBSISTEMAS/matriz.

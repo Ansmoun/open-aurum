@@ -152,3 +152,37 @@ void mainmenu_paint(MainMenu *m, Canvas *vp, UiTextList *text)
 int mainmenu_pending(const MainMenu *m) { return m->pending; }
 
 void mainmenu_clear_pending(MainMenu *m) { m->pending = 0; }
+
+/* ===== drawNewGame @0x3af70 (u-D9; trazado en mainmenu.h y §107) ===== */
+
+void mainmenu_paint_new_game_1to1(MainMenuNewGameState *st,
+                                  const MainMenuNewGameEnv *env)
+{
+    int i;
+
+    env->draw_game_ui_width_box(env->ud, 0, 0x14, 0x96, 0, 0x11);
+    env->grp_set_color(env->ud, 0x94a6c4);        /* 0x3af86 */
+    env->gl_set_font_type(env->ud, 3);            /* 0x3af8c */
+    env->gl_draw_string(env->ud, "KEY_STR_0", 0x4b, 0x1e, 4); /* 0x3af9a */
+    env->gl_set_font_type(env->ud, 2);            /* 0x3afa2 */
+    for (i = 0; i < 3; i++) {
+        int y = st->cy - 0x71 + i * 0x54;
+
+        env->draw_game_ui_box(env->ud, st->cx - 0xa0, y, 0x140, 0x50,
+                              0, 0);              /* 0x3afd2 */
+        env->grp_set_color(env->ud, 0xffffff);    /* 0x3afd8 */
+        if (st->save_pos[i] != -1)                /* 0x3afe6-ea */
+            env->draw_save_slot(env->ud, st->cx, y + 0xc, i); /* 0x3aff6 */
+        else
+            env->gl_draw_string(env->ud, "Empty", st->cx, y + 0x28,
+                                4);               /* 0x3b008 */
+    }
+    for (i = 0; i < 3; i++) {
+        if (i == *st->p_10edf1)                   /* 0x3b026-2a (relectura) */
+            env->grp_draw_image(env->ud,
+                                *(void **)((uint8_t *)st->base_img + 0x18),
+                                st->cx - 0x74, st->cy - 0x2b + i * 0x54,
+                                0);               /* 0x3b03a */
+    }
+    env->draw_cancel_button(env->ud);             /* 0x3b04a */
+}

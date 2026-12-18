@@ -5772,3 +5772,36 @@ Golden: tests/optmainmenu_golden.c + tests/optmainmenu_test.py — 3
 casos x2 configs (depth1 completo con offsets 480-0x8c/320-0x54,
 depth0 early-exit, neg_arg 0xfb -> -5 por el ldrsb; stubs embebidos),
 espejo Python independiente. 6/6 OK.
+
+## §107 (u-D9) — drawNewGame @0x3af70 — trazado insn a insn + golden espejo
+
+drawNewGame (0x3af70..0x3b050):
+- Titulo identico a drawMainMenuOption §106: drawGameUIWidthBox
+  (0,0x14,0x96,0,[sp]=0x11) 0x61964; GRP_SetColor(0x94a6c4, literal
+  @0x3b054); GL_SetFontType(3); GL_DrawString("KEY_STR_0" via lit
+  0x3b058 + pc 0x3af9a, 0x4b, 0x1e, 4); GL_SetFontType(2).
+- Ancla: r4 = *(0x3b05c) + 0x3afac = 0x79eb4 — la MISMA base GOT que
+  paintGame2 §104; los offsets [r4, lit] son NEGATIVOS (sign-extend:
+  0xfffff35c = -0xca4 etc.). Los slots con pc=+0x100 dan globals
+  equivocados (cardInvenMaxSize etc.); verificado con el pc correcto:
+  CX 0x1ec188 (GOT 0x79210), CY 0x1ec184 (0x79214), savePos 0x110a22
+  (0x79278), 0x10edf1 (0x7925c), baseImg 0x11c7b4 (0x792bc).
+- Bucle 3 slots (r6 = i 0..2, r5 = y = CY-0x71, +0x54 por iter):
+  drawGameUIBox 0x61670(CX-0xa0, y, 0x140, 0x50, [sp]=0, [sp+4]=0);
+  GRP_SetColor(0xffffff, literal @0x3b068); r3 = ldrsh [savePos + i*2]
+  (0x3afe6): != -1 -> drawSaveSlot 0x3ad84(CX, y+0xc, (s8)i) 0x3aff6;
+  == -1 -> GL_DrawString("Empty" via lit 0x3b070 + pc 0x3b006, CX,
+  y+0x28, 4) 0x3b008.
+- Bucle resaltado (r5 = i 0..2, r6 = y = CY-0x2b, +0x54 por iter):
+  ldrb r3,[0x10edf1] RELEIDO cada iteracion (0x3b026); si i == ese byte:
+  GRP_DrawImage 0x6964a(r0 = *(u32*)(baseImg + 0x18) (0x3b034),
+  r1 = CX-0x74 ([sp,0xc] = (CX-0xa0)+0x2d-1), r2 = y, [sp]=0) 0x3b03a.
+- drawCancelButton 0x60bdc (0x3b04a); pop. Pool 0x3b052-0x3b078.
+
+Port (u-D9): mainmenu_paint_new_game_1to1 en port/src/mainmenu.c con
+MainMenuNewGameState (cx/cy/save_pos[3]/p_10edf1 puntero por la
+relectura/base_img) + MainMenuNewGameEnv (hooks de las 8 llamadas).
+Golden: tests/newgame_golden.c + tests/newgame_test.py — 3 casos x2
+configs (full 3 slots, empty1 con -1 -> Empty, hl2; ASAN limpio tras
+dar a base_img un struct con img en +0x18), espejo Python independiente.
+6/6 OK.

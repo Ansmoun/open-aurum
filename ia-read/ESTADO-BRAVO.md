@@ -3775,3 +3775,25 @@ lecturas PT_LOAD):
   1:1+golden). make -C port all 0 warnings; pycodestyle OK.
 - Siguiente: drawNewGame @0x3af70 (BOOT/MENU, 1:1 sin golden) o Bandas
   3/4.
+
+## u-D9 (DELTA) — drawNewGame @0x3af70 trazado + replica 1:1 con hooks + golden espejo (jornada 2, rev. 12)
+
+- **Trazado** (docs/c05_fase2_retrazado.md §107): titulo = mismo bloque
+  de §106 (WBOX 0x11, color 0x94a6c4, KEY_STR_0, fonts 3/2); ancla r4 =
+  0x79eb4 (la misma de paintGame2 §104; offsets NEGATIVOS — un pc mal
+  alineado da globals equivocados, corregido y documentado); 3 slots:
+  drawGameUIBox(CX-0xa0, CY-0x71+i*0x54, 0x140, 0x50, 0, 0) +
+  GRP_SetColor(0xffffff); savePos 0x110a22 s16[i] != -1 ->
+  drawSaveSlot(CX, y+0xc, i), == -1 -> GL_DrawString("Empty", CX,
+  y+0x28, 4); bucle de resaltado con ldrb de 0x10edf1 RELEIDO cada
+  iteracion -> GRP_DrawImage(*(u32*)(baseImg+0x18), CX-0x74, y, 0);
+  drawCancelButton.
+- **Port**: mainmenu_paint_new_game_1to1 en port/src/mainmenu.c con
+  MainMenuNewGameState + MainMenuNewGameEnv (hooks de las 8 llamadas).
+- **Golden**: tests/newgame_golden.c + tests/newgame_test.py — 3 casos
+  x2 configs (full/empty1/hl2), espejo Python independiente, ASAN
+  limpio. 6/6 OK.
+- **Matriz**: regenerada (767 portadas / 735 con golden; fila 0x3af70 ->
+  1:1+golden). make -C port all 0 warnings; pycodestyle OK.
+- Siguiente: Bandas 3/4 de la matriz o filas BOOT/AUDIO restantes sin
+  golden (BGM_PlayMusic 0x6c0fe, BGM_PauseMusic 0x6c168).

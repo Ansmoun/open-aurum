@@ -5741,3 +5741,34 @@ Golden: tests/gamemaininit_golden.c + tests/gamemaininit_test.py — 4
 casos (ko->menu 1, ja->2/menu 4, en->0/menu 4, sizes con dims no
 default), espejo Python independiente. 4/4 OK (stubs de audio embebidos
 en el driver, sin dependencias de /tmp).
+
+## §106 (u-D8) — drawMainMenuOption @0x2d8bc — trazado insn a insn + golden espejo
+
+drawMainMenuOption (0x2d8bc..0x2d92c):
+- 0x2d8be-c8: drawGameUIWidthBox 0x61964 con (r0=0, r1=0x14, r2=0x96,
+  r3=0, [sp]=0x11) — 5º argumento en pila (0x2d8c6 str r3,[sp]).
+- 0x2d8ce-d0: GRP_SetColor 0x69228 con literal absoluto @0x2d930 =
+  0x94a6c4 (sin pc-rel; ya definido como OPT_COL_TITLE en optionsmenu.c).
+- 0x2d8d4-d6: GL_SetFontType 0x6c278(3); 0x2d8da-e4: GL_DrawString
+  0x6c414("Y_STR_2" .rodata 0x75dd3 via lit 0x2d934 + pc 0x2d8e8, 0x4b,
+  0x1e, r3=4); 0x2d8e8-ea: GL_SetFontType(2); 0x2d8ee: drawCancelButton
+  0x60bdc.
+- 0x2d8f2-fc: gate ldrb sobre GOT 0x796a8 -> optionMenuDepth 0x10ea5d
+  (dynsym con nombre): ==1 -> continua; !=1 -> pop 0x2d92c.
+- Rama depth==1 (0x2d8fe-28):
+  - drawOptionData 0x2944c(r0 = *(u32*)0x1ec188 (CX, GOT 0x79210) - 0x8c,
+    r1 = *(u32*)0x1ec184 (CY, GOT 0x79214) - 0x54, r2 = (s8)*(u8*)
+    0x10edf1 (GOT 0x7925c, ldrsb @0x2d910 CON signo)).
+  - 0x2d920-28: adds r0,r4 (r4 = EL PUNTERO 0x10edf1, no el valor) ->
+    optionDataTouch 0x2d7e8 y optionDataKey 0x2d660 reciben &global.
+- Pool de literales 0x2d92e-0x2d962; siguiente funcion @0x2d978.
+
+Port (u-D8): opt_paint_main_menu_1to1 en port/src/optionsmenu.c con
+OptMainMenu1State (depth/cx/cy/loader_arg) + OptMainMenu1Env (hooks de
+las 8 llamadas). optionsmenu_paint (la pantalla real) sigue siendo
+adaptacion con layout ajustado por el usuario — esta replica es el
+espejo 1:1 del ELF para el golden.
+Golden: tests/optmainmenu_golden.c + tests/optmainmenu_test.py — 3
+casos x2 configs (depth1 completo con offsets 480-0x8c/320-0x54,
+depth0 early-exit, neg_arg 0xfb -> -5 por el ldrsb; stubs embebidos),
+espejo Python independiente. 6/6 OK.

@@ -3754,3 +3754,24 @@ lecturas PT_LOAD):
   1:1+golden). make -C port all 0 warnings; pycodestyle OK.
 - Siguiente: Banda 2 opciones/boot de docs/ASM-VERIFICACION.md (filas sin
   golden del subsistema opciones/boot); luego Bandas 3/4 si se agota.
+
+## u-D8 (DELTA) — drawMainMenuOption @0x2d8bc trazado + replica 1:1 con hooks + golden espejo (jornada 2, rev. 11)
+
+- **Trazado** (docs/c05_fase2_retrazado.md §106): drawGameUIWidthBox
+  (0,0x14,0x96,0,[sp]=0x11); GRP_SetColor(0x94a6c4, literal absoluto
+  @0x2d930 = OPT_COL_TITLE del port); GL_SetFontType(3);
+  GL_DrawString("Y_STR_2" 0x75dd3, 0x4b, 0x1e, 4); GL_SetFontType(2);
+  drawCancelButton; gate ldrb optionMenuDepth (GOT 0x796a8 -> 0x10ea5d,
+  dynsym con nombre) == 1; rama: drawOptionData(CX-0x8c, CY-0x54,
+  (s8)*(u8*)0x10edf1 ldrsb CON signo) + optionDataTouch/Key con el
+  PUNTERO &0x10edf1 (adds r0,r4, no el valor). depth!=1 -> pop.
+- **Port**: opt_paint_main_menu_1to1 en port/src/optionsmenu.c con
+  OptMainMenu1State + OptMainMenu1Env (hooks de las 8 llamadas);
+  optionsmenu_paint sigue siendo la adaptacion con layout del usuario.
+- **Golden**: tests/optmainmenu_golden.c + tests/optmainmenu_test.py — 3
+  casos x2 configs (depth1/depth0/neg_arg 0xfb->-5), espejo Python
+  independiente, stubs embebidos. 6/6 OK.
+- **Matriz**: regenerada (767 portadas / 734 con golden; fila 0x2d8bc ->
+  1:1+golden). make -C port all 0 warnings; pycodestyle OK.
+- Siguiente: drawNewGame @0x3af70 (BOOT/MENU, 1:1 sin golden) o Bandas
+  3/4.

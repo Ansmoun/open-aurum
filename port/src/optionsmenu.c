@@ -490,3 +490,23 @@ void optionsmenu_free(OptionsMenu *m)
     free(m->base1);
     free(m);
 }
+
+/* ===== drawMainMenuOption @0x2d8bc (u-D8; trazado en optionsmenu.h y
+ * §106) ===== */
+
+void opt_paint_main_menu_1to1(OptMainMenu1State *st,
+                              const OptMainMenu1Env *env)
+{
+    env->draw_game_ui_width_box(env->ud, 0, 0x14, 0x96, 0, 0x11);
+    env->grp_set_color(env->ud, 0x94a6c4);          /* 0x2d8d0 */
+    env->gl_set_font_type(env->ud, 3);              /* 0x2d8d6 */
+    env->gl_draw_string(env->ud, "Y_STR_2", 0x4b, 0x1e, 4); /* 0x2d8e4 */
+    env->gl_set_font_type(env->ud, 2);              /* 0x2d8ea */
+    env->draw_cancel_button(env->ud);               /* 0x2d8ee */
+    if (st->depth != 1)                             /* 0x2d8fa-fc */
+        return;
+    env->draw_option_data(env->ud, st->cx - 0x8c, st->cy - 0x54,
+                          (signed char)st->loader_arg); /* 0x2d91c */
+    env->option_data_touch(env->ud, &st->loader_arg);   /* 0x2d922 */
+    env->option_data_key(env->ud, &st->loader_arg);     /* 0x2d928 */
+}

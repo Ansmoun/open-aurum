@@ -3109,3 +3109,23 @@ int save_check_experience_not_regist(void)
 {
     return 0;                                       /* movs r0,#0 @0x1d34c */
 }
+
+/* ===== u554: showGemDataChangeWarning @0x6c0c4 (contract_inventario
+ * §1.8) ===== */
+
+/* showGemDataChangeWarning @ELF 0x6c0c4..0x6c0d2 (Thumb, verificado
+ * con capstone insn a insn): push {r3,lr}; r0 = literal w(0x6c0d4) =
+ * 0x0000b3f6 con add r0,pc @0x6c0c8 (pc = insn+4 = 0x6c0cc, regla
+ * u551) -> 0x774c2 = "KEY_STR_2042\0" (bytes verificados contra el
+ * ELF); bl 0x1cc74 (getLocalizedString) @0x6c0ca; bl 0x1cf8c
+ * (callSystemPopup, puente JNI "callPopup", jboolean 0/1;
+ * contract_events §18) @0x6c0ce; pop {r3,pc} — el r0 del popup cruza
+ * sin tocar (retorno int del port). Callers: startGameInit @0x229cc y
+ * loadGemDataFromFile @0x4d5ba (hook show_warning de u523). */
+int save_show_gem_data_change_warning(SaveCtx *s)
+{
+    const char *msg;
+
+    msg = s->get_localized_string(SAVE_GEMWARN_KEY); /* bl 0x1cc74 @0x6c0ca */
+    return s->call_system_popup(msg);                /* bl 0x1cf8c @0x6c0ce */
+}

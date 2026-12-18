@@ -310,6 +310,13 @@ typedef struct SaveCtx_ {
     uint8_t *b_7931c;     /* 0x7931c */
     int *n_79320;         /* 0x79320 */
     uint16_t **p_79328;   /* 0x79328 */
+
+    /* ===== hooks u554 (showGemDataChangeWarning @0x6c0c4) =====
+     * getLocalizedString @0x1cc74 (dynsym, PLT) y callSystemPopup
+     * @0x1cf8c (puente JNI estatico "callPopup", jboolean 0/1;
+     * contract_events §18). */ 
+    const char *(*get_localized_string)(const char *key);
+    int (*call_system_popup)(const char *msg);
 } SaveCtx;
 typedef struct SaveCtx_ SaveCtx_;
 
@@ -889,5 +896,19 @@ int save_load_gem_data_from_file(SaveCtx *s, int32_t *my_gem,
  * (0x18) + free + return 0. Caller startGameInit 0x229b6-d0: si el
  * retorno != myGEM -> myGEM = 0 + saveGemData + warning. */
 int save_load_temp_gem_file(SaveCtx *s);
+
+/* String rodata del aviso de gemas: "KEY_STR_2042\0" @ELF 0x774c2
+ * (literal w(0x6c0d4) = 0x0000b3f6 + add r0,pc @0x6c0c8, pc = insn+4
+ * = 0x6c0cc -> 0x774c2, verificado byte a byte contra el ELF; errata
+ * en contract_events §18, que citaba 0x7ccc2). */
+#define SAVE_GEMWARN_KEY "KEY_STR_2042"
+
+/* showGemDataChangeWarning @ELF 0x6c0c4..0x6c0d2 (u554, Thumb,
+ * verificado con capstone; contract_inventario §1.8): unica via del
+ * aviso anti-tamper de gemas (callers startGameInit @0x229cc y
+ * loadGemDataFromFile @0x4d5ba, bl @0x6c0ce). Llama
+ * callSystemPopup(getLocalizedString("KEY_STR_2042")) y retorna el
+ * jboolean del popup (r0 cruza el pop @0x6c0d2 sin tocar). */
+int save_show_gem_data_change_warning(SaveCtx *s);
 
 #endif

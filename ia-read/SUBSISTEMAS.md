@@ -686,13 +686,13 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x49cd0 | 0x59cd0 | `addGem` | PORTADA (u522: save.c save_add_gem(int32_t *my_gem, int n); asm re-verificado insn a insn: adds/str + cap 0x3e8 (0xfa<<2) @0x49cd0..0x49ce6; QUIRK de retorno: devuelve la suma SIN cap, el cap solo escribe memoria @0x49ce4. Golden tests/gemwrite_test.py) | save.c, save.h |
 | 0x642d0 | 0x742d0 | `checkBlockSocketItem` | PORTADA (u140: item.c item_check_block_socket; NULL -> 0 (subs/beq @0x642d4-6); id = (s16)rec[0] (ldrsh @0x642dc); checkEquipItem((s8)ITEM_DATA[id*9]) bl 0x63b3c @0x642e8, beq 0x64314 -> 0 (ITEM_DATA via GOT 0x792e0 -> 0xeeaf0); sockets = (s8)rec[4] (ldrsb @0x64304); lim = (s16)ITEM_OPTION_DATA[id*0x1a + 0x18] (muls 0x1a @0x642f8, GOT 0x795f0 -> 0xe7bc2, ldrsh [r3,0x18] @0x64308); r0 = 1 @0x642fe, cmp/blt @0x6430a-c -> 1 si sockets < lim, si no 0 (movs @0x6430e); retorno (u8) @0x64310-2) | item.c, item.h, tests/inven_sck_test.py |
 | 0x64320 | 0x74320 | `checkEmptySocketItem` | PORTADA (u140: item.c item_check_empty_socket; NULL -> 0; id < 0 -> 0 (cmp/blt @0x6432e-30); checkEquipItem == 0 -> 0 (bl 0x63b3c @0x6433e); n = (s8)rec[4] (ldrsb @0x64348); loop b cond 0x6435a (cmp r3,r2; blt 0x6434e): adds r4,#2 + ldrsh r1,[r4,#4] -> slot = (s16)rec[6 + 2k]; slot < 0 -> return 1 (blt 0x64362 @0x64356); agotado -> 0 (movs @0x6435e)) | item.c, item.h, tests/inven_sck_test.py |
-| 0x5d0c0 | 0x6d0c0 | `checkEquipGroupTypeItem` | ENTENDIDO | docs/contract_inventario.md §2.1 (u172, sin port) |
+| 0x5d0c0 | 0x6d0c0 | `checkEquipGroupTypeItem` | PORTADA (u281: inventory.c inven_check_equip_group_type_item(equip_inven 0x11e872, type); asm re-verificado u554: rh=(s16)+0x13e, lh=(s16)+0x1a8, (s8)ITEM_DATA[9*id] == type; golden tests/equipgrp_golden.c) | inventory.c, inventory.h |
 | 0x63b3c | 0x73b3c | `checkEquipItem` | PORTADA | drop.h, item.c, item.h … |
 | 0x65074 | 0x75074 | `checkFullInven` | PORTADA | inventory.c, inventory.h, main.c … |
 | 0x65644 | 0x75644 | `checkFullStashInven` | PORTADA (u134: inven_check_full_stash en inventory.c; b5=(s8)ITEM_DATA[id*9+5] @0x65658-66; rama b5!=0 @0x656d4: idioma asrs/lsrs/cmp/adcs/adds#2 @0x656e0-e8 -> 2+(a<0)+(b<0)+((u32)a>=(u32)b) con a=(s8)*0x11ebc3 b=(s8)*0x11ebc2, a==b->3; rama b5==0: cap0=ldrh [0x11c934] @0x65674, bl searchItemFromInven 0x6295c @0x65676, si !=0 bl getItemTotalCount 0x65018 @0x65690 con r0 DESCARTADO (ASM literal) y r5=ldrsh [0x11c934] @0x65698; q=n/r5 trunc blx __divsi3 0x6e9b8 @0x6569e, rem blx __aeabi_idivmod 0x6ea94 @0x656a8, slots=(s8)(u8)(q+(rem!=0)) @0x656a4-c2; bgt @0x656ce -> 3 : 2 @0x656ca/d0) | inventory.c, inventory.h, tests/inven_stash_test.py |
-| 0x4f224 | 0x5f224 | `checkInvenItemUse` | ENTENDIDO | docs/contract_inventario.md §2.5 (u172, sin port) |
-| 0x5d144 | 0x6d144 | `checkLefthandEquipGroupTypeItem` | ENTENDIDO | docs/contract_inventario.md §2.3 (u172, sin port) |
-| 0x5d114 | 0x6d114 | `checkRighthandEquipGroupTypeItem` | ENTENDIDO | docs/contract_inventario.md §2.2 (u172, sin port) |
+| 0x4f224 | 0x5f224 | `checkInvenItemUse` | PORTADA (u282: inventory.c inven_check_item_use; loop quickSlot 0x795c4 (8x0xa), group 0x1a -> (u32)(c|(c-1))>>31; golden tests/invenhelper_golden.c) | inventory.c, inventory.h |
+| 0x5d144 | 0x6d144 | `checkLefthandEquipGroupTypeItem` | PORTADA (u281: inventory.c inven_check_lefthand_equip_group_type_item; solo +0x1a8; golden tests/equipgrp_golden.c) | inventory.c, inventory.h |
+| 0x5d114 | 0x6d114 | `checkRighthandEquipGroupTypeItem` | PORTADA (u281: inventory.c inven_check_righthand_equip_group_type_item; solo +0x13e, rsbs/adcs; golden tests/equipgrp_golden.c) | inventory.c, inventory.h |
 | 0x2b888 | 0x3b888 | `checkWearItem` | ENTENDIDO | contract_inventario §4 | — |
 | 0x281a0 | 0x381a0 | `checkWearItemInven` | PORTADA | shop.c, shop.h |
 | 0x30f54 | 0x40f54 | `drawCharEquip` | ENTENDIDO | contract_inventario §10.2 (u249: héroe *(0x11181c) drawUnit(0,0x78,0x91), paginación de 3 via idiv/idivmod, marco selección GRP_SetScale 0x69241(3)+GRP_DrawSubImageEX 0x69669, nombre sprintf "+%d %s" sobre tmpBuffer 0x10675c con getItemStrColor 0x29b41; caller drawInGameMenuEquipItem bl @0x316b0) |
@@ -708,15 +708,15 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x31ca4 | 0x41ca4 | `drawMyInventoryOnMenu` | PORTADA | shop.c, shop.h |
 | 0x3bc18 | 0x4bc18 | `drawMyStashInven` | ENTENDIDO | contract_inventario §12.2 (u262: gemela stash de §12.1; selectStashItemIdx/inGameMenuSelectIdx2, sin velo, pips x0=0x82−5*cells) |
 | 0x65d30 | 0x75d30 | `equipSetItemTypeCount` | ENTENDIDO | contract_inventario §3 |
-| 0x66afc | 0x76afc | `equiplimitvalue` | ENTENDIDO | contract_inventario §3 |
+| 0x66afc | 0x76afc | `equiplimitvalue` | PORTADA (u281: inventory.c inven_equip_limit_value; golden tests/equipgrp_golden.c) | inventory.c, inventory.h |
 | 0x49cec | 0x59cec | `fakeSaveGemData` | PORTADA (u522: save.c save_fake_save_gem_data; asm re-verificado: malloc(0x3e8) @0x49cf2, writePoint=4 (slot 0x79460 VERIFICADO con pool 0x49d2c), saveArray=buf (0x7945c, pool 0x49d30), writeDataInt(myGEM 0x79400) cae en buf[4..7], FILE_SaveNSData("shareGData" 0x76ea8, buf, 4) guarda buf[0..3] NO ESCRITOS — CORRECCION a §1.5: el fichero NO contiene myGEM, es un fake/señuelo real (coherente con el nombre); MC_knlFree @0x49d24. Golden gemwrite_test) | save.c, save.h |
 | 0x638dc | 0x738dc | `freeTmpItemInven` | PORTADA | shop.c, shop.h, main.c (u115; hook legacy free_tmp_item_inven conservado) |
-| 0x64cec | 0x74cec | `getEquipGroupItemId` | ENTENDIDO | docs/contract_inventario.md §2.4 (u172, sin port) |
+| 0x64cec | 0x74cec | `getEquipGroupItemId` | PORTADA (u281: inventory.c inven_get_equip_group_item_id; CORRECCIONES binarias u281 confirmadas u554 insn a insn: count==0 -> -1 (ldr r5,0xffff @0x64d88, no "return 0") y group<0 es comodin SOLO en pasada 2 (cmp r7,#0 blt @0x64d4e; pasada 1 compara siempre); pick = getRandom((s16)count)+1 @0x64d36-3c; golden tests/equipgrp_golden.c) | inventory.c, inventory.h |
 | 0x639c4 | 0x739c4 | `getEquipItemPosFromInvenItem` | ENTENDIDO | contract_inventario §3 |
 | 0x64a34 | 0x74a34 | `getEquipItemWithEnemyLevel` | ENTENDIDO | contract_inventario §4 | — |
 | 0x30e90 | 0x40e90 | `getEquipPosX` | ENTENDIDO | contract_inventario §3 |
 | 0x30eb4 | 0x40eb4 | `getEquipPosY` | ENTENDIDO | contract_inventario §3 |
-| 0x4f214 | 0x5f214 | `getInvenCooltimeCounter` | ENTENDIDO | docs/contract_inventario.md §2.7 (u172, sin port) |
+| 0x4f214 | 0x5f214 | `getInvenCooltimeCounter` | PORTADA (u282: inventory.c inven_get_cooltime_counter; byte 0x110198 slot 0x79af8; golden tests/invenhelper_golden.c) | inventory.c, inventory.h |
 | 0x62930 | 0x72930 | `getItemInvenType` | PORTADA | inventory.c, inventory.h, main.c … |
 | 0x28334 | 0x38334 | `getMainInvenItemIndex` | ENTENDIDO | contract_inventario §3 |
 | 0x3e4ac | 0x4e4ac | `handleItemInvenPopup` | ENTENDIDO | contract_ingamemenu §16 (BRAVO u11: dispatcher popups con jumptable case_uhi, portado + golden 55 casos; re-verificado insn-a-insn por ALFA u263) |
@@ -741,9 +741,9 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6295c | 0x7295c | `searchItemFromInven` | PORTADA | ingamemenu.h, inventory.c, inventory.h … |
 | 0x65708 | 0x75708 | `searchItemFromStash` | PORTADA (u134: inven_search_item_from_stash en inventory.c; r6=(s8)*0x11ebc2 via slot 0x79828 (literal add-pc 0x14116 @pool 0x65748 + pc 0x65712), r4=*(0x7977c)=0x11ebc4 (0x14060 @pool 0x6574c); loop while (s8)i<(s8)count @0x6573a-40, (s16)rec[i].id==id -> return arr+0x6a*i (muls word @0x65732-6); agotado -> 0 @0x65742) | inventory.c, inventory.h, tests/inven_stash_test.py |
 | 0x4e284 | 0x5e284 | `setDropItemForEquip` | PORTADA | drop.h, reward.h |
-| 0x4f204 | 0x5f204 | `setInvenCooltimeCounter` | ENTENDIDO | docs/contract_inventario.md §2.7 (u172, sin port) |
-| 0x4f294 | 0x5f294 | `setInvenSameGroupTypeCooltime` | ENTENDIDO | docs/contract_inventario.md §2.6 (u172, sin port) |
-| 0x6c0c4 | 0x7c0c4 | `showGemDataChangeWarning` | ENTENDIDO | docs/contract_inventario.md §1.8 (u171, sin port) |
+| 0x4f204 | 0x5f204 | `setInvenCooltimeCounter` | PORTADA (u282: inventory.c inven_set_cooltime_counter; golden tests/invenhelper_golden.c) | inventory.c, inventory.h |
+| 0x4f294 | 0x5f294 | `setInvenSameGroupTypeCooltime` | PORTADA (u282: inventory.c inven_set_same_group_type_cooltime; CORRECCION binaria confirmada u554 insn a insn: el set del contador 0x3c ocurre cuando NO se encontro ningun slot (cmp r1,#0 bne @0x4f2e8), no "si found"; golden tests/invenhelper_golden.c) | inventory.c, inventory.h |
+| 0x6c0c4 | 0x7c0c4 | `showGemDataChangeWarning` | PORTADA (u554: save.c save_show_gem_data_change_warning(SaveCtx*) con hooks get_localized_string 0x1cc74 / call_system_popup 0x1cf8c; literal verificado: w(0x6c0d4)=0xb3f6 + pc 0x6c0cc -> 0x774c2 = "KEY_STR_2042" (ERRATA en contract_events §18: citaba 0x7ccc2); retorno = jboolean del popup; golden tests/gemwarn_golden.c + gemwarn_test.py) | save.c, save.h |
 | 0x65b78 | 0x75b78 | `sortAllItemInven` | PORTADA | shop.c, shop.h |
 | 0x629d8 | 0x729d8 | `sortInventory` | PORTADA | inventory.c, inventory.h, shop.c (u111; 6 casos via tabla uhi @0x629ea, caso 4 no-op; callers reales solo arg 0) |
 | 0x65a40 | 0x75a40 | `sortItemInven` | PORTADA | shop.c, shop.h |

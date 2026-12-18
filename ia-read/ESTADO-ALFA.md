@@ -6891,3 +6891,24 @@ return value(buf, lvl); otros buf -> 0. Golden tests/plusability_golden.c
 chk 0, gate 40% pasa/falla, buf fuera, buf 0x53 borde hpmax 0, my 200
 envuelto a s8 -56). Suite 243 corridas, 0 fallos. Verificacion: make
 all 0 warnings.
+
+## u554 (2026-12-18) — showGemDataChangeWarning @0x6c0c4 portado 1:1 + golden
+
+save_show_gem_data_change_warning(SaveCtx*) en save.c/save.h; asm
+re-verificado insn a insn (0x6c0c4..0x6c0d2): msg = getLocalizedString
+(0x1cc74)("KEY_STR_2042") + callSystemPopup (0x1cf8c, jboolean) — el
+retorno del popup cruza el pop @0x6c0d2 sin tocar (port retorna int).
+Literal verificado con words crudos: w(0x6c0d4) = 0x0000b3f6, add
+r0,pc @0x6c0c8 con pc = insn+4 (regla u551) -> 0x774c2; bytes del ELF
+confirmados "KEY_STR_2042\0". ERRATA anotada en contract_events §18
+(la fila del caller citaba el literal en 0x7ccc2, que es dato).
+SaveCtx: +2 hooks al final (get_localized_string, call_system_popup).
+Golden nuevo tests/gemwarn_golden.c + tests/gemwarn_test.py (espejo
+independiente): 6 casos OK. Mantenimiento de filas stale en
+SUBSISTEMAS.md verificado contra el port ANTES de editar (10 filas:
+clúster u280/u281/u282 equip-group+cooltime+equiplimitvalue ya
+porteados con golden y la matriz los tenia como "sin port", y
+0x6c0c4 -> PORTADA u554); matriz regenerada: 776 portadas / 732 con
+golden (antes 767/723). Verificacion: make -C port all 0 warnings.
+Siguiente: clúster drop clearDropItem 0x4e038 + handleLootDropItem
+0x4e9b0 (drop.c, contract_combate §16.4/§17.1).

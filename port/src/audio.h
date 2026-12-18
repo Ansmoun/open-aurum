@@ -47,4 +47,13 @@ void audio_set_paused(Audio *a, int paused);
  * alimenta el stream en streaming). */
 void audio_update(Audio *a);
 
+/* ===== u-D10: replicas 1:1 de las filas AUDIO sin golden (§108) =====
+ * BGM_PlayMusic @0x6c0fe: wrapper de JNI_StartBGMSound @0x1c470 (JNI:
+ * env vtable +0x10 y string; no observable en host — aqui el hook).
+ * BGM_PauseMusic @0x6c106: bx lr — no-op puro (el asm no toca nada).
+ */
+void audio_bgm_play_music_1to1(void *jni_start_bgm_sound(void *ud),
+                               void *ud);
+void audio_bgm_pause_music_1to1(void);
+
 #endif

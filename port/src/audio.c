@@ -158,3 +158,15 @@ void audio_update(Audio *a)
     if (a->bgm_current >= 0 && a->bgm_loaded[a->bgm_current])
         UpdateMusicStream(a->bgm[a->bgm_current]);
 }
+
+/* ===== u-D10: BGM_PlayMusic @0x6c0fe + BGM_PauseMusic @0x6c106 (§108) ===== */
+
+void audio_bgm_play_music_1to1(void *jni_start_bgm_sound(void *ud), void *ud)
+{
+    jni_start_bgm_sound(ud);   /* 0x6c100 bl JNI_StartBGMSound @0x1c470 */
+}
+
+void audio_bgm_pause_music_1to1(void)
+{
+    /* 0x6c106 bx lr: no-op puro. */
+}

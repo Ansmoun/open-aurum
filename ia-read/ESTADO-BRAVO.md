@@ -3797,3 +3797,19 @@ lecturas PT_LOAD):
   1:1+golden). make -C port all 0 warnings; pycodestyle OK.
 - Siguiente: Bandas 3/4 de la matriz o filas BOOT/AUDIO restantes sin
   golden (BGM_PlayMusic 0x6c0fe, BGM_PauseMusic 0x6c168).
+
+## u-D10 (DELTA, WIP) — BGM_PlayMusic @0x6c0fe + BGM_PauseMusic @0x6c106 (jornada 2, rev. 13)
+
+- **Trazado** (docs/c05_fase2_retrazado.md §108): BGM_PlayMusic =
+  wrapper de JNI_StartBGMSound 0x1c470 (JNI: env vtable +0x10 + string;
+  no observable en host). BGM_PauseMusic @0x6c106 = bx lr — no-op puro.
+  (Nota: 0x6c168 = BGM_GetSoundNumber = getter de m_nBGMSoundNumber
+  0x1ea138, GOT 0x79e58 — ya con golden soundq.)
+- **Port**: audio_bgm_play_music_1to1 (hook JNI) y
+  audio_bgm_pause_music_1to1 (no-op) en port/src/audio.c + audio.h.
+- **Golden WIP**: tests/bgmpause_golden.c + tests/bgmpause_test.py
+  escritos; NO corren en este sandbox: audio.c incluye raylib.h y
+  RAYLIB_HOME (../raylib-src) no existe aqui (el Makefile ya lo
+  documenta como requisito externo). Pendiente jornada 3: correr el
+  golden en entorno con raylib y cerrar las filas 0x6c0fe/0x6c106 de la
+  matriz.

@@ -5805,3 +5805,18 @@ Golden: tests/newgame_golden.c + tests/newgame_test.py — 3 casos x2
 configs (full 3 slots, empty1 con -1 -> Empty, hl2; ASAN limpio tras
 dar a base_img un struct con img en +0x18), espejo Python independiente.
 6/6 OK.
+
+## §108 (u-D10, WIP) — BGM_PlayMusic @0x6c0fe + BGM_PauseMusic @0x6c106
+
+BGM_PlayMusic (0x6c0fe..0x6c104): push {r3,lr}; bl JNI_StartBGMSound
+0x1c470 (0x6c100); pop. JNI_StartBGMSound (0x1c470..): wrapper JNI
+(vtable +0x10 del env, string, r7 = 0xe2*2 = 0x1c4) — no observable en
+host; el arranque real del BGM en el port es audio_play_bgm.
+BGM_PauseMusic (0x6c106..0x6c108): bx lr — NO-OP puro (el asm no toca
+ningun global).
+0x6c168 = BGM_GetSoundNumber (no PauseMusic; filas cruzadas de la
+columna Ghidra ya resueltas en la matriz): getter de m_nBGMSoundNumber
+0x1ea138 (GOT 0x79e58), ya con golden soundq.
+Port (u-D10): audio_bgm_play_music_1to1 (hook JNI) + audio_bgm_pause_
+music_1to1 (no-op) en port/src/audio.c; golden WIP tests/bgmpause_*
+(no ejecutable sin RAYLIB_HOME — ver ESTADO-BRAVO u-D10).

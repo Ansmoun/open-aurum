@@ -7187,3 +7187,20 @@ r3,#0xff. Retorno (s8)r3 @0x65dc4..0x65dc6 (idx o -1). Callers: 0x2e608,
 Golden: tests/setbonusidx_test.py (espejo Python independiente + check
 compilacion C). 7 casos OK (ids encontrados en entries 0/1/5/50/106,
 no-existentes, negativos). inventory.c compila 0 errors.
+
+## u567 (2026-12-18) — getSetBonusValue 0x62654 portado 1:1 + golden (inventario §8.1)
+
+inven_get_set_bonus_value(short set_idx, short level, const unsigned char
+*set_bonus_table) en inventory.c/h. ASM verificado insn a insn con
+capstone (0x62654..0x626e6): gate setIdx<0 -> 0; rec = *(GOT 0x79794) +
+8*setIdx (misma tabla 0xe76e6 que getSetBonusIdx); statId = (s16)rec[+4];
+si statId==0x1d (29) o level<=0x63 (99) -> return (s16)rec[+6] (QUIRK:
+bonus solo con level>99); base = (s16)rec[+6]; si (unsigned)statId>0x21
+-> return base; switch (jumptable 0x22B via 0x6e990) con incrementos
+verificados: 0:+1000, 1:+500, 4:+43, 5-12:+150, 13:+8, 14/17:+30,
+15:+100, 16:+55, 20:+80, 22:+19, 23/27:+50, 25:+15, 26:+20, 28:+12,
+resto:+0. Callers: 0x2e68c, 0x2efc2, 0x5e592.
+
+Golden: tests/setbonusvalue_test.py (espejo Python + compile check). 6
+casos OK (statId 0/5/29/50, nivel 50/100, setIdx -1). inventory.c compila
+0 errors.

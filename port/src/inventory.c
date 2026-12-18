@@ -3117,3 +3117,57 @@ signed char inven_get_set_bonus_idx(short id, const unsigned char *set_bonus_tab
     }
     return (signed char)0xff;                      /* movs r3,#0xff @0x65dc2 -> -1 */
 }
+
+/* getSetBonusValue @ELF 0x62654..0x626e6 (contract_inventario §8.1).
+ * 1:1 con el ASM verificado con capstone. Retorna el valor base del set
+ * más el incremento según statId, solo si level > 99 y statId válido. */
+short inven_get_set_bonus_value(short set_idx, short level,
+                                const unsigned char *set_bonus_table)
+{
+    const unsigned char *rec;
+    short stat_id, base;
+    int increment = 0;
+
+    if (set_idx < 0) return 0;                     /* cmp r0,r3 / blt @0x62658..0x6265a */
+
+    rec = set_bonus_table + 8 * set_idx;           /* lsls #3 @0x6265e; adds r4,r3,r2 @0x62664 */
+    stat_id = (short)(rec[4] | (rec[5] << 8));     /* ldrsh [r4,#4] @0x62668 */
+
+    if (stat_id == 0x1d) {                         /* cmp #0x1d / beq @0x6266a..0x6266c */
+        return (short)(rec[6] | (rec[7] << 8));    /* default path @0x626de..0x626e2 */
+    }
+    if (level <= 0x63) {                           /* cmp #0x63 / ble @0x6266e..0x62670 */
+        return (short)(rec[6] | (rec[7] << 8));    /* QUIRK: bonus solo con level > 99 */
+    }
+
+    base = (short)(rec[6] | (rec[7] << 8));        /* ldrsh [r4,#6] @0x62674 */
+    if ((unsigned short)stat_id > 0x21) {          /* cmp #0x21 / bhi @0x62676..0x62678 */
+        return base;
+    }
+
+    /* Switch sobre statId (jumptable 0x22 bytes @0x6267e via 0x6e990):
+     *incrementos verificados insn a insn en los bloques 0x626a0..0x626dc. */
+    switch (stat_id) {
+    case 0:  increment = 1000; break;              /* movs #0xfa; lsls #2 @0x626a0..0x626a4 */
+    case 1:  increment = 500;  break;              /* adds #0xf5; adds #0xff @0x626a8..0x626aa */
+    case 4:  increment = 43;   break;              /* adds #0x2b @0x626ba */
+    case 5: case 6: case 7: case 8:
+    case 9: case 10: case 11: case 12:
+             increment = 150; break;               /* adds #0x96 @0x626d2 */
+    case 13: increment = 8;    break;              /* adds #8 @0x626be */
+    case 14: case 17:
+             increment = 30;   break;              /* adds #0x1e @0x626c6 */
+    case 15: increment = 100;  break;              /* adds #0x64 @0x626ce */
+    case 16: increment = 55;   break;              /* adds #0x37 @0x626c2 */
+    case 20: increment = 80;   break;              /* adds #0x50 @0x626ca */
+    case 22: increment = 19;   break;              /* adds #0x13 @0x626d6 */
+    case 23: case 27:
+             increment = 50;   break;              /* adds #0x32 @0x626da */
+    case 25: increment = 15;   break;              /* adds #0xf @0x626ae */
+    case 26: increment = 20;   break;              /* adds #0x14 @0x626b2 */
+    case 28: increment = 12;   break;              /* adds #0xc @0x626b6 */
+    default: increment = 0;    break;              /* cases 2,3,18,19,21,24,29-32 -> +0 */
+    }
+
+    return (short)(base + increment);              /* adds r0,r3,#0 @0x626e4 */
+}

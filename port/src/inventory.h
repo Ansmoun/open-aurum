@@ -764,3 +764,17 @@ void inven_use_slot(void *unit, int slot, InvenUseSlotEnv *env);
  * movs r3,#0xff. Retorno: lsls24/asrs24 -> (s8)r3 (idx o -1). Callers:
  * 0x2e608, 0x2ef3e (drawItemInfo popup), 0x5e566. */
 signed char inven_get_set_bonus_idx(short id, const unsigned char *set_bonus_table);
+
+/* getSetBonusValue @ELF 0x62654..0x626e6 (contract_inventario §8.1,
+ * u200 CERRADO trazado 1:1 sin port) — valor de bonus de set según
+ * statId y nivel. ASM verificado insn a insn con capstone: gate setIdx
+ * < 0 -> 0; rec = *(GOT 0x79794) + 8*setIdx (misma tabla que
+ * getSetBonusIdx); statId = (s16)rec[+4]; si statId == 0x1d (29) o
+ * level <= 0x63 (99) -> return (s16)rec[+6] (valor base, QUIRK: bonus
+ * solo con level > 99); base = (s16)rec[+6]; si (unsigned)statId > 0x21
+ * -> return base; switch (jumptable 0x22 bytes) sobre statId con
+ * incrementos: 0:+1000, 1:+500, 4:+43, 5-12:+150, 13:+8, 14/17:+30,
+ * 15:+100, 16:+55, 20:+80, 22:+19, 23/27:+50, 25:+15, 26:+20, 28:+12,
+ * resto:+0. Callers: 0x2e68c, 0x2efc2, 0x5e592. */
+short inven_get_set_bonus_value(short set_idx, short level,
+                                const unsigned char *set_bonus_table);

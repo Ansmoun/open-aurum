@@ -3685,3 +3685,50 @@ lecturas PT_LOAD):
 - Siguiente: u-D5 = corrección erratas 1-2 de optionDataKey (§102:
   confirmano plano -3/0x34 sin audio + teclas 0x36/-4) + golden espejo
   state-machine; después paintGame/paintGame2 golden (Fase 2 [C05]).
+
+## u-D5 (DELTA) — erratas 1-2 de optionDataKey @0x2d660 corregidas + golden espejo (jornada 2, rev. 9)
+
+- **Errata 1**: página GAME, entrada -3/0x34 = "confirmo" PLANO (sin
+  audio): nuevo opt_activate_plain en port/src/optionsmenu.c (usa opt_
+  change_value directamente, sin efectos ni play), fila 4 de la tabla de
+  GAME = no-op con ret (was_opt_set_table). -5/-4/0x35/0x36 = ajuste CON
+  efectos (opt_activate, incl. BGM si (s8)0x10ea41==9). Páginas PORT/
+  KEYS mantienen la adaptación de teclas (OPT_KEY_LEFT/-3,
+  OPT_KEY_RIGHT/-4) — documentado.
+- **Errata 2**: asm gate (s8)*(u8*)0x10ea41 == 9 para play(track) en
+  opt_activate; el port 1:1 lo mantiene (documentado en §102), los
+  golden driver lo ejercitan.
+- **Golden**: tests/optionskey_golden.c + tests/optionskey_test.py — 8
+  casos x2 configs (GAME -3/-5/-4/0x36, PORT -3, KEYS -4, gate BGM 9 y
+  !=9), espejo Python independiente. Link con boot.c + stubs audio/
+  settings/strtable/grp/uitext. 8/8 OK x2.
+
+## u-D6 (DELTA) — paintGame2 @0x22ec4 + paintGame @0x230e4 portados 1:1 + golden espejo (jornada 2, rev. 9)
+
+- **Trazado cerrado** (docs/c05_fase2_retrazado.md §104): insn a insn con
+  capstone. Ancla r4 = word(0x22f6c)+0x22ed2 = 0x79eb4 (pc SIN
+  align-down, relocs R_ARM_RELATIVE=23 en direcciones pares). Switch
+  case_uqi 0x6e990, tabla @0x22ede = 26 02 05 08 sobre
+  (gamePlayStatus 0x106758)-1: 1→openPaint 0x40ccc, 2→gamePlayingPaint
+  0x55f80, 3→drawLoadStatus 0x22a00, 4→árbol sobre (s8)*(u8*)0x10ea41
+  (gameMenuPaint 0x420b8 en {0,1,2,4,5,0x15,0x1b,0x1d,0x21,0x22}, resto
+  gamePlayingPaint; NO gameMenuStatus — errata de la cabecera vieja de
+  boot.h corregida; mismo global que el gate BGM §102), default sin
+  pintor. SIEMPRE después: drawFrontScreenEffect 0x67a04, fade
+  0x106701-- (store incondicional; al llegar a 0 → 0x106700=0),
+  0x110004=1, 0x1066f8=0 (popup draw_flag de §102), drawTouchEffect
+  0x22e6c, initTouchEvent 0x22e50, play2 0x58b64. paintGame @0x230e4 =
+  wrapper + flag 0x10fedc → spawnMyUnit 0x5b898.
+- **Port**: boot_paint_game2 / boot_paint_game en port/src/boot.c con
+  BootPaintState + BootPaintEnv (hooks de los 9 painters); boot_frame
+  mantiene su rebanada contextual (adaptación documentada). Cabecera de
+  boot.h actualizada (errata 0x10edec→0x10ea41).
+- **Golden**: tests/paintgame_golden.c + tests/paintgame_test.py — 11
+  casos x2 configs (5 rutas del switch + árbol 7/3/0x15 + default + fade
+  1/3 + spawn on/off), espejo Python independiente. 22/22 OK x2.
+- **Matriz**: regenerada (767 portadas / 731 con golden; filas 0x22ec4 y
+  0x230e4 → 1:1+golden). Las 8 citas REVISAR-CITA son filas duplicadas
+  preexistentes (u-BM5.87), no de esta unidad.
+- Siguiente: golden/re-verificación GameMainInit @0x23098 (Fase 2 [C05],
+  trazado u314 citado en boot.h); después Banda 2 opciones/boot de la
+  matriz.

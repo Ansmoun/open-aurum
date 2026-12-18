@@ -1037,3 +1037,61 @@ void boot_delete_temp_buffer(BootRenderBuffers *rb, int arg)
         return;
     boot_delete_buffer_pair(rb, arg, &rb->temp_render, &rb->temp_frame);
 }
+
+/* ===== paintGame2 @0x22ec4 + paintGame @0x230e4 (u-D6; trazado en boot.h
+ * y docs/c05_fase2_retrazado.md §104) ===== */
+
+/* Arbol 0x22eee..0x22f24 del caso 4: gameMenuPaint 0x420b8 si el byte
+ * (s8)0x10ea41 esta en el conjunto; gamePlayingPaint 0x55f80 si no. */
+static int bpg_menu_painted(unsigned char s)
+{
+    if ((signed char)s < 0)
+        return 0;
+    if (s <= 2 || s == 0x15 || s == 0x1b || s == 0x1d)
+        return 1;
+    if (s <= 5)
+        return s >= 4;          /* 3: r2 = 0xffffffff -> playing; 4/5: menu */
+    return s == 0x21 || s == 0x22;
+}
+
+void boot_paint_game2(BootPaintState *st, const BootPaintEnv *env)
+{
+    switch (st->play_status - 1) {          /* 0x22ed4..0x22eda + jt 0x22ede */
+    case 0:
+        env->open_paint(env->ud);           /* 0x22f2a */
+        break;
+    case 1:
+        env->game_playing_paint(env->ud);   /* 0x22ee2 */
+        break;
+    case 2:
+        env->draw_load_status(env->ud);     /* 0x22ee8 */
+        break;
+    case 3:                                 /* 0x22eee: arbol de 0x10ea41 */
+        if (bpg_menu_painted(st->mode_10ea41))
+            env->game_menu_paint(env->ud);
+        else
+            env->game_playing_paint(env->ud);
+        break;
+    default:
+        break;                              /* 0x22ed8 bhi 0x22f2e */
+    }
+    env->draw_front_screen_effect(env->ud); /* 0x22f2e SIEMPRE */
+    if (st->fade)
+        st->fade--;                         /* 0x22f3c */
+    if (!st->fade)
+        st->byte_106700 = 0;                /* 0x22f44 + 0x22f48 (store SIEMPRE) */
+    st->byte_110004 = 1;                    /* 0x22f4e */
+    st->popup_1066f8 = 0;                   /* 0x22f56 */
+    env->draw_touch_effect(env->ud);        /* 0x22f5e */
+    env->init_touch_event(env->ud);         /* 0x22f62 */
+    env->play2(env->ud);                    /* 0x22f66 */
+}
+
+void boot_paint_game(BootPaintState *st, const BootPaintEnv *env)
+{
+    boot_paint_game2(st, env);              /* 0x230e6 */
+    if (st->spawn_flag) {                   /* 0x230f2 */
+        st->spawn_flag = 0;                 /* 0x230f6 */
+        env->spawn_my_unit(env->ud);        /* 0x230fa */
+    }
+}

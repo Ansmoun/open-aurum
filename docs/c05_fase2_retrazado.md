@@ -5661,3 +5661,51 @@ con zlib.crc32). Errata corregida: la cita previa "@0x701d4" en atlas.c
 eran las columnas ELF/Ghidra cruzadas (0x601d4 ELF / 0x701d4 Ghidra).
 La rutina host load_png_with_variant de atlas_load_variant usa el MISMO
 layout de mapa, ahora verificado insn a insn.
+
+## §104 (u-D6) — paintGame2 @0x22ec4 + paintGame @0x230e4 — trazado insn a insn (capstone)
+
+paintGame2 (0x22ec4..0x22f6a):
+- 0x22ec6: ancla r4 = *(0x22f6c) + 0x22ed2 = 0x79eb4 (pc SIN align-down,
+  mismo metodo §102; verificado: los 5 slots cogen R_ARM_RELATIVE=23 en
+  direcciones PARES).
+- 0x22ecc-0x22ed8: r0 = *(u32*)*(GOT 0x793d0 -> 0x106758) (gamePlayStatus);
+  r0 -= 1; cmp #3; bhi default; switch case_uqi 0x6e990 con tabla
+  @0x22ede = 26 02 05 08 (target = tabla + 2*byte):
+  - playStatus 1 (idx 0, 0x26 -> 0x22f2a): bl openPaint 0x40ccc.
+  - playStatus 2 (idx 1, 0x02 -> 0x22ee2): bl gamePlayingPaint 0x55f80.
+  - playStatus 3 (idx 2, 0x05 -> 0x22ee8): bl drawLoadStatus 0x22a00.
+  - playStatus 4 (idx 3, 0x08 -> 0x22eee): arbol sobre r3 = (s8)*(u8*)
+    *(GOT 0x793d4 -> 0x10ea41) — NO gameMenuStatus (errata de la cabecera
+    vieja de boot.h; el gate (s8)0x10ea41==9 del BGM en §102 usa el MISMO
+    global): gameMenuPaint 0x420b8 si el byte ∈ {0,1,2,4,5,0x15,0x1b,
+    0x1d,0x21,0x22} (arbol 0x22eee..0x22f24: ==0x15 directo; <0 -> playing;
+    0..2 -> menu; 3 -> r2=-1 -> playing; 4/5 -> menu; 0x16..0x1a/0x1c ->
+    playing; 0x1b -> menu; 0x1d -> menu; >0x1d: byte-0x21 <= 1 ->
+    0x21/0x22 menu, resto playing), gamePlayingPaint 0x55f80 en los demas.
+  - default (playStatus 0 o >4): sin pintor.
+- 0x22f2e: bl drawFrontScreenEffect 0x67a04 SIEMPRE (todas las rutas).
+- 0x22f32-0x22f46: r3 = *(u8*)*(GOT 0x7943c -> 0x106701) (fade byte); si
+  !=0 decrementa; strb SIEMPRE; si queda 0 (o ya era 0) -> *(u8*)*(GOT
+  0x7940c -> 0x106700) = 0.
+- 0x22f4e-0x22f5c: *(u8*)*(GOT 0x79440 -> 0x110004) = 1 SIEMPRE;
+  *(u8*)*(GOT 0x79254 -> 0x1066f8) = 0 SIEMPRE (el popup draw_flag que
+  gatea optionDataKey §102).
+- 0x22f5e-0x22f66: bl drawTouchEffect 0x22e6c; bl initTouchEvent 0x22e50;
+  bl play2 0x58b64; pop.
+
+paintGame (0x230e4..0x230fe): push; bl paintGame2 0x22ec4; r3 = *(u8*)*
+(lit 0x23100 + 0x230f0 = GOT 0x79450 -> 0x10fedc); si !=0: =0 y bl
+spawnMyUnit 0x5b898; pop.
+
+Dynsym: 0x40ccd openPaint, 0x55f81 gamePlayingPaint, 0x22a01
+drawLoadStatus, 0x420b9 gameMenuPaint, 0x67a05 drawFrontScreenEffect,
+0x22e6d drawTouchEffect, 0x22e51 initTouchEvent, 0x58b65 play2, 0x5b899
+spawnMyUnit, 0x6e991 __gnu_thumb1_case_uqi.
+
+Port (u-D6): boot_paint_game2 / boot_paint_game en port/src/boot.c con
+BootPaintState (globals mapeados a campos) + BootPaintEnv (hooks de los 9
+painters); boot_frame mantiene su rebanada contextual (playStatus 3 ->
+draw_load_status, resto open_paint: adaptacion documentada del arranque).
+Golden: tests/paintgame_golden.c + tests/paintgame_test.py (11 casos x2
+configs: 5 rutas del switch + arbol 0x10ea41 7/3/0x15 + default + fade
+1/3 + spawn on/off; espejo Python independiente).

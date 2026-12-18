@@ -10,9 +10,15 @@
  *     (ko_KR/ko->1, ja_JP/ja->2, resto->0); locale 1 ->
  *     setGameStatusGameMenu(1) (violencia), resto -> (4) (logo OddyArts);
  *     setGamePlayStatus(1) (0x106758)).
- *   paintGame2 @0x32ec4 (jumptable de gamePlayStatus, ELF 0x22ede):
- *     playStatus 1 -> openPaint @0x50ccc (jumptable de gameMenuStatus
- *     0x10edec); playStatus 3 -> drawLoadStatus @0x32a00.
+ *   paintGame2 @0x32ec4 (re-trazado u-D6, §104): jumptable de
+ *     (gamePlayStatus 0x106758)-1 (case_uqi tabla 0x22ede): 1 -> openPaint
+ *     @0x50ccc; 2 -> gamePlayingPaint 0x55f80; 3 -> drawLoadStatus
+ *     @0x32a00; 4 -> arbol de *(u8*)0x10ea41 (NO gameMenuStatus 0x10edec —
+ *     errata corregida; el gate BGM de optionDataKey §102 usa el MISMO
+ *     global); tras el switch SIEMPRE: drawFrontScreenEffect 0x67a04,
+ *     fade 0x106701--, 0x110004=1, 0x1066f8=0, drawTouchEffect,
+ *     initTouchEvent, play2. Port 1:1 con hooks: boot_paint_game2/
+ *     boot_paint_game (seccion u-D6 al final de esta cabecera).
  *   updateGame2 @0x32d0c: playStatus 3 -> updateLoad @0x32b90.
  *
  * Estados del boot (gameMenuStatus): 1=violencia -> 4=logo OddyArts ->
@@ -201,3 +207,50 @@ void boot_delete_back_buffer(BootRenderBuffers *rb, int arg);
 void boot_delete_temp_buffer(BootRenderBuffers *rb, int arg);
 
 #endif
+
+/* ===== paintGame2 @0x22ec4 + paintGame @0x230e4 (u-D6, trazado §104) =====
+ *
+ * paintGame2 (ELF 0x22ec4..0x22f6a): switch sobre (gamePlayStatus 0x106758,
+ * GOT 0x793d0) - 1 con case_uqi 0x6e990 (tabla @0x22ede = 26 02 05 08):
+ *   playStatus 1 -> openPaint 0x40ccc; 2 -> gamePlayingPaint 0x55f80;
+ *   3 -> drawLoadStatus 0x22a00; 4 -> arbol sobre *(u8*)0x10ea41 (GOT
+ *   0x793d4; NO es gameMenuStatus 0x10edec — errata de la cabecera vieja):
+ *   gameMenuPaint 0x420b8 si el byte ∈ {0,1,2,4,5,0x15,0x1b,0x1d,0x21,0x22},
+ *   gamePlayingPaint 0x55f80 en los demas (arbol 0x22eee..0x22f24);
+ *   default (0 o >4): nada.
+ * SIEMPRE despues (0x22f2e..): drawFrontScreenEffect 0x67a04; byte fade
+ *   0x106701 (GOT 0x7943c): si !=0 decrementa y store SIEMPRE; al llegar a
+ *   0 pone *(u8*)0x106700 (GOT 0x7940c) = 0 (tambien si ya era 0); luego
+ *   *(u8*)0x110004 (GOT 0x79440) = 1; *(u8*)0x1066f8 (GOT 0x79254, el
+ *   popup draw_flag de optionDataKey §102) = 0; drawTouchEffect 0x22e6c;
+ *   initTouchEvent 0x22e50; play2 0x58b64.
+ * paintGame (ELF 0x230e4..0x230fe): bl paintGame2; si *(u8*)0x10fedc
+ *   (GOT 0x79450) != 0 -> lo pone a 0 y bl spawnMyUnit 0x5b898.
+ * Ancla GOT de la funcion: r4 = *(0x22f6c) + 0x22ed2 = 0x79eb4 (pc SIN
+ * align-down, mismo metodo que §102/u-D3).
+ */
+typedef struct BootPaintState {
+    int play_status;            /* *(u32*)0x106758 */
+    unsigned char mode_10ea41;  /* *(u8*)0x10ea41: selector del arbol caso 4 */
+    unsigned char fade;         /* *(u8*)0x106701 */
+    unsigned char byte_106700;  /* *(u8*)0x106700 */
+    unsigned char byte_110004;  /* *(u8*)0x110004 */
+    unsigned char popup_1066f8; /* *(u8*)0x1066f8 */
+    unsigned char spawn_flag;   /* *(u8*)0x10fedc (solo paintGame) */
+} BootPaintState;
+
+typedef struct BootPaintEnv {
+    void (*open_paint)(void *ud);               /* 0x40ccc */
+    void (*game_playing_paint)(void *ud);       /* 0x55f80 */
+    void (*draw_load_status)(void *ud);         /* 0x22a00 */
+    void (*game_menu_paint)(void *ud);          /* 0x420b8 */
+    void (*draw_front_screen_effect)(void *ud); /* 0x67a04 */
+    void (*draw_touch_effect)(void *ud);        /* 0x22e6c */
+    void (*init_touch_event)(void *ud);         /* 0x22e50 */
+    void (*play2)(void *ud);                    /* 0x58b64 */
+    void (*spawn_my_unit)(void *ud);            /* 0x5b898 */
+    void *ud;
+} BootPaintEnv;
+
+void boot_paint_game2(BootPaintState *st, const BootPaintEnv *env);
+void boot_paint_game(BootPaintState *st, const BootPaintEnv *env);

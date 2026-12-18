@@ -3604,3 +3604,34 @@ lecturas PT_LOAD):
   agent/bravo + Avisos del cuartel (u-D1+u-D2 terminados).
 - Siguiente unidad en cola: golden paintGame 0x230e4 / paintGame2 0x22ec4
   (ya porteadas en boot_frame) o GameMainInit @0x23098 (Fase 2 [C05]).
+
+## u-D3 (DELTA) — optionDataKey @0x2d660 re-trazado insn a insn (§102) + 6 erratas del port documentadas (jornada continua, rev. 8)
+
+- **Re-trazado**: docs/c05_fase2_retrazado.md §102 (u-D3): gate *(u8*)0x1066f8
+  (popup draw_flag, GOT 0x79254) == 0 → return; switch de tecla: -1/0x32
+  arriba (wrap fijo 0->3), -2/0x38 abajo (3->0), -3/0x34 CONFIRMO PLANO
+  (case_uqi tabla @0x2d6e8 = 10 1a 02 04: toggles 0x106749 / 0x10e99a /
+  0x10673e / 0x10673d SIN audio), -5/-4/0x35/0x36 AJUSTE (tabla @0x2d702 =
+  03 0d 0f 2d 35, 5 filas: los mismos toggles + BGM_StopMusic 0x6c124 /
+  play(track,1) condicionado a (s8)0x10ea41==9 con tabla 0xbe2d6+0x24*idx /
+  play(0x1b) en fila 3 encendida / fila 4 togglea 0x106739), -0x10/0x30 BACK
+  (gamePlayStatus==1 → setGameStatusGameMenu(7)+cursor=2; ==4 → 0x2cbb0(7,0)
+  + *(u8*)0x10ea3e=1; siempre saveOption 0x49914 + play(0x1c,0) 0x58a20).
+  Literales resueltos con ancla r4 = 0x79eb4 + R_ARM_RELATIVE de .rel.dyn
+  (metodo replicable, sin depender de globals.md para slots nuevos).
+- **Erratas del port** (optionsmenu_key, pagina GAME): (1) faltan -3/0x34
+  como confirmano plano sin audio; (2) faltan 0x36/-4 como ajuste; (3) wrap
+  de cursor fijo 0..3 vs n filas (extension del menu del port); (4) fila 4
+  del asm togglea 0x106739, el port la usa como cambio de pagina (extension);
+  (5) gate 0x1066f8 no modelado (pendiente decision con COORD); (6) BACK
+  ramificado por gamePlayStatus vs unificacion del port (mismo efecto
+  observable). Erratas 1-2 = correccion de port real; 3-6 = adaptaciones
+  documentadas.
+- **Estado**: trazado y erratas en §102 + fila de matriz actualizada (767
+  portadas / 725 golden / 8 revisar tras regenerar). Correccion del port +
+  golden espejo state-machine (sin canvas) = unidad u-D4, cola Banda 2
+  options. Sin cambios de codigo en esta unidad (solo docs).
+- **Push**: sigue bloqueado (GitHub sin reconectar; request_sign_in sin
+  respuesta 4x). u-D1/u-D2/u-D3 en local en agent/bravo.
+- Siguiente: u-D4 (correccion erratas 1-2 + golden optionDataKey) o
+  createChangePaletteImage @0x601d4 (atlas.c).

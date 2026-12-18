@@ -164,7 +164,7 @@ Leyenda de verificación:
 | 0x23358 | 0x33358 | `loadTile` | map.c, map.h, zone.c … | 1:1+golden | move_test.py, updategameplaying_jt_test.py |
 | 0x20914 | 0x30914 | `makeDataPacket` | save.c, save.h | 1:1+golden | save_packet_test.py, save_readdata_test.py, u123_packet_golden.c, u124_readdata_golden.c |
 | 0x1d42c | 0x2d42c | `makeRecoverySaveData` | save.c, save.h | 1:1+golden | save_readdata_test.py, save_recovery_test.py, u119_recovery_golden.c |
-| 0x2d660 | 0x3d660 | `optionDataKey` | optionsmenu.c, optionsmenu.h, rayapp.c | 1:1 | - |
+| 0x2d660 | 0x3d660 | `optionDataKey` | optionsmenu.c, optionsmenu.h, rayapp.c (re-trazado u-D3 §102: gate 0x1066f8, teclas -3/0x34 confirmano plano sin audio y 0x36/-4 ajuste FALTAN en optionsmenu_key — erratas 1-2; 5 filas en asm, cursor 4 togglea 0x106739; correccion+golden = u-D4) | 1:1 | - |
 | 0x2d7e8 | 0x3d7e8 | `optionDataTouch` | optiontouch.c, optiontouch.h | 1:1+golden | opttouch_golden.c, opttouch_test.py |
 | 0x49c38 | 0x59c38 | `readDataBoolean` | save.c `save_read_data_boolean` (entrada STALE: ya estaba portada, verificado u116) | 1:1+golden | save_test.py |
 | 0x49a2c | 0x59a2c | `readDataByte` | dialog.c, dialog.h, map.h | 1:1+golden | save_test.py |

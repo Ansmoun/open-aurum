@@ -5533,3 +5533,67 @@ getCurrentTime/isRecipeAll/isCardAll/putNewAlert y 4 tablas de datos
 0x1164FC, 0x110C50, 0x11C5A1, 0x110AEC, 0x11181C+0x90, 0x10FFF0+0xC).
 Oráculo: `tools/c05_u422_audit.py` — tabla uhi 32 h + 4 tablas uqi +
 targets + 12 insn clave, byte a byte contra el .so.
+
+## §102 u-D3 (DELTA) — optionDataKey 0x2d661 (188 B, 0x2d660..0x2d713, dynsym) insn a insn + erratas del port optionsmenu_key
+
+Re-trazado capstone + literales GOT resueltos via ancla r4 = 0x2d66c + 0x4c848
+= 0x79eb4 (ldr r4,[pc,#0x150] @0x2d662 lit @0x2d7b4; add r4,pc @0x2d668) y
+R_ARM_RELATIVE de .rel.dyn (addend = palabra en el slot). Cola Fase 2 [C05]
+Banda 2 flujo options (reclamo AVISOS 02:05 UTC).
+
+- **Gate** @0x2d66a-72: r3 = *(u8*)*(GOT 0x79254 = 0x1066f8) (draw_flag del
+  popup, globals.md fila 0x1066f8): si == 0 → return SIN procesar la tecla.
+  El port NO modela este gate (su optionsmenu_key sale con key == 0):
+  adaptacion del menu extendido del port (paginas PORT/KEYS sin equivalente
+  asm) — PENDIENTE decidir con COORD si el gate se cablea al estado de
+  popup del port.
+- **Switch de tecla (r0)** @0x2d674-0x2d6b8 (r0 = key, s32):
+  - -1 y 0x32 → 0x2d6bc cursor ARRIBA: c = (c == 0) ? 3 : c - 1 (wrap fijo
+    0..3, NO n filas del port).
+  - -2 y 0x38 → 0x2d6c8 cursor ABAJO: c = (c == 3) ? 0 : c + 1.
+  - -3 y 0x34 → 0x2d6da CONFIRMO PLANO: switch case_uqi 0x6e990 (bl
+    @0x2d6e4, tabla @0x2d6e8 = 10 1a 02 04) sobre cursor (ldrsb, bhi return
+    si > 3): cursor 0 → toggle *(u8*)0x106749 (GOT 0x79330); 1 → toggle
+    0x10e99a (GOT 0x79340); 2 → toggle 0x10673e (GOT 0x79344); 3 → toggle
+    0x10673d (GOT 0x79348). SIN llamadas de audio en NINGUN caso.
+  - -5, -4, 0x35 y 0x36 → 0x2d6f4 AJUSTE (mismo toggle + efectos): switch
+    case_uqi (bl @0x2d6fe, tabla @0x2d702 = 03 0d 0f 2d 35) sobre cursor
+    (bhi return si > 4 — hay 5 filas en el original): cursor 0 → 0x2d708
+    toggle 0x106749; 1 → 0x2d71c toggle 0x10e99a; 2 → 0x2d720 toggle
+    0x10673e + efectos: si quedó 0 → bl 0x6c124 @0x2d756 (BGM_StopMusic);
+    si quedó != 0 → si (s8)*(u8*)0x10ea41 (GOT 0x793d4) == 9 @0x2d738: r0 =
+    (s16)*(0xbe2d6 + 0x24 * (s16)*(u16*)0x110efe (GOT 0x79324)) — tabla de
+    tracks; sino r0 = 0; bl play(r0, 1) 0x58a20 @0x2d7ac; 3 → 0x2d75c toggle
+    0x10673d: si quedó 0 → return; sino bl play(0x1b, 0) @0x2d7ac (vía
+    0x2d7aa); 4 → 0x2d76c toggle 0x106739 (GOT 0x79358; globals.md: gate 1
+    del bloque final del paso 8 del loader).
+  - -0x10 y 0x30 → 0x2d778 BACK: r3 = *(u32*)*(GOT 0x793d0 = 0x106758)
+    (gamePlayStatus): si == 1 → bl setGameStatusGameMenu(7) 0x29eac
+    @0x2d78a y *cursor = 2; si == 4 → bl 0x2cbb0(7, 0) @0x2d798 y
+    *(u8*)0x10ea3e (GOT 0x796f0) = 1; luego SIEMPRE bl saveOption 0x49914
+    @0x2d7a4 y bl play(0x1c, 0) 0x58a20 @0x2d7ac.
+  - otra tecla → return.
+
+**Erratas del port (port/src/optionsmenu.c optionsmenu_key, pagina GAME,
+contra este trazado):**
+
+1. Teclas -3/0x34 NO existentes en el port: el asm tiene CONFIRMO PLANO
+   (toggles sin audio) distinto del ajuste con efectos. El port usa -5/0x35
+   (con audio) como unica via de toggle: jugar -3/0x34 en el binario NO
+   dispara audio; en el port si.
+2. Teclas 0x36/-4 no aceptadas como ajuste (el asm las iguala a 0x35/-5).
+3. Wrap de cursor: asm fijo 0..3 (up 0->3, down 3->0); el port usa n filas
+   de la pagina (extension documentada del menu del port — las paginas
+   PORT/KEYS no existen en el binario).
+4. Fila 4 del asm (solo via 0x35/0x36) togglea 0x106739; el port la usa
+   como salto a pagina PORT (extension).
+5. Gate del popup draw_flag 0x1066f8 no modelado (ver arriba).
+6. BACK: asm ramifica por gamePlayStatus (1 → setGameStatusGameMenu(7) +
+   cursor=2; 4 → 0x2cbb0(7,0) + *(u8*)0x10ea3e = 1) y SIEMPRE saveOption +
+   play(0x1c); el port unifica en pending=1 + settings_save + play(0x1c)
+   (adaptacion, mismo efecto observable en la rebanada del port).
+
+Estado: trazado y erratas DOCUMENTADOS; correccion del port (erratas 1 y 2,
+mecanica de toggles planos vs con audio en Settings) + golden espejo
+state-machine (sin canvas: op CLI o driver ad hoc con espejo Python del
+switch) quedan como unidad u-D4 de la cola Banda 2 options.

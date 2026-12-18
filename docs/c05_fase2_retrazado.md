@@ -5709,3 +5709,35 @@ draw_load_status, resto open_paint: adaptacion documentada del arranque).
 Golden: tests/paintgame_golden.c + tests/paintgame_test.py (11 casos x2
 configs: 5 rutas del switch + arbol 0x10ea41 7/3/0x15 + default + fade
 1/3 + spawn on/off; espejo Python independiente).
+
+## §105 (u-D7) — GameMainInit @0x23098 — re-trazado + golden espejo
+
+GameMainInit (0x23098..0x230c6): push {r3,lr}; 4 pares ldr-lit/add r3,pc
+(pc SIN align-down: lits 0x230c8/0x230cc/0x230d0/0x230d4 con bases
+0x2309c/0x230a4/0x230ac/0x230b4 -> GOT 0x791f8/0x79200/0x791f4/0x791fc,
+contenido del .got verificado por reloc: SCRWIDTH 0x1ec190, SCRHEIGHT
+0x1ec18c, REAL_LCD_WIDTH 0x1ec1a0, REAL_LCD_HEIGHT 0x1ec19c); r0..r3 =
+*(u32*) de cada uno; bl GL_Init 0x6c7b0 (0x230ba); bl GL_FontInit 0x6c2b8
+(0x230be); bl startGameInit 0x22934 (0x230c2); pop.
+
+startGameInit @0x22934 (re-verificado insn a insn): setLocaleType 0x1cdb8
+(strb del retorno en global @0x22946, via GOT); setDeviceType(3) 0x6c0a0;
+cero de contadores; GRP_Init 0x697b4; getVibLevel 0x58c7c; 0x96=150 y
+byte 1 a globals (0x22966-0x2297a); setPhoneInfo 0x60198;
+initGameNetworkFile 0x6b498; initFunction 0x225b0; initSound 0x5888c;
+loadOption 0x4f0d4; ldrb del locale + cmp #1: ==1 -> setGameStatusGameMenu(1) 0x29eac, resto -> r0=4 y setGameStatusGameMenu(4); movs
+r0,#1; bl setGamePlayStatus 0x22850; MC_fsIsExist 0x6c00e con string
+.rodata (pc-rel 0x229a2). Los init de dispositivo/red no son observables
+en host (adaptacion, igual que boot_init u96).
+
+Entre GameMainInit y paintGame: updateGame @0x230d8 = updateTimeCount
+0x22d40 + updateGame2 0x22d0c (nombres por dynsym; ya citado en boot.h).
+
+Port (u-D7): boot_game_main_init en port/src/boot.c con GameMainInitState
+(4 dimensiones + locale + game_menu_status + game_play_status) y
+GameMainInitEnv (hooks gl_init/gl_font_init); slice observable de
+startGameInit inline (boot_set_locale_type + menu 1/4 + play 1).
+Golden: tests/gamemaininit_golden.c + tests/gamemaininit_test.py — 4
+casos (ko->menu 1, ja->2/menu 4, en->0/menu 4, sizes con dims no
+default), espejo Python independiente. 4/4 OK (stubs de audio embebidos
+en el driver, sin dependencias de /tmp).

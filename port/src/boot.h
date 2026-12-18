@@ -254,3 +254,44 @@ typedef struct BootPaintEnv {
 
 void boot_paint_game2(BootPaintState *st, const BootPaintEnv *env);
 void boot_paint_game(BootPaintState *st, const BootPaintEnv *env);
+
+/* ===== u-D7: GameMainInit @0x23098 (ELF 0x23098..0x230c6) =====
+ * GameMainInit = GL_Init @0x6c7b0 (*SCRWIDTH, *SCRHEIGHT,
+ *   *REAL_LCD_WIDTH, *REAL_LCD_HEIGHT) + GL_FontInit @0x6c2b8 +
+ *   startGameInit @0x22934.
+ * Anclas GOT verificadas por reloc (R_ARM_RELATIVE, contenido del .got):
+ *   0x230c8+0x230a0 = 0x791f8 -> SCRWIDTH  0x1ec190
+ *   0x230cc+0x230a8 = 0x79200 -> SCRHEIGHT 0x1ec18c
+ *   0x230d0+0x230b0 = 0x791f4 -> REAL_LCD_WIDTH  0x1ec1a0
+ *   0x230d4+0x230b8 = 0x791fc -> REAL_LCD_HEIGHT 0x1ec19c
+ * startGameInit @0x22934 (re-verificado insn a insn): setLocaleType
+ *   0x1cdb8 (strb del retorno en global @0x22946), setDeviceType(3)
+ *   0x6c0a0, cero de contadores, GRP_Init 0x697b4, getVibLevel 0x58c7c,
+ *   0x96=150 y byte 1 a globals, setPhoneInfo 0x60198,
+ *   initGameNetworkFile 0x6b498, initFunction 0x225b0, initSound 0x5888c,
+ *   loadOption 0x4f0d4; luego locale==1 -> setGameStatusGameMenu(1)
+ *   0x29eac, resto -> (4); setGamePlayStatus(1) 0x22850; MC_fsIsExist
+ *   0x6c00e (string .rodata). Los init de dispositivo/red/red no son
+ *   observables en host (adaptacion, como en boot_init); el slice
+ *   observable completo es el que replica boot_game_main_init.
+ * Entre GameMainInit y paintGame: updateGame @0x230d8 = updateTimeCount
+ *   0x22d40 + updateGame2 0x22d0c (ya citado en la cabecera).
+ */
+typedef struct GameMainInitState {
+    int scrwidth;        /* *SCRWIDTH 0x1ec190 */
+    int scrheight;       /* *SCRHEIGHT 0x1ec18c */
+    int real_lcd_width;  /* *REAL_LCD_WIDTH 0x1ec1a0 */
+    int real_lcd_height; /* *REAL_LCD_HEIGHT 0x1ec19c */
+    int locale;          /* retorno de setLocaleType (global @0x22946) */
+    int game_menu_status; /* setGameStatusGameMenu: locale==1 ? 1 : 4 */
+    int game_play_status; /* setGamePlayStatus(1) */
+} GameMainInitState;
+
+typedef struct GameMainInitEnv {
+    void (*gl_init)(void *ud, int w, int h, int lcd_w, int lcd_h);
+    void (*gl_font_init)(void *ud);
+    void *ud;
+} GameMainInitEnv;
+
+void boot_game_main_init(GameMainInitState *st, const char *lang,
+                         const GameMainInitEnv *env);

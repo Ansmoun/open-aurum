@@ -1095,3 +1095,20 @@ void boot_paint_game(BootPaintState *st, const BootPaintEnv *env)
         env->spawn_my_unit(env->ud);        /* 0x230fa */
     }
 }
+
+/* ===== GameMainInit @0x23098 (u-D7; trazado en boot.h y §105) ===== */
+
+void boot_game_main_init(GameMainInitState *st, const char *lang,
+                         const GameMainInitEnv *env)
+{
+    if (env->gl_init)                       /* 0x230ba GL_Init @0x6c7b0 */
+        env->gl_init(env->ud, st->scrwidth, st->scrheight,
+                     st->real_lcd_width, st->real_lcd_height);
+    if (env->gl_font_init)                  /* 0x230be GL_FontInit 0x6c2b8 */
+        env->gl_font_init(env->ud);
+    /* startGameInit @0x22934: slice observable (los init de dispositivo/
+     * red no corren en host; ver boot_init para la misma adaptacion). */
+    st->locale = boot_set_locale_type(lang ? lang : "");  /* 0x22936 */
+    st->game_menu_status = (st->locale == 1) ? 1 : 4;     /* 0x22990-98 */
+    st->game_play_status = 1;                             /* 0x2299c-e */
+}

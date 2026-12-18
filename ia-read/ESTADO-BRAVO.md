@@ -3732,3 +3732,25 @@ lecturas PT_LOAD):
 - Siguiente: golden/re-verificación GameMainInit @0x23098 (Fase 2 [C05],
   trazado u314 citado en boot.h); después Banda 2 opciones/boot de la
   matriz.
+
+## u-D7 (DELTA) — GameMainInit @0x23098 re-trazado + golden espejo (jornada 2, rev. 10)
+
+- **Re-trazado** (docs/c05_fase2_retrazado.md §105): GameMainInit = GL_Init
+  (4 dims via GOT 0x791f8/0x79200/0x791f4/0x791fc — contenido del .got
+  verificado por reloc: SCRWIDTH 0x1ec190, SCRHEIGHT 0x1ec18c,
+  REAL_LCD_WIDTH 0x1ec1a0, REAL_LCD_HEIGHT 0x1ec19c) + GL_FontInit 0x6c2b8
+  + startGameInit 0x22934 (re-verificado insn a insn: setLocaleType,
+  setDeviceType(3), GRP_Init, setPhoneInfo, initGameNetworkFile,
+  initFunction, initSound, loadOption; locale==1 -> menu(1) else menu(4);
+  setGamePlayStatus(1); MC_fsIsExist). updateGame @0x230d8 confirmado =
+  updateTimeCount 0x22d40 + updateGame2 0x22d0c.
+- **Port**: boot_game_main_init en port/src/boot.c con GameMainInitState +
+  GameMainInitEnv (hooks gl_init/gl_font_init); slice observable de
+  startGameInit inline (adaptacion host documentada).
+- **Golden**: tests/gamemaininit_golden.c + tests/gamemaininit_test.py — 4
+  casos (ko/ja/en/sizes), espejo Python independiente, stubs de audio
+  embebidos (sin dependencia de /tmp). 4/4 OK.
+- **Matriz**: regenerada (767 portadas / 732 con golden; fila 0x23098 ->
+  1:1+golden). make -C port all 0 warnings; pycodestyle OK.
+- Siguiente: Banda 2 opciones/boot de docs/ASM-VERIFICACION.md (filas sin
+  golden del subsistema opciones/boot); luego Bandas 3/4 si se agota.

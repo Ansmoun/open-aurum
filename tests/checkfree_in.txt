@@ -1,0 +1,26 @@
+a helmet 3 12
+f helmet 3
+f helmet 3
+f helmet 5
+a head 1 36
+f head 1
+a body 2 82
+f body 2
+a sword 0 72
+f sword 0
+a shield 7 48
+f shield 7
+a armor 4 21
+f armor 4
+a righthand 6 50
+f righthand 6
+a lefthand 6 0
+f lefthand 6
+a boots 9 70
+f boots 9
+a etclayer 9 1
+f etclayer 9
+a setanim 2 0
+f setanim 2
+f setanim 9
+f helmet 3

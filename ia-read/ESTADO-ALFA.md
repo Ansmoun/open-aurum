@@ -6953,3 +6953,25 @@ tests/loadmy_test.py (reimplementa la plantilla en Python, sin port):
 736 con golden. Verificacion: make -C port all 0 warnings. Siguiente:
 clúster checkAndFree<Slot> (§6 u148, 11 funciones, cola Banda 2) o
 returnUnitToPool 0x56d64.
+
+## u557 (2026-12-18) — clúster checkAndFree<Slot> @0x43730..0x44d58 (11 funcs) portado 1:1 + golden 418 casos
+
+Los 11 checkAndFree<Slot> en paperdoll.c/h como
+paperdoll_check_and_free_*(id, PaperdollFreeEnv*) con las 11 tablas de
+caché §1.2 y hooks GL_DestroyTexture 0x6cc84 / MC_knlFree 0x6bfc4. Asm
+re-verificado insn a insn en las 11 (plantilla común 0x43730..0x43772
+helmet): rec = T[id]; if (!rec) return; bucle i<N con tex en
+rec+4+i*4; N verificados contra los cmp: helmet 0xc, head 0x24, body
+0x52, sword 0x48, shield 0x30, armor 0x15, righthand 0x32, lefthand
+0x32, boots 0x46, etclayer 0x46; set/anim 0x44d30..0x44d48 sin bucle
+(if T[id] -> knlFree; T[id]=0). Detalle de retorno verificado: los 10
+con texturas devuelven el id (push/pop {r0,r1,r2} restaura r0);
+set/anim devuelve el rec viejo en r0 (pop {r3,r4,r5,pc} no toca r0) —
+port 1:1 anotado; callers lo ignoran. Golden nuevo
+tests/checkfree_golden.c + tests/checkfree_in.txt + espejo
+independiente tests/checkfree_test.py: 418/418 OK (los 11 slots con
+N exacto de texturas destruidas, caso 0 texturas, doble free no-op,
+id inexistente, setanim). Matriz regenerada: 800 portadas / 737 con
+golden. Verificacion: make -C port all 0 warnings. Siguiente:
+freeMy<Slot> §3.2 (11 funcs, 0x59xxx) que habilita returnUnitToPool
+0x56d64 (cadena de 12 freeMy), o getCostume* §4 (6 funcs).

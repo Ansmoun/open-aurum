@@ -166,4 +166,51 @@ void paperdoll_load_my_boots(const unsigned char *unit,
 void paperdoll_load_my_etclayer(const unsigned char *unit,
                                 PaperdollLoadEnv *env); /* 0x59280 */
 
+/* ---- u557: checkAndFree<Slot> @ELF 0x43730..0x44d58 (contract_paperdoll
+ * §6) — liberación de la caché de imágenes por slot. Plantilla común
+ * verificada insn a insn con capstone en las 11: rec = T[id]; if (!rec)
+ * return; por i<N: si tex[i] (rec+4+i*4) != 0 -> GL_DestroyTexture
+ * (0x6cc84) y tex[i]=0; MC_knlFree (0x6bfc4) y T[id]=0. Los 10 slots con
+ * texturas devuelven el id (push/pop {r0,r1,r2} restaura r0); set/anim
+ * (0x44d30, sin texturas) devuelve el rec viejo en r0 (pop {r3,r4,r5,pc}
+ * no toca r0); los callers lo ignoran mayormente. Tablas de caché §1.2:
+ * helmet 0x10f82c, head 0x10f750, body 0x10f4a0, sword 0x10f3ac, shield
+ * 0x10f2f0, armor 0x10f1a4, righthand 0x10f0a8, lefthand 0x10efe8, boots
+ * 0x10ef30, etclayer 0x10ee80, set/anim 0x10f8cc. N verificados: helmet
+ * 0xc, head 0x24, body 0x52, sword 0x48, shield 0x30, armor 0x15,
+ * righthand 0x32, lefthand 0x32, boots 0x46, etclayer 0x46. */
+typedef struct PaperdollFreeEnv {
+    void **helmet_cache;     /* T = *(GOT) array de punteros, idx = id */
+    void **head_cache;
+    void **body_cache;
+    void **sword_cache;
+    void **shield_cache;
+    void **armor_cache;
+    void **righthand_cache;
+    void **lefthand_cache;
+    void **boots_cache;
+    void **etclayer_cache;
+    void **setanim_cache;
+
+    void (*destroy_texture)(void *tex);   /* GL_DestroyTexture 0x6cc84 */
+    void (*knl_free)(void *p);            /* MC_knlFree 0x6bfc4 */
+
+    /* registro para golden (en orden de llamada) */
+    int tex_destroyed;                       /* texturas destruidas */
+    int last_slot;                           /* 0..10 (orden de arriba) */
+    int last_id;
+} PaperdollFreeEnv;
+
+int paperdoll_check_and_free_helmet(int id, PaperdollFreeEnv *env);  /* 0x43730 */
+int paperdoll_check_and_free_head(int id, PaperdollFreeEnv *env);    /* 0x43930 */
+int paperdoll_check_and_free_body(int id, PaperdollFreeEnv *env);    /* 0x43b30 */
+int paperdoll_check_and_free_sword(int id, PaperdollFreeEnv *env);   /* 0x43d4c */
+int paperdoll_check_and_free_shield(int id, PaperdollFreeEnv *env);  /* 0x43f94 */
+int paperdoll_check_and_free_armor(int id, PaperdollFreeEnv *env);   /* 0x441ac */
+int paperdoll_check_and_free_righthand(int id, PaperdollFreeEnv *env); /* 0x443c8 */
+int paperdoll_check_and_free_lefthand(int id, PaperdollFreeEnv *env);  /* 0x44610 */
+int paperdoll_check_and_free_boots(int id, PaperdollFreeEnv *env);     /* 0x4482c */
+int paperdoll_check_and_free_etclayer(int id, PaperdollFreeEnv *env);  /* 0x44a54 */
+int paperdoll_check_and_free_setanim(int id, PaperdollFreeEnv *env);   /* 0x44d30 */
+
 #endif

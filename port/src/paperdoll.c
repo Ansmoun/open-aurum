@@ -622,3 +622,99 @@ void paperdoll_load_my_etclayer(const unsigned char *unit,
 {
     LOADMY_BODY(unit, env, 0x10, check_create_etclayer, 9, 0); /* @0x5928a */
 }
+
+/* ---- u557: checkAndFree<Slot> (contract §6, plantilla verificada en
+ * 0x43730..0x43772 helmet; idéntica en los 10 con texturas, cambiando
+ * T (literal GOT) y N (cmp r5, #N del bucle). set/anim 0x44d30..0x44d48
+ * sin bucle de texturas. */
+#define CHECKANDFREE_BODY(id, env, cache, N, slot_id)                     \
+    do {                                                                  \
+        void **T = (env)->cache;                                          \
+        unsigned char *rec;                                               \
+        int i;                                                            \
+        (env)->last_slot = (slot_id);                                     \
+        (env)->last_id = (id);                                            \
+        if (!T)                                                           \
+            return (id);                                                  \
+        rec = T[id];                                                      \
+        if (!rec)                                                         \
+            return (id);                                                  \
+        for (i = 0; i < (N); i++) {                                       \
+            void **tex = (void **)(rec + 4 + i * sizeof(void *));         \
+            if (*tex) {                                                   \
+                (env)->destroy_texture(*tex);                             \
+                *tex = NULL;                                              \
+                (env)->tex_destroyed++;                                   \
+            }                                                             \
+        }                                                                 \
+        (env)->knl_free(rec);                                             \
+        T[id] = NULL;                                                     \
+        return (id);                                                      \
+    } while (0)
+
+int paperdoll_check_and_free_helmet(int id, PaperdollFreeEnv *env)
+{
+    CHECKANDFREE_BODY(id, env, helmet_cache, 0xc, 0);   /* @0x43730, cmp 0x4375e */
+}
+
+int paperdoll_check_and_free_head(int id, PaperdollFreeEnv *env)
+{
+    CHECKANDFREE_BODY(id, env, head_cache, 0x24, 1);    /* @0x43930, cmp 0x4395e */
+}
+
+int paperdoll_check_and_free_body(int id, PaperdollFreeEnv *env)
+{
+    CHECKANDFREE_BODY(id, env, body_cache, 0x52, 2);    /* @0x43b30, cmp 0x43b5e */
+}
+
+int paperdoll_check_and_free_sword(int id, PaperdollFreeEnv *env)
+{
+    CHECKANDFREE_BODY(id, env, sword_cache, 0x48, 3);   /* @0x43d4c, cmp 0x43d7a */
+}
+
+int paperdoll_check_and_free_shield(int id, PaperdollFreeEnv *env)
+{
+    CHECKANDFREE_BODY(id, env, shield_cache, 0x30, 4);  /* @0x43f94, cmp 0x43fc2 */
+}
+
+int paperdoll_check_and_free_armor(int id, PaperdollFreeEnv *env)
+{
+    CHECKANDFREE_BODY(id, env, armor_cache, 0x15, 5);   /* @0x441ac, cmp 0x441da */
+}
+
+int paperdoll_check_and_free_righthand(int id, PaperdollFreeEnv *env)
+{
+    CHECKANDFREE_BODY(id, env, righthand_cache, 0x32, 6); /* @0x443c8, cmp 0x443f6 */
+}
+
+int paperdoll_check_and_free_lefthand(int id, PaperdollFreeEnv *env)
+{
+    CHECKANDFREE_BODY(id, env, lefthand_cache, 0x32, 7);  /* @0x44610, cmp 0x4463e */
+}
+
+int paperdoll_check_and_free_boots(int id, PaperdollFreeEnv *env)
+{
+    CHECKANDFREE_BODY(id, env, boots_cache, 0x46, 8);     /* @0x4482c, cmp 0x4485a */
+}
+
+int paperdoll_check_and_free_etclayer(int id, PaperdollFreeEnv *env)
+{
+    CHECKANDFREE_BODY(id, env, etclayer_cache, 0x46, 9);  /* @0x44a54, cmp 0x44a82 */
+}
+
+int paperdoll_check_and_free_setanim(int id, PaperdollFreeEnv *env)
+{
+    void **T = env->setanim_cache;
+    void *rec;
+
+    env->last_slot = 10;
+    env->last_id = id;
+    if (!T)
+        return 0;
+    rec = T[id];
+    if (!rec)
+        return 0;
+    env->knl_free(rec);          /* bl 0x6bfc4 @0x44d40 */
+    T[id] = NULL;
+    return (int)(long)rec;       /* r0 = rec viejo (pop no toca r0) */
+}

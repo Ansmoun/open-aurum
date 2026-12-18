@@ -903,16 +903,16 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x44a9c | 0x54a9c | `checkAndCreateSetAndAnim` | ENTENDIDO | sin cita ni implementacion; entendido en docs/contract_paperdoll.md §5 (u148) |
 | 0x43d94 | 0x53d94 | `checkAndCreateShield` | ENTENDIDO | solo doc de convencion (paperdoll.c: shield id<0x21 -> swordImage); cuerpo sin port; entendido en docs/contract_paperdoll.md §5 (u148) |
 | 0x43b78 | 0x53b78 | `checkAndCreateSword` | ENTENDIDO | solo doc (estela del arma via loadMySword, paperdoll.c/rayapp.c); cuerpo sin port; entendido en docs/contract_paperdoll.md §5 (u148) |
-| 0x441ac | 0x541ac | `checkAndFreeArmor` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
-| 0x43b30 | 0x53b30 | `checkAndFreeBody` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
-| 0x44a54 | 0x54a54 | `checkAndFreeEtclayer` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
-| 0x43930 | 0x53930 | `checkAndFreeHead` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
-| 0x43730 | 0x53730 | `checkAndFreeHelmet` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
-| 0x44610 | 0x54610 | `checkAndFreeLefthand` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
-| 0x443c8 | 0x543c8 | `checkAndFreeRighthand` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
-| 0x44d30 | 0x54d30 | `checkAndFreeSetAndAnim` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
-| 0x43f94 | 0x53f94 | `checkAndFreeShield` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
-| 0x43d4c | 0x53d4c | `checkAndFreeSword` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x441ac | 0x541ac | `checkAndFreeArmor` | PORTADA | paperdoll.c `paperdoll_check_and_free_armor` (u557, golden tests/checkfree_golden.c + tests/checkfree_test.py 418/418); anterior: — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x43b30 | 0x53b30 | `checkAndFreeBody` | PORTADA | paperdoll.c `paperdoll_check_and_free_body` (u557, golden tests/checkfree_golden.c + tests/checkfree_test.py 418/418); anterior: — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x44a54 | 0x54a54 | `checkAndFreeEtclayer` | PORTADA | paperdoll.c `paperdoll_check_and_free_etclayer` (u557, golden tests/checkfree_golden.c + tests/checkfree_test.py 418/418); anterior: — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x43930 | 0x53930 | `checkAndFreeHead` | PORTADA | paperdoll.c `paperdoll_check_and_free_head` (u557, golden tests/checkfree_golden.c + tests/checkfree_test.py 418/418); anterior: — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x43730 | 0x53730 | `checkAndFreeHelmet` | PORTADA | paperdoll.c `paperdoll_check_and_free_helmet` (u557, golden tests/checkfree_golden.c + tests/checkfree_test.py 418/418); anterior: — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x44610 | 0x54610 | `checkAndFreeLefthand` | PORTADA | paperdoll.c `paperdoll_check_and_free_lefthand` (u557, golden tests/checkfree_golden.c + tests/checkfree_test.py 418/418); anterior: — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x443c8 | 0x543c8 | `checkAndFreeRighthand` | PORTADA | paperdoll.c `paperdoll_check_and_free_righthand` (u557, golden tests/checkfree_golden.c + tests/checkfree_test.py 418/418); anterior: — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x44d30 | 0x54d30 | `checkAndFreeSetAndAnim` | PORTADA | paperdoll.c `paperdoll_check_and_free_setanim` (u557, golden tests/checkfree_golden.c + tests/checkfree_test.py 418/418); anterior: — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x43f94 | 0x53f94 | `checkAndFreeShield` | PORTADA | paperdoll.c `paperdoll_check_and_free_shield` (u557, golden tests/checkfree_golden.c + tests/checkfree_test.py 418/418); anterior: — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x43d4c | 0x53d4c | `checkAndFreeSword` | PORTADA | paperdoll.c `paperdoll_check_and_free_sword` (u557, golden tests/checkfree_golden.c + tests/checkfree_test.py 418/418); anterior: — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
 | 0x4a100 | 0x5a100 | `checkDialogHeadAndEmoticon` | ENTENDIDO | cuerpo 1:1 cerrado en docs/contract_paperdoll.md §9 (u151, sin port); logica esencial ya distribuida en rayapp.c (dlg_head_of + marcadores) |
 | 0x58d1c | 0x68d1c | `checkMonsterCostumeStatus` | PORTADA | paperdoll.c, paperdoll.h |
 | 0x66c64 | 0x76c64 | `createEffectObject` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §8.2 (u150, sin port) |
@@ -1108,7 +1108,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 |---|---|---|---|---|
 | 0x598de | 0x698de | `changeBoots` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
 | 0x44658 | 0x54658 | `checkAndCreateBoots` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §5 (u148, sin port) |
-| 0x4482c | 0x5482c | `checkAndFreeBoots` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
+| 0x4482c | 0x5482c | `checkAndFreeBoots` | PORTADA | paperdoll.c `paperdoll_check_and_free_boots` (u557, golden tests/checkfree_golden.c + tests/checkfree_test.py 418/418); anterior: — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
 | 0x28ee0 | 0x38ee0 | `drawGameTitle` | PORTADA | boot.c, openimgs.h, optionsmenu.c … |
 | 0x29338 | 0x39338 | `drawMainMenu` | PORTADA | mainmenu.c, mainmenu.h, openimgs.h … |
 | 0x292b4 | 0x392b4 | `drawMainMenuBG` | PORTADA | boot.c, mainmenu.c, mainmenu.h … |

@@ -7094,3 +7094,16 @@ port all 0 warnings. Siguiente: cola BACKLOG Banda 2 — opciones/guardado
 en carril ALFA o clúster §5 checkAndCreate ya portado (u148): revisar
 §7 objetos de escena / §8 efectos (contract_paperdoll) o siguiente
 bloque del censo.
+
+## u563 (2026-12-18) — objetos de escena básicos §7 portados 1:1 + golden 26 casos
+
+newGameObject (0x45d46, obj[0] = id, 1 word), freeImageGameObject
+(0x45e14..0x45e26, if (obj[1]) GL_DestroyTexture 0x6cc84 + null) y
+drawObjectEffect (0x466a0, STUB original `bx lr` verificado en ASM —
+no-op; sin nada que portear) en map.c/map.h junto a loadImageGameObject
+(PORTADA). Asm re-verificado insn a insn con capstone. Golden nuevo
+tests/objscene_golden.c + tests/objscene_test.py + stubs
+tests/objscene_stubs.c (espejo ASM independiente): 26/26 OK. Matriz
+regenerada: 833 portadas / 753 con golden. make -C port all 0 warnings.
+Siguiente: drawShadow 0x46f3c (§7) o setHeroCharSetNumber 0x46cf4 +
+getCharSetType 0x4b19c (usa getBodyCostumeImgIdx u561).

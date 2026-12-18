@@ -920,13 +920,13 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x57074 | 0x67074 | `deleteMovingEffectObject` | PORTADA | skill.c, skill.h, main.c |
 | 0x46094 | 0x56094 | `drawMapObject` | PORTADA | camera.h, main.c, map.c … |
 | 0x45f58 | 0x55f58 | `drawObjectAnimation` | PORTADA | objdraw.h |
-| 0x466a0 | 0x566a0 | `drawObjectEffect` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
+| 0x466a0 | 0x566a0 | `drawObjectEffect` | PORTADA | map.c `map_draw_object_effect` (u563, STUB original: bx lr verificado en ASM — no-op; port 1:1 vacío; golden tests/objscene_test.py); anterior: — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
 | 0x45f10 | 0x55f10 | `drawObjectShadow` | PORTADA | objdraw.c, objdraw.h |
 | 0x68d74 | 0x78d74 | `drawParticleObject` | ENTENDIDO | docs/contract_paperdoll.md §8.8 (u150) + contract_combate.md §19 (u169: refs de cámara resueltas, GOT 0x79468/0x7946c; sin port) |
 | 0x46f3c | 0x56f3c | `drawShadow` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
 | 0x4a09c | 0x5a09c | `freeDialogHeadImg` | PORTADA | dialog.c, dialog.h, rayapp.c … |
 | 0x66b68 | 0x76b68 | `freeEffectObjectUsingIndex` | PORTADA | skill.c, skill.h, main.c |
-| 0x45e14 | 0x55e14 | `freeImageGameObject` | ENTENDIDO | contract_paperdoll §7 (u201 verificada: if (obj[+4]) GL_DestroyTexture 0x6cc84 + null; 12 B; callers loadObject 0x472d0 / freeObject 0x47344) |
+| 0x45e14 | 0x55e14 | `freeImageGameObject` | PORTADA | map.c `map_free_image_game_object` (u563, if (obj[1]) GL_DestroyTexture 0x6cc84 + null (u201 confirmada); golden tests/objscene_test.py); anterior: contract_paperdoll §7 (u201 verificada: if (obj[+4]) GL_DestroyTexture 0x6cc84 + null; 12 B; callers loadObject 0x472d0 / freeObject 0x47344) |
 | 0x590d8 | 0x690d8 | `freeMyAnim` | PORTADA | paperdoll.c `paperdoll_free_my_anim` (u558, golden tests/freemy_golden.c + tests/freemy_test.py 23/23); anterior: — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
 | 0x59140 | 0x69140 | `freeMyArmor` | PORTADA | paperdoll.c `paperdoll_free_my_armor` (u558, golden tests/freemy_golden.c + tests/freemy_test.py 23/23); anterior: — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
 | 0x58fd8 | 0x68fd8 | `freeMyBody` | PORTADA | paperdoll.c `paperdoll_free_my_body` (u558, golden tests/freemy_golden.c + tests/freemy_test.py 23/23); anterior: — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
@@ -964,7 +964,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x59074 | 0x69074 | `loadMySword` | PORTADA | paperdoll.c `paperdoll_load_my_sword` (u556, golden tests/loadmy_golden.c + tests/loadmy_test.py 40/40); anterior: call-site save.c (SAVE_LMY_SWORD, bl 0x59074); estela del arma adaptada en rayapp.c; cuerpo sin port; entendido en docs/contract_paperdoll.md §3.1 (u147) |
 | 0x472a4 | 0x572a4 | `loadObject` | ENTENDIDO | hook zone.h + call-site zone.c @0x557f2; cuerpo sin port (wiring NULL en rayapp.c); entendido en docs/contract_paperdoll.md §7 (u149) |
 | 0x5a1c0 | 0x6a1c0 | `moveMapSword` | PORTADA | combat.c, combat.h, main.c … |
-| 0x45d46 | 0x55d46 | `newGameObject` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
+| 0x45d46 | 0x55d46 | `newGameObject` | PORTADA | map.c `map_new_game_object` (u563, obj[0] = id (1 word); golden tests/objscene_golden.c + tests/objscene_test.py 26/26); anterior: — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
 | 0x46cf4 | 0x56cf4 | `setHeroCharSetNumber` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
 | 0x45e28 | 0x55e28 | `showHideObject` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
 | 0x67060 | 0x77060 | `updateAllEffectObject` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §8.3 (u150, sin port) |

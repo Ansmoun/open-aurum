@@ -47,4 +47,15 @@ int map_obj_id_animated(int v);
  * (tileInfo 5 B/id) para img de altura img_h. 0 = sin imagen (fp < 1). */
 int map_obj_anchor(int oid, int img_h, int *ox, int *oy);
 
+/* ---- u563: objetos de escena (contract_paperdoll §7, u149; asm
+ * verificado insn a insn). newGameObject @0x45d46: obj[0] = id (1 word,
+ * nada más). freeImageGameObject @0x45e14..0x45e26: if (obj[1] != 0)
+ * destroy_texture(obj[1]) (GL_DestroyTexture 0x6cc84) y obj[1] = 0.
+ * drawObjectEffect @0x466a0: STUB original — la funcion entera es
+ * `bx lr` (no-op verificado en el binario; no hay nada que portear). */
+void map_new_game_object(unsigned int *obj, unsigned int id);   /* 0x45d46 */
+void map_free_image_game_object(unsigned int *obj,
+                                void (*destroy_texture)(void *)); /* 0x45e14 */
+void map_draw_object_effect(void);                              /* 0x466a0 */
+
 #endif

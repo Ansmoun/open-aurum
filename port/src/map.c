@@ -252,3 +252,24 @@ Canvas *map_compose_floor(const GameMap *m, const char *res_root)
     free(img2);
     return out;
 }
+
+/* ---- u563: objetos de escena (contract_paperdoll §7; asm verificado
+ * insn a insn con capstone). */
+void map_new_game_object(unsigned int *obj, unsigned int id)
+{
+    obj[0] = id;                       /* @0x45d46 str r1,[r0] */
+}
+
+void map_free_image_game_object(unsigned int *obj,
+                                void (*destroy_texture)(void *))
+{
+    if (obj[1]) {                      /* @0x45e18 ldr/cmp/beq */
+        destroy_texture((void *)(long)obj[1]);   /* bl 0x6cc84 @0x45e1e */
+        obj[1] = 0;                    /* @0x45e22/24 */
+    }
+}
+
+void map_draw_object_effect(void)
+{
+    /* stub original: 0x466a0 bx lr — no-op en el binario. */
+}

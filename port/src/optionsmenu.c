@@ -296,6 +296,34 @@ static void opt_adjust(OptionsMenu *m, int dir, Audio *audio)
     }
 }
 
+/* confirmo PLANO (optionDataKey @0x2d660 teclas -3/0x34, §102 u-D5): los
+ * mismos toggles de estado que opt_activate SIN llamadas de audio; fila 4
+ * GAME: no-op en el asm (solo el ajuste togglea 0x106739). */
+static void opt_activate_plain(OptionsMenu *m)
+{
+    Settings *s = settings_mut();
+    if (m->page == OPT_PAGE_GAME) {
+        switch (m->cursor[m->page]) {
+        case 0:
+            s->vibration ^= 1;
+            break;
+        case 1:
+            s->minimap ^= 1;
+            break;
+        case 2:
+            s->music ^= 1;
+            break;
+        case 3:
+            s->sfx ^= 1;
+            break;
+        default:
+            break;
+        }
+        return;
+    }
+    opt_activate(m, NULL);   /* paginas PORT/KEYS: extension del port */
+}
+
 void optionsmenu_key(OptionsMenu *m, int key, Audio *audio)
 {
     if (key == 0)
@@ -311,6 +339,19 @@ void optionsmenu_key(OptionsMenu *m, int key, Audio *audio)
         m->cursor[m->page] = (c == n - 1) ? 0 : c + 1;
         return;
     }
+    if (m->page == OPT_PAGE_GAME) {
+        /* optionDataKey @0x2d660 (§102 u-D5): en la pagina GAME el asm no
+         * tiene ajuste izq/der; -3/0x34 = confirmo PLANO sin audio y
+         * -5/-4/0x35/0x36 = ajuste con efectos. */
+        if (key == -3 || key == 0x34) {
+            opt_activate_plain(m);
+            return;
+        }
+        if (key == -5 || key == 0x35 || key == -4 || key == 0x36) {
+            opt_activate(m, audio);
+            return;
+        }
+    }
     if (key == OPT_KEY_LEFT) {
         opt_adjust(m, -1, audio);
         return;
@@ -321,7 +362,7 @@ void optionsmenu_key(OptionsMenu *m, int key, Audio *audio)
     }
     if (key == -0x10 || key == 0x30) {       /* back */
         if (m->page == OPT_PAGE_GAME) {
-            /* optionDataKey @0x3d778: saveOption + play(0x1c) +
+            /* optionDataKey @0x2d660: saveOption + play(0x1c) +
              * setGameStatusGameMenu(7). */
             settings_save();
             audio_play_sfx(audio, 0x1c);

@@ -165,7 +165,7 @@ uint8_t *atlas_sprite(const Atlas *a, int idx, int *w, int *h)
 
 /* PNG_ReadInt @0x6bea8 == UTIL_ByteToInt @0x6bd74 (codigo identico byte a
  * byte): BE32 con el PRIMER byte con signo. */
-static int png_read_int(const unsigned char *p, int off)
+static int apal_read_int(const unsigned char *p, int off)
 {
     return (int)(signed char)p[off] << 24 | p[off + 1] << 16 |
            p[off + 2] << 8 | p[off + 3];
@@ -173,7 +173,7 @@ static int png_read_int(const unsigned char *p, int off)
 
 /* PNG_Get_PLTE_POS @0x6bec0: walk de chunks desde 8; type en pos+4..pos+7
  * comparado byte a byte ('P','L','T','E'); siguiente = pos + len + 12. */
-static int png_plte_pos(const unsigned char *png)
+static int apal_plte_pos(const unsigned char *png)
 {
     int pos = 8;
     for (;;) {
@@ -181,22 +181,22 @@ static int png_plte_pos(const unsigned char *png)
         if ((signed char)h[4] == 'P' && (signed char)h[5] == 'L' &&
             (signed char)h[6] == 'T' && (signed char)h[7] == 'E')
             return pos;
-        pos += png_read_int(png, pos) + 12;
+        pos += apal_read_int(png, pos) + 12;
     }
 }
 
 /* PNG_Get_PLTE_COUNT @0x6befc: read_int(png,pos)/3 con idiv con signo
  * (__aeabi_idiv 0x6e9b8). */
-static int png_plte_count(const unsigned char *png, int pos)
+static int apal_plte_count(const unsigned char *png, int pos)
 {
-    return png_read_int(png, pos) / 3;
+    return apal_read_int(png, pos) / 3;
 }
 
 /* PNG_Write_CRC @0x6bf3c: crc32 (0x6bf0c, zlib) sobre type+data del chunk
  * en pos, escrito BE (0x6be94) tras el data. */
-static void png_write_crc(unsigned char *png, int pos)
+static void apal_write_crc(unsigned char *png, int pos)
 {
-    int len = png_read_int(png, pos);
+    int len = apal_read_int(png, pos);
     uint32_t crc = png_crc32(png + pos + 4, (size_t)len + 4);
     unsigned char *p = png + pos + 8 + len;
     p[0] = (unsigned char)(crc >> 24);
@@ -219,20 +219,20 @@ void *atlas_create_change_palette_image(const void *res_map, const void *res_png
         return env->create_image(res_png, res_png); /* 0x601e8: r0=r1=res_png */
     png_handle = env->file_get_resource_data(res_png, (void **)&png); /* 0x601f0 */
     env->file_get_resource_data(res_map, (void **)&map);              /* 0x601fa */
-    pos = png_plte_pos(png);                                          /* 0x60200 */
-    count = png_plte_count(png, pos);                                 /* 0x60208 */
+    pos = apal_plte_pos(png);                                          /* 0x60200 */
+    count = apal_plte_count(png, pos);                                 /* 0x60208 */
     n = (int)(signed char)map[4];                                     /* 0x60216 */
     off = 0;                                                          /* 0x6023e */
     for (k = 0; k < n; k++) {                                         /* 0x6021e */
         if ((int)(signed char)map[5 + 5 * k] == pal_id) {
-            off = png_read_int(map, 6 + 5 * k);                       /* 0x60230 */
+            off = apal_read_int(map, 6 + 5 * k);                       /* 0x60230 */
             break;
         }
     }
     memcpy(png + pos + 8, map + off, (size_t)count * 3);              /* 0x60250 */
-    png_write_crc(png, pos);                                          /* 0x60254 */
+    apal_write_crc(png, pos);                                          /* 0x60254 */
     out = env->create_data_image(png, png_handle);                    /* 0x60260 */
-    (void)png_read_int(map, 0);                                       /* 0x6026a */
+    (void)apal_read_int(map, 0);                                       /* 0x6026a */
     env->knl_free(map);                                               /* 0x6026e */
     env->knl_free(png);                                               /* 0x60274 */
     return out;

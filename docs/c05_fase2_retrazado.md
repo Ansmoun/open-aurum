@@ -5820,3 +5820,41 @@ columna Ghidra ya resueltas en la matriz): getter de m_nBGMSoundNumber
 Port (u-D10): audio_bgm_play_music_1to1 (hook JNI) + audio_bgm_pause_
 music_1to1 (no-op) en port/src/audio.c; golden WIP tests/bgmpause_*
 (no ejecutable sin RAYLIB_HOME — ver ESTADO-BRAVO u-D10).
+
+## §109 (u-D11) — clúster GL_CreateTextTexture @0x6cb58 / GL_CreateMultiTextTexture @0x6cb9c / helper packColorFields @0x6cb1c — trazado insn a insn + golden espejo
+
+GL_CreateTextTexture (0x6cb58..0x6cb8e, Thumb, capstone fresco):
+push {r4,r5,r6,lr}; r6=r0, r4=r1, r5=r2. Tres literales GOT (pc-relative
+@0x6cb5a/68/70) -> r0/r1/r2 = *gotA/*gotB/*gotC; bl 0x6cb1c. Luego
+r2=r5, r1=r0, r0=r4 -> bl 0x1b748; r1=r0, r0=r6 -> bl 0x6c8a8; pop.
+Forward de 3 args: pack -> tex1(arg1, pack, arg2) -> tex2(arg0, tex1).
+GL_CreateMultiTextTexture (0x6cb9c..0x6cbde): push {r0,r1,r2,r4,r5,r6,r7,lr}
+(32 B de stack); r7=r0, r4=r1, r5=r2, r6=r3. Mismo 0x6cb1c(*gotA,*gotB,
+*gotC). luego [sp]=3 (constante) y [sp+4]=[sp+0x20] = 7o arg del caller
+(recountado tras los 8 regs apilados); r2=r5, r1=r0, r0=r4, r3=r6 ->
+bl 0x1b808 (7 args); r1=r0, r0=r7 -> bl 0x6c8a8; pop {r1,r2,r3,r4,r5,r6,r7,pc}.
+Forward de 7 args con constante 3 y el arg de stack re-enviada.
+
+Helper packColorFields (0x6cb1c..0x6cb50): r6=r0, r4=r1, r0=r2;
+tres cadenas JNI (ldr r1, lit; blx 0x6f5cc; blx 0x6f9c0) con r0 = objeto
+(f3, f2, f1 en ese orden) devuelven los campos int. r5=f3; r4=f2<<8
+@0x6cb3e; r4=r5|r4 @0x6cb4a; r0=f1<<16 @0x6cb4c; r0=r0|r4 @0x6cb4e.
+Resultado: (f1<<16)|(f2<<8)|f3 en 32 bits SIN mascaras de 8 bits —
+quirk 1:1: desbordes de f1/f2/f3 se OR-an a bits altos (OR, no suma;
+verificado en golden or_mezcla: 1,0x100,0x10000 -> 0x00010000).
+
+0x1b748/0x1b808: cadenas JNI (env vtable +0x10, slot 0xe2*2=0x1c4) con
+path de error r0=4 @0x1acc8 — middleware no observable en host.
+0x6c8a8: creacion de textura GL con strings de error .rodata — middleware
+no observable en host. El port sustituye el render de texto del sistema
+Android por fuente propia (mainmenu.h/selecthero.h, sustituciones ya
+documentadas); NO se portean estas cadenas JNI/GL.
+
+Port (u-D11): uitext_pack_color_fields en port/src/uitext.c/.h — recibe
+los tres campos ya leidos; el pack es identico 1:1.
+Golden: tests/texturecluster_golden.c + tests/texturecluster_test.py —
+10 casos x2 configs (-O2 y ASAN+UBSan), espejo Python independiente:
+20/20 OK. Cubre colores planos + desbordes (g/b/r) + OR-mezcla.
+Filas matriz 0x6cb58/0x6cb9c: wrappers exteriores declarados no
+observables en host (sustitucion documentada), el golden cubre el
+helper 0x6cb1c que si es portable.

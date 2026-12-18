@@ -3842,3 +3842,31 @@ la INTERVENCION backup GitLab. Duracion ~170 min de los 300.
 - **Friccion (PROTOCOLO §7)**: principal coste = desconexion GitHub
   (request_sign_in timeouts, reintentos de push); resto del flujo
   (trazado capstone, golden x2 configs, matriz) sin friccion notable.
+
+## u-D11 (DELTA) — packColorFields @0x6cb1c + trazado §109 del clúster de texturas de texto (jornada 3, rev. 14)
+
+- **Contexto de cola**: checkDefenseMode @0x53bb4 (PENDIENTES-BRAVO rev.8
+  pto. 2) RESULTA ya portado como `sk_def` en port/src/main.c:453 —
+  archivo del COORD (territorio v3.2): NO tocado; la fila matriz "combat.c"
+  es solo una cita en comentario (combat.c:623, deuda de presentacion).
+  Accion por defecto: se toma el cluster sin golden de texteo de mi carril
+  (mainmenu/selecthero) en su lugar. PREGUNTA ref: main.c si se quiere
+  mover/duplicar sk_def fuera del COORD.
+- **Trazado** (docs/c05_fase2_retrazado.md §109): GL_CreateTextTexture
+  @0x6cb58 forward 3 args (pack -> 0x1b748 -> 0x6c8a8);
+  GL_CreateMultiTextTexture @0x6cb9c forward 7 args (constante 3 + arg de
+  stack reenviada -> 0x1b808 -> 0x6c8a8). 0x1b748/0x1b808/0x6c8a8 =
+  middleware JNI/GL no observable en host (sustituido por el port, no se
+  portea). Nucleo portable: helper 0x6cb1c = (f1<<16)|(f2<<8)|f3 SIN
+  mascaras de 8 bits (quirk OR, no suma).
+- **Port**: uitext_pack_color_fields en port/src/uitext.c/.h (1:1, recibe
+  los campos ya leidos del JNI).
+- **Golden**: tests/texturecluster_golden.c + tests/texturecluster_test.py
+  — 10 casos x2 configs (-O2 + ASAN+UBSan), 20/20 OK; espejo Python
+  independiente del asm. Cases: planos + desborde_g/b/r + or_mezcla.
+- **Verificacion**: make -C port all 0 warnings; suite baseline de jornada
+  238/239 (unico fallo: bgmpause_test.py, requiere RAYLIB_HOME — u-D10 WIP,
+  raylib bloqueado por regla GitHub de sede).
+- **u-D10 sigue WIP** (no executable sin RAYLIB_HOME). Pendiente: COORD
+  proporcione raylib por canal permitido o levante la prohibition de GitHub.
+Reloj y friccion de jornada 3 al cierre en AVISOS.md (Reportes).

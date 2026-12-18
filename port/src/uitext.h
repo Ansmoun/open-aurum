@@ -47,3 +47,8 @@ void uitext_draw_canvas(UiTextList *l, Canvas *vp);
 int uitext_number_width_count(int n);
 
 #endif
+
+/* packColorFields @ELF 0x6cb1c (helper de GL_CreateTextTexture @0x6cb58 /
+ * GL_CreateMultiTextTexture @0x6cb9c; trazado §109, u-D11):
+ * (f1<<16)|(f2<<8)|f3 sin mascaras de 8 bits (quirk de desbordes OR). */
+uint32_t uitext_pack_color_fields(uint32_t f1, uint32_t f2, uint32_t f3);

@@ -92,3 +92,15 @@ int uitext_number_width_count(int n)
     }
     return r;                           /* adds r0, r3, #0 @0x6bcaa */
 }
+
+/* packColorFields @ELF 0x6cb1c..0x6cb50 (Thumb, trazado §109, u-D11):
+ * helper interno de GL_CreateTextTexture @0x6cb58 y
+ * GL_CreateMultiTextTexture @0x6cb9c. El original lee tres campos int de
+ * objetos Java via JNI (blx 0x6f5cc/0x6f9c0 con r0=objeto, r1=firma) y
+ * empaqueta (f1<<16)|(f2<<8)|f3 SIN mascaras de 8 bits: los desbordes de
+ * f1/f2/f3 se OR-an a los bits altos (quirk 1:1, OR no suma). Aqui recibe
+ * los tres valores ya leidos; el pack es identico. */
+uint32_t uitext_pack_color_fields(uint32_t f1, uint32_t f2, uint32_t f3)
+{
+    return (f1 << 16) | (f2 << 8) | f3;
+}

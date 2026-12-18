@@ -791,3 +791,27 @@ short inven_get_set_bonus_value(short set_idx, short level,
  * 21:+40, 22:+60, 23/25:+98, 26/27:+35, 30/33:+11, default:+0.
  * Callers: 0x63cee, 0x63d00 (setItemLevel paso Legend). */
 short inven_get_legend_bonus_value(short base, short level, short stat_id);
+
+/* setItemSelectIndex @ELF 0x282f8..0x28316 (contract_inventario §3.6,
+ * u173 CERRADO trazado 1:1 sin port) — escribe el índice de selección
+ * de item temporal y actualiza el índice principal si hay dptr.
+ * ASM verificado insn a insn con capstone: strh r0,[*(GOT 0x79604)]
+ * (m_nTempItemSelectIndex 0x10eafe); dptr = *(*(GOT 0x79608)) =
+ * tmpItemInvenIdxDptr 0x11c93c; si dptr != 0: *(*(GOT 0x7960c)) =
+ * (s16)(s8)dptr[idx] (m_nMainItemSelectIndex 0x10eafc, ldrsb con signo).
+ * Callers: itemSelectPopupKey @0x2dc1c, itemSelectPopupTouch
+ * @0x2dc6c/0x2dd64, itemSelectPopupTouch2 @0x2ded0/0x2dfae. */
+typedef struct InvenSelectIndexEnv {
+    short *temp_select_index;   /* *(GOT 0x79604) -> 0x10eafe */
+    unsigned char **idx_dptr;   /* *(GOT 0x79608) -> 0x11c93c */
+    short *main_select_index;   /* *(GOT 0x7960c) -> 0x10eafc */
+} InvenSelectIndexEnv;
+
+void inven_set_item_select_index(int idx, InvenSelectIndexEnv *env); /* 0x282f8 */
+
+/* getMainInvenItemIndex @ELF 0x28334..0x2833e (contract_inventario §3.7,
+ * u173) — retorna (s16)m_nMainItemSelectIndex (0x10eafc) vía slot
+ * 0x7960c (literal 0x512d2 @0x28340). Trivial. Callers:
+ * crystalExtractSelect @0x2b756, crystalEquipPopupSelect @0x2b7d2,
+ * handleItemInvenPopup +0xd6, gameMenuPaint +0x852. */
+short inven_get_main_inven_item_index(const InvenSelectIndexEnv *env); /* 0x28334 */

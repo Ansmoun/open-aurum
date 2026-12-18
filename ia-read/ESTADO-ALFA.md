@@ -7219,3 +7219,19 @@ Callers: 0x63cee, 0x63d00 (setItemLevel paso Legend).
 
 Golden: tests/legendbonus_test.py (espejo Python + compile check). 7
 casos OK. inventory.c compila 0 errors.
+
+## u569 (2026-12-18) — setItemSelectIndex 0x282f8 + getMainInvenItemIndex 0x28334 portados 1:1 + golden (inventario §3.6-§3.7)
+
+Par de funciones simples sobre índices de selección de item en
+inventory.c/h con InvenSelectIndexEnv (temp_select_index *(GOT 0x79604)
+= 0x10eafe, idx_dptr *(GOT 0x79608) = 0x11c93c, main_select_index
+*(GOT 0x7960c) = 0x10eafc). ASM verificado insn a insn con capstone:
+setItemSelectIndex: strh idx a temp; dptr = *idx_dptr; si dptr != 0:
+main = (s16)(s8)dptr[idx] (ldrsb con signo @0x2830e). getMainInvenItemIndex:
+retorna (s16)*main_select_index (ldrsh @0x2833c, literal 0x512d2
+@0x28340 -> GOT 0x7960c). Callers de set: itemSelectPopupKey/Touch/Touch2;
+de get: crystalExtractSelect, crystalEquipPopupSelect, handleItemInvenPopup,
+gameMenuPaint.
+
+Golden: tests/selectindex_test.py (espejo Python + compile check). 3
+casos OK. inventory.c compila 0 errors.

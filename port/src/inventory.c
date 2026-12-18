@@ -3211,3 +3211,24 @@ short inven_get_legend_bonus_value(short base, short level, short stat_id)
 
     return (short)(base + increment);              /* adds r0,r3,#0 @0x62780 */
 }
+
+/* setItemSelectIndex @ELF 0x282f8..0x28316 (contract_inventario §3.6).
+ * 1:1 con el ASM verificado con capstone. */
+void inven_set_item_select_index(int idx, InvenSelectIndexEnv *env)
+{
+    *env->temp_select_index = (short)idx;          /* strh r0,[r3] @0x282fe */
+    {
+        unsigned char *dptr = *env->idx_dptr;      /* ldr r2,[r3] @0x28306 */
+        if (dptr != 0) {                           /* cmp r2,#0 / beq @0x28308..0x2830a */
+            signed char v = (signed char)dptr[idx]; /* ldrsb r2,[r2,r0] @0x2830e */
+            *env->main_select_index = (short)v;    /* strh r2,[r3] @0x28314 */
+        }
+    }
+}
+
+/* getMainInvenItemIndex @ELF 0x28334..0x2833e (contract_inventario §3.7).
+ * 1:1 con el ASM verificado con capstone: retorna (s16)*main_select_index. */
+short inven_get_main_inven_item_index(const InvenSelectIndexEnv *env)
+{
+    return *env->main_select_index;                /* ldrsh r0,[r3,r2] @0x2833c */
+}

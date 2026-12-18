@@ -27,3 +27,10 @@ u 7 setanim 3
 f setanim
 u 7 armor 0x82
 f armor
+a helmet 8 1
+a head 8 2
+u 7 helmet 8
+r
+p 2 4 head 8
+u 7 head 8
+r

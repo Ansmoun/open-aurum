@@ -76,6 +76,26 @@ def espejo(lines):
             unit = [0] * 0x40
             unit[0] = tid & 0xFF
             wr(unit, slot, idv)
+        elif cmd == "r":
+            for sl in ["head", "body", "helmet", "sword", "shield",
+                       "armor", "righthand", "lefthand", "boots",
+                       "etclayer", "setanim"]:
+                idv = rd(unit, sl)
+                if idv >= 0:
+                    used = any(p[0] != unit[0] and rd(p, sl) == idv
+                               for p in pool)
+                    if not used:
+                        rec = caches[sl].get(idv)
+                        if rec is not None:
+                            for i, t in enumerate(rec):
+                                if t:
+                                    out.append("DT %d %d" % (CF_SLOT[sl], i))
+                            rec[:] = [0] * len(rec)
+                            out.append("KF")
+                            del caches[sl][idv]
+                    wr(unit, sl, -1)
+            out.append("CM")
+            out.append("Z 0")
         elif cmd == "f":
             slot = tok[1]
             idv = rd(unit, slot)

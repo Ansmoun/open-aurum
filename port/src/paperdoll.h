@@ -252,4 +252,20 @@ void paperdoll_free_my_boots(unsigned char *unit,
 void paperdoll_free_my_etclayer(unsigned char *unit,
                                 PaperdollFreeMyEnv *env); /* 0x59780 */
 
+/* ---- u559: returnUnitToPool @ELF 0x46d64..0x46db8 (contract_unidades,
+ * fila 0x46d64 de SUBSISTEMAS) — devuelve la unidad al pool: cadena de
+ * 11 freeMy<Slot> (orden verificado insn a insn: head 0x58f80, body
+ * 0x58fd8, helmet 0x58f28, sword 0x59030, shield 0x59084, armor 0x59140,
+ * righthand 0x59194, lefthand 0x591e8, boots 0x5923c, etclayer 0x59780,
+ * anim 0x590d8) + clearMyField 0x58cd8 (hook, ENTENDIDO contract_map
+ * §7.14 u209, sin port propio) + *g_nFreeMemory (0x10670c via GOT) = 0. */
+typedef struct PaperdollReturnPoolEnv {
+    PaperdollFreeMyEnv free_my;   /* pool + free_env de los freeMy */
+    void (*clear_my_field)(unsigned char *unit);   /* 0x58cd8 */
+    int *n_free_memory;           /* g_nFreeMemory 0x10670c */
+} PaperdollReturnPoolEnv;
+
+void paperdoll_return_unit_to_pool(unsigned char *unit,
+                                   PaperdollReturnPoolEnv *env); /* 0x46d64 */
+
 #endif

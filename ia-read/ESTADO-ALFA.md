@@ -6996,3 +6996,21 @@ setanim sin texturas, reset crudo 255/65535/32768). Matriz
 regenerada: 811 portadas / 739 con golden. Verificacion: make -C port
 all 0 warnings. Siguiente: returnUnitToPool 0x56d64 (cadena de 12
 freeMy, ya todos porteados) — desbloqueada.
+
+## u559 (2026-12-18) — returnUnitToPool @0x46d64..0x46db8 portado 1:1 + golden extendido 29 casos
+
+paperdoll_return_unit_to_pool(unit, PaperdollReturnPoolEnv*) en
+paperdoll.c/h. Asm verificado insn a insn: cadena de 11 bl freeMy<Slot>
+en el orden EXACTO del binario (head 0x58f80, body 0x58fd8, helmet
+0x58f28, sword 0x59030, shield 0x59084, armor 0x59140, righthand
+0x59194, lefthand 0x591e8, boots 0x5923c, etclayer 0x59780, anim
+0x590d8) + bl clearMyField 0x58cd8 (hook: ENTENDIDO contract_map §7.14
+u209, port propio queda como unidad siguiente; el hook del golden
+escribe unit[0x96]=4, unit[0x98]=0xff y traza "CM") + *g_nFreeMemory
+(0x10670c, literal GOT @0x46dbc) = 0. Golden extendido: comando `r` en
+tests/freemy_golden.c/in.txt, espejo tests/freemy_test.py 29/29 OK
+(free con pool vacío, head NO liberada si otra unidad del pool con
+byte 0 distinto la usa — quirk §3.2 visible, CM y Z=0). Matriz
+regenerada: 812 portadas / 740 con golden. Verificacion: make -C port
+all 0 warnings. Siguiente: clearMyField 0x58cd8 (port propio, 33
+insns, contract_map §7.14) o getCostume* §4 (6 funcs).

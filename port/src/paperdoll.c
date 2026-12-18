@@ -807,3 +807,24 @@ void paperdoll_free_my_etclayer(unsigned char *unit, PaperdollFreeMyEnv *env)
 {
     FREEMY_BODY(unit, env, 0x10, paperdoll_check_and_free_etclayer, 0); /* 0x59780 */
 }
+
+/* ---- u559: returnUnitToPool 0x46d64..0x46db8 (contract_unidades; asm
+ * verificado insn a insn: 11 bl freeMy en el orden del binario + bl
+ * clearMyField 0x58cd8 + *g_nFreeMemory = 0 con literal @0x46dbc). */
+void paperdoll_return_unit_to_pool(unsigned char *unit,
+                                   PaperdollReturnPoolEnv *env)
+{
+    paperdoll_free_my_head(unit, &env->free_my);       /* bl 0x58f80 */
+    paperdoll_free_my_body(unit, &env->free_my);       /* bl 0x58fd8 */
+    paperdoll_free_my_helmet(unit, &env->free_my);     /* bl 0x58f28 */
+    paperdoll_free_my_sword(unit, &env->free_my);      /* bl 0x59030 */
+    paperdoll_free_my_shield(unit, &env->free_my);     /* bl 0x59084 */
+    paperdoll_free_my_armor(unit, &env->free_my);      /* bl 0x59140 */
+    paperdoll_free_my_righthand(unit, &env->free_my);  /* bl 0x59194 */
+    paperdoll_free_my_lefthand(unit, &env->free_my);   /* bl 0x591e8 */
+    paperdoll_free_my_boots(unit, &env->free_my);      /* bl 0x5923c */
+    paperdoll_free_my_etclayer(unit, &env->free_my);   /* bl 0x59780 */
+    paperdoll_free_my_anim(unit, &env->free_my);       /* bl 0x590d8 */
+    env->clear_my_field(unit);                         /* bl 0x58cd8 */
+    *env->n_free_memory = 0;                           /* @0x46db6 */
+}

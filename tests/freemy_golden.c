@@ -18,6 +18,14 @@
 
 #include "paperdoll.h"
 
+static int g_nfree = 7;
+
+static void hk_cmf(unsigned char *u)
+{
+    u[0x96] = 4;
+    u[0x98] = 0xff;
+    printf("CM\n");
+}
 #define POOL_N 40
 #define STRIDE 0x1e0
 #define CACHE_N 0x60
@@ -162,6 +170,14 @@ int main(void)
             unit[0] = (unsigned char)a;
             unit[OFFS[s]] = (unsigned char)b;
             unit[OFFS[s] + 1] = (unsigned char)(b >> 8);
+        } else if (line[0] == 'r') {
+            PaperdollReturnPoolEnv R;
+            memset(&R, 0, sizeof R);
+            R.free_my = E;
+            R.clear_my_field = hk_cmf;
+            R.n_free_memory = &g_nfree;
+            paperdoll_return_unit_to_pool(unit, &R);
+            printf("Z %d\n", g_nfree);
         } else if (sscanf(line, "f %31s", slot) == 1) {
             int s = slot_index(slot);
 

@@ -29,7 +29,7 @@ Leyenda de verificación:
 | BOSS | 14 | 14 | 0 | 0 | 0 |
 | BUFFS | 17 | 17 | 0 | 0 | 0 |
 | EFECTOS/PARTICULAS | 45 | 40 | 5 | 0 | 0 |
-| UNIDADES/PROGRESION | 116 | 116 | 0 | 0 | 0 |
+| UNIDADES/PROGRESION | 117 | 117 | 0 | 0 | 0 |
 | ITEMS (DB/INTERFAZ) | 31 | 31 | 0 | 0 | 0 |
 | INVENTARIO/EQUIPO | 42 | 40 | 2 | 0 | 0 |
 | QUICKSLOTS | 3 | 3 | 0 | 0 | 0 |
@@ -53,7 +53,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 12 | 0 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 3 | 0 | 0 | 0 |
-| **TOTAL** | **811** | **739** | **72** | | **167** |
+| **TOTAL** | **812** | **740** | **72** | | **167** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -479,6 +479,7 @@ Leyenda de verificación:
 | 0x5ad1a | 0x6ad1a | `resetOurUnitStat` | unitpool.c, unitpool.h | 1:1+golden | rourstat_test.py, spawnmyunit_test.py |
 | 0x284cc | 0x384cc | `resetSlotSum` | inventory.c, inventory.h, save.c | 1:1+golden | inven_rsum_test.py, save_golden.c, save_test.py, u116_wlong_golden.c, u117_joypad_golden.c, u118_list_golden.c, u119_recovery_golden.c, u120_checkfile_golden.c, u121_datakey_golden.c, u122_lzma_golden.c, u123_packet_golden.c, useslot_golden.c, useslot_test.py |
 | 0x28548 | 0x38548 | `resetSlotSumItemId` | inventory.c, inventory.h, main.c | 1:1+golden | inven_rsum_test.py |
+| 0x46d64 | 0x56d64 | `returnUnitToPool` | paperdoll.c `paperdoll_return_unit_to_pool` (u559, cadena 11 freeMy + clearMyField como hook u209 + *g_nFreeMemory=0; golden tests/freemy_golden.c `r` + tests/freemy_test.py 29/29); anterior: ENTENDIDO (PENDIENTE de portar, bloqueada por freeMy<Slot> §3.2, todos porteados en u558) | 1:1+golden | bootload_test.py, clearfieldallunit_test.py, fieldunits_golden.c, removeunitfromgroup_test.py |
 | 0x47b80 | 0x57b80 | `searchAndSetEnemyTarget` | combat.c, enemyai.c, enemyai.h | 1:1+golden | attack_test.py, combo_test.py |
 | 0x491e4 | 0x591e4 | `searchUnit` | unitpool.c, unitpool.h, tests/searchunit_golden.c, tests/searchunit_test.py | 1:1+golden | searchunit_golden.c, searchunit_test.py |
 | 0x49220 | 0x59220 | `searchUnitByPos` | unitpool.c, unitpool.h, tests/searchunit_golden.c, tests/searchunit_test.py | 1:1+golden | searchunit_golden.c, searchunit_test.py |

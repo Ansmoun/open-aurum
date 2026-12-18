@@ -7204,3 +7204,18 @@ resto:+0. Callers: 0x2e68c, 0x2efc2, 0x5e592.
 Golden: tests/setbonusvalue_test.py (espejo Python + compile check). 6
 casos OK (statId 0/5/29/50, nivel 50/100, setIdx -1). inventory.c compila
 0 errors.
+
+## u568 (2026-12-18) — getLegendBonusValue 0x626ec portado 1:1 + golden (inventario §8.2)
+
+inven_get_legend_bonus_value(short base, short level, short stat_id) en
+inventory.c/h. Gemela de getSetBonusValue (§8.1) con incrementos
+distintos y sin tabla (recibe base directamente). ASM verificado insn a
+insn con capstone (0x626ec..0x62782): push {lr}; r3 = base; si level <= 0x63
+-> return base; si (unsigned)statId > 0x21 -> return base; switch
+(jumptable 0x22B via 0x6e990) con incrementos: 0:+200, 1:+300, 2:+12,
+3:+15, 4/14/18/19/28:+8, 5-8:+30, 9-12/16:+5, 13:+10, 15/24/29/31/32:+0,
+17:+72, 20:+100, 21:+40, 22:+60, 23/25:+98, 26/27:+35, 30/33:+11.
+Callers: 0x63cee, 0x63d00 (setItemLevel paso Legend).
+
+Golden: tests/legendbonus_test.py (espejo Python + compile check). 7
+casos OK. inventory.c compila 0 errors.

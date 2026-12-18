@@ -3171,3 +3171,43 @@ short inven_get_set_bonus_value(short set_idx, short level,
 
     return (short)(base + increment);              /* adds r0,r3,#0 @0x626e4 */
 }
+
+/* getLegendBonusValue @ELF 0x626ec..0x62782 (contract_inventario §8.2).
+ * 1:1 con el ASM verificado con capstone. Gemela de getSetBonusValue
+ * con incrementos distintos; recibe base directamente (arg0). */
+short inven_get_legend_bonus_value(short base, short level, short stat_id)
+{
+    int increment = 0;
+
+    if (level <= 0x63) return base;                /* cmp #0x63 / ble @0x626f0..0x626f2 */
+    if ((unsigned short)stat_id > 0x21) return base; /* cmp #0x21 / bhi @0x626f4..0x626f6 */
+
+    /* Switch sobre statId (jumptable 0x22B via 0x6e990): incrementos
+     * verificados insn a insn en los bloques 0x62720..0x6277e. */
+    switch (stat_id) {
+    case 0:  increment = 200; break;               /* adds #0xc8 @0x62722 */
+    case 1:  increment = 300; break;               /* movs #0x96; lsls #1 @0x62726..0x62728 */
+    case 2:  increment = 12;  break;               /* adds #0xc @0x62730 */
+    case 3:  increment = 15;  break;               /* adds #0xf @0x62736 */
+    case 4: case 14: case 18: case 19: case 28:
+             increment = 8;    break;              /* adds #8 @0x6273c */
+    case 5: case 6: case 7: case 8:
+             increment = 30;   break;              /* adds #0x1e @0x62742 */
+    case 9: case 10: case 11: case 12: case 16:
+             increment = 5;    break;              /* adds #5 @0x62746 */
+    case 13: increment = 10;   break;              /* adds #0xa @0x6274c */
+    case 17: increment = 72;   break;              /* adds #0x48 @0x62752 */
+    case 20: increment = 100;  break;              /* adds #0x64 @0x62758 */
+    case 21: increment = 40;   break;              /* adds #0x28 @0x6275e */
+    case 22: increment = 60;   break;              /* adds #0x3c @0x62764 */
+    case 23: case 25:
+             increment = 98;   break;              /* adds #0x62 @0x6276a */
+    case 26: case 27:
+             increment = 35;   break;              /* adds #0x23 @0x62770 */
+    case 30: case 33:
+             increment = 11;   break;              /* adds #0xb @0x62776 */
+    default: increment = 0;    break;              /* 15/24/29/31/32 y resto -> +0 */
+    }
+
+    return (short)(base + increment);              /* adds r0,r3,#0 @0x62780 */
+}

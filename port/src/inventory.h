@@ -778,3 +778,16 @@ signed char inven_get_set_bonus_idx(short id, const unsigned char *set_bonus_tab
  * resto:+0. Callers: 0x2e68c, 0x2efc2, 0x5e592. */
 short inven_get_set_bonus_value(short set_idx, short level,
                                 const unsigned char *set_bonus_table);
+
+/* getLegendBonusValue @ELF 0x626ec..0x62782 (contract_inventario §8.2,
+ * u200 CERRADO trazado 1:1 sin port) — bonificación de leyenda sobre
+ * valor base según statId y nivel. Gemela de getSetBonusValue pero con
+ * incrementos DISTINCTOS y sin tabla (recibe base directamente).
+ * ASM verificado insn a insn con capstone: push {lr}; r3 = base (arg0);
+ * si level <= 0x63 (99) -> return base; si (unsigned)statId > 0x21 ->
+ * return base; switch (jumptable 0x22B via 0x6e990) sobre statId con
+ * incrementos: 0:+200, 1:+300, 2:+12, 3:+15, 4/14/18/19/28:+8,
+ * 5-8:+30, 9-12/16:+5, 13:+10, 15/24/29/31/32:+0, 17:+72, 20:+100,
+ * 21:+40, 22:+60, 23/25:+98, 26/27:+35, 30/33:+11, default:+0.
+ * Callers: 0x63cee, 0x63d00 (setItemLevel paso Legend). */
+short inven_get_legend_bonus_value(short base, short level, short stat_id);

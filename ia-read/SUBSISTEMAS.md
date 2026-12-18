@@ -841,7 +841,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x23728 | 0x33728 | `checkPositionMoveO` | PORTADA | boss.c, combat.c, combat.h … |
 | 0x1b460 | 0x2b460 | `clearLocalBitmap` | ENTENDIDO | contract_map §7.7 (u203: vm=*(0x1062d8) + env=*(0x791ec); vm->vtable[0x10](vm,env,0) preámbulo común JNI + DeleteLocalRef(env,obj) vtable 0x5c @0x1b482; 11 callers BL: 10 checkAndCreate* paperdoll 0x43700..0x44a1c + GL_MakeTexture 0x6ca28) | — |
 | 0x23300 | 0x33300 | `clearMapTile` | ENTENDIDO | contract_map §7.6 (u203: *(s16*)(board+0x515c)=-1 (VV invalidado), free atlas +4/+8 GL_DestroyTexture 0x6cc84, GRP_SetBufferEffect(0,0,0,0,0,0,-1,-1,-1) setter puro 0x69788 (record *(0x79df4), init GRP_Init 0x6995c), *(u32)0x10670c=0 slot 0x79458; callers BL: updateGamePlaying 0x557a0, createFullMap 0x39bba, updateLoad 0x22ca0) | — |
-| 0x58cd8 | 0x68cd8 | `clearMyField` | ENTENDIDO | contract_map §7.14 (u209) |
+| 0x58cd8 | 0x68cd8 | `clearMyField` | PORTADA | paperdoll.c `paperdoll_clear_my_field` (u560, hook freeParticleObjectUsingIndex 0x67c10; golden tests/freemy_golden.c `c`/`h` + tests/freemy_test.py 34/34); anterior: contract_map §7.14 (u209) |
 | 0x6ba94 | 0x7ba94 | `closeRectBetweenRect` | ENTENDIDO | contract_map §7.14 (u209) |
 | 0x394e0 | 0x494e0 | `createDetailMiniMap` | PORTADA | main.c, minimap.c, minimap.h … |
 | 0x39aa4 | 0x49aa4 | `createFullMap` | PORTADA | main.c, map.c, map.h … |

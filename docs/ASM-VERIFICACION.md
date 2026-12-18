@@ -34,7 +34,7 @@ Leyenda de verificación:
 | INVENTARIO/EQUIPO | 42 | 40 | 2 | 0 | 0 |
 | QUICKSLOTS | 3 | 3 | 0 | 0 | 0 |
 | EVENTOS/CUTSCENE/DIALOGO/QUEST | 39 | 39 | 0 | 0 | 0 |
-| MAPA/MOVIMIENTO/NPC/CAMARA | 26 | 26 | 0 | 0 | 0 |
+| MAPA/MOVIMIENTO/NPC/CAMARA | 27 | 26 | 1 | 0 | 0 |
 | PAPERDOLL/OBJETOS ESCENA | 43 | 17 | 26 | 0 | 0 |
 | HUD/UI COMUN | 38 | 38 | 0 | 0 | 0 |
 | INPUT (TOUCH/KEY/PAD) | 8 | 8 | 0 | 0 | 0 |
@@ -53,7 +53,7 @@ Leyenda de verificación:
 | UTIL/LOCALIZACION | 12 | 12 | 0 | 0 | 0 |
 | RED/CASH-OMITIDA (decision Ansmoun) | 0 | 0 | 0 | 0 | 165 |
 | OTROS | 3 | 3 | 0 | 0 | 0 |
-| **TOTAL** | **812** | **740** | **72** | | **167** |
+| **TOTAL** | **813** | **740** | **73** | | **167** |
 
 ## Detalle (funciones PORTADA, matriz completa)
 
@@ -661,6 +661,7 @@ Leyenda de verificación:
 | 0x2447c | 0x3447c | `checkNpcBox` | event.c, event.h, questmenu.c | 1:1+golden | questmenu_test.py |
 | 0x2369c | 0x3369c | `checkPositionMove` | map.c, move.c, move.h | 1:1+golden | bosstgt_golden.c, bosstgt_test.py, combo_test.py, unitpool_test.py |
 | 0x23728 | 0x33728 | `checkPositionMoveO` | boss.c, combat.c, combat.h … | 1:1+golden | combo_test.py, unitpool_test.py |
+| 0x58cd8 | 0x68cd8 | `clearMyField` | paperdoll.c `paperdoll_clear_my_field` (u560, hook freeParticleObjectUsingIndex 0x67c10; golden tests/freemy_golden.c `c`/`h` + tests/freemy_test.py 34/34); anterior: contract_map §7.14 (u209) | REVISAR-CITA | - |
 | 0x394e0 | 0x494e0 | `createDetailMiniMap` | main.c, minimap.c, minimap.h … | 1:1+golden | ui_test.py |
 | 0x39aa4 | 0x49aa4 | `createFullMap` | main.c, map.c, map.h … | 1:1+golden | frame_test.py |
 | 0x3d30c | 0x4d30c | `drawDetailMiniMap` | main.c, minimap.h, rayapp.c | 1:1+golden | mm2_golden.c, mm2_test.py, ui_test.py |
@@ -1051,6 +1052,7 @@ la funcion no esta realmente portada. Revisar fila a fila.
 | EFECTOS/PARTICULAS | 0x67190 | 0x77190 | `drawYellowFocusBeam` | effectobj.c (B-M5.6; golden tests/effectobj_test.py) |
 | EFECTOS/PARTICULAS | 0x67628 | 0x77628 | `drawBossCanonBeam` | effectobj.c (B-M5.6) |
 | EFECTOS/PARTICULAS | 0x676bc | 0x776bc | `drawBossMardukBeam` | effectobj.c (B-M5.6; errata §1.11 — sin tabla de tipos) |
+| MAPA/MOVIMIENTO/NPC/CAMARA | 0x58cd8 | 0x68cd8 | `clearMyField` | paperdoll.c `paperdoll_clear_my_field` (u560, hook freeParticleObjectUsingIndex 0x67c10; golden tests/freemy_golden.c `c`/`h` + tests/freemy_test.py 34/34); anterior: contract_map §7.14 (u209) |
 | PAPERDOLL/OBJETOS ESCENA | 0x441ac | 0x541ac | `checkAndFreeArmor` | paperdoll.c `paperdoll_check_and_free_armor` (u557, golden tests/checkfree_golden.c + tests/checkfree_test.py 418/418); anterior: — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
 | PAPERDOLL/OBJETOS ESCENA | 0x43b30 | 0x53b30 | `checkAndFreeBody` | paperdoll.c `paperdoll_check_and_free_body` (u557, golden tests/checkfree_golden.c + tests/checkfree_test.py 418/418); anterior: — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
 | PAPERDOLL/OBJETOS ESCENA | 0x44a54 | 0x54a54 | `checkAndFreeEtclayer` | paperdoll.c `paperdoll_check_and_free_etclayer` (u557, golden tests/checkfree_golden.c + tests/checkfree_test.py 418/418); anterior: — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |

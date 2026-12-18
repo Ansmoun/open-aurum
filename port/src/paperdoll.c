@@ -828,3 +828,36 @@ void paperdoll_return_unit_to_pool(unsigned char *unit,
     env->clear_my_field(unit);                         /* bl 0x58cd8 */
     *env->n_free_memory = 0;                           /* @0x46db6 */
 }
+
+void paperdoll_clear_my_field(unsigned char *unit,
+                              PaperdollClearFieldEnv *env)
+{
+    unit[0x96] = 4;                        /* @0x58cdc strb 4 @0x96 */
+    unit[0x98] = 0xff;                     /* @0x58ce8 */
+    unit[0xa0] = 0;                        /* @0x58cf0 strh 0 @0xa0 */
+    unit[0xa1] = 0;
+    unit[0xa2] = 0xff;                     /* @0x58cf2 strh -1 @0xa2 */
+    unit[0xa3] = 0xff;
+    unit[0xc0] = 0;                        /* @0x58cf6/cf8: 8 bytes a 0 */
+    unit[0xc1] = 0;
+    unit[0xc2] = 0;
+    unit[0xc3] = 0;
+    unit[0xc4] = 0;
+    unit[0xc5] = 0;
+    unit[0xc6] = 0;
+    unit[0xc7] = 0;
+    unit[0xc8] = 0xff;                     /* @0x58d02 */
+    unit[2] = 0xff;                        /* @0x58d06 strh -1 @0x2 */
+    unit[3] = 0xff;
+    unit[0xd8] = 0;                        /* @0x58d08 */
+    {
+        int handle = (int)((unsigned)unit[0x1dc] | ((unsigned)unit[0x1dd] << 8) |
+                           ((unsigned)unit[0x1de] << 16) | ((unsigned)unit[0x1df] << 24));
+        if (handle >= 0)
+            env->free_particle(handle);    /* bl 0x67c10 @0x58d12 */
+        unit[0x1dc] = 0xff;                /* @0x58d16 handle = -1 */
+        unit[0x1dd] = 0xff;
+        unit[0x1de] = 0xff;
+        unit[0x1df] = 0xff;
+    }
+}

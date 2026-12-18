@@ -20,11 +20,19 @@
 
 static int g_nfree = 7;
 
+static void hk_fp(int handle);
+
 static void hk_cmf(unsigned char *u)
 {
-    u[0x96] = 4;
-    u[0x98] = 0xff;
-    printf("CM\n");
+    PaperdollClearFieldEnv C;
+    memset(&C, 0, sizeof C);
+    C.free_particle = hk_fp;
+    paperdoll_clear_my_field(u, &C);
+}
+
+static void hk_fp(int handle)
+{
+    printf("FP %d\n", handle);
 }
 #define POOL_N 40
 #define STRIDE 0x1e0
@@ -34,7 +42,7 @@ static PaperdollFreeEnv FE;
 static PaperdollFreeMyEnv E;
 static void *caches[11][CACHE_N];
 static unsigned char pool[POOL_N * STRIDE];
-static unsigned char unit[0x40];
+static unsigned char unit[0x1e0];
 static const int OFFS[11] = {6, 7, 8, 0xa, 0xb, 0xc, 0xd, 0xe, 0xf, 0x10, 4};
 
 static int slot_index(const char *s)
@@ -170,6 +178,18 @@ int main(void)
             unit[0] = (unsigned char)a;
             unit[OFFS[s]] = (unsigned char)b;
             unit[OFFS[s] + 1] = (unsigned char)(b >> 8);
+        } else if (sscanf(line, "h %i", &a) == 1) {
+            unit[0x1dc] = (unsigned char)a;
+            unit[0x1dd] = (unsigned char)(a >> 8);
+            unit[0x1de] = (unsigned char)(a >> 16);
+            unit[0x1df] = (unsigned char)(a >> 24);
+        } else if (line[0] == 'c') {
+            int k;
+            hk_cmf(unit);
+            printf("Q");
+            for (k = 0; k < 0x1e0; k++)
+                printf(" %d", unit[k]);
+            printf("\n");
         } else if (line[0] == 'r') {
             PaperdollReturnPoolEnv R;
             memset(&R, 0, sizeof R);

@@ -37,8 +37,8 @@ def s16(v):
 
 def espejo(lines):
     caches = {n: {} for n in SLOTS}
-    pool = [[0] * 0x40 for _ in range(40)]
-    unit = [0] * 0x40
+    pool = [[0] * 0x1e0 for _ in range(40)]
+    unit = [0] * 0x1e0
     out = []
 
     def rd(u, slot):
@@ -73,7 +73,7 @@ def espejo(lines):
             wr(pool[i], slot, idv)
         elif cmd == "u":
             tid, slot, idv = int(tok[1], 0), tok[2], int(tok[3], 0)
-            unit = [0] * 0x40
+            unit = [0] * 0x1e0
             unit[0] = tid & 0xFF
             wr(unit, slot, idv)
         elif cmd == "r":
@@ -94,8 +94,33 @@ def espejo(lines):
                             out.append("KF")
                             del caches[sl][idv]
                     wr(unit, sl, -1)
-            out.append("CM")
+            h = unit[0x1dc] | (unit[0x1dd] << 8) | (unit[0x1de] << 16) | (unit[0x1df] << 24)
+            hs = h - 0x100000000 if h & 0x80000000 else h
+            if hs >= 0:
+                out.append("FP %d" % hs)
+            unit[0x1dc:0x1e0] = [0xFF] * 4
             out.append("Z 0")
+        elif cmd == "h":
+            v = int(tok[1], 0) & 0xFFFFFFFF
+            unit[0x1dc:0x1e0] = [v & 0xFF, (v >> 8) & 0xFF,
+                                 (v >> 16) & 0xFF, (v >> 24) & 0xFF]
+        elif cmd == "c":
+            u = unit
+            u[0x96] = 4
+            u[0x98] = 0xFF
+            u[0xa0] = u[0xa1] = 0
+            u[0xa2] = u[0xa3] = 0xFF
+            for i in range(0xc0, 0xc8):
+                u[i] = 0
+            u[0xc8] = 0xFF
+            u[2] = u[3] = 0xFF
+            u[0xd8] = 0
+            h = u[0x1dc] | (u[0x1dd] << 8) | (u[0x1de] << 16) | (u[0x1df] << 24)
+            hs = h - 0x100000000 if h & 0x80000000 else h
+            if hs >= 0:
+                out.append("FP %d" % hs)
+            u[0x1dc:0x1e0] = [0xFF] * 4
+            out.append("Q " + " ".join(str(b) for b in u[:0x1e0]))
         elif cmd == "f":
             slot = tok[1]
             idv = rd(unit, slot)

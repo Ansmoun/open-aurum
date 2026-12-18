@@ -7014,3 +7014,38 @@ byte 0 distinto la usa — quirk §3.2 visible, CM y Z=0). Matriz
 regenerada: 812 portadas / 740 con golden. Verificacion: make -C port
 all 0 warnings. Siguiente: clearMyField 0x58cd8 (port propio, 33
 insns, contract_map §7.14) o getCostume* §4 (6 funcs).
+
+## u560 (2026-12-18) — clearMyField @0x58cd8..0x58d1a portado 1:1 + golden 34 casos
+
+paperdoll_clear_my_field(unit, PaperdollClearFieldEnv*) en
+paperdoll.c/h (cierra contract_map §7.14 u209 para esta función). Asm
+verificado insn a insn 0x58cd8..0x58d1a: unit[0x96]=4; unit[0x98]=0xff;
+strh 0 @0xa0; strh -1 @0xa2; 8 bytes a 0 @0xc0..0xc7; unit[0xc8]=0xff;
+strh -1 @0x2; unit[0xd8]=0; handle s32 @0x1dc (word 0xee<<1): si >= 0
+-> bl freeParticleObjectUsingIndex 0x67c10 (hook) y handle = -1.
+OJO 1:1: el handle se lee como WORD completo — un valor 0xffff en 2
+bytes es 65535 (>= 0, SÍ libera); sólo 0xffffffff es -1 (golden lo
+ejercita). Golden extendido (comandos `h <handle>` y `c` con dump Q de
+los 0x1e0 bytes del unit): tests/freemy_test.py 34/34 OK (handle
+positivo -> FP, 0xffff -> FP 65535, -1 -> sin FP, handle reset a -1,
+todos los campos del reset en el dump). El hook clear_my_field de
+returnUnitToPool (u559) ahora llama al port real. Matriz regenerada:
+813 portadas / 740 con golden. Verificacion: make -C port all 0
+warnings. Siguiente jornada: getCostume* §4 (6 funcs 0x5991c..0x599ac),
+change<Slot> §2 (11 funcs), o cola Banda 2 del BACKLOG.
+
+## CHECKPOINT FINAL — jornada ALFA 2026-12-18 (300 min)
+
+Unidades cerradas hoy: u556 (loadMy<Slot> x11, golden 40), u557
+(checkAndFree<Slot> x11, golden 418), u558 (freeMy<Slot> x11, golden
+23), u559 (returnUnitToPool, golden 29), u560 (clearMyField, golden
+34). Todos con asm re-verificado insn a insn con capstone + espejo
+Python independiente + make -C port all 0 warnings. Matriz: 813
+portadas / 740 con golden (entrada 778/734). Commits locales en
+agent/alfa: 12aeb4d (u556), u557, u558, u559, u560 (este último
+checkpoint). BLOQUEO: push a GitHub 403 "GitHub integration is not
+authenticated" durante TODA la jornada (5 intentos + 5
+request_sign_in sin respuesta); u555..u560 en local esperando push
+tan pronto se reconecte github_app. Fricción medida (protocolo §7):
+~6 intents de push fallidos, ~25 min perdidos en reintentos y
+request_sign_in.

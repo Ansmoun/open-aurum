@@ -268,4 +268,17 @@ typedef struct PaperdollReturnPoolEnv {
 void paperdoll_return_unit_to_pool(unsigned char *unit,
                                    PaperdollReturnPoolEnv *env); /* 0x46d64 */
 
+/* ---- u560: clearMyField @ELF 0x58cd8..0x58d1a (contract_map §7.14
+ * u209) — reset de los campos "my field" del unit, verificado insn a
+ * insn: unit[0x96]=4 (estado); unit[0x98]=0xff; strh 0 @0xa0; strh -1
+ * @0xa2; 8 bytes a 0 @0xc0..0xc7; unit[0xc8]=0xff; strh -1 @0x2;
+ * unit[0xd8]=0; handle s32 @0x1dc (word 0xee<<1): si >= 0 ->
+ * freeParticleObjectUsingIndex 0x67c10 (hook) y handle = -1. */
+typedef struct PaperdollClearFieldEnv {
+    void (*free_particle)(int handle);   /* freeParticleObjectUsingIndex 0x67c10 */
+} PaperdollClearFieldEnv;
+
+void paperdoll_clear_my_field(unsigned char *unit,
+                              PaperdollClearFieldEnv *env); /* 0x58cd8 */
+
 #endif

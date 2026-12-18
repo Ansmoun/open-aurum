@@ -34,3 +34,11 @@ r
 p 2 4 head 8
 u 7 head 8
 r
+u 7 helmet 3
+h 5
+c
+u 7 helmet 3
+h -1
+c
+u 7 helmet 3
+c

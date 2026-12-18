@@ -1051,3 +1051,175 @@ void paperdoll_set_hero_char_set_number(const PaperdollCharSetEnv *env)
         out += 8;                                  /* adds #8 @0x46d46 */
     }
 }
+
+/* ---- u565: getCharSetType @ELF 0x5b19c (contract_paperdoll §7).
+ * 1:1 con el ASM verificado con capstone (el contrato dice 0x4b19c —
+ * errata; el ELF real es 0x5b19c = G 0x6b19c). GOT base 0x79eb4.
+ * Lecturas: weapon_r = (s16)*(weapon_tbl+0x13e), weapon_l = (s16)*(+
+ * 0x1a8); sa/sb = (s8)tbl9[weapon_id*9] si id >= 0 sino -1; estado =
+ * *(u8*)*(GOT 0x794a4); sel = *(GOT 0x79978) = 0x7d101 (15 bytes).
+ * Las llamadas a 0x638c0 validan/mapean el estilo (hook map_style). El
+ * árbol de decisión selecciona sel[k] según (sa_val, sb_val, estado) y
+ * devuelve (s8)sel[k]; default -1 (movs r0,#0xff @0x5b2f8). */
+int paperdoll_get_char_set_type(PaperdollCharSetTypeEnv *env)
+{
+    const unsigned char *w = env->weapon_tbl;
+    const unsigned char *tbl9 = env->item_tbl;
+    int weapon_r, weapon_l, sa = -1, sb = -1;
+    int sa_v, sb_v, estado, k;
+
+    weapon_r = (short)(w[0x13e] | (w[0x13f] << 8));  /* ldrsh @0x5b1ac */
+    if (weapon_r >= 0)                               /* blt @0x5b1b0 */
+        sa = (signed char)tbl9[weapon_r * 9];        /* @0x5b1b4..0x5b1ba */
+
+    weapon_l = (short)(w[0x1a8] | (w[0x1a9] << 8));  /* ldrsh @0x5b1c0 */
+    if (weapon_l >= 0)                               /* blt @0x5b1c6 */
+        sb = (signed char)tbl9[weapon_l * 9];        /* @0x5b1ca..0x5b1d0 */
+
+    estado = *env->estado_ptr;                       /* @0x5b1dc..0x5b1de */
+
+    sa_v = env->map_style(sa);                       /* bl 0x638c0 @0x5b1d8 */
+    if (sa_v == -1) {                                /* adds #1/beq @0x5b1e0 */
+        sb_v = env->map_style(sb);                   /* bl 0x638c0 @0x5b1ea */
+        if (sb_v == -1) {                            /* adds #1/beq @0x5b1ee */
+            /* ambos inválidos: selector por estado (filas 0 del contrato) */
+            switch (estado) {
+            case 0:  k = 0;  break;                  /* sel[0] @0x5b25c */
+            case 1:  k = 5;  break;                  /* sel[5] @0x5b264 */
+            case 2:  k = 0xc; break;                 /* sel[0xc] @0x5b226 */
+            default: return -1;                      /* @0x5b2f8 */
+            }
+            return (signed char)env->sel_table[k];   /* @0x5b2fa..0x5b2fc */
+        }
+        /* sa inválido, sb válido -> árbol restante */
+    } else if (sa_v == 2) {                          /* cmp #2/beq @0x5b306 */
+        /* sa == 2 */
+        switch (estado) {
+        case 0:  k = 2;  break;                      /* sel[2] @0x5b216 */
+        case 1:  k = 7;  break;                      /* sel[7] @0x5b292 */
+        case 2:  k = 0xc; break;                     /* sel[0xc] @0x5b226 */
+        default: return -1;
+        }
+        return (signed char)env->sel_table[k];
+    } else {
+        sb_v = env->map_style(sb);                   /* bl 0x638c0 @0x5b234 */
+    }
+
+    /* Árbol restante: sb==3, sa==0 con sb==-1, sa==1 o sb==1, resto */
+    if (sb_v == 3) {                                 /* cmp #3/beq @0x5b238 */
+        switch (estado) {
+        case 0:  k = 0;  break;
+        case 1:  k = 5;  break;
+        case 2:  k = 0xa; break;                     /* sel[0xa] @0x5b26c */
+        default: return -1;
+        }
+        return (signed char)env->sel_table[k];
+    }
+    if (sa_v == 0 && sb == -1) {                     /* cmp #0/bne @0x5b242 */
+        switch (estado) {
+        case 0:  k = 0;  break;
+        case 1:  k = 5;  break;
+        case 2:  k = 0xa; break;
+        default: return -1;
+        }
+        return (signed char)env->sel_table[k];
+    }
+    if (sa_v == 1 || sb_v == 1) {                    /* cmp #1/beq @0x5b2a8 */
+        switch (estado) {
+        case 0:  k = 4;  break;                      /* sel[4] @0x5b2c8 */
+        case 1:  k = 9;  break;                      /* sel[9] @0x5b2d0 */
+        case 2:  k = 0xe; break;                     /* sel[0xe] @0x5b2d8 */
+        default: return -1;
+        }
+        return (signed char)env->sel_table[k];
+    }
+    /* resto (dos manos, otros estilos) */
+    switch (estado) {
+    case 0:  k = 3;  break;                          /* sel[3] @0x5b2e0 */
+    case 1:  k = 8;  break;                          /* sel[8] @0x5b2e8 */
+    case 2:  k = 0xd; break;                         /* sel[0xd] @0x5b2f0 */
+    default: return -1;                              /* @0x5b2f8 */
+    }
+    return (signed char)env->sel_table[k];           /* @0x5b2fa..0x5b2fc */
+}
+
+/* ---- u565: drawShadow @ELF 0x46f3c..0x4706b (contract_paperdoll §7).
+ * 1:1 con el ASM verificado con capstone. Gates, escala por tipo de
+ * enemigo, y las dos ramas de dibujo (unit[+0x82]==0 / !=0) replican las
+ * instrucciones exactas; hooks para isThisPortalUnit, getEnemyType,
+ * GRP_* e idivmod. */
+void paperdoll_draw_shadow(PaperdollShadowEnv *env)
+{
+    const unsigned char *u = env->unit;
+    int scale = 0;
+    unsigned int gs;
+
+    if (u == 0) return;                        /* cmp r0,#0/bne @0x46f4a..0x46f4e */
+
+    gs = *env->game_state;                     /* ldr r3,[GOT 0x793d0] @0x46f50..0x46f54 */
+    if (gs == 3) return;                       /* cmp #3/bne @0x46f56..0x46f5a */
+    if (gs == 2) {                             /* cmp #2/bne @0x46f5c..0x46f5e */
+        if ((signed char)*env->state2_ptr == 0) /* ldrb@lsls24/asrs24 @0x46f60..0x46f68 */
+            return;                            /* bne @0x46f6a -> b @0x46f6c */
+    }
+
+    if (env->is_portal(u) != 0) return;        /* bl 0x5b804 @0x46f70..0x46f78 */
+
+    {                                          /* (s16)unit[+2] gates */
+        short f2 = (short)(u[2] | (u[3] << 8)); /* ldrsh @0x46f7a..0x46f7c */
+        if (f2 == 0x81) return;                /* cmp #0x81/beq @0x46f7e..0x46f80 */
+        if (f2 == 0x4a) return;                /* subs/rsbs/adcs/cmp @0x46f82..0x46f8a */
+    }
+
+    if ((short)(u[0xa6] | (u[0xa7] << 8)) == 1) { /* ldrsh @0x46f8c..0x46f92 */
+        int t = env->enemy_type(u);            /* bl 0x5b44c @0x46f98..0x46f9a */
+        if (t == 4) {                          /* cmp #4/beq @0x46fa4..0x46fa6 */
+            scale = 5;                         /* movs r6,#5 @0x46fba */
+        } else if (t == 2) {                   /* carry check @0x46fa8..0x46faa */
+            if ((signed char)u[0x96] == 4)     /* ldrb@lsls24/asrs24 @0x46fc0..0x46fcc */
+                return;                        /* beq @0x46fcc -> return */
+            scale = 5;                         /* movs r6,#5 @0x46fce */
+        } else if (t == 1) {                   /* subs/rsbs/adcs/ands @0x46fac..0x46fb6 */
+            scale = 5;
+        } else {
+            scale = 0;
+        }
+    }
+
+    if ((signed char)u[0x82] == 0) {           /* ldrb@lsls24/asrs24 @0x46fd0..0x46fda */
+        if ((signed char)u[0xc9] == 3) {       /* ldrsb @0x46fdc..0x46fe0 */
+            env->set_alpha(100);               /* movs r0,#0x64; bl 0x69230 @0x46fe4..0x46fe6 */
+        }
+        env->set_color(0);                     /* movs r0,#0; bl 0x69228 @0x46fea..0x46fec */
+        env->set_scale(scale);                 /* adds r0,r6; bl 0x69240 @0x46ff0..0x46ff2 */
+        {
+            void *img = *env->shadow_img_base; /* ldr r3,[GOT 0x7998c]; ldr r0,[r3] @0x46ff6..0x46ffe */
+            env->draw_image_ex(img, env->x, env->y, 4, 1, 1);
+            /* str #1/[sp]; str #1/[sp,#4]; movs r3,#4; bl 0x69736 @0x47000..0x47064 */
+        }
+    } else {
+        int r, alpha, idx3;
+        int rem;
+        int num = (signed char)u[0] + (int)*env->counter_ptr; /* @0x47008..0x47014 */
+        env->idivmod(num, 0x14, &rem);         /* blx 0x6ea94 @0x47016 */
+        r = rem;
+        if (r <= 9) {                          /* cmp r1,#9/bgt @0x4701c..0x4701e */
+            alpha = r * 10 + 100;              /* muls/adds/adds @0x47020..0x47024 */
+        } else {
+            alpha = 300 - r * 10;              /* rsbs/muls/lsls/adds @0x47028..0x47030 */
+        }
+        env->set_alpha(alpha);                 /* adds r4,#0x82; bl 0x69230 @0x47032..0x47034 */
+        idx3 = 0;                              /* movs r2,#0 @0x4703a */
+        {
+            int t = (unsigned char)(u[0x82] - 2); /* subs/lsls24/lsrs24 @0x4703c..0x47040 */
+            if (t <= 2) {                      /* cmp #2/bhi @0x47042..0x47044 */
+                idx3 = env->table3b[t];        /* ldrsb @0x47046..0x4704c */
+            }
+        }
+        {
+            void *img = env->shadow_img_table[idx3]; /* ldr r3,[GOT 0x79990]; ldr r0,[r2,r3] @0x4704e..0x47056 */
+            env->draw_image_ex(img, env->x, env->y - 5, 4, 0, 1);
+            /* str #0/[sp]; subs r2,r7,#5; str #1/[sp,#4]; movs r3,#4; bl @0x47058..0x47064 */
+        }
+    }
+}

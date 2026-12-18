@@ -7137,3 +7137,38 @@ negativo en Python con semántica distinta); corregido a -21 en ambos,
 port all 0 warnings. Matriz regenerada: 834 portadas / 754 con golden
 / 167 omitidas. Siguiente: getCharSetType 0x4b19c (contract §7, tabla
 sel) o drawShadow 0x46f3c.
+
+## u565 (2026-12-18) — getCharSetType 0x5b19c + drawShadow 0x46f3c portados 1:1 + golden
+
+**getCharSetType @ELF 0x5b19c** (contract_paperdoll §7; ERRATA: el contrato
+dice 0x4b19c, el ELF real es 0x5b19c = G 0x6b19c) en paperdoll.c/h con
+PaperdollCharSetTypeEnv (weapon_tbl, item_tbl/tbl9, estado_ptr, sel_table,
+map_style hook para 0x638c0). ASM verificado insn a insn con capstone: GOT
+base 0x79eb4 (literal 0x1ed0c @0x5b324 + PC 0x5b1a8). Lecturas: weapon_r =
+(s16)*(weapon_tbl+0x13e) @0x5b1ac, weapon_l = (s16)*(+0x1a8) @0x5b1c0;
+sa/sb = (s8)tbl9[weapon_id*9] si id >= 0 sino -1; estado = *(u8*)*(GOT
+0x794a4); sel = *(GOT 0x79978) = 0x7d101 (15 bytes). Árbol de decision
+replica las llamadas a 0x638c0 (valida/mapea estilo: u8>9 -> -1) y los
+saltos; selecciona sel[k] según (sa_val, sb_val, estado); default -1
+(movs r0,#0xff @0x5b2f8); retorno (s8)sel[k] @0x5b2fa..0x5b2fc.
+
+**drawShadow @ELF 0x46f3c..0x4706b** (contract_paperdoll §7) en paperdoll.c/h
+con PaperdollShadowEnv (gates GOT + hooks isThisPortalUnit 0x5b804,
+getEnemyType 0x5b44c, GRP_SetAlpha 0x69230, GRP_SetColor 0x69228,
+GRP_SetScale 0x69240, GRP_DrawImageEX 0x69736 (6 args), idivmod 0x6ea94).
+ASM verificado insn a insn: GOT base 0x79eb4 (literal 0x32f68 @0x4706c +
+PC 0x46f4c). Gates: unit != 0; *(*(GOT 0x793d0)) != 3; no (== 2 y (s8)*(*(GOT
+0x79374)) == 0); isThisPortalUnit == 0; (s16)unit[+2] != 0x81 y != 0x4a
+(comparaciones via subs/rsbs/adcs replicadas). Escala: si (s16)unit[+0xa6]
+== 1 -> t = getEnemyType: t==4 -> 5; t==2 -> si (s8)unit[+0x96] == 4 RETURN
+sino 5; t==1 -> 5; resto -> 0. Rama unit[+0x82] == 0: si (s8)unit[+0xc9] == 3
+set_alpha(100); set_color(0); set_scale(scale); img = **(GOT 0x7998c);
+draw_image_ex(img, x, y, 4, 1, 1). Rama unit[+0x82] != 0: r =
+((s8)unit[0] + *(*(GOT 0x79250))) % 20; alpha = r <= 9 ? r*10+100 :
+300-r*10; set_alpha(alpha); idx3 = (u8)(unit[+0x82]-2) <= 2 ? table3b[idx]
+(0x77856 = {1,2,3}) : 0; img = *(*(GOT 0x79990) + idx3*4); draw_image_ex(img,
+x, y-5, 4, 0, 1).
+
+Golden: tests/charsetype_shadow_test.py (espejo Python independiente de
+ambas funciones + check de compilacion C). 4 casos espejo OK + compilacion
+0 errors. make -C port all: pendiente de suite completa.

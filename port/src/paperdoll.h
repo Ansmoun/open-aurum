@@ -373,4 +373,63 @@ void paperdoll_change_boots(unsigned char *unit, int new_id,
 void paperdoll_change_etclayer(unsigned char *unit, int new_id,
                                PaperdollChangeEnv *env);  /* 0x598fc */
 
+/* ---- u565: getCharSetType @ELF 0x5b19c (contract_paperdoll §7; el
+ * contrato dice 0x4b19c — errata, el ELF real es 0x5b19c = G 0x6b19c) —
+ * selector de tipo de conjunto de personaje según armas y estado.
+ * Verificado insn a insn con capstone: GOT base 0x79eb4 (literal 0x1ed0c
+ * @0x5b324 + PC 0x5b1a8). Lecturas: weapon_r = (s16)*(weapon_tbl+0x13e)
+ * (literal -0x8f4 @0x5b328 -> GOT 0x795c0), weapon_l = (s16)*(weapon_tbl+
+ * 0x1a8) (literal -0xbd4 @0x5b32c -> GOT 0x792e0 es tbl9 en realidad;
+ * ver trazado), sa/sb = (s8)tbl9[weapon_id*9] si id >= 0 sino -1, estado =
+ * *(u8*)*(GOT 0x794a4), sel = *(GOT 0x79978) = 0x7d101 (15 bytes).
+ * Las llamadas a 0x638c0 validan/mapean el estilo (u8 > 9 -> -1, sino
+ * tabla de mapeo). El árbol de decisión selecciona sel[k] según (sa, sb,
+ * estado) y devuelve (s8)sel[k]; default -1. */
+typedef struct PaperdollCharSetTypeEnv {
+    const unsigned char *weapon_tbl;  /* *(GOT 0x795c0) -> weapon data */
+    const unsigned char *item_tbl;    /* tbl9 *(GOT 0x792e0), stride 9 */
+    const unsigned char *estado_ptr;  /* *(GOT 0x794a4) -> byte estado */
+    const unsigned char *sel_table;   /* *(GOT 0x79978) = 0x7d101, 15 B */
+    int (*map_style)(int id);         /* 0x638c0: valida/mapea estilo */
+} PaperdollCharSetTypeEnv;
+
+int paperdoll_get_char_set_type(PaperdollCharSetTypeEnv *env); /* 0x5b19c */
+
+/* ---- u565: drawShadow @ELF 0x46f3c..0x4706b (contract_paperdoll §7) —
+ * dibuja la sombra de una unidad. Verificado insn a insn con capstone:
+ * GOT base 0x79eb4 (literal 0x32f68 @0x4706c + PC 0x46f4c). Gates: unit
+ * != 0; *(*(GOT 0x793d0)) != 3; no (== 2 y (s8)*(*(GOT 0x79374)) == 0);
+ * isThisPortalUnit(unit) == 0 (hook 0x5b804); (s16)unit[+2] != 0x81 y
+ * != 0x4a. Escala: si (s16)unit[+0xa6] == 1 -> t = getEnemyType(unit)
+ * (hook 0x5b44c): t==4 -> 5; t==2 -> si (s8)unit[+0x96] == 4 RETURN sino
+ * 5; t==1 -> 5; resto -> 0. Rama unit[+0x82] == 0: si (s8)unit[+0xc9] == 3
+ * GRP_SetAlpha(100) (hook 0x69230); GRP_SetColor(0) (hook 0x69228);
+ * GRP_SetScale(scale) (hook 0x69240); img = **(GOT 0x7998c); GRP_DrawImageEX
+ * (img, x, y, 4, 1, 1, 1) (hook 0x69736). Rama unit[+0x82] != 0:
+ * r = ((s8)unit[0] + *(*(GOT 0x79250))) % 20 (idivmod hook 0x6ea94);
+ * alpha = r <= 9 ? r*10+100 : 300-r*10; GRP_SetAlpha(alpha); idx3 =
+ * (u8)(unit[+0x82]-2) <= 2 ? tabla3b[idx] (0x77856 = {1,2,3}) : 0;
+ * img = *(*(GOT 0x79990) + idx3*4); GRP_DrawImageEX(img, x, y-5, 4, 0, 1, 1).
+ * Caller: drawUnit. */
+typedef struct PaperdollShadowEnv {
+    const unsigned char *unit;          /* unit record */
+    int x, y;                           /* posición */
+    unsigned int *game_state;           /* *(GOT 0x793d0) -> u32 estado */
+    unsigned char *state2_ptr;          /* *(GOT 0x79374) -> byte */
+    void **shadow_img_base;             /* *(GOT 0x7998c) -> void** img */
+    void **shadow_img_table;            /* *(GOT 0x79990) -> void*[] */
+    unsigned int *counter_ptr;          /* *(GOT 0x79250) -> u32 counter */
+    const signed char *table3b;         /* 0x77856 = {1,2,3} */
+    int (*is_portal)(const unsigned char *u);   /* isThisPortalUnit 0x5b804 */
+    int (*enemy_type)(const unsigned char *u);  /* getEnemyType 0x5b44c */
+    void (*set_alpha)(int a);           /* GRP_SetAlpha 0x69230 */
+    void (*set_color)(int c);           /* GRP_SetColor 0x69228 */
+    void (*set_scale)(int s);           /* GRP_SetScale 0x69240 */
+    void (*draw_image_ex)(void *img, int x, int y, int r3, int sp0, int sp4);
+                                        /* GRP_DrawImageEX 0x69736 (6 args) */
+    int (*idivmod)(int num, int den, int *rem); /* __aeabi_idivmod 0x6ea94 */
+} PaperdollShadowEnv;
+
+void paperdoll_draw_shadow(PaperdollShadowEnv *env); /* 0x46f3c */
+
 #endif

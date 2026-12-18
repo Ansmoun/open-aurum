@@ -1450,7 +1450,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
 | 0x1b06c | 0x2b06c | `_FINI_0` | no aplica | — |
-| 0x22fd4 | 0x32fd4 | `_INIT_0` | PORTADA | boot.c |
+| 0x22fd4 | 0x32fd4 | `_INIT_0` | PORTADA | boot.c (boot_init_tip_index, u-D2: *(u8*)0x1066e8 (GOT 0x79404) = getRandom(0x42) bl 0x6baf4; .init_array[0] @0x790cc -> boot_init; correccion "siempre 0" en globals.md/draw_load_status; wiring TIP_TEXT_i pendiente por dex <clinit>; golden tests/bootinit0_test.py) |
 | 0x70a90 | 0x80a90 | `_Unwind_Backtrace` | no aplica | — |
 | 0x70828 | 0x80828 | `_Unwind_Complete` | no aplica | — |
 | 0x7082c | 0x8082c | `_Unwind_DeleteException` | no aplica | — |

@@ -50,6 +50,16 @@ void boot_confirm(Boot *b);
 /* setGameStatusGameMenu(7) ejecutado: handover al menu principal. */
 int boot_finished(const Boot *b);
 
+/* _INIT_0 @0x22fd4 (.init_array[0], u-D2): *(u8*)0x1066e8 (GOT 0x79404)
+ * = (u8)getRandom(0x42) bl 0x6baf4 — indice aleatorio en [0, 0x42) del
+ * tip de la pantalla de carga (drawLoadStatus @0x32a00 lo usa como
+ * indice de strtable). En el original corre al cargar la .so; el port
+ * lo llama en boot_init y el op CLI bootinit0 lo invoca directo para el
+ * golden. El mapping TIP_TEXT_i -> num de strtable (ae.<clinit> del
+ * dex, sin encoded_values) queda PENDIENTE. */
+void boot_init_tip_index(void);
+int boot_get_tip_index(void);
+
 /* setGameStatusGameMenu(6) @0x39eac: volver al titulo desde el menu
  * (mainMenuKey @0x3a324 con tecla back / mainMenuTouch zona cancel). El
  * original resetea counter y relanza el BGM: la animacion del titulo se

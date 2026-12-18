@@ -3563,3 +3563,44 @@ lecturas PT_LOAD):
   authenticated; request_sign_in sin respuesta 2x). Pendiente de
   reconexion: pushear commit(s) y actualizar AVISOS del cuartel.
 - Siguiente unidad en cola: _INIT_0 @0x22fd4 (Fase 2 [C05]).
+
+## u-D2 (DELTA) — _INIT_0 @0x22fd4 portado 1:1 + golden bootinit0 + correcciones doc (jornada continua, rev. 8)
+
+- **Port**: `boot_init_tip_index()` + `boot_get_tip_index()` en port/src/boot.c
+  (seccion "_INIT_0 @0x22fd4"): global static `g_tip_index` = byte @0x1066e8
+  (GOT slot 0x79404; lit 0x56422 + pc crudo insn+4 0x22fe2, SIN alinear —
+  leccion confirmada; la doc contract_combate §1692 lo lista como "myGEM" por
+  via distinta: ahi 0x79400 es myGEM, 0x79404 es este byte). Semantica asm
+  (0x22fd4..0x22fe4): push {r3,lr}; movs r0,#0x42; bl 0x6baf4 (getRandom);
+  strb r0 -> *(u8*)0x1066e8; pop. En el original corre al cargar la .so
+  (.init_array[0] = 0x22fd5); el port lo llama al inicio de boot_init
+  (adaptacion documentada) y el op CLI `bootinit0` lo invoca directo.
+  Consumidor: drawLoadStatus @0x32a00 usa el byte como INDICE de strtable
+  para el tip de la pantalla de carga.
+- **Correcciones doc**: la nota previa "el indice 0x1066e8: siempre 0" era
+  FALSA — getRandom(0x42) devuelve un indice aleatorio en [0, 0x42) que
+  varia por reloj (verificado: 40 y 58 en segundos distintos, estable dentro
+  del mismo segundo porque la seed de getRandom es srand48(time(NULL)+out)
+  con out determinista). Corregido comentario de draw_load_status (boot.c
+  ~440) y fila 0x1066e8 de docs/globals.md. PENDIENTE: wiring TIP_TEXT_i ->
+  num de strtable (valores de ae.<clinit> no const en el dex: solo
+  4/2656 encoded_values; excavacion dex hecha con pydirect, el mapping
+  requiere emular <clinit>) — el port mantiene TIP_TEXT_0 fijo.
+- **Golden**: tests/bootinit0_test.py (op CLI `bootinit0` en main.c, sin
+  args extra -> añadido al gate argc<4 linea ~1425 + fila de usage;
+  argv[0] contador 51->52 cuadra). 12 corridas: rango [0,0x42) +
+  estabilidad intra-segundo, OK.
+- **Suite**: 232 tests / 0 fallos (/tmp/suite_res2.log; 231 previos +
+  bootinit0_test.py). make -C port all 0 warnings. Matriz regenerada:
+  767 portadas / 725 con golden. EXTRA: rayapp verificable en sandbox —
+  libraylib.a compilada desde raylib-src tras instalar cabeceras X11
+  (apt-get update + libx11/xrandr/xi/xcursor/xinerama/GL dev) y
+  `make -C port rayapp RAYLIB_HOME=/workspace/raylib-src`: build/rayapp
+  con 0 warnings (nota: RAYLIB_HOME ?= ../raylib-src es relativo a port/,
+  o sea <repo>/raylib-src, no /workspace; en el sandbox se pasa explicito).
+- **Estado del push**: u-D1 y u-D2 en local en agent/bravo; el push sigue
+  bloqueado por la conexion GitHub (403 integration not authenticated;
+  request_sign_in sin respuesta 3x). Pendiente de reconexion: push de
+  agent/bravo + Avisos del cuartel (u-D1+u-D2 terminados).
+- Siguiente unidad en cola: golden paintGame 0x230e4 / paintGame2 0x22ec4
+  (ya porteadas en boot_frame) o GameMainInit @0x23098 (Fase 2 [C05]).

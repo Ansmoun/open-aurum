@@ -64,6 +64,7 @@
 #include "atlas.h"
 #include "audio.h"
 #include "grp.h"
+#include "rng.h"
 #include "openimgs.h"
 
 /* screenW/screenH 0x1ec190/0x1ec18c: ahora vienen del canvas dinamico
@@ -436,10 +437,13 @@ static void draw_load_status(Boot *b, Canvas *vp, UiTextList *text)
     grp_set_color(0xcf680d);   /* pool @ELF 0x22b04 */
     fill_w = (int)((signed char)b->paso) * 0xb0 / (int)((signed char)b->total);
     grp_fill_box(vp, vp->w / 2 - 0x5e, vp->h - 0x16, fill_w, 4, 0, 1);
-    /* SetFontType(3) + drawSimpleText(strtable[0x1066e8] = "TIP_TEXT_0" (el
-     * indice 0x1066e8 solo lo escribe _INIT_0: siempre 0), (xc, yc-0x19),
-     * w 0xdc, color 0xe7ad60) + SetFontType(2). TIP_TEXT_0 extraido del
-     * resources.arsc (via tools/extract_strings.py). */
+    /* SetFontType(3) + drawSimpleText(strtable[*(u8*)0x1066e8], (xc,
+     * yc-0x19), w 0xdc, color 0xe7ad60) + SetFontType(2). El indice
+     * 0x1066e8 lo fija _INIT_0 @0x22fd4 = getRandom(0x42) (aleatorio en
+     * [0, 0x42), NO siempre 0): el tip varia por ejecucion. El port
+     * mantiene TIP_TEXT_0 fijo: el mapping TIP_TEXT_i -> num de
+     * strtable vive en ae.<clinit> del dex (sin encoded_values salvo
+     * 4/2656) y queda PENDIENTE — ver boot_init_tip_index. */
     uitext_push(text,
                 "Put potions and skills on Quick slots to use them instantly!",
                 vp->w / 2, vp->h / 2 - 0x19, 1, 0xe7ad60);
@@ -748,6 +752,7 @@ Boot *boot_init(const char *assets_root, Audio *audio)
     int locale = 0;
     if (!b)
         return NULL;
+    boot_init_tip_index();   /* _INIT_0 @0x22fd4 (init_array -> aqui) */
     snprintf(b->root, sizeof b->root, "%s", assets_root);
     b->audio = audio;
 
@@ -871,6 +876,33 @@ void boot_get_process_time_ex(const int32_t *rec, int32_t now_lo,
  * @0x202628 (via GOT 0x7921c) y devuelve el valor. El tail blx 0x1acec
  * @0x1ce08 libera la copia JNI del string (no aplica aqui). El port
  * devuelve el valor para el golden; el global queda para el estado. */
+/* ---- _INIT_0 @0x22fd4 (Ghidra 0x32fd4; .init_array[0] = 0x22fd5) -------- */
+
+/* Global u8 @0x1066e8 (GOT slot 0x79404, addend: lit 0x56422 + pc crudo
+ * 0x22fe2 @0x22fde; la doc contract_combate §1692 lo lista como
+ * "myGEM (int)" por via distinta — ahi 0x79400 es myGEM, 0x79404 es
+ * ESTE byte). Consumidor: drawLoadStatus @0x32a00 usa el byte como
+ * INDICE de strtable para el texto del tip de la pantalla de carga. */
+static uint8_t g_tip_index;
+
+/* _INIT_0 @0x22fd4..0x22fe4: push {r3,lr}; movs r0,#0x42; bl 0x6baf4
+ * (getRandom); ldr r3,[pc,#8] + add r3,pc + ldr r3,[r3] (slot 0x79404
+ * -> 0x1066e8); strb r0,[r3]; pop. En el port: init_array se ejecuta
+ * al cargar la .so; aqui se llama al inicio de boot_init (adaptacion
+ * documentada) y el op CLI bootinit0 la invoca directamente para el
+ * golden. NOTA: el valor NO es "siempre 0" (correccion de la nota
+ * previa en draw_load_status y docs/globals.md): getRandom(0x42)
+ * devuelve un indice aleatorio en [0, 0x42). El wiring del texto
+ * (TIP_TEXT_i -> num de strtable, valores de ae en <clinit> del dex
+ * sin encoded_values salvo 4/2656) queda PENDIENTE: el port mantiene
+ * TIP_TEXT_0 fijo hasta resolver el mapping. */
+void boot_init_tip_index(void)
+{
+    g_tip_index = (uint8_t)rng_get(0x42);   /* movs r0,#0x42; bl 0x6baf4 */
+}
+
+int boot_get_tip_index(void) { return g_tip_index; }
+
 static uint8_t g_locale_type;
 int boot_set_locale_type(const char *locale)
 {

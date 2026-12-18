@@ -1422,7 +1422,8 @@ static const char *dm_loc_h(const char *key)
 
 int main(int argc, char **argv)
 {
-    if (argc < 4 && (argc < 3 || strcmp(argv[2], "events") != 0)) {
+    if (argc < 4 && (argc < 3 || (strcmp(argv[2], "events") != 0 &&
+                                  strcmp(argv[2], "bootinit0") != 0))) {
         fprintf(stderr, "uso: %s <assets_root> <idle|walk|attack|death> <out.ppm> [n_frames] [dir] [charIdx] [traje_body] [ocultar_slots]\n"
                         "      %s <assets_root> scaled <idle|walk|attack|death> <out.ppm> [n_frames] [dir] [charIdx] [modo 1|2|9] [escala] (drawScalingUnit @0x554b8)\n"
                         "      %s <assets_root> dialog <lang 0=EN|1=ES|2=JP|3=KO> <escena> [out.txt] (loadDialogBuffer @0x5a77c)\n"
@@ -1443,6 +1444,7 @@ int main(int argc, char **argv)
                         "      %s <assets_root> bootrun <loadType> <frames> [confirm_at] (setLoadType @0x32884 + updateLoad @0x32b90)\n"
                         "      %s <assets_root> bootlogo <loadType> <frames> (handleLogo @0x38db4 via drawViolence/drawOddyArtsLogo)\n"
                         "      %s <assets_root> bootpub <frames> (drawPublishLogo @0x2a4e8)\n"
+                        "      %s <assets_root> bootinit0 (_INIT_0 @0x22fd4)\n"
                         "      %s <assets_root> bootinit <lang|-> (startGameInit @0x32934 / setLocaleType @0x1cdb8)\n"
                         "      %s <assets_root> ptouch <ready> <tx> <ty> <zx> <zy> <zw> <zh> [flag] [arg] (totalPopupTouch @0x27a78)\n"
                         "      %s <assets_root> combo rdstr rcnt=<n> rbuf=<hex> [rpos=<n>] (readDataString @0x59c60)\n"
@@ -1474,7 +1476,7 @@ int main(int argc, char **argv)
                         "      %s <assets_root> combo sdiy2 sdiy2v=<n> (setDrawItemInfoStartY2 @0x2cba0)\n"
                         "      %s <assets_root> combo gisi gisiv=<n> (getItemSelectIndex @0x28324)\n"
                         "      %s <assets_root> combo sbidx sbidxv=<n> (setButtonInfoIndex @0x29b5c)\n",
-                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
+                        argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0], argv[0]);
         return 2;
     }
     const char *root = argv[1];
@@ -2639,6 +2641,13 @@ int main(int argc, char **argv)
             return 2;
         }
         boot_golden_run_logo(root, atoi(argv[3]), atoi(argv[4]));
+        return 0;
+    }
+    if (!strcmp(argv[2], "bootinit0")) {
+        /* bootinit0 - golden de _INIT_0 @0x22fd4 (u-D2, DELTA): index =
+         * getRandom(0x42) -> *(u8*)0x1066e8. */
+        boot_init_tip_index();
+        printf("INIT0 %d\n", boot_get_tip_index());
         return 0;
     }
     if (!strcmp(argv[2], "bootpub")) {

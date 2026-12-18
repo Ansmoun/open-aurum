@@ -1018,3 +1018,36 @@ void paperdoll_change_etclayer(unsigned char *unit, int new_id,
     CHANGE_GATE_U8(unit, env, 0x10, paperdoll_free_my_etclayer,
                    paperdoll_load_my_etclayer);          /* 0x598fc */
 }
+
+/* ---- u564: setHeroCharSetNumber 0x46cf4..0x46d51 (contract_paperdoll §7)
+ * — 1:1 con el ASM; ver paperdoll.h para el trazado insn a insn y la
+ * errata del 1er arg de getBodyCostumeImgIdx. */
+void paperdoll_set_hero_char_set_number(const PaperdollCharSetEnv *env)
+{
+    unsigned char *out = env->out;
+    int i;
+
+    for (i = 0; i < 0xf; i++) {                    /* cmp #0xf / bne @0x46d4c */
+        int cs = (signed char)env->heroes_tbl[i];  /* ldrsb @0x46d12 */
+        const unsigned char *c = env->char_image_define + 0x16 * cs;
+        int setname = (short)(c[0] | (c[1] << 8)); /* ldrh @0x46d1a + sxth @0x46d22 */
+        int a, idx;
+        const unsigned char *t;
+
+        out[0] = (unsigned char)(setname & 0xff);  /* strh @0x46d20 */
+        out[1] = (unsigned char)((setname >> 8) & 0xff);
+
+        t = env->body_table + 0x14 * setname;
+        a = (short)(t[4] | (t[5] << 8));           /* ldrsh [r3,#4] @0x46d2c */
+        idx = paperdoll_get_body_costume_img_idx(
+            a, (signed char)c[6], env->costume);   /* bl 0x5993c */
+
+        out[4] = (unsigned char)(idx & 0xff);      /* strh @0x46d3a */
+        out[5] = (unsigned char)((idx >> 8) & 0xff);
+
+        t = env->body_table + 0x14 * idx;
+        out[2] = (unsigned char)(t[2] | (t[3] << 8)); /* ldrh [r5,#2] + strb @0x46d42 */
+
+        out += 8;                                  /* adds #8 @0x46d46 */
+    }
+}

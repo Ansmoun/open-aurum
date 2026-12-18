@@ -324,9 +324,15 @@ callers lo ignoran mayormente. El port puede devolver void, anotado.
   (GOT 0x8997c, stride 0x16); tabla 0x14 = 0x7b8f8 (GOT 0x89980,
   stride 0x14). Por heroe i en [0,15): `cs = heroes_tbl[i]`;
   `out[0] (s16) = cidef[cs].u16[+0]` (setname);
-  `idx = getBodyCostumeImgIdx(cidef[cs].s16[+4], (s8)cidef[cs].u8[+6])`
+  `idx = getBodyCostumeImgIdx(arg0, (s8)cidef[cs].u8[+6])`
   (bl 0x5993c); `out[+4] (s16) = idx`; `out[+2] (u8) = *(u16*)(0x7b8f8 +
   idx*0x14 + 2)`. Callers: initGamePlaying, wearItemWithData.
+  **ERRATA (u564, ASM 0x46d1a..0x46d2c verificado con capstone):**
+  `arg0 = (s16)*(u16*)(0x7b8f8 + 0x14*cidef[cs].u16[+0] + 4)` — el
+  1er arg sale de la tabla 0x14 indexada por el setname de cidef, NO
+  de `cidef[cs].s16[+4]` como decía esta entrada. Además el setname
+  hace round-trip por strh/sxth (s16) antes de indexar la tabla, y
+  `out[+2]` es el byte BAJO del u16 ldrh (strb @0x46d42).
 - `getCharSetType` ELF 0x4b19c / G 0x6b19c: anchor 0x79eb4;
   `weapon_r = (s16)(*(GOT 0x895c0) + 0x13e)`, `weapon_l = (s16)(... + 0x1a8)`
   (literal -0x8f4 / -0xbd4 @0x6b328/0x6b32c); `tbl9 = *(GOT 0x892e0)`

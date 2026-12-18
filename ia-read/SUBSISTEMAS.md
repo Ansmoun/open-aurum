@@ -965,7 +965,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x472a4 | 0x572a4 | `loadObject` | ENTENDIDO | hook zone.h + call-site zone.c @0x557f2; cuerpo sin port (wiring NULL en rayapp.c); entendido en docs/contract_paperdoll.md §7 (u149) |
 | 0x5a1c0 | 0x6a1c0 | `moveMapSword` | PORTADA | combat.c, combat.h, main.c … |
 | 0x45d46 | 0x55d46 | `newGameObject` | PORTADA | map.c `map_new_game_object` (u563, obj[0] = id (1 word); golden tests/objscene_golden.c + tests/objscene_test.py 26/26); anterior: — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
-| 0x46cf4 | 0x56cf4 | `setHeroCharSetNumber` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
+| 0x46cf4 | 0x56cf4 | `setHeroCharSetNumber` | PORTADA | u564 port/src/paperdoll.c/h + golden tests/herochs_*; errata §7 (arg0 via tabla 0x14) |
 | 0x45e28 | 0x55e28 | `showHideObject` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |
 | 0x67060 | 0x77060 | `updateAllEffectObject` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §8.3 (u150, sin port) |
 | 0x67d14 | 0x77d14 | `updateAllParticleObject` | ENTENDIDO | contract_paperdoll.md §8.7 (u198, CERRADO 1:1): doble bucle manual (externo 0x126a44/0x126a48, interno stride 0x28), switch uhi jumptable 0x67d5c, 18 casos trazados (8.7.5) con bloques compartidos (8.7.4: común 0x68b08, órbita 0x680c8 Q10 10°/frame, variantes gate temporal frame>0x14), helpers PRNG corregidos 8.7.3 (0x6baf4=rand_n xorshift128+srand48(time+xorshift)+3x lrand48; 0x6bbd4 rand_sim; 0x6bb80 rand_pct quirk p|100; 0x6bbf2 isqrt), limpieza post-bucle 0x68cd0 (sort desc por +0xc, count vivos, sort asc). Evidencia cruda: ia-read/TRAZADO-u198-updateAllParticleObject-casos.md |

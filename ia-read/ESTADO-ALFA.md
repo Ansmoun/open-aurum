@@ -7107,3 +7107,33 @@ tests/objscene_stubs.c (espejo ASM independiente): 26/26 OK. Matriz
 regenerada: 833 portadas / 753 con golden. make -C port all 0 warnings.
 Siguiente: drawShadow 0x46f3c (§7) o setHeroCharSetNumber 0x46cf4 +
 getCharSetType 0x4b19c (usa getBodyCostumeImgIdx u561).
+
+## u564 (2026-12-18) — setHeroCharSetNumber 0x46cf4 portado 1:1 + golden 79 casos
+
+setHeroCharSetNumber 0x46cf4..0x46d51 (contract_paperdoll §7) portado a
+port/src/paperdoll.c/h con PaperdollCharSetEnv (out 0x11c4f2, heroes_tbl
+0x7d101, cidef 0x7a00c stride 0x16, body_table 0x7b8f8 stride 0x14,
+costume env para getBodyCostumeImgIdx 0x5993c reutilizado de u561).
+GOTs resueltos contra el ELF: 0x79974/0x79978/0x7997c/0x79980 — los 4
+coinciden con el contract (Ghidra-0x10000). Nota de método: `ldr
+literal` alinea PC pero `add rX,pc` en formato registro usa insn+4
+crudo (sin alinear); con eso los 4 GOTs cuadran.
+
+ERRATA documentada en contract_paperdoll §7: arg0 de
+getBodyCostumeImgIdx es (s16)*(u16*)(0x7b8f8 + 0x14*cidef[cs].u16[+0]
++ 4) — sale de la tabla 0x14 indexada por el setname, NO de
+cidef[cs].s16[+4]. Además: setname con round-trip strh/sxth (s16) antes
+de indexar, y out[+2] = byte bajo del u16 ldrh (strb @0x46d42).
+
+Golden nuevo tests/herochs_golden.c + herochs_test.py (espejo ASM
+independiente): 79/79 OK. Fixture ejercita: ldrsb negativo (cs -1, -2,
+-128), round-trip s16 del setname (incluido -20 -> 0xffec -> -20),
+idx=-1 (lectura en pad del body_table), overrides de pares (match con
+a negativo, match en idx=171 frontera, b mismatch, truncado s16 del
+override). Fricción: BUG de fixture propio — BODY_LO=-16 dejaba el
+record -20 fuera del padding (lectura negativa OOB en C, índice
+negativo en Python con semántica distinta); corregido a -21 en ambos,
+79/79 verde. Suite completa: 239 espejos corridos, 0 fallos. make -C
+port all 0 warnings. Matriz regenerada: 834 portadas / 754 con golden
+/ 167 omitidas. Siguiente: getCharSetType 0x4b19c (contract §7, tabla
+sel) o drawShadow 0x46f3c.

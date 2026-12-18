@@ -307,6 +307,32 @@ int paperdoll_get_lefthand_costume_img_no(int id);                        /* 0x5
 int paperdoll_get_boots_costume_img_no(int id);                           /* 0x5999c */
 int paperdoll_get_etclayer_costume_img_no(int id);                        /* 0x599ac */
 
+/* ---- u564: setHeroCharSetNumber @ELF 0x46cf4..0x46d51 (contract_paperdoll
+ * §7) — construye 15 records de 8 B en el buffer global 0x11c4f2 (GOT
+ * 0x79974), verificado insn a insn con capstone. GOTs: out 0x79974 ->
+ * 0x11c4f2; heroes_tbl 0x79978 -> 0x7d101 (15 x s8, ldrsb); cidef
+ * 0x7997c -> 0x7a00c (stride 0x16); tabla body 0x79980 -> 0x7b8f8
+ * (stride 0x14). Por heroe i en [0,15) (cmp #0xf / bne @0x46d4c):
+ * cs = (s8)heroes_tbl[i] (ldrsb @0x46d12); c = cidef + 0x16*cs (muls
+ * @0x46d18); out[i].s16[+0] = (s16)u16 en cidef+0x16*cs+0 (ldrh @0x46d1a,
+ * strh @0x46d20); setname = (s16)ese u16 (lsls/asrs 0x10 @0x46d22);
+ * arg0 = (s16)*(u16*)(0x7b8f8 + 0x14*setname + 4) (ldrsh @0x46d2c) —
+ * ERRATA de §7: el 1er arg de getBodyCostumeImgIdx sale de la tabla
+ * 0x14 indexada por cidef[cs].u16[+0], NO de cidef[cs].s16[+4];
+ * arg1 = (s8)cidef[cs].u8[+6] (ldrb + lsls24/asrs24 @0x46d2e);
+ * out[i].s16[+4] = idx = getBodyCostumeImgIdx(arg0, arg1) (bl 0x5993c,
+ * strh @0x46d3a); out[i].u8[+2] = byte bajo de *(u16*)(0x7b8f8 +
+ * 0x14*idx + 2) (ldrh @0x46d40, strb @0x46d42); out += 8 @0x46d46. */
+typedef struct PaperdollCharSetEnv {
+    unsigned char *out;                   /* buffer 15 x 8 B, 0x11c4f2 (GOT 0x79974) */
+    const unsigned char *heroes_tbl;      /* 15 x s8, 0x7d101 (GOT 0x79978) */
+    const unsigned char *char_image_define; /* stride 0x16, 0x7a00c (GOT 0x7997c) */
+    const unsigned char *body_table;      /* stride 0x14, 0x7b8f8 (GOT 0x79980) */
+    const PaperdollCostumeEnv *costume;   /* para getBodyCostumeImgIdx 0x5993c */
+} PaperdollCharSetEnv;
+
+void paperdoll_set_hero_char_set_number(const PaperdollCharSetEnv *env); /* 0x46cf4 */
+
 /* ---- u562: change<Slot> @ELF 0x597c4..0x5991a (contract_paperdoll §2)
  * — 11 funciones verificadas insn a insn con capstone, plantilla común
  * change<Slot>(unit, newId): (1) si el id actual del slot != -1 ->

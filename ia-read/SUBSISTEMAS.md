@@ -927,16 +927,16 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x4a09c | 0x5a09c | `freeDialogHeadImg` | PORTADA | dialog.c, dialog.h, rayapp.c … |
 | 0x66b68 | 0x76b68 | `freeEffectObjectUsingIndex` | PORTADA | skill.c, skill.h, main.c |
 | 0x45e14 | 0x55e14 | `freeImageGameObject` | ENTENDIDO | contract_paperdoll §7 (u201 verificada: if (obj[+4]) GL_DestroyTexture 0x6cc84 + null; 12 B; callers loadObject 0x472d0 / freeObject 0x47344) |
-| 0x590d8 | 0x690d8 | `freeMyAnim` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
-| 0x59140 | 0x69140 | `freeMyArmor` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
-| 0x58fd8 | 0x68fd8 | `freeMyBody` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
-| 0x59780 | 0x69780 | `freeMyEtclayer` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
-| 0x58f80 | 0x68f80 | `freeMyHead` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
-| 0x58f28 | 0x68f28 | `freeMyHelmet` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
-| 0x591e8 | 0x691e8 | `freeMyLefthand` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
-| 0x59194 | 0x69194 | `freeMyRighthand` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
-| 0x59084 | 0x69084 | `freeMyShield` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
-| 0x59030 | 0x69030 | `freeMySword` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
+| 0x590d8 | 0x690d8 | `freeMyAnim` | PORTADA | paperdoll.c `paperdoll_free_my_anim` (u558, golden tests/freemy_golden.c + tests/freemy_test.py 23/23); anterior: — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
+| 0x59140 | 0x69140 | `freeMyArmor` | PORTADA | paperdoll.c `paperdoll_free_my_armor` (u558, golden tests/freemy_golden.c + tests/freemy_test.py 23/23); anterior: — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
+| 0x58fd8 | 0x68fd8 | `freeMyBody` | PORTADA | paperdoll.c `paperdoll_free_my_body` (u558, golden tests/freemy_golden.c + tests/freemy_test.py 23/23); anterior: — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
+| 0x59780 | 0x69780 | `freeMyEtclayer` | PORTADA | paperdoll.c `paperdoll_free_my_etclayer` (u558, golden tests/freemy_golden.c + tests/freemy_test.py 23/23); anterior: — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
+| 0x58f80 | 0x68f80 | `freeMyHead` | PORTADA | paperdoll.c `paperdoll_free_my_head` (u558, golden tests/freemy_golden.c + tests/freemy_test.py 23/23); anterior: — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
+| 0x58f28 | 0x68f28 | `freeMyHelmet` | PORTADA | paperdoll.c `paperdoll_free_my_helmet` (u558, golden tests/freemy_golden.c + tests/freemy_test.py 23/23); anterior: — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
+| 0x591e8 | 0x691e8 | `freeMyLefthand` | PORTADA | paperdoll.c `paperdoll_free_my_lefthand` (u558, golden tests/freemy_golden.c + tests/freemy_test.py 23/23); anterior: — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
+| 0x59194 | 0x69194 | `freeMyRighthand` | PORTADA | paperdoll.c `paperdoll_free_my_righthand` (u558, golden tests/freemy_golden.c + tests/freemy_test.py 23/23); anterior: — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
+| 0x59084 | 0x69084 | `freeMyShield` | PORTADA | paperdoll.c `paperdoll_free_my_shield` (u558, golden tests/freemy_golden.c + tests/freemy_test.py 23/23); anterior: — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
+| 0x59030 | 0x69030 | `freeMySword` | PORTADA | paperdoll.c `paperdoll_free_my_sword` (u558, golden tests/freemy_golden.c + tests/freemy_test.py 23/23); anterior: — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
 | 0x47330 | 0x57330 | `freeObject` | ENTENDIDO | hook zone.h + call-site zone.c @0x5578e; cuerpo sin port (wiring NULL en rayapp.c); entendido en docs/contract_paperdoll.md §7 (u149) |
 | 0x67c10 | 0x77c10 | `freeParticleObjectUsingIndex` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §8.6 (u150, sin port) |
 | 0x5993c | 0x6993c | `getBodyCostumeImgIdx` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
@@ -1117,7 +1117,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x3af70 | 0x4af70 | `drawNewGame` | PORTADA | mainmenu.h, rayapp.c, selecthero.h |
 | 0x28e3c | 0x38e3c | `drawOddyArtsLogo` | PORTADA | boot.c |
 | 0x2a4e8 | 0x3a4e8 | `drawPublishLogo` | PORTADA | boot.c |
-| 0x5923c | 0x6923c | `freeMyBoots` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
+| 0x5923c | 0x6923c | `freeMyBoots` | PORTADA | paperdoll.c `paperdoll_free_my_boots` (u558, golden tests/freemy_golden.c + tests/freemy_test.py 23/23); anterior: — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
 | 0x420b8 | 0x520b8 | `gameMenuPaint` | ENTENDIDO | contract_ingamemenu §18 (u273: dispatcher 0x142c B verificado insn-a-insn contra docs/fase0_gamemenupaint_jt.md — getPopupType r4 + estado (s8)*0x10ea41 (GOT 0x793d4), tabla u16 38 casos @0x420da, salida común 0x4349c = add sp+pop (return puro); cada bloque draw + touch/key gated r4==0 + drawBasePopup en ruta popup; casos RED 11-19/33 OMITIDOS; todas las llamadas ya trazadas/porteadas en sus contratos) | — |
 | 0x28db4 | 0x38db4 | `handleLogo` | PORTADA | boot.c, boot.h |
 

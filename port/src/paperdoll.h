@@ -213,4 +213,43 @@ int paperdoll_check_and_free_boots(int id, PaperdollFreeEnv *env);     /* 0x4482
 int paperdoll_check_and_free_etclayer(int id, PaperdollFreeEnv *env);  /* 0x44a54 */
 int paperdoll_check_and_free_setanim(int id, PaperdollFreeEnv *env);   /* 0x44d30 */
 
+/* ---- u558: freeMy<Slot> @ELF 0x58f28..0x59804 (contract_paperdoll
+ * §3.2) — libera el asset del slot si ninguna otra unidad del pool usa
+ * el mismo id. Plantilla común verificada insn a insn (freeMyHelmet
+ * 0x58f28..0x58f6b, freeMyBody 0x58fd8..0x5901b): id = unit[off] con
+ * signo (s8 bmi / s16 ldrsh+blt); si id < 0 return; bucle sobre el pool
+ * (base *(GOT 0x8935c), stride 0xe1+0xff = 0x1e0, cota 0x96<<7 = 0x4b00):
+ * skip si (s8)pool[0] == (s8)unit[0]; si otra unidad (byte 0 distinto)
+ * tiene el mismo id (s8/s16 en off) -> salta el free (goto 1:1);
+ * si nadie más lo usa -> checkAndFree<Slot>(id); siempre unit[off] = -1
+ * (strb 0xff en u8; strh 0xffff en s16). QUIRK 1:1 (contract §3.2): el
+ * refcount sólo cuenta unidades con byte +0x00 DISTINTO. */
+typedef struct PaperdollFreeMyEnv {
+    const unsigned char *pool;   /* base del pool de unidades (GOT 0x8935c) */
+    PaperdollFreeEnv *free_env;  /* para checkAndFree<Slot> */
+} PaperdollFreeMyEnv;
+
+void paperdoll_free_my_helmet(unsigned char *unit,
+                              PaperdollFreeMyEnv *env);   /* 0x58f28 */
+void paperdoll_free_my_head(unsigned char *unit,
+                            PaperdollFreeMyEnv *env);     /* 0x58f80 */
+void paperdoll_free_my_body(unsigned char *unit,
+                            PaperdollFreeMyEnv *env);     /* 0x58fd8 */
+void paperdoll_free_my_sword(unsigned char *unit,
+                             PaperdollFreeMyEnv *env);    /* 0x59030 */
+void paperdoll_free_my_shield(unsigned char *unit,
+                              PaperdollFreeMyEnv *env);   /* 0x59084 */
+void paperdoll_free_my_anim(unsigned char *unit,
+                            PaperdollFreeMyEnv *env);     /* 0x590d8 */
+void paperdoll_free_my_armor(unsigned char *unit,
+                             PaperdollFreeMyEnv *env);    /* 0x59140 */
+void paperdoll_free_my_righthand(unsigned char *unit,
+                                 PaperdollFreeMyEnv *env);/* 0x59194 */
+void paperdoll_free_my_lefthand(unsigned char *unit,
+                                PaperdollFreeMyEnv *env); /* 0x591e8 */
+void paperdoll_free_my_boots(unsigned char *unit,
+                             PaperdollFreeMyEnv *env);    /* 0x5923c */
+void paperdoll_free_my_etclayer(unsigned char *unit,
+                                PaperdollFreeMyEnv *env); /* 0x59780 */
+
 #endif

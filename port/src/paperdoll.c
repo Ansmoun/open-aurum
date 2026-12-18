@@ -718,3 +718,92 @@ int paperdoll_check_and_free_setanim(int id, PaperdollFreeEnv *env)
     T[id] = NULL;
     return (int)(long)rec;       /* r0 = rec viejo (pop no toca r0) */
 }
+
+/* ---- u558: freeMy<Slot> (contract §3.2, plantilla verificada en
+ * 0x58f28..0x58f6b helmet / 0x58fd8..0x5901b body; idéntica en las 11,
+ * cambiando off, ancho del id y checkAndFree destino). */
+#define FREEMY_BODY(unit, env, off, hook, s16k)                           \
+    do {                                                                  \
+        int id = (s16k) ? (short)((unit)[off] | ((unit)[(off) + 1] << 8)) \
+                        : (signed char)(unit)[off];                       \
+        if (id < 0)                                                       \
+            return;                                                       \
+        {                                                                 \
+            const unsigned char *pool = (env)->pool;                      \
+            signed char self = (signed char)(unit)[0];                    \
+            int o;                                                        \
+            int used = 0;                                                 \
+            for (o = 0; o < 0x4b00; o += 0x1e0) {                         \
+                const unsigned char *p = pool + o;                        \
+                int pid;                                                  \
+                if ((signed char)p[0] == self)                            \
+                    continue;                                             \
+                pid = (s16k) ? (short)(p[off] | (p[(off) + 1] << 8))      \
+                             : (signed char)p[off];                       \
+                if (pid == id) {                                          \
+                    used = 1;                                             \
+                    break;                                                \
+                }                                                         \
+            }                                                             \
+            if (!used)                                                    \
+                (hook)(id, (env)->free_env);                              \
+        }                                                                 \
+        (unit)[off] = 0xff;                                               \
+        if (s16k)                                                         \
+            (unit)[(off) + 1] = 0xff;                                     \
+    } while (0)
+
+void paperdoll_free_my_helmet(unsigned char *unit, PaperdollFreeMyEnv *env)
+{
+    FREEMY_BODY(unit, env, 6, paperdoll_check_and_free_helmet, 0); /* 0x58f28 */
+}
+
+void paperdoll_free_my_head(unsigned char *unit, PaperdollFreeMyEnv *env)
+{
+    FREEMY_BODY(unit, env, 7, paperdoll_check_and_free_head, 0);   /* 0x58f80 */
+}
+
+void paperdoll_free_my_body(unsigned char *unit, PaperdollFreeMyEnv *env)
+{
+    FREEMY_BODY(unit, env, 8, paperdoll_check_and_free_body, 1);   /* 0x58fd8 */
+}
+
+void paperdoll_free_my_sword(unsigned char *unit, PaperdollFreeMyEnv *env)
+{
+    FREEMY_BODY(unit, env, 0xa, paperdoll_check_and_free_sword, 0); /* 0x59030 */
+}
+
+void paperdoll_free_my_shield(unsigned char *unit, PaperdollFreeMyEnv *env)
+{
+    FREEMY_BODY(unit, env, 0xb, paperdoll_check_and_free_shield, 0); /* 0x59084 */
+}
+
+void paperdoll_free_my_anim(unsigned char *unit, PaperdollFreeMyEnv *env)
+{
+    FREEMY_BODY(unit, env, 4, paperdoll_check_and_free_setanim, 1); /* 0x590d8 */
+}
+
+void paperdoll_free_my_armor(unsigned char *unit, PaperdollFreeMyEnv *env)
+{
+    FREEMY_BODY(unit, env, 0xc, paperdoll_check_and_free_armor, 0); /* 0x59140 */
+}
+
+void paperdoll_free_my_righthand(unsigned char *unit, PaperdollFreeMyEnv *env)
+{
+    FREEMY_BODY(unit, env, 0xd, paperdoll_check_and_free_righthand, 0); /* 0x59194 */
+}
+
+void paperdoll_free_my_lefthand(unsigned char *unit, PaperdollFreeMyEnv *env)
+{
+    FREEMY_BODY(unit, env, 0xe, paperdoll_check_and_free_lefthand, 0); /* 0x591e8 */
+}
+
+void paperdoll_free_my_boots(unsigned char *unit, PaperdollFreeMyEnv *env)
+{
+    FREEMY_BODY(unit, env, 0xf, paperdoll_check_and_free_boots, 0); /* 0x5923c */
+}
+
+void paperdoll_free_my_etclayer(unsigned char *unit, PaperdollFreeMyEnv *env)
+{
+    FREEMY_BODY(unit, env, 0x10, paperdoll_check_and_free_etclayer, 0); /* 0x59780 */
+}

@@ -1,0 +1,29 @@
+a helmet 5 3
+u 7 helmet 5
+f helmet
+p 1 7 helmet 5
+u 7 helmet 5
+f helmet
+p 1 9 helmet 5
+u 7 helmet 5
+f helmet
+u 7 helmet 0xff
+f helmet
+u 7 body 0xfffd
+f body
+a body 9 2
+p 3 9 body 9
+u 7 body 9
+f body
+p 3 7 body 9
+u 7 body 9
+f body
+u 9 body 9
+f body
+a setanim 3 0
+u 7 setanim 0x8000
+f setanim
+u 7 setanim 3
+f setanim
+u 7 armor 0x82
+f armor

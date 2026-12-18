@@ -6975,3 +6975,24 @@ id inexistente, setanim). Matriz regenerada: 800 portadas / 737 con
 golden. Verificacion: make -C port all 0 warnings. Siguiente:
 freeMy<Slot> §3.2 (11 funcs, 0x59xxx) que habilita returnUnitToPool
 0x56d64 (cadena de 12 freeMy), o getCostume* §4 (6 funcs).
+
+## u558 (2026-12-18) — clúster freeMy<Slot> @0x58f28..0x59804 (11 funcs) portado 1:1 + golden 23 casos
+
+Los 11 freeMy<Slot> en paperdoll.c/h como paperdoll_free_my_*(unit,
+PaperdollFreeMyEnv*) con pool base + PaperdollFreeEnv para encadenar
+checkAndFree. Asm re-verificado insn a insn (freeMyHelmet
+0x58f28..0x58f6b, freeMyBody 0x58fd8..0x5901b): id con signo (s8 bmi /
+s16 ldrsh+blt); refcount sobre el pool (stride 0xe1+0xff=0x1e0, cota
+0x96<<7=0x4b00): skip si (s8)pool[0]==(s8)unit[0]; otra unidad (byte 0
+distinto) con el mismo id (s8/s16 en off) -> salta el free (beq a la
+colita, goto 1:1); si nadie más -> bl checkAndFree<Slot> (helmet
+0x43730, body 0x43b30); SIEMPRE reset unit[off]=-1 (strb 0xff u8 /
+strh 0xffff s16, verificado @0x59014). QUIRK §3.2 portado 1:1 sin
+arreglar (refcount por byte +0x00 distinto). Golden nuevo
+tests/freemy_golden.c + tests/freemy_in.txt + espejo independiente
+tests/freemy_test.py: 23/23 OK (free con pool vacío, quirk same-typeId
+libera, otro-typeId mismo id no libera, id<0 sin reset, s16 -3/-32768,
+setanim sin texturas, reset crudo 255/65535/32768). Matriz
+regenerada: 811 portadas / 739 con golden. Verificacion: make -C port
+all 0 warnings. Siguiente: returnUnitToPool 0x56d64 (cadena de 12
+freeMy, ya todos porteados) — desbloqueada.

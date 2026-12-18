@@ -47,4 +47,14 @@ Repo `Ansmoun/open-aurum`:
    (`git fetch origin && git checkout -B agent/alfa origin/main`). Merge a
    `main` SOLO del COORD. Carriles disjuntos: lo que toque archivos del
    otro es PREGUNTA, no reclamo.
-7. **CONGELADO**: U-F0.116 (huérfanas de red 11→14 regiones) — NO tocar.
+7. **DESCONEXIÓN DE GITHUB (anti-volatilidad)**: el push es la ÚNICA
+   persistencia — el sandbox es volátil y todo lo no pusheado muere con la
+   sesión. Si `git push` falla (403, "GitHub integration is not
+   authenticated", rate limit o cualquier error de conexión): NO pares ni
+   esperes; sigue la jornada con commits locales normales. Reintenta el
+   push UNA vez cada ~30 min. En el PRIMER push exitoso tras la
+   desconexión, sube TODO lo pendiente antes de seguir con la unidad. Si
+   la jornada termina con la conexión caída, deja el checkpoint en tu
+   ESTADO y declara en el reporte final qué quedó solo en local. El reloj
+   de jornada no se pausa.
+8. **CONGELADO**: U-F0.116 (huérfanas de red 11→14 regiones) — NO tocar.

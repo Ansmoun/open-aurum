@@ -7235,3 +7235,13 @@ gameMenuPaint.
 
 Golden: tests/selectindex_test.py (espejo Python + compile check). 3
 casos OK. inventory.c compila 0 errors.
+
+## u570 (2026-12-18) — getEquipPosX 0x30e90 + getEquipPosY 0x30eb4 portados 1:1 (inventario §3.3)
+
+inven_get_equip_pos_x/int y inven_get_equip_pos_y en inventory.c/h.
+Switch uqi sobre kind (via 0x6e990, cmp #3/bhi -> 0). getEquipPosX:
+kind 0/1 -> baseX+(w>>1); kind 2 -> baseX-7; kind 3 -> baseX+w+7.
+getEquipPosY: kind 0 -> baseY-7; kind 1 -> baseY+w+7; kind 2/3 ->
+baseY+(w>>1). Caller único: drawInGameMenuEquipItem @0x31660/0x3166e
+(w=0x18). Golden: tests/equepos_test.py (switch kinds 0-5 + compile
+check). inventory.c compila 0 errors.

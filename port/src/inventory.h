@@ -815,3 +815,13 @@ void inven_set_item_select_index(int idx, InvenSelectIndexEnv *env); /* 0x282f8 
  * crystalExtractSelect @0x2b756, crystalEquipPopupSelect @0x2b7d2,
  * handleItemInvenPopup +0xd6, gameMenuPaint +0x852. */
 short inven_get_main_inven_item_index(const InvenSelectIndexEnv *env); /* 0x28334 */
+
+/* getEquipPosX @ELF 0x30e90 / getEquipPosY @ELF 0x30eb4
+ * (contract_inventario §3.3, u173 CERRADO trazado 1:1 sin port) —
+ * posición del icono de equipo según kind (cuadrante). Switch uqi via
+ * 0x6e990 (cmp kind,3; bhi -> 0). getEquipPosX: kind 0/1 -> baseX +
+ * (w>>1); kind 2 -> baseX-7; kind 3 -> baseX+w+7. getEquipPosY: kind 0
+ * -> baseY-7; kind 1 -> baseY+w+7; kind 2/3 -> baseY+(w>>1). kind>3 -> 0.
+ * Caller único: drawInGameMenuEquipItem @0x31660/0x3166e (w=0x18). */
+int inven_get_equip_pos_x(int base_x, int w, int kind);  /* 0x30e90 */
+int inven_get_equip_pos_y(int base_y, int w, int kind);  /* 0x30eb4 */

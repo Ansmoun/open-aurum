@@ -3232,3 +3232,27 @@ short inven_get_main_inven_item_index(const InvenSelectIndexEnv *env)
 {
     return *env->main_select_index;                /* ldrsh r0,[r3,r2] @0x2833c */
 }
+
+/* getEquipPosX @ELF 0x30e90 (contract_inventario §3.3).
+ * Switch sobre kind (u8), tabla Thumb1 via 0x6e990. */
+int inven_get_equip_pos_x(int base_x, int w, int kind)
+{
+    switch (kind & 0xff) {
+    case 0: case 1: return base_x + (w >> 1);      /* @0x30ea4 */
+    case 2:         return base_x - 7;             /* @0x30eaa */
+    case 3:         return base_x + w + 7;         /* @0x30eae */
+    default:        return 0;                      /* cmp #3 / bhi -> 0 */
+    }
+}
+
+/* getEquipPosY @ELF 0x30eb4 (contract_inventario §3.3).
+ * Switch sobre kind (u8), tabla Thumb1 via 0x6e990. */
+int inven_get_equip_pos_y(int base_y, int w, int kind)
+{
+    switch (kind & 0xff) {
+    case 0:         return base_y - 7;             /* @0x30ec8 */
+    case 1:         return base_y + w + 7;         /* @0x30ecc */
+    case 2: case 3: return base_y + (w >> 1);      /* @0x30ed2 */
+    default:        return 0;                      /* cmp #3 / bhi -> 0 */
+    }
+}

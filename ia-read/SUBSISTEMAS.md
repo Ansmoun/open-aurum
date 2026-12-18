@@ -17,6 +17,12 @@ middleware/sistema que el port sustituye globalmente (libc, JNI, GL, formatos).
 Leyenda: PORTADA = citada/porteeada en port/src · FALTANTE = sin cobertura ·
 no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 
+> **Nota 2026-12-18**: el censo de esta tabla es el original (2026-12-01).
+> El estado VIVO del port se regenera en `docs/ASM-VERIFICACION.md` con
+> `tools/gen_matriz_asm.py` — última regeneración: **767 portadas / 723
+> con golden / 8 citas a revisar / 167 omitidas**, tras la jornada 17-dic
+> (u521-u553 y u-BM5.x en main).
+
 ## Resumen por subsistema
 
 | Subsistema | Total | Portadas | Faltantes | no aplica | omitidas (red) |

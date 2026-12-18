@@ -1,7 +1,11 @@
 # port/ — Port C99 del motor de AurumBladeEX (x86, offline)
 
-Primer subsistema porteado: **paperdoll** (render de unidades). Compila en PC
-sin Android ni OpenGL; rasteriza por software y saca PPM.
+Compila en PC sin Android ni OpenGL; rasteriza por software y saca PPM.
+Empezó por **paperdoll** (render de unidades); hoy cubre múltiples
+subsistemas integrados en `rayapp`. La autoridad de cobertura es
+`docs/ASM-VERIFICACION.md` (regenerable con `tools/gen_matriz_asm.py`):
+**767 portadas / 723 con golden / 8 citas a revisar / 167 omitidas**
+al 2026-12-18, tras la jornada 17-dic (u521-u553 + u-BM5.x en main).
 
 ## Front-end raylib (`rayapp`)
 
@@ -39,7 +43,7 @@ saltadas al renderizar) + `port/i18n/dialogs_es.jsonl` (traduccion);
 > Nota: solo la fuente por defecto de raylib cubre Latin-1, suficiente para
 > los acentos y signos ¿¡ del espanol; no soporta texto coreano/japones.
 
-## Estado
+## Estado inicial (primeras unidades; cobertura actual: `docs/ASM-VERIFICACION.md`)
 
 | Módulo | Origen (Ghidra, addr = ELF + 0x10000) | Verificación |
 |---|---|---|

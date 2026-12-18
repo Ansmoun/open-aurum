@@ -7172,3 +7172,18 @@ x, y-5, 4, 0, 1).
 Golden: tests/charsetype_shadow_test.py (espejo Python independiente de
 ambas funciones + check de compilacion C). 4 casos espejo OK + compilacion
 0 errors. make -C port all: pendiente de suite completa.
+
+## u566 (2026-12-18) — getSetBonusIdx 0x65da4 portado 1:1 + golden (inventario §7)
+
+inven_get_set_bonus_idx(short id, const unsigned char *set_bonus_table) en
+inventory.c/h. ASM verificado insn a insn con capstone (44 B,
+0x65da4..0x65dc8): literal @0x65dcc = 0x139e6 -> add pc @0x65daa = GOT
+slot 0x79794; ldr r2,[r2] = *(0x79794) = 0xe76e6 (rodata, 107 entradas ×
+8 B). Loop: ldrsh r1,[r2] (campo [0] s16) cmp r0; si no match: r3++ (u8
+trunc lsls24/lsrs24), r2 += 8, cmp r3,#0x6b (107) bne; agotado -> movs
+r3,#0xff. Retorno (s8)r3 @0x65dc4..0x65dc6 (idx o -1). Callers: 0x2e608,
+0x2ef3e (drawItemInfo popup), 0x5e566.
+
+Golden: tests/setbonusidx_test.py (espejo Python independiente + check
+compilacion C). 7 casos OK (ids encontrados en entries 0/1/5/50/106,
+no-existentes, negativos). inventory.c compila 0 errors.

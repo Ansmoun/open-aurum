@@ -753,3 +753,14 @@ typedef struct InvenUseSlotEnv {
  * recibe (inven base, (s8)max, id), no (t, max). CORRECCION 2: la rama
  * generica llama useItem(t, ctx=unit, idx) @0x4f528-2e, no *unitIndex. */
 void inven_use_slot(void *unit, int slot, InvenUseSlotEnv *env);
+
+/* getSetBonusIdx @ELF 0x65da4..0x65dc8 (contract_inventario §7, u196
+ * CERRADO trazado 1:1 sin port) — búsqueda de id de set en la tabla de
+ * bonuses. ASM verificado insn a insn con capstone: push {r4,lr}; literal
+ * @0x65dcc = 0x139e6 -> add pc @0x65daa = GOT slot 0x79794; ldr r2,[r2] =
+ * *(0x79794) = 0xe76e6 (rodata, 107 entradas × 8 B). Loop: ldrsh r1,[r2]
+ * (campo [0] s16 de cada entry) cmp r0; si no match: r3++ (u8 trunc
+ * lsls24/lsrs24), r2 += 8, cmp r3,#0x6b (107) bne loop; agotado ->
+ * movs r3,#0xff. Retorno: lsls24/asrs24 -> (s8)r3 (idx o -1). Callers:
+ * 0x2e608, 0x2ef3e (drawItemInfo popup), 0x5e566. */
+signed char inven_get_set_bonus_idx(short id, const unsigned char *set_bonus_table);

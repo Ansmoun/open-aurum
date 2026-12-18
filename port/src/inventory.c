@@ -3100,3 +3100,20 @@ void inven_use_slot(void *unit, int slot, InvenUseSlotEnv *env)
     env->last_rss_slot = slot;
     env->reset_slot_sum(slot);
 }
+
+/* getSetBonusIdx @ELF 0x65da4..0x65dc8 (contract_inventario §7).
+ * 1:1 con el ASM verificado con capstone: busca id (s16) en el campo [0]
+ * de cada entry de 8 B de la tabla (107 entradas); retorna el índice
+ * (s8) o -1 si no encuentra. */
+signed char inven_get_set_bonus_idx(short id, const unsigned char *set_bonus_table)
+{
+    int i;
+    for (i = 0; i < 0x6b; i++) {                   /* cmp r3,#0x6b @0x65dbe */
+        short entry_id = (short)(set_bonus_table[i * 8] |
+                                 (set_bonus_table[i * 8 + 1] << 8)); /* ldrsh @0x65db0 */
+        if (entry_id == id) {                      /* cmp r1,r0 / beq @0x65db2..0x65db4 */
+            return (signed char)i;                 /* lsls24/asrs24 @0x65dc4..0x65dc6 */
+        }
+    }
+    return (signed char)0xff;                      /* movs r3,#0xff @0x65dc2 -> -1 */
+}

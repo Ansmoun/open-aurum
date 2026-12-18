@@ -1,0 +1,39 @@
+helmet 6
+b 6 5
+helmet 6
+b 6 0
+b 7 0
+b 7 3
+head 7
+body 8
+w 8 5
+body 8
+w 8 0xfffd
+body 8
+sword 10
+b 10 9
+sword 10
+b 10 0
+sword 10
+shield 11
+b 11 0x81
+shield 11
+b 11 0
+shield 11
+anim 4
+w 4 0x8000
+anim 4
+w 4 0
+anim 4
+armor 12
+b 12 2
+armor 12
+righthand 13
+b 13 0x7f
+lefthand 14
+b 14 0x80
+lefthand 14
+boots 15
+b 15 4
+etclayer 16
+b 16 7

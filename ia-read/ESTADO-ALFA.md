@@ -6931,3 +6931,25 @@ con golden. Verificacion: make -C port all 0 warnings. Siguiente:
 carga de bootes paperdoll §3.1 (loadMy<Slot> 0x59120..0x59280, 11
 funciones) o clúster unidades (drawAlphaUnit ya de DELTA; revisar
 matriz).
+
+## u556 (2026-12-18) — clúster loadMy<Slot> @0x58f70..0x592a2 portado 1:1 + golden 40 casos
+
+Los 11 loadMy<Slot> (helmet 0x58f70, head 0x58fc8, body 0x59020, sword
+0x59074, shield 0x590c8, anim 0x59120, armor 0x59130, righthand
+0x59184, lefthand 0x591d8, boots 0x5922c, etclayer 0x59280) en
+paperdoll.c/h como paperdoll_load_my_* con PaperdollLoadEnv (11 hooks
+checkAndCreate* §5/u148 + registro de traza). Plantilla verificada
+insn a insn con capstone en las 11: id con signo (s8 ldrb+sx en 9
+slots; s16 ldrsh en body off 8 y anim off 4); id >= 0 -> bl
+checkAndCreate<Slot>(id) con r0=ID, no puntero (OJO §3.1 verificado
+@0x58f70..0x58f7b). Offsets unit: helmet 6, head 7, body 8 (s16),
+sword 0xa, shield 0xb, anim 4 (s16), armor 0xc, righthand 0xd,
+lefthand 0xe, boots 0xf, etclayer 0x10. Golden nuevo
+tests/loadmy_golden.c (driver por comandos b/w/<slot>) + stubs de link
+tests/loadmy_stubs.c + tests/loadmy_in.txt + espejo independiente
+tests/loadmy_test.py (reimplementa la plantilla en Python, sin port):
+40/40 OK (casos positivos, 0, sign-extend negativos 0x81/0x80/0xfffd/
+0x8000 sin hook, y los 11 slots). Matriz regenerada: 789 portadas /
+736 con golden. Verificacion: make -C port all 0 warnings. Siguiente:
+clúster checkAndFree<Slot> (§6 u148, 11 funciones, cola Banda 2) o
+returnUnitToPool 0x56d64.

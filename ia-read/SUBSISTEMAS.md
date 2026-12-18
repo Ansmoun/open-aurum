@@ -183,7 +183,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x6057c | 0x7057c | `loadItemIconImgs` | ENTENDIDO | contract_save §5 (u188: trazado 1:1, itemIconImg[7] 0x11c5ec, quirk scratch GAME_VERSION) |
 | 0x49e30 | 0x59e30 | `loadJoypadFromFile` | PORTADA | save.c `save_load_joypad_from_file` (u117) |
 | 0x49acc | 0x59acc | `loadList` | PORTADA | save.c `save_load_list` (u118) |
-| 0x5922c | 0x6922c | `loadMyBoots` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
+| 0x5922c | 0x6922c | `loadMyBoots` | PORTADA | paperdoll.c `paperdoll_load_my_boots` (u556, golden tests/loadmy_golden.c + tests/loadmy_test.py 40/40); anterior: — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
 | 0x60354 | 0x70354 | `loadOpenImgs` | PORTADA | boot.c, openimgs.h |
 | 0x4f0d4 | 0x5f0d4 | `loadOption` | PORTADA | settings.c, settings.h |
 | 0x603cc | 0x703cc | `loadPlayingImgs` | PORTADA | hud.h, objdraw.c |
@@ -952,16 +952,16 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x67a5c | 0x77a5c | `initParticleEffectObject` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §8.4 (u150, sin port) |
 | 0x4a0b8 | 0x5a0b8 | `loadDialogHeadImg` | PORTADA | rayapp.c, selecthero.c, selecthero.h |
 | 0x45d4c | 0x55d4c | `loadImageGameObject` | PORTADA | map.c, map.h |
-| 0x59120 | 0x69120 | `loadMyAnim` | ENTENDIDO | call-site save.c (hook s->load_my, bl 0x59120 @0x5ab24); cuerpo sin port (hook sin wiring); entendido en docs/contract_paperdoll.md §3.1 (u147) |
-| 0x59130 | 0x69130 | `loadMyArmor` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
-| 0x59020 | 0x69020 | `loadMyBody` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
-| 0x59280 | 0x69280 | `loadMyEtclayer` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
-| 0x58fc8 | 0x68fc8 | `loadMyHead` | ENTENDIDO | call-site save.c (bl 0x58fc8 @0x5ab40); cuerpo sin port; entendido en docs/contract_paperdoll.md §3.1 (u147) |
-| 0x58f70 | 0x68f70 | `loadMyHelmet` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
-| 0x591d8 | 0x691d8 | `loadMyLefthand` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
-| 0x59184 | 0x69184 | `loadMyRighthand` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
-| 0x590c8 | 0x690c8 | `loadMyShield` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
-| 0x59074 | 0x69074 | `loadMySword` | ENTENDIDO | call-site save.c (SAVE_LMY_SWORD, bl 0x59074); estela del arma adaptada en rayapp.c; cuerpo sin port; entendido en docs/contract_paperdoll.md §3.1 (u147) |
+| 0x59120 | 0x69120 | `loadMyAnim` | PORTADA | paperdoll.c `paperdoll_load_my_anim` (u556, golden tests/loadmy_golden.c + tests/loadmy_test.py 40/40); anterior: call-site save.c (hook s->load_my, bl 0x59120 @0x5ab24); cuerpo sin port (hook sin wiring); entendido en docs/contract_paperdoll.md §3.1 (u147) |
+| 0x59130 | 0x69130 | `loadMyArmor` | PORTADA | paperdoll.c `paperdoll_load_my_armor` (u556, golden tests/loadmy_golden.c + tests/loadmy_test.py 40/40); anterior: — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
+| 0x59020 | 0x69020 | `loadMyBody` | PORTADA | paperdoll.c `paperdoll_load_my_body` (u556, golden tests/loadmy_golden.c + tests/loadmy_test.py 40/40); anterior: — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
+| 0x59280 | 0x69280 | `loadMyEtclayer` | PORTADA | paperdoll.c `paperdoll_load_my_etclayer` (u556, golden tests/loadmy_golden.c + tests/loadmy_test.py 40/40); anterior: — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
+| 0x58fc8 | 0x68fc8 | `loadMyHead` | PORTADA | paperdoll.c `paperdoll_load_my_head` (u556, golden tests/loadmy_golden.c + tests/loadmy_test.py 40/40); anterior: call-site save.c (bl 0x58fc8 @0x5ab40); cuerpo sin port; entendido en docs/contract_paperdoll.md §3.1 (u147) |
+| 0x58f70 | 0x68f70 | `loadMyHelmet` | PORTADA | paperdoll.c `paperdoll_load_my_helmet` (u556, golden tests/loadmy_golden.c + tests/loadmy_test.py 40/40); anterior: — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
+| 0x591d8 | 0x691d8 | `loadMyLefthand` | PORTADA | paperdoll.c `paperdoll_load_my_lefthand` (u556, golden tests/loadmy_golden.c + tests/loadmy_test.py 40/40); anterior: — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
+| 0x59184 | 0x69184 | `loadMyRighthand` | PORTADA | paperdoll.c `paperdoll_load_my_righthand` (u556, golden tests/loadmy_golden.c + tests/loadmy_test.py 40/40); anterior: — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
+| 0x590c8 | 0x690c8 | `loadMyShield` | PORTADA | paperdoll.c `paperdoll_load_my_shield` (u556, golden tests/loadmy_golden.c + tests/loadmy_test.py 40/40); anterior: — — entendido en docs/contract_paperdoll.md §3.1 (u147, sin port) |
+| 0x59074 | 0x69074 | `loadMySword` | PORTADA | paperdoll.c `paperdoll_load_my_sword` (u556, golden tests/loadmy_golden.c + tests/loadmy_test.py 40/40); anterior: call-site save.c (SAVE_LMY_SWORD, bl 0x59074); estela del arma adaptada en rayapp.c; cuerpo sin port; entendido en docs/contract_paperdoll.md §3.1 (u147) |
 | 0x472a4 | 0x572a4 | `loadObject` | ENTENDIDO | hook zone.h + call-site zone.c @0x557f2; cuerpo sin port (wiring NULL en rayapp.c); entendido en docs/contract_paperdoll.md §7 (u149) |
 | 0x5a1c0 | 0x6a1c0 | `moveMapSword` | PORTADA | combat.c, combat.h, main.c … |
 | 0x45d46 | 0x55d46 | `newGameObject` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §7 (u149, sin port) |

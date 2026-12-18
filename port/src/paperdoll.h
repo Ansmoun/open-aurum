@@ -118,4 +118,52 @@ int paperdoll_hero_skill_frame(int skill, int counter);
  * (pairs del ELF; -1 fuera de tabla). */
 int paperdoll_sword_file_id(int sword_id);
 
+/* ---- u556: loadMy<Slot> @ELF 0x59120..0x592a2 (contract_paperdoll
+ * §3.1) — carga de los 11 slots del heroe. Plantilla idéntica en las
+ * 11 (verificada insn a insn con capstone): id = unit[off] con signo
+ * (ldrb+sx / ldrsh) y si id >= 0 bl checkAndCreate<Slot>(id) — el r0
+ * del bl es el ID, no el puntero de unidad (OJO de §3.1 verificado
+ * @0x58f70..0x58f7b). Los checkAndCreate* (§5, u148) son hooks. */
+typedef struct PaperdollLoadEnv {
+    void (*check_create_helmet)(int id);     /* 0x4357c */
+    void (*check_create_head)(int id);       /* 0x43778 */
+    void (*check_create_body)(int id);       /* 0x43978 */
+    void (*check_create_sword)(int id);      /* 0x43b78 */
+    void (*check_create_shield)(int id);     /* 0x43d94 */
+    void (*check_create_armor)(int id);      /* 0x43fdc */
+    void (*check_create_righthand)(int id);  /* 0x441f4 */
+    void (*check_create_lefthand)(int id);   /* 0x44410 */
+    void (*check_create_boots)(int id);      /* 0x44658 */
+    void (*check_create_etclayer)(int id);   /* 0x44874 */
+    void (*check_create_setanim)(int id);    /* 0x44a9c (set/anim) */
+
+    /* registro para golden (en orden de llamada) */
+    int cc_count;                            /* hooks invocados */
+    int last_slot;                           /* 0..10 (orden de arriba) */
+    int last_id;
+} PaperdollLoadEnv;
+
+void paperdoll_load_my_helmet(const unsigned char *unit,
+                              PaperdollLoadEnv *env);   /* 0x58f70 */
+void paperdoll_load_my_head(const unsigned char *unit,
+                            PaperdollLoadEnv *env);     /* 0x58fc8 */
+void paperdoll_load_my_body(const unsigned char *unit,
+                            PaperdollLoadEnv *env);     /* 0x59020 */
+void paperdoll_load_my_sword(const unsigned char *unit,
+                             PaperdollLoadEnv *env);    /* 0x59074 */
+void paperdoll_load_my_shield(const unsigned char *unit,
+                              PaperdollLoadEnv *env);   /* 0x590c8 */
+void paperdoll_load_my_anim(const unsigned char *unit,
+                            PaperdollLoadEnv *env);     /* 0x59120 */
+void paperdoll_load_my_armor(const unsigned char *unit,
+                             PaperdollLoadEnv *env);    /* 0x59130 */
+void paperdoll_load_my_righthand(const unsigned char *unit,
+                                 PaperdollLoadEnv *env);/* 0x59184 */
+void paperdoll_load_my_lefthand(const unsigned char *unit,
+                                PaperdollLoadEnv *env); /* 0x591d8 */
+void paperdoll_load_my_boots(const unsigned char *unit,
+                             PaperdollLoadEnv *env);    /* 0x5922c */
+void paperdoll_load_my_etclayer(const unsigned char *unit,
+                                PaperdollLoadEnv *env); /* 0x59280 */
+
 #endif

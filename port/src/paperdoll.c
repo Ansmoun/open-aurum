@@ -535,3 +535,90 @@ const char *paperdoll_slot_name(int slot)
 {
     return (slot >= 0 && slot < NUM_SLOTS) ? SLOT_NAMES[slot] : "?";
 }
+
+/* ---- u556: loadMy<Slot> @0x59120..0x592a2 (contract_paperdoll §3.1)
+ * Verificado insn a insn con capstone. Plantilla comun:
+ *   id = unit[off] con signo (u8: ldrb + lsls/asrs #0x18; s16: ldrsh);
+ *   si (s8/s16)id >= 0 (bmi / blt) -> bl checkAndCreate<Slot>(id).
+ * El r0 del bl es el ID del slot (contract §3.1 OJO verificado). Los
+ * 11 bl verificados: helmet 0x4357c, head 0x43778, body 0x43978,
+ * sword 0x43b78, shield 0x43d94, anim 0x44a9c, armor 0x43fdc,
+ * righthand 0x441f4, lefthand 0x44410, boots 0x44658, etclayer
+ * 0x44874. */
+#define LOADMY_BODY(unit, env, off, hook, slot_id, s16k)                  \
+    do {                                                                  \
+        int id = (s16k) ? (short)((unit)[off] | ((unit)[(off) + 1] << 8)) \
+                        : (signed char)(unit)[off];                       \
+        if (id < 0)                                                       \
+            return;                                                       \
+        (env)->last_slot = (slot_id);                                     \
+        (env)->last_id = id;                                              \
+        (env)->cc_count++;                                                \
+        (env)->hook(id);                                                  \
+    } while (0)
+
+void paperdoll_load_my_helmet(const unsigned char *unit,
+                              PaperdollLoadEnv *env)
+{
+    LOADMY_BODY(unit, env, 6, check_create_helmet, 0, 0); /* bl @0x58f7a */
+}
+
+void paperdoll_load_my_head(const unsigned char *unit,
+                            PaperdollLoadEnv *env)
+{
+    LOADMY_BODY(unit, env, 7, check_create_head, 1, 0);   /* bl @0x58fd2 */
+}
+
+void paperdoll_load_my_body(const unsigned char *unit,
+                            PaperdollLoadEnv *env)
+{
+    LOADMY_BODY(unit, env, 8, check_create_body, 2, 1);   /* bl @0x5902a */
+}
+
+void paperdoll_load_my_sword(const unsigned char *unit,
+                             PaperdollLoadEnv *env)
+{
+    LOADMY_BODY(unit, env, 0xa, check_create_sword, 3, 0); /* bl @0x5907e */
+}
+
+void paperdoll_load_my_shield(const unsigned char *unit,
+                              PaperdollLoadEnv *env)
+{
+    LOADMY_BODY(unit, env, 0xb, check_create_shield, 4, 0); /* @0x590d2 */
+}
+
+void paperdoll_load_my_anim(const unsigned char *unit,
+                            PaperdollLoadEnv *env)
+{
+    LOADMY_BODY(unit, env, 4, check_create_setanim, 10, 1); /* @0x5912a */
+}
+
+void paperdoll_load_my_armor(const unsigned char *unit,
+                             PaperdollLoadEnv *env)
+{
+    LOADMY_BODY(unit, env, 0xc, check_create_armor, 5, 0);  /* @0x5913a */
+}
+
+void paperdoll_load_my_righthand(const unsigned char *unit,
+                                 PaperdollLoadEnv *env)
+{
+    LOADMY_BODY(unit, env, 0xd, check_create_righthand, 6, 0); /* @0x5918e */
+}
+
+void paperdoll_load_my_lefthand(const unsigned char *unit,
+                                PaperdollLoadEnv *env)
+{
+    LOADMY_BODY(unit, env, 0xe, check_create_lefthand, 7, 0); /* @0x591e2 */
+}
+
+void paperdoll_load_my_boots(const unsigned char *unit,
+                             PaperdollLoadEnv *env)
+{
+    LOADMY_BODY(unit, env, 0xf, check_create_boots, 8, 0);  /* @0x59236 */
+}
+
+void paperdoll_load_my_etclayer(const unsigned char *unit,
+                                PaperdollLoadEnv *env)
+{
+    LOADMY_BODY(unit, env, 0x10, check_create_etclayer, 9, 0); /* @0x5928a */
+}

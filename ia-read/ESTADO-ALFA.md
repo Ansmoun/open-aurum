@@ -7245,3 +7245,16 @@ getEquipPosY: kind 0 -> baseY-7; kind 1 -> baseY+w+7; kind 2/3 ->
 baseY+(w>>1). Caller único: drawInGameMenuEquipItem @0x31660/0x3166e
 (w=0x18). Golden: tests/equepos_test.py (switch kinds 0-5 + compile
 check). inventory.c compila 0 errors.
+
+## u571 (2026-12-18) — equipSetItemTypeCount 0x65d30 portado 1:1 + golden (inventario §3.4)
+
+inven_equip_set_item_type_count(short set_type_id, InvenEquipSetCountEnv
+*env) en inventory.c/h. ASM verificado insn a insn con capstone
+(0x65d30..0x65d9a): itera 8 records de 0x6a (equipItemInven base, fin
++0x350); si (s8)rec[+0x12]==3 y getSetItemTypeId((s16)rec[+0])==setTypeId
+-> count++ (u8 wrap). Caso arma doble @0x65d68: si base[+0x1a8]==
+base[+0x13e] y getSetItemTypeId(base[+0x1a8])==setTypeId y (s8)base[
++0x150]==3 -> count-- (QUIRK: solo flag mano derecha). Retorno (s8).
+Callers: drawItemSimpleInfo @0x2e6a6, drawItemSimpleInfo2 @0x2efdc,
+resetMyStat @0x5e558. Golden: tests/equippcount_test.py (espejo +
+compile check). inventory.c compila 0 errors.

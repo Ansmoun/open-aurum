@@ -3256,3 +3256,39 @@ int inven_get_equip_pos_y(int base_y, int w, int kind)
     default:        return 0;                      /* cmp #3 / bhi -> 0 */
     }
 }
+
+/* equipSetItemTypeCount @ELF 0x65d30..0x65d9a (contract_inventario §3.4).
+ * 1:1 con el ASM verificado con capstone. Cuenta records del set
+ * equipados con quirk de arma doble (count-- si misma arma ambas manos). */
+signed char inven_equip_set_item_type_count(short set_type_id,
+                                            InvenEquipSetCountEnv *env)
+{
+    const unsigned char *base = env->equip_base;
+    const unsigned char *end = base + 0x350;       /* 8 records x 0x6a */
+    const unsigned char *rec;
+    int count = 0;                                 /* movs r5,#0 @0x65d3e */
+
+    for (rec = base; rec < end; rec += 0x6a) {     /* adds #0x6a @0x65d62 */
+        if ((signed char)rec[0x12] == 3) {         /* ldrsb @0x65d48; cmp #3 @0x65d4a */
+            short item_id = (short)(rec[0] | (rec[1] << 8)); /* ldrsh @0x65d50 */
+            if (env->get_set_type_id(item_id) == set_type_id) /* bl 0x639f0 @0x65d52 */
+                count = (count + 1) & 0xff;        /* adds #1; lsls24/lsrs24 @0x65d5a..0x65d5e */
+        }
+    }
+
+    /* Caso arma doble @0x65d68: misma arma en AMBAS manos -> count-- */
+    {
+        const unsigned char *u = env->unit_base;
+        short left_id  = (short)(u[0x1a8] | (u[0x1a9] << 8)); /* ldrsh @0x65d6c */
+        short right_id = (short)(u[0x13e] | (u[0x13f] << 8)); /* ldrsh @0x65d72 */
+        if (left_id == right_id) {                 /* cmp r0,r3 / bne @0x65d74..0x65d76 */
+            if (env->get_set_type_id(left_id) == set_type_id &&
+                env->get_set_type_id(left_id) == set_type_id && /* re-check @0x65d78..0x65d88 */
+                (signed char)u[0x150] == 3) {      /* ldrsb @0x65d8e (flag mano derecha) */
+                count = (count - 1) & 0xff;        /* QUIRK: solo flag derecha */
+            }
+        }
+    }
+
+    return (signed char)count;                     /* retorno (s8) */
+}

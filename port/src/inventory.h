@@ -825,3 +825,22 @@ short inven_get_main_inven_item_index(const InvenSelectIndexEnv *env); /* 0x2833
  * Caller único: drawInGameMenuEquipItem @0x31660/0x3166e (w=0x18). */
 int inven_get_equip_pos_x(int base_x, int w, int kind);  /* 0x30e90 */
 int inven_get_equip_pos_y(int base_y, int w, int kind);  /* 0x30eb4 */
+
+/* equipSetItemTypeCount @ELF 0x65d30..0x65d9a (contract_inventario §3.4,
+ * u173 CERRADO trazado 1:1 sin port) — cuenta records del set equipados.
+ * ASM verificado insn a insn con capstone: itera 8 records de 0x6a
+ * (equipItemInven 0x11e872 via GOT, fin base+0x350); si (s8)rec[+0x12]==3
+ * (equipado) y getSetItemTypeId((s16)rec[+0])==setTypeId -> count++ (u8
+ * wrap lsls24/lsrs24). Caso arma doble: si (s16)base[+0x1a8]==(s16)base[
+ * +0x13e] (misma arma ambas manos) y getSetItemTypeId(base[+0x1a8])==
+ * setTypeId y (s8)base[+0x150]==3 -> count-- ( QUIRK: solo chequea flag
+ * mano derecha). Retorno (s8)count. Callers: drawItemSimpleInfo
+ * @0x2e6a6, drawItemSimpleInfo2 @0x2efdc, resetMyStat @0x5e558. */
+typedef struct InvenEquipSetCountEnv {
+    const unsigned char *equip_base;    /* *(GOT) equipItemInven 0x11e872 */
+    const unsigned char *unit_base;     /* base unit (0x11e872 layout) */
+    int (*get_set_type_id)(short item_id); /* getSetItemTypeId 0x639f0 */
+} InvenEquipSetCountEnv;
+
+signed char inven_equip_set_item_type_count(short set_type_id,
+                                            InvenEquipSetCountEnv *env); /* 0x65d30 */

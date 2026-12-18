@@ -3657,3 +3657,31 @@ lecturas PT_LOAD):
   de mapa y base (0x6bfc4 x2); return r4.
 - PENDIENTE u-D4: cerrar layout del mapa de paletas (dump de un recurso
   real), port en atlas.c, golden espejo, fila SUBSISTEMAS/matriz.
+
+## u-D4 (DELTA) — createChangePaletteImage @0x601d4 portado 1:1 + golden espejo (jornada 2, rev. 8)
+
+- **Trazado cerrado** (docs/c05_fase2_retrazado.md §103): 0x601d4..0x6027e
+  insn a insn con capstone. Firma (res_map r0, res_png r1, palId r2); el
+  PNG es r1. palId<0 → JNI_CreateImage(res_png, res_png) (quirk 0x601e8,
+  r1 sin reasignar); si no: FILE_GetResourceData x2 (handle del PNG a
+  sp[4]), PLTE_POS 0x6bec0 (walk chunks desde 8), PLTE_COUNT 0x6befc =
+  chunk_len/3 CON signo (__aeabi_idiv), mapa: n=(s8)map[4], records 5+5k
+  (id (s8), off=ByteToInt(map,5k+6) BE32 con primer byte CON signo,
+  0x6bd74), sin match → off=0 (0x6023e); memcpy(png+pos+8, map+off,
+  3*count) 0x1ad04; PNG_Write_CRC 0x6bf3c (crc32 zlib 0x6bf0c + store BE
+  0x6be94); JNI_CreateDataImage(png, handle) 0x1b698; UTIL_ByteToInt(map,0)
+  con resultado descartado (0x6026a, código muerto); MC_knlFree x2
+  (0x6bfc4). Dynsym verificado con bit Thumb. PNG_ReadInt 0x6bea8 ==
+  UTIL_ByteToInt 0x6bd74 (código idéntico).
+- **Port**: atlas_create_change_palette_image en port/src/atlas.c + env
+  AtlasPalEnv (hooks JNI) en atlas.h. Corregida la cita previa @0x701d4
+  (columnas ELF/Ghidra cruzadas). load_png_with_variant (host) usa el
+  mismo layout, ahora verificado contra el ELF.
+- **Golden**: tests/changepal_golden.c + tests/changepal_test.py — 4 casos
+  (match, fallback off=0, neg, negpal) x2 configs (cc -O2 y
+  ASAN+UBSan), espejo Python independiente (zlib.crc32). 4/4 OK x2.
+- **Matriz**: regenerada (767 portadas / 727 con golden; fila 0x601d4 →
+  1:1+golden). make -C port all 0 warnings; pycodestyle OK.
+- Siguiente: u-D5 = corrección erratas 1-2 de optionDataKey (§102:
+  confirmano plano -3/0x34 sin audio + teclas 0x36/-4) + golden espejo
+  state-machine; después paintGame/paintGame2 golden (Fase 2 [C05]).

@@ -56,4 +56,34 @@ typedef struct AtlasUnitImgEnv {
 void atlas_create_new_unit_image(void *img, const void *res, void **tex_out,
                                  const AtlasUnitImgEnv *env);
 
+/* createChangePaletteImage @0x601d4 (Thumb, 170 B, 0x601d4..0x6027e;
+ * trazado u-D4 insn a insn con capstone). Firma real:
+ *   createChangePaletteImage(res_map r0, res_png r1, palId r2):
+ *     palId < 0 -> return JNI_CreateImage 0x1b490(res_png, res_png)
+ *     (asm 0x601e8: r0=r1=res_png; r1 llega sin reasignar — quirk);
+ *     FILE_GetResourceData 0x6c20c(res_png, &png) -> handle (sp[4]);
+ *     FILE_GetResourceData 0x6c20c(res_map, &map) (resultado descartado);
+ *     pos   = PNG_Get_PLTE_POS  0x6bec0(png)   — walk de chunks desde 8;
+ *     count = PNG_Get_PLTE_COUNT 0x6befc(png,pos) = chunk_len/3 (idiv s32);
+ *     mapa de paletas: n = (s8)map[4]; record k en 5+5k: id = (s8)map[5k+5],
+ *     off = UTIL_ByteToInt 0x6bd74(map, 5k+6) (BE32, primer byte CON signo);
+ *     sin match -> off = 0 (0x6023e);
+ *     memcpy 0x1ad04(png+pos+8, map+off, 3*count);
+ *     PNG_Write_CRC 0x6bf3c(png, pos) = crc32 zlib (0x6bf0c) sobre
+ *     type+data, escrito BE (0x6be94) en png+pos+8+chunk_len;
+ *     out = JNI_CreateDataImage 0x1b698(png, handle);
+ *     (void)UTIL_ByteToInt(map, 0)  (0x6026a: resultado descartado en el asm);
+ *     MC_knlFree 0x6bfc4(map); MC_knlFree 0x6bfc4(png); return out.
+ * Llamado con rutas sprintf-cadas desde el clúster 0x436ee..0x44a08
+ * (r0/r1 buffers, r2 id de variante s8/s16). */
+typedef struct AtlasPalEnv {
+    int (*file_get_resource_data)(const void *res, void **buf);  /* 0x6c20c */
+    void *(*create_image)(const void *a, const void *b);         /* 0x1b490 */
+    void *(*create_data_image)(const void *data, int handle);    /* 0x1b698 */
+    void (*knl_free)(void *p);                                   /* 0x6bfc4 */
+} AtlasPalEnv;
+
+void *atlas_create_change_palette_image(const void *res_map, const void *res_png,
+                                        int pal_id, const AtlasPalEnv *env);
+
 #endif

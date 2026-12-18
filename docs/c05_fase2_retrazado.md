@@ -5593,7 +5593,71 @@ contra este trazado):**
    play(0x1c); el port unifica en pending=1 + settings_save + play(0x1c)
    (adaptacion, mismo efecto observable en la rebanada del port).
 
-Estado: trazado y erratas DOCUMENTADOS; correccion del port (erratas 1 y 2,
-mecanica de toggles planos vs con audio en Settings) + golden espejo
-state-machine (sin canvas: op CLI o driver ad hoc con espejo Python del
-switch) quedan como unidad u-D4 de la cola Banda 2 options.
+Estado (u-D5, jornada 2): trazado y erratas DOCUMENTADOS y ERRATAS 1-2
+CORREGIDAS en el port: optionsmenu_key ahora ramifica la pagina GAME por
+asm — -3/0x34 = confirmo PLANO sin audio (opt_activate_plain: toggles filas
+0..3, fila 4 no-op) y -5/-4/0x35/0x36 = ajuste con efectos (opt_activate).
+Golden espejo state-machine: tests/optionskey_golden.c + optionskey_test.py
+(8 casos x2 configs, stubs enlazados de audio/settings/strtable, espejo
+Python independiente del switch del asm). NOTA nueva errata detectada al
+portear: el play(track,1) del ajuste fila 2 va en el asm condicionado a
+(s8)0x10ea41==9; el port lo reproduce incondicional (0x10ea41 no existe en
+el port) — adaptacion documentada, cierto en el contexto options. PREGUNTA
+ref: rayapp.c — rayapp mapea flechas SA_LEFT/SA_RIGHT a -3/-4 (OPT_KEY_*);
+con la correccion, en la pagina GAME esas teclas siguen el asm (plano/
+ajuste); si el COORD prefiere otro mapeo de flechas, es de su carril.
+
+## §103 (u-D4) — createChangePaletteImage @0x601d4 — trazado insn a insn (capstone, 0x601d4..0x6027e)
+
+Firma real: `createChangePaletteImage(res_map r0, res_png r1, palId r2)`.
+El recurso r1 es el PNG (de el salen PLTE_POS/PLTE_COUNT); r0 es el MAPA de
+paletas. Los 10 callers (0x436ee, 0x438ee, 0x43aec, 0x43d0a, 0x43f48,
+0x44168, 0x44384, 0x445c4, 0x447ea, 0x44a08) pasan dos buffers con rutas
+sprintf-cadas (sp+0x6c y sp+0x2c) y el id de variante (ldrsb/ldrsh del slot).
+
+Flujo:
+- 0x601d8-0x601e2: r4=0; r5=res_map; r6=palId; r0=res_png;
+  sp[8]=sp[0xc]=0 (out-params de FILE_GetResourceData).
+- 0x601e4 `cmp r2,r4; bge`: palId < 0 → 0x601e8 `bl 0x1b490`
+  JNI_CreateImage(r0=res_png, r1=res_png) — r1 llega sin reasignar (quirk
+  del compilador; r1 = res_png desde la entrada) — y return r0 @0x6027c.
+  Imagen SIN cambiar paleta.
+- 0x601f0 `bl 0x6c20c` FILE_GetResourceData(res_png, &sp[8]) → resultado
+  (handle) a sp[4] @0x601f8.
+- 0x601fa `bl 0x6c20c` FILE_GetResourceData(res_map, &sp[0xc]) → resultado
+  descartado.
+- 0x60200 `bl 0x6bec0` PNG_Get_PLTE_POS(png) → r5. Walk de chunks desde 8:
+  type en pos+4..7 comparado byte a byte ('P','L','T','E'); siguiente =
+  pos + PNG_ReadInt(png,pos) + 12 (helper 0x6bea8).
+- 0x6020a `bl 0x6befc` PNG_Get_PLTE_COUNT(png, pos) → r7 =
+  PNG_ReadInt(png,pos)/3 con __aeabi_idiv (CON signo) 0x6e9b8: devuelve
+  Nº de colores, no bytes.
+- 0x60212-0x6021a: r0 = map; n = (s8)map[4] (ldrsb) → ip; r3 = map.
+- Loop 0x6021e..0x6023c (k = r4): id = (s8)map[5+5k]; sin match → k+1 y
+  r3 += 5; con match → off = UTIL_ByteToInt(map, 5k+6) @0x60230 `bl
+  0x6bd74` y break. Sin match global → off = 0 @0x6023e (quirk: copia
+  desde el header del mapa).
+- 0x60240-0x60250 `blx 0x1ad04` memcpy(png + pos + 8, map + off, 3*count)
+  — 3*count = longitud del chunk PLTE en bytes.
+- 0x60254 `bl 0x6bf3c` PNG_Write_CRC(png, pos): crc32 zlib (0x6bf0c, tabla)
+  sobre type+data, escrito BE (0x6be94) en png+pos+8+len.
+- 0x6025c-0x60260 `bl 0x1b698` JNI_CreateDataImage(png, sp[4]=handle) → r4.
+- 0x60264-0x6026a: `movs r1,#0; bl 0x6bd74` UTIL_ByteToInt(map, 0) con
+  resultado DESCARTADO (código muerto observable del asm; la función es
+  pura: sin efecto).
+- 0x6026e/0x60274 `bl 0x6bfc4` MC_knlFree(map); MC_knlFree(png); return r4.
+
+Dynsym verificado (bit Thumb): 0x1b491 JNI_CreateImage, 0x1b699
+JNI_CreateDataImage, 0x6c20d FILE_GetResourceData, 0x6bec1
+PNG_Get_PLTE_POS, 0x6befd PNG_Get_PLTE_Count, 0x6bf3d PNG_Write_CRC,
+0x6bd75 UTIL_ByteToInt, 0x6bfc5 MC_knlFree, 0x6bea9 PNG_ReadInt.
+PNG_ReadInt 0x6bea8 == UTIL_ByteToInt 0x6bd74: codigo identico byte a byte
+(BE32 con PRIMER byte con signo).
+
+Port: `atlas_create_change_palette_image` (port/src/atlas.c) 1:1 con env
+AtlasPalEnv (hooks JNI). Golden: tests/changepal_golden.c +
+tests/changepal_test.py (4 casos x2 configs, espejo Python independiente
+con zlib.crc32). Errata corregida: la cita previa "@0x701d4" en atlas.c
+eran las columnas ELF/Ghidra cruzadas (0x601d4 ELF / 0x701d4 Ghidra).
+La rutina host load_png_with_variant de atlas_load_variant usa el MISMO
+layout de mapa, ahora verificado insn a insn.

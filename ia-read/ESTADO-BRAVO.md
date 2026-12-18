@@ -3896,3 +3896,23 @@ Reloj y friccion de jornada 3 al cierre en AVISOS.md (Reportes).
   rayapp/smoke no corridos (raylib).
 - **Reloj**: medido con /tmp/jornada_inicio=1797612682; horas REALES al
   cierre en el REPORTE de AVISOS.md (no infladas).
+
+## Nota de entorno jornada 3 (DELTA) — reparacion de goldens dependientes de /tmp
+
+- /tmp/audiostub.c recreado (no-ops de audio_play_bgm/audio_play_sfx;
+  los goldens hookean el audio ellos mismos). Desbloquea paintgame_test.py
+  (22/22 x2 configs OK) y el enlazado de bossready_golden_bin.
+- /tmp/bossready_golden_bin recompilado desde tests/bossready_golden.c con
+  SRCS = boss,bossanim,enemyai,unitpool,unitstat,blade,skill,combat,move,
+  event,paperdoll,unitstatus,rng,atlas,raster,datfile,boot,grp,uitext,
+  strtable,effectstate,openimgs + /tmp/audiostub.c (cc -O2 -std=c99 -I
+  port/src -lm): bossready_test.py OK 7 casos (28 tokens).
+- Verificacion dirigida post-u-D11: los 18 tests que compilan uitext.c
+  Verdes (bladeinfo, bossready_boss, fieldunits, gamemaininit,
+  grenadewtype, hudcombat, hudgage, hudtouch, keyinfo, misc283, mmenu,
+  newgame, paintgame, selecthero, skillfx, texturecluster, unitdraw,
+  updateallskill).
+- Unico fallo de suite restante: tests/bgmpause_test.py (requiere
+  RAYLIB_HOME real; raylib solo via github.com = prohibido por sede).
+  u-D10 sigue WIP honesto. La suite COMPLETA no termino dentro de este
+  turno (corre en segundo plano); no se declara verde completa.

@@ -7065,3 +7065,32 @@ sólo con r0 negativo. Golden nuevo tests/costume_golden.c +
 tests/costume_test.py (espejo ASM independiente): 114/114 OK. Matriz
 regenerada: 819 portadas / 746 con golden. Siguiente: change<Slot> §2
 (11 funcs 0x597c4..0x5991a).
+
+## u562 (2026-12-18) — clúster change<Slot> §2 portado 1:1 + golden 712 casos
+
+Las 11 change<Slot> en paperdoll.c/h con PaperdollChangeEnv (free_my +
+load): changeShield 0x597c4, changeBody 0x597e4, changeSetAnim 0x59804,
+changeSword 0x59824, changeHelmet 0x59844, changeHead 0x59864,
+changeArmor 0x59884, changeRighthand 0x598a2, changeLefthand 0x598c0,
+changeBoots 0x598de, changeEtclayer 0x598fc. Asm re-verificado insn a
+insn. Gates EXACTOS verificados: s8/s16 free y load con != -1 (adds #1 /
+beq); u8 (armor/righthand/lefthand/boots/etclayer) free con gate
+UNSIGNED id <= 0x7f (cmp #0x7f / bhi) y load con gate SIGNED newId >= 0
+(cmp #0 / blt) — un newId -2 NO carga en estos (en s8/s16 el gate es
+!= -1, pero la releída con signo de loadMy lo bloquea igual). HALLAZGO
+1:1 (golden lo ejercita): el load no depende solo del gate del newId —
+loadMy relee el slot ALMACENADO con signo (bmi @0x59138 armor), de modo
+que newId 0x80 en un slot u8 se almacena pero NO dispara
+checkAndCreate; y s16 newId 0x1ff se almacena como 0xffff y la releída
+-1 tampoco. Golden nuevo tests/change_golden.c + tests/change_test.py
+(espejo ASM independiente): 712/712 OK (11 slots x gates s8/s16/u8,
+refcount del pool vía freeMy real, quirk same-typeId, DT/KF/CF/CC
+ordenados, setanim sin DT). Matriz regenerada: 830 portadas / 750 con
+golden. Suite: 235 corridas base + costume + change, 0 fallos (los 4
+fallos iniciales eran bins /tmp precompilados ausentes en sandbox
+fresco: bossready/grenadedraw/grenadeupd/missiledraw golden_bin;
+recompilados y OK — fricción de suite suelta, no regresión). make -C
+port all 0 warnings. Siguiente: cola BACKLOG Banda 2 — opciones/guardado
+en carril ALFA o clúster §5 checkAndCreate ya portado (u148): revisar
+§7 objetos de escena / §8 efectos (contract_paperdoll) o siguiente
+bloque del censo.

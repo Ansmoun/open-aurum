@@ -307,4 +307,44 @@ int paperdoll_get_lefthand_costume_img_no(int id);                        /* 0x5
 int paperdoll_get_boots_costume_img_no(int id);                           /* 0x5999c */
 int paperdoll_get_etclayer_costume_img_no(int id);                        /* 0x599ac */
 
+/* ---- u562: change<Slot> @ELF 0x597c4..0x5991a (contract_paperdoll §2)
+ * — 11 funciones verificadas insn a insn con capstone, plantilla común
+ * change<Slot>(unit, newId): (1) si el id actual del slot != -1 ->
+ * freeMy<Slot>(unit); (2) unit[off] = newId (strb u8 / strh s16, byte
+ * bajo del argumento); (3) gate del load:
+ *   - s8 (shield/sword/helmet/head) y s16 (body/setanim): newId != -1
+ *     exacto (adds #1 / beq);
+ *   - u8 (armor/righthand/lefthand/boots/etclayer): free con gate
+ *     UNSIGNED id <= 0x7f (cmp #0x7f / bhi) y load con gate SIGNED
+ *     newId >= 0 (cmp #0 / blt) — un newId -2 NO carga en estos slots
+ *     (a diferencia de los s8/s16, que cargarían).
+ * freeMy (u558) y loadMy (u556) ya porteados: change* los encadena. */
+typedef struct PaperdollChangeEnv {
+    PaperdollFreeMyEnv free_my;   /* para freeMy<Slot> */
+    PaperdollLoadEnv *load;       /* para loadMy<Slot> */
+} PaperdollChangeEnv;
+
+void paperdoll_change_shield(unsigned char *unit, int new_id,
+                             PaperdollChangeEnv *env);    /* 0x597c4 */
+void paperdoll_change_body(unsigned char *unit, int new_id,
+                           PaperdollChangeEnv *env);      /* 0x597e4 */
+void paperdoll_change_setanim(unsigned char *unit, int new_id,
+                              PaperdollChangeEnv *env);   /* 0x59804 */
+void paperdoll_change_sword(unsigned char *unit, int new_id,
+                            PaperdollChangeEnv *env);     /* 0x59824 */
+void paperdoll_change_helmet(unsigned char *unit, int new_id,
+                             PaperdollChangeEnv *env);    /* 0x59844 */
+void paperdoll_change_head(unsigned char *unit, int new_id,
+                           PaperdollChangeEnv *env);      /* 0x59864 */
+void paperdoll_change_armor(unsigned char *unit, int new_id,
+                            PaperdollChangeEnv *env);     /* 0x59884 */
+void paperdoll_change_righthand(unsigned char *unit, int new_id,
+                                PaperdollChangeEnv *env); /* 0x598a2 */
+void paperdoll_change_lefthand(unsigned char *unit, int new_id,
+                               PaperdollChangeEnv *env);  /* 0x598c0 */
+void paperdoll_change_boots(unsigned char *unit, int new_id,
+                            PaperdollChangeEnv *env);     /* 0x598de */
+void paperdoll_change_etclayer(unsigned char *unit, int new_id,
+                               PaperdollChangeEnv *env);  /* 0x598fc */
+
 #endif

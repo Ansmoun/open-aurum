@@ -883,16 +883,16 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
-| 0x59884 | 0x69884 | `changeArmor` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
-| 0x597e4 | 0x697e4 | `changeBody` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
-| 0x598fc | 0x698fc | `changeEtclayer` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
-| 0x59864 | 0x69864 | `changeHead` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
-| 0x59844 | 0x69844 | `changeHelmet` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
-| 0x598c0 | 0x698c0 | `changeLefthand` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
-| 0x598a2 | 0x698a2 | `changeRighthand` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
-| 0x59804 | 0x69804 | `changeSetAnim` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
-| 0x597c4 | 0x697c4 | `changeShield` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
-| 0x59824 | 0x69824 | `changeSword` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
+| 0x59884 | 0x69884 | `changeArmor` | PORTADA | paperdoll.c `paperdoll_change_armor` (u562, u8 @0xc, free gate <= 0x7f (bhi), load gate >= 0 SIGNED (blt); loadMy relee el slot con signo — newId 0x80 en u8 NO dispara CC; golden tests/change_golden.c + tests/change_test.py 712/712); anterior: — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
+| 0x597e4 | 0x697e4 | `changeBody` | PORTADA | paperdoll.c `paperdoll_change_body` (u562, s16 @8, free 0x58fd8 / load 0x59020, gates != -1; loadMy relee el slot con signo — newId 0x80 en u8 NO dispara CC; golden tests/change_golden.c + tests/change_test.py 712/712); anterior: — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
+| 0x598fc | 0x698fc | `changeEtclayer` | PORTADA | paperdoll.c `paperdoll_change_etclayer` (u562, u8 @0x10, free gate <= 0x7f, load gate >= 0 SIGNED; loadMy relee el slot con signo — newId 0x80 en u8 NO dispara CC; golden tests/change_golden.c + tests/change_test.py 712/712); anterior: — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
+| 0x59864 | 0x69864 | `changeHead` | PORTADA | paperdoll.c `paperdoll_change_head` (u562, s8 @7, free 0x58f80 / load 0x58fc8, gates != -1; loadMy relee el slot con signo — newId 0x80 en u8 NO dispara CC; golden tests/change_golden.c + tests/change_test.py 712/712); anterior: — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
+| 0x59844 | 0x69844 | `changeHelmet` | PORTADA | paperdoll.c `paperdoll_change_helmet` (u562, s8 @6, free 0x58f28 / load 0x58f70, gates != -1; loadMy relee el slot con signo — newId 0x80 en u8 NO dispara CC; golden tests/change_golden.c + tests/change_test.py 712/712); anterior: — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
+| 0x598c0 | 0x698c0 | `changeLefthand` | PORTADA | paperdoll.c `paperdoll_change_lefthand` (u562, u8 @0xe, free gate <= 0x7f, load gate >= 0 SIGNED; loadMy relee el slot con signo — newId 0x80 en u8 NO dispara CC; golden tests/change_golden.c + tests/change_test.py 712/712); anterior: — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
+| 0x598a2 | 0x698a2 | `changeRighthand` | PORTADA | paperdoll.c `paperdoll_change_righthand` (u562, u8 @0xd, free gate <= 0x7f, load gate >= 0 SIGNED; loadMy relee el slot con signo — newId 0x80 en u8 NO dispara CC; golden tests/change_golden.c + tests/change_test.py 712/712); anterior: — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
+| 0x59804 | 0x69804 | `changeSetAnim` | PORTADA | paperdoll.c `paperdoll_change_setanim` (u562, s16 @4, free 0x590d8 / load 0x59120, gates != -1; loadMy relee el slot con signo — newId 0x80 en u8 NO dispara CC; golden tests/change_golden.c + tests/change_test.py 712/712); anterior: — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
+| 0x597c4 | 0x697c4 | `changeShield` | PORTADA | paperdoll.c `paperdoll_change_shield` (u562, s8 @0xb, free 0x59084 / load 0x590c8, gates != -1; loadMy relee el slot con signo — newId 0x80 en u8 NO dispara CC; golden tests/change_golden.c + tests/change_test.py 712/712); anterior: — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
+| 0x59824 | 0x69824 | `changeSword` | PORTADA | paperdoll.c `paperdoll_change_sword` (u562, s8 @0xa, free 0x59030 / load 0x59074, gates != -1; loadMy relee el slot con signo — newId 0x80 en u8 NO dispara CC; golden tests/change_golden.c + tests/change_test.py 712/712); anterior: — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
 | 0x43fdc | 0x53fdc | `checkAndCreateArmor` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §5 (u148, sin port) |
 | 0x43978 | 0x53978 | `checkAndCreateBody` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §5 (u148, sin port) |
 | 0x44874 | 0x54874 | `checkAndCreateEtclayer` | ENTENDIDO | solo doc de convencion (paperdoll.c: etclayer id<0x0e -> bootsImage); cuerpo sin port; entendido en docs/contract_paperdoll.md §5 (u148) |
@@ -1106,7 +1106,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 
 | ELF | Ghidra | Función | Estado | Referencia en port |
 |---|---|---|---|---|
-| 0x598de | 0x698de | `changeBoots` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
+| 0x598de | 0x698de | `changeBoots` | PORTADA | paperdoll.c `paperdoll_change_boots` (u562, u8 @0xf, free gate <= 0x7f, load gate >= 0 SIGNED; loadMy relee el slot con signo — newId 0x80 en u8 NO dispara CC; golden tests/change_golden.c + tests/change_test.py 712/712); anterior: — — entendido en docs/contract_paperdoll.md §2 (u147, sin port) |
 | 0x44658 | 0x54658 | `checkAndCreateBoots` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §5 (u148, sin port) |
 | 0x4482c | 0x5482c | `checkAndFreeBoots` | PORTADA | paperdoll.c `paperdoll_check_and_free_boots` (u557, golden tests/checkfree_golden.c + tests/checkfree_test.py 418/418); anterior: — — entendido en docs/contract_paperdoll.md §6 (u148, sin port) |
 | 0x28ee0 | 0x38ee0 | `drawGameTitle` | PORTADA | boot.c, openimgs.h, optionsmenu.c … |

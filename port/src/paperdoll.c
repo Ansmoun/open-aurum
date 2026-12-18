@@ -915,3 +915,106 @@ int paperdoll_get_etclayer_costume_img_no(int id)
 {
     return costume_fold(id, 0x27);
 }
+
+/* ---- u562: change<Slot> (contract §2; asm verificado insn a insn
+ * con capstone 0x597c4..0x5991a). Macros: CHANGE_GATE_EQ menos1
+ * (s8/s16, free y load con != -1 exacto) y CHANGE_GATE_U8 (free con
+ * id <= 0x7f unsigned, load con newId >= 0 signed). */
+#define CHANGE_GATE_EQ(unit, env, off, s16k, free_fn, load_fn)            \
+    do {                                                                  \
+        int id = (s16k) ? (short)((unit)[off] | ((unit)[(off) + 1] << 8)) \
+                        : (signed char)(unit)[off];                       \
+        if (id != -1)                              /* adds #1 / beq */    \
+            (free_fn)((unit), &(env)->free_my);                           \
+        (unit)[off] = (unsigned char)(new_id);                            \
+        if (s16k)                                                         \
+            (unit)[(off) + 1] = (unsigned char)(((unsigned)new_id) >> 8); \
+        if (new_id != -1)                          /* adds #1 / beq */    \
+            (load_fn)((unit), (env)->load);                               \
+    } while (0)
+
+#define CHANGE_GATE_U8(unit, env, off, free_fn, load_fn)                  \
+    do {                                                                  \
+        if ((unit)[off] <= 0x7f)                   /* cmp #0x7f / bhi */  \
+            (free_fn)((unit), &(env)->free_my);                           \
+        (unit)[off] = (unsigned char)(new_id);                            \
+        if (new_id >= 0)                           /* cmp #0 / blt */     \
+            (load_fn)((unit), (env)->load);                               \
+    } while (0)
+
+void paperdoll_change_shield(unsigned char *unit, int new_id,
+                             PaperdollChangeEnv *env)
+{
+    CHANGE_GATE_EQ(unit, env, 0xb, 0, paperdoll_free_my_shield,
+                   paperdoll_load_my_shield);            /* 0x597c4 */
+}
+
+void paperdoll_change_body(unsigned char *unit, int new_id,
+                           PaperdollChangeEnv *env)
+{
+    CHANGE_GATE_EQ(unit, env, 8, 1, paperdoll_free_my_body,
+                   paperdoll_load_my_body);              /* 0x597e4 */
+}
+
+void paperdoll_change_setanim(unsigned char *unit, int new_id,
+                              PaperdollChangeEnv *env)
+{
+    CHANGE_GATE_EQ(unit, env, 4, 1, paperdoll_free_my_anim,
+                   paperdoll_load_my_anim);              /* 0x59804 */
+}
+
+void paperdoll_change_sword(unsigned char *unit, int new_id,
+                            PaperdollChangeEnv *env)
+{
+    CHANGE_GATE_EQ(unit, env, 0xa, 0, paperdoll_free_my_sword,
+                   paperdoll_load_my_sword);             /* 0x59824 */
+}
+
+void paperdoll_change_helmet(unsigned char *unit, int new_id,
+                             PaperdollChangeEnv *env)
+{
+    CHANGE_GATE_EQ(unit, env, 6, 0, paperdoll_free_my_helmet,
+                   paperdoll_load_my_helmet);            /* 0x59844 */
+}
+
+void paperdoll_change_head(unsigned char *unit, int new_id,
+                           PaperdollChangeEnv *env)
+{
+    CHANGE_GATE_EQ(unit, env, 7, 0, paperdoll_free_my_head,
+                   paperdoll_load_my_head);              /* 0x59864 */
+}
+
+void paperdoll_change_armor(unsigned char *unit, int new_id,
+                            PaperdollChangeEnv *env)
+{
+    CHANGE_GATE_U8(unit, env, 0xc, paperdoll_free_my_armor,
+                   paperdoll_load_my_armor);             /* 0x59884 */
+}
+
+void paperdoll_change_righthand(unsigned char *unit, int new_id,
+                                PaperdollChangeEnv *env)
+{
+    CHANGE_GATE_U8(unit, env, 0xd, paperdoll_free_my_righthand,
+                   paperdoll_load_my_righthand);         /* 0x598a2 */
+}
+
+void paperdoll_change_lefthand(unsigned char *unit, int new_id,
+                               PaperdollChangeEnv *env)
+{
+    CHANGE_GATE_U8(unit, env, 0xe, paperdoll_free_my_lefthand,
+                   paperdoll_load_my_lefthand);          /* 0x598c0 */
+}
+
+void paperdoll_change_boots(unsigned char *unit, int new_id,
+                            PaperdollChangeEnv *env)
+{
+    CHANGE_GATE_U8(unit, env, 0xf, paperdoll_free_my_boots,
+                   paperdoll_load_my_boots);             /* 0x598de */
+}
+
+void paperdoll_change_etclayer(unsigned char *unit, int new_id,
+                               PaperdollChangeEnv *env)
+{
+    CHANGE_GATE_U8(unit, env, 0x10, paperdoll_free_my_etclayer,
+                   paperdoll_load_my_etclayer);          /* 0x598fc */
+}

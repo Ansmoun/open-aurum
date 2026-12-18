@@ -7049,3 +7049,19 @@ request_sign_in sin respuesta); u555..u560 en local esperando push
 tan pronto se reconecte github_app. Fricción medida (protocolo §7):
 ~6 intents de push fallidos, ~25 min perdidos en reintentos y
 request_sign_in.
+
+## u561 (2026-12-18) — getters de costume §4 portados 1:1 + golden 114 casos
+
+6 funciones en paperdoll.c/h con PaperdollCostumeEnv: getCostumeImgNo
+(0x5991c, tabla *(GOT 0x795f0)=0xe7bc2 stride 0x1a byte +4, id<0 -> 0),
+getBodyCostumeImgIdx (0x5993c, 172 pares (s16,s16) stride 4 en
+*(GOT 0x798f4)=0x7c912, cota 0xac iter, no-match -> -1 literal crudo
+@0x59978=0x0000ffff), y los 4 folds righthand/lefthand/boots/etclayer
+(0x5997c/0x5998c/0x5999c/0x599ac, K=0x14/0x23/0x25/0x27). Asm
+re-verificado insn a insn con capstone. ERRATA de contract_paperdoll
+§4 anotada in situ: el gate de los folds es SIGNED (ble @0x5997e), no
+"(unsigned) id > 0xe" — con ids u8 del caller ambas coinciden; difieren
+sólo con r0 negativo. Golden nuevo tests/costume_golden.c +
+tests/costume_test.py (espejo ASM independiente): 114/114 OK. Matriz
+regenerada: 819 portadas / 746 con golden. Siguiente: change<Slot> §2
+(11 funcs 0x597c4..0x5991a).

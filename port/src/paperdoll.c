@@ -861,3 +861,57 @@ void paperdoll_clear_my_field(unsigned char *unit,
         unit[0x1df] = 0xff;
     }
 }
+
+/* ---- u561: getters de costume (contract_paperdoll §4; asm verificado
+ * insn a insn con capstone 0x5991c..0x599ba). */
+int paperdoll_get_costume_img_no(int id, const PaperdollCostumeEnv *env)
+{
+    if (id < 0)                          /* cmp r0,r2 / blt @0x59920 */
+        return 0;
+    return (signed char)env->costume_table[id * 0x1a + 4]; /* muls @0x59926, ldrb #4 @0x5992e */
+}
+
+int paperdoll_get_body_costume_img_idx(int a, int b,
+                                       const PaperdollCostumeEnv *env)
+{
+    int i;
+
+    for (i = 0; i < 0xac; i++) {         /* cota 0x2b0 bytes / 4 @0x59948..0x5996a */
+        const unsigned char *e = env->body_pairs + i * 4;
+        short e0 = (short)(e[0] | (e[1] << 8));   /* ldrsh @0x59952 */
+        short e1 = (short)(e[2] | (e[3] << 8));   /* ldrsh @0x5995a */
+        if (e0 == a && e1 == b)
+            return i;                    /* r3 sxth @0x5996e */
+    }
+    return -1;                           /* literal @0x59978 = 0x0000ffff, sxth */
+}
+
+/* Plantilla común de los 4 folds (0x5997c righthand -0x14, 0x5998c
+ * lefthand -0x23, 0x5999c boots -0x25, 0x599ac etclayer -0x27): gate
+ * SIGNED ble @0x5997e, (s8)(u8)(id - K) en la resta. */
+static int costume_fold(int id, int sub)
+{
+    if (id <= 0xe)
+        return (signed char)id;
+    return (signed char)(unsigned char)(id - sub);
+}
+
+int paperdoll_get_righthand_costume_img_no(int id)
+{
+    return costume_fold(id, 0x14);
+}
+
+int paperdoll_get_lefthand_costume_img_no(int id)
+{
+    return costume_fold(id, 0x23);
+}
+
+int paperdoll_get_boots_costume_img_no(int id)
+{
+    return costume_fold(id, 0x25);
+}
+
+int paperdoll_get_etclayer_costume_img_no(int id)
+{
+    return costume_fold(id, 0x27);
+}

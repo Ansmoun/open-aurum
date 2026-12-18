@@ -281,4 +281,30 @@ typedef struct PaperdollClearFieldEnv {
 void paperdoll_clear_my_field(unsigned char *unit,
                               PaperdollClearFieldEnv *env); /* 0x58cd8 */
 
+/* ---- u561: getters de costume @ELF 0x5991c..0x599ba (contract_paperdoll
+ * §4) — 6 funciones verificadas insn a insn con capstone. getCostumeImgNo
+ * 0x5991c: id < 0 -> 0 (cmp/blt @0x59920); si no (s8)tabla[id*0x1a + 4]
+ * (muls 0x1a @0x59926, ldrb #4 @0x5992e, tabla = *(GOT 0x795f0) = 0xe7bc2,
+ * literal crudo @0x59938 = 0x1fcc4 + 0x5992c). getBodyCostumeImgIdx
+ * 0x5993c: 172 pares (s16,s16) stride 4 en *(GOT 0x798f4) = 0x7c912
+ * (literal @0x59974 = 0x1ffac + 0x59948), cota 0xac iteraciones
+ * (0x2b0/4, lsls #2 @0x59948); (entry0==a && entry1==b) -> idx, si no
+ * -1 (literal crudo @0x59978 = 0x0000ffff, sxth @0x59970). Los 4 folds
+ * 0x5997c/0x5998c/0x5999c/0x599ac: id <= 0xe -> (s8)id; si no
+ * (s8)(u8)(id - K) con K = 0x14/0x23/0x25/0x27 (subs + (u8)
+ * lsls24/lsrs24 + (s8) lsls24/asrs24). OJO errata de §4: el gate del
+ * fold es SIGNED (ble @0x5997e), no "(unsigned) id > 0xe". */
+typedef struct PaperdollCostumeEnv {
+    const unsigned char *costume_table;  /* *(GOT 0x795f0) = 0xe7bc2, stride 0x1a */
+    const unsigned char *body_pairs;     /* *(GOT 0x798f4) = 0x7c912, 172 pares s16 */
+} PaperdollCostumeEnv;
+
+int paperdoll_get_costume_img_no(int id, const PaperdollCostumeEnv *env); /* 0x5991c */
+int paperdoll_get_body_costume_img_idx(int a, int b,
+                                       const PaperdollCostumeEnv *env);   /* 0x5993c */
+int paperdoll_get_righthand_costume_img_no(int id);                       /* 0x5997c */
+int paperdoll_get_lefthand_costume_img_no(int id);                        /* 0x5998c */
+int paperdoll_get_boots_costume_img_no(int id);                           /* 0x5999c */
+int paperdoll_get_etclayer_costume_img_no(int id);                        /* 0x599ac */
+
 #endif

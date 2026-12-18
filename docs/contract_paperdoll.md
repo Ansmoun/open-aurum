@@ -164,7 +164,7 @@ Callers: change* (§2) y save.c/loadMy*.
 |---|---|---|---|
 | getCostumeImgNo | 0x5991c | 0x6991c | `id < 0 ? 0 : *(s8*)(tabla + id*0x1a + 4)` con `tabla = *(GOT 0x895f0) = 0xe7bc2` (rodata, estilo charImageDefine con stride 0x1a). OJO: id<0 devuelve 0, no -1. |
 | getBodyCostumeImgIdx | 0x5993c | 0x6993c | busca en `*(GOT 0x898f4) = 0x7c912` (la MISMA tabla de definición de body del §1.2) pares `(s16,s16)` con stride 4, 172 entradas (0x2b0 B): `(entry[0]==a && entry[1]==b) ? idx : 0xffff` (default literal `DAT_00069978` = 0xffffffff truncado a s16 = -1). |
-| getRighthandCostumeImgNo | 0x5997c | 0x6997c | `(unsigned)id > 0xe ? id - 0x14 : id` (cast a s8 al devolver). |
+| getRighthandCostumeImgNo | 0x5997c | 0x6997c | `(unsigned)id > 0xe ? id - 0x14 : id` (cast a s8 al devolver). **ERRATA u561 (verificado asm 0x5997e): el gate es SIGNED (`ble`), no unsigned** — `id <= 0xe -> (s8)id`; si no `(s8)(u8)(id - 0x14)` (lsls24/lsrs24/asrs24). Con ids u8 del caller ambas formas coinciden; difieren sólo con r0 negativo. |
 | getLefthandCostumeImgNo | 0x5998c | 0x6998c | `> 0xe ? id - 0x23 : id`. |
 | getBootsCostumeImgNo | 0x5999c | 0x6999c | `> 0xe ? id - 0x25 : id`. |
 | getEtclayerCostumeImgNo | 0x599ac | 0x699ac | `> 0xe ? id - 0x27 : id`. |

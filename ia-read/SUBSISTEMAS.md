@@ -939,15 +939,15 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x59030 | 0x69030 | `freeMySword` | PORTADA | paperdoll.c `paperdoll_free_my_sword` (u558, golden tests/freemy_golden.c + tests/freemy_test.py 23/23); anterior: — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
 | 0x47330 | 0x57330 | `freeObject` | ENTENDIDO | hook zone.h + call-site zone.c @0x5578e; cuerpo sin port (wiring NULL en rayapp.c); entendido en docs/contract_paperdoll.md §7 (u149) |
 | 0x67c10 | 0x77c10 | `freeParticleObjectUsingIndex` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §8.6 (u150, sin port) |
-| 0x5993c | 0x6993c | `getBodyCostumeImgIdx` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
-| 0x5999c | 0x6999c | `getBootsCostumeImgNo` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
+| 0x5993c | 0x6993c | `getBodyCostumeImgIdx` | PORTADA | paperdoll.c `paperdoll_get_body_costume_img_idx` (u561, 172 pares (s16,s16) en *(GOT 0x798f4)=0x7c912, cota 0xac iter; no-match -> -1 literal @0x59978; golden tests/costume_golden.c + tests/costume_test.py 114/114); anterior: — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
+| 0x5999c | 0x6999c | `getBootsCostumeImgNo` | PORTADA | paperdoll.c `paperdoll_get_boots_costume_img_no` (u561, fold id<=0xe -> (s8)id, si no (s8)(u8)(id-0x25); golden tests/costume_golden.c + tests/costume_test.py 114/114); anterior: — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
 | 0x5b19c | 0x6b19c | `getCharSetType` | ENTENDIDO | sin cita ni implementacion; entendido en docs/contract_paperdoll.md §7 (u149) |
-| 0x5991c | 0x6991c | `getCostumeImgNo` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
+| 0x5991c | 0x6991c | `getCostumeImgNo` | PORTADA | paperdoll.c `paperdoll_get_costume_img_no` (u561, tabla *(GOT 0x795f0)=0xe7bc2 stride 0x1a, byte +4; id<0 -> 0; golden tests/costume_golden.c + tests/costume_test.py 114/114); anterior: — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
 | 0x66bcc | 0x76bcc | `getEffectObjectUsingIndex` | PORTADA | skill.c, skill.h, main.c |
-| 0x599ac | 0x699ac | `getEtclayerCostumeImgNo` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
-| 0x5998c | 0x6998c | `getLefthandCostumeImgNo` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
+| 0x599ac | 0x699ac | `getEtclayerCostumeImgNo` | PORTADA | paperdoll.c `paperdoll_get_etclayer_costume_img_no` (u561, fold id<=0xe -> (s8)id, si no (s8)(u8)(id-0x27); golden tests/costume_golden.c + tests/costume_test.py 114/114); anterior: — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
+| 0x5998c | 0x6998c | `getLefthandCostumeImgNo` | PORTADA | paperdoll.c `paperdoll_get_lefthand_costume_img_no` (u561, fold id<=0xe -> (s8)id, si no (s8)(u8)(id-0x23); golden tests/costume_golden.c + tests/costume_test.py 114/114); anterior: — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
 | 0x56a28 | 0x66a28 | `getMultiObjectCount` | PORTADA | skill.c, skill.h |
-| 0x5997c | 0x6997c | `getRighthandCostumeImgNo` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
+| 0x5997c | 0x6997c | `getRighthandCostumeImgNo` | PORTADA | paperdoll.c `paperdoll_get_righthand_costume_img_no` (u561, fold id<=0xe SIGNED (errata §4) -> (s8)id, si no (s8)(u8)(id-0x14); golden tests/costume_golden.c + tests/costume_test.py 114/114); anterior: — — entendido en docs/contract_paperdoll.md §4 (u147, sin port) |
 | 0x67ad0 | 0x77ad0 | `initEffectObject` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §8.1 (u150, sin port) |
 | 0x67a5c | 0x77a5c | `initParticleEffectObject` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §8.4 (u150, sin port) |
 | 0x4a0b8 | 0x5a0b8 | `loadDialogHeadImg` | PORTADA | rayapp.c, selecthero.c, selecthero.h |

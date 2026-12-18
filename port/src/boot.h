@@ -78,6 +78,14 @@ void boot_golden_run_load(const char *assets_root, int load_type, int frames,
  * logoAlpha" por frame. */
 void boot_golden_run_logo(const char *assets_root, int load_type, int frames);
 
+/* Golden CLI de drawPublishLogo @0x2a4e8 (u-D1): fuerza estado 3
+ * (tmpImg = img/tmp/logo1.png, logoStatus intacto, logoAlpha 0) y corre
+ * openPaint N frames con counter reiniciado a 0 y el reloj virtual 50ms
+ * por frame. Una linea "PUB f counter logoAlpha menuStatus chk" por
+ * frame (chk = checksum de los bytes RGBA del canvas, el espejo replica
+ * fill + draws con PIL). */
+void boot_golden_run_publish(const char *assets_root, int frames);
+
 /* Golden CLI de startGameInit @0x32934 / setLocaleType @0x1cdb8 (golden
  * u96): fija LANG (NULL = unsetenv) y corre boot_init. Una linea "INIT
  * locale menuStatus playStatus paso total tmpW tmpH logoStatus
@@ -90,10 +98,15 @@ void boot_golden_run_init(const char *assets_root, const char *lang);
 /* setProcessTime @0x61d9c: guarda el reloj 64-bit del sistema (en el
  * original bl 0x6c050; el port lo recibe como argumento) en rec[0]=lo,
  * rec[1]=hi (record via GOT 0x795d8). getProcessTime @0x61db4: resta
- * 64-bit now - rec (subs + sbcs) y devuelve -1 si now >= rec (bit 63
- * de la resta en 0) y 0 si now < rec. */
+ * 64-bit now - rec (subs + sbcs) y devuelve el ELAPSED (no un booleano):
+ * r0:r1 = lo:hi del elapsed; si la resta es negativa, (0,0) (asrs/mvns/
+ * ands @0x61dc8-0x61dd0, verificado por bytes en u-D1). La variante _ex
+ * expone el par r0:r1 completo para drawPublishLogo fase 2. */
 void boot_set_process_time(int32_t *rec, int32_t now_lo, int32_t now_hi);
 int boot_get_process_time(const int32_t *rec, int32_t now_lo, int32_t now_hi);
+void boot_get_process_time_ex(const int32_t *rec, int32_t now_lo,
+                              int32_t now_hi, int32_t *out_lo,
+                              int32_t *out_hi);
 
 /* setLocaleType @0x1cdb8: strcmp exacto contra "ko_KR"/"ko" -> 1,
  * "ja_JP"/"ja" -> 2, resto 0 (strings ELF 0x74beb-0x74bfa); guarda el

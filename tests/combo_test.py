@@ -264,14 +264,17 @@ def set_button_ui_info_by_box_info(box, btn, x, w, h, a5):
 
 def process_time_pair(now_lo, now_hi, t0_lo, t0_hi):
     # setProcessTime @0x61d9c (boot.c): rec[0] = t0 lo, rec[1] = t0 hi.
-    # getProcessTime @0x61db4: resta 64-bit now - rec (subs + sbcs);
-    # devuelve -1 si el bit 63 de la resta es 0 (now >= rec), 0 si no.
+    # getProcessTime @0x61db4: resta 64-bit now - rec (subs + sbcs) y
+    # devuelve el ELAPSED, no un booleano: r0:r1 = lo:hi del elapsed;
+    # si la resta es negativa, (0,0) (asrs/mvns/ands @0x61dc8-0x61dd0,
+    # verificado por bytes en u-D1). PPT imprime r = lo.
     rec0 = s32(t0_lo & 0xffffffff)
     rec1 = s32(t0_hi & 0xffffffff)
     a = ((now_hi & 0xffffffff) << 32) | (now_lo & 0xffffffff)
     b = ((t0_hi & 0xffffffff) << 32) | (t0_lo & 0xffffffff)
     d = (a - b) & 0xffffffffffffffff
-    return (-1 if (d >> 63) == 0 else 0), rec0, rec1
+    r = 0 if d > 0x7fffffffffffffff else (d & 0xffffffff)
+    return s32(r), rec0, rec1
 
 
 def grp_set_alpha(a):
@@ -3081,7 +3084,8 @@ def main():
            "uba5": -2, "uba6": -4})
 
     # 78. setProcessTime/getProcessTime @0x61d9c/0x61db4 (golden u85):
-    #     op ppt. Resta 64-bit (subs + sbcs); -1 si now >= rec, 0 si no.
+    #     op ppt. Resta 64-bit (subs + sbcs); devuelve el ELAPSED lo
+    #     (0 si negativa), no un booleano (corregido en u-D1).
     check("ppt_iguales", "ppt", ComboEnv(),
           {"ptlo": 1000, "pthi": 0, "pt0lo": 1000, "pt0hi": 0})
     check("ppt_despues", "ppt", ComboEnv(),

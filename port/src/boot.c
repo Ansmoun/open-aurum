@@ -217,6 +217,130 @@ static void draw_oddy_arts_logo(Boot *b, Canvas *vp)
         set_load_type(b, 0);
 }
 
+/* ---- drawPublishLogo @0x2a4e8 (Ghidra 0x3a4e8, u-D1) --------------------- */
+
+/* Tabla indice T0 @0x7ce1c (42 u8): 21 pares {start, count} sobre los
+ * records T1, indexados por g con idx2 = (g <= 0x18) ? (g-5)*2 : 0x26 y
+ * bound = (g <= 0x18) ? g*2-9 : 0x27 (ldr r5 base via GOT 0x796b8). */
+static const uint8_t PUB_LOGO_IDX[42] = {
+    0, 2, 2, 2, 4, 2, 6, 2, 8, 3, 11, 3, 14, 3, 17, 3,
+    20, 4, 24, 4, 28, 4, 32, 4, 36, 5, 41, 5, 46, 5, 51, 6,
+    57, 7, 64, 7, 71, 7, 78, 7, 85, 0
+};
+
+/* Tabla records T1 @0x7ce46 (85 records x 3 s8 = 0xff bytes, termina
+ * exacto en 0x7cf45): {char, dx, dy} por record; dx/dy se suman a W/2 y
+ * H/2 (la doc c05 section 65 los tenia rotados con las metricas: dx/dy
+ * NO son quads). */
+static const int8_t PUB_LOGO_REC[85][3] = {
+    {0, 44, -40}, {7, -60, 32}, {1, 44, -40}, {2, -60, 28},
+    {3, 44, -40}, {2, -60, 29}, {4, 44, -40}, {2, -60, 31},
+    {5, 43, -40}, {2, -60, 31}, {6, -42, 32}, {8, 43, -40},
+    {2, -60, 31}, {9, -42, 28}, {10, 43, -40}, {2, -60, 31},
+    {9, -42, 29}, {11, 43, -40}, {2, -60, 31}, {9, -42, 31},
+    {12, 43, -40}, {2, -60, 31}, {9, -42, 31}, {13, -24, 32},
+    {14, 43, -40}, {2, -60, 31}, {9, -42, 31}, {15, -24, 28},
+    {16, 43, -40}, {2, -60, 31}, {9, -42, 31}, {15, -24, 29},
+    {17, 43, -40}, {2, -60, 31}, {9, -42, 31}, {15, -24, 31},
+    {18, 19, 31}, {17, 43, -40}, {2, -60, 27}, {9, -42, 31},
+    {15, -24, 31}, {19, 6, 31}, {17, 43, -40}, {2, -60, 31},
+    {9, -42, 27}, {15, -24, 31}, {19, 9, 31}, {17, 43, -40},
+    {2, -60, 31}, {9, -42, 31}, {15, -24, 27}, {19, 9, 31},
+    {20, -6, 33}, {17, 43, -40}, {2, -60, 31}, {9, -42, 31},
+    {15, -24, 31}, {21, -90, -20}, {19, 9, 31}, {20, -6, 33},
+    {17, 43, -40}, {2, -60, 31}, {9, -42, 31}, {15, -24, 31},
+    {19, 9, 31}, {20, -6, 33}, {17, 43, -40}, {22, -90, -20},
+    {2, -60, 31}, {9, -42, 31}, {15, -24, 31}, {19, 9, 31},
+    {20, -6, 33}, {17, 43, -40}, {23, -90, -20}, {2, -60, 31},
+    {9, -42, 31}, {15, -24, 31}, {19, 9, 31}, {20, -6, 33},
+    {17, 43, -40}, {24, -90, -20}, {2, -60, 31}, {9, -42, 31},
+    {15, -24, 31}
+};
+
+/* Metricas T2 @0x7cf45 (25 entries x 4 u8, 0x7cf45..0x7cfa9): {w, h,
+ * srcx, srcy} por char id, indexadas con 4*c (c = s8 T1[3*off]);
+ * chars 0-19 = linea de texto, 20-24 = wordmark 151x22. */
+static const uint8_t PUB_LOGO_MET[25][4] = {
+    {34, 18, 46, 126}, {34, 18, 0, 88}, {16, 16, 174, 148},
+    {34, 18, 82, 88}, {34, 18, 163, 76}, {46, 38, 0, 110},
+    {16, 16, 197, 62}, {16, 16, 190, 148}, {46, 38, 151, 38},
+    {16, 16, 174, 132}, {46, 38, 82, 110}, {46, 38, 128, 126},
+    {47, 38, 164, 94}, {16, 16, 197, 78}, {47, 38, 151, 0},
+    {16, 16, 190, 132}, {47, 38, 35, 88}, {47, 38, 117, 88},
+    {64, 16, 64, 148}, {64, 16, 0, 148}, {12, 12, 151, 76},
+    {151, 22, 0, 44}, {151, 22, 0, 22}, {151, 22, 0, 0},
+    {151, 22, 0, 66}
+};
+
+/* drawPublishLogo @0x2a4e8..0x2a7c8 (pool 0x2a7c8..0x2a7ec): logo de
+ * texto progresivo sobre tmpImg (img/tmp/logo1.png, creado por
+ * setGameStatusGameMenu(3) @0x29f0e, que NO toca logoStatus). Fases
+ * sobre el counter 0x10ede8 (el MISMO global del Boot):
+ *   g <= 4: solo el fill blanco (GRP_SetColor(0xffffff) lit @0x2a7c8 +
+ *   GL_FillRect(0, 0, W, H) @0x69370, SIEMPRE al entrar).
+ *   4 < g <= 0x22: dibuja los records T0[g] (start, count) con
+ *   GRP_DrawSubImage @0x69618(x = W/2 + dx, y = H/2 + dy, w = T2[4c],
+ *   h = T2[4c+1], src = T2[4c+2]/T2[4c+3], align 0); al salir con
+ *   g == 0x22: setProcessTime @0x61d9c + *(u16*)0x11c5ca = 0xff.
+ *   g > 0x22: mismo loop con GRP_SetAlpha((s16)alpha) ANTES de cada
+ *   draw (el back-edge 0x2a78e b 0x2a660 re-ejecuta el SetAlpha por
+ *   iteracion; el draw lo resetea a 0xff, asi que NO es inocuo); al
+ *   salir, getProcessTime @0x61db4: si (hi > 0) || (hi == 0 && lo >
+ *   0x3e8) decay: alpha = (s16)(alpha - 0xf) (u16, strh @0x2a7ae) y si
+ *   el valor NUEVO <= 0 (cmp @0x2a7b4, bgt @0x2a7b6): freeTmpImgs
+ *   @0x6066c + setGameStatusGameMenu(4) @0x29eac.
+ * Divisions W/2/H/2 con redondeo hacia 0 (adds r0,r0,lsr #31). */
+static void draw_publish_logo(Boot *b, Canvas *vp)
+{
+    int g = b->counter;
+    grp_set_color(0xffffff);
+    grp_fill_box(vp, 0, 0, vp->w, vp->h, 0, 0);
+    if (g <= 4)
+        return;
+    if (g <= 0x22) {
+        int i, start, n;
+        unsigned idx2 = (g <= 0x18) ? (unsigned)(g - 5) * 2 : 0x26;
+        unsigned bound = (g <= 0x18) ? (unsigned)g * 2 - 9 : 0x27;
+        start = PUB_LOGO_IDX[idx2];
+        n = PUB_LOGO_IDX[bound];
+        for (i = 0; i < n; i++) {
+            const int8_t *r = PUB_LOGO_REC[start + i];
+            const uint8_t *m = PUB_LOGO_MET[r[0]];
+            grp_draw_subimage(vp, b->tmp_img, b->tmp_w, b->tmp_h,
+                              vp->w / 2 + r[1], vp->h / 2 + r[2],
+                              m[0], m[1], m[2], m[3], 0);
+        }
+        if (g == 0x22) {
+            b->proc_t0 = b->now_ms;   /* setProcessTime @0x61d9c */
+            b->logo_alpha = 0xff;     /* strh 0xff @0x2a65c */
+        }
+    } else {
+        int i;
+        short alpha = b->logo_alpha;
+        int start = PUB_LOGO_IDX[0x26];
+        int n = PUB_LOGO_IDX[0x27];
+        int32_t el_lo, el_hi;
+        int32_t rec[2] = { (int32_t)b->proc_t0, 0 };   /* rec 64-bit @0x795d8 */
+        for (i = 0; i < n; i++) {
+            const int8_t *r = PUB_LOGO_REC[start + i];
+            const uint8_t *m = PUB_LOGO_MET[r[0]];
+            grp_set_alpha(alpha);   /* re-armado por back-edge @0x2a660-8 */
+            grp_draw_subimage(vp, b->tmp_img, b->tmp_w, b->tmp_h,
+                              vp->w / 2 + r[1], vp->h / 2 + r[2],
+                              m[0], m[1], m[2], m[3], 0);
+        }
+        boot_get_process_time_ex(rec, b->now_ms, 0, &el_lo, &el_hi);
+        if (el_hi > 0 || (el_hi == 0 && (uint32_t)el_lo > 0x3e8)) {
+            alpha = (short)((unsigned short)alpha - 0xf);
+            b->logo_alpha = alpha;
+            if (alpha <= 0) {
+                boot_free_tmp(b);              /* freeTmpImgs @0x6066c */
+                set_game_status_game_menu(b, 4);   /* @0x29eac */
+            }
+        }
+    }
+}
+
 /* setLoadType @0x32884 (jumptable 4 casos + tail setGamePlayStatus(3)).
  * lt1/lt2 NO pasan por la pantalla de carga: freeOpenImgs + initGamePlaying
  * (+ clearFieldAllUnit/clearAllUiEffects/freeObject en lt2),
@@ -435,6 +559,41 @@ void boot_golden_run_init(const char *assets_root, const char *lang)
     boot_golden_lang = NULL;
 }
 
+/* Golden CLI de drawPublishLogo @0x2a4e8 (u-D1): estado 3 forzado tras
+ * boot_init (setGameStatusGameMenu(3) NO resetea counter ni logoStatus:
+ * el runner pone counter = 0 como condicion inicial documentada del
+ * caso), N frames de boot_frame (openPaint case 3; reloj virtual 50ms).
+ * "PUB f counter logoAlpha menuStatus chk" por frame, chk = suma de los
+ * bytes RGBA del canvas 480x320 (el espejo Python la replica con fill +
+ * draws propios sobre los pixeles de logo1.png). */
+void boot_golden_run_publish(const char *assets_root, int frames)
+{
+    Canvas *vp = canvas_new(480, 320);
+    UiTextList text;
+    Boot *b;
+    int f;
+    uitext_clear(&text);
+    b = boot_init(assets_root, NULL);
+    if (!b) {
+        printf("ERR boot_init\n");
+        canvas_free(vp);
+        return;
+    }
+    set_game_status_game_menu(b, 3);   /* tmpImg = logo1.png, alpha 0 */
+    b->counter = 0;
+    for (f = 0; f < frames; f++) {
+        size_t i, n = (size_t)vp->w * vp->h * 4;
+        unsigned chk = 0;
+        boot_frame(b, vp, &text);
+        for (i = 0; i < n; i++)
+            chk = chk * 31 + vp->px[i];
+        printf("PUB %d %d %d %d %u\n", f, b->counter, b->logo_alpha,
+               b->game_menu_status, chk & 0xffffffffu);
+    }
+    boot_free(b);
+    canvas_free(vp);
+}
+
 /* drawGameTitle @0x38ee0: fases sobre el counter 0x10ede8. */
 static void draw_game_title(Boot *b, Canvas *vp, UiTextList *text)
 {
@@ -560,7 +719,10 @@ static void open_paint(Boot *b, Canvas *vp, UiTextList *text)
     case 1:
         draw_violence(b, vp);
         break;
-    case 3:   /* drawPublishLogo @0x3a4e8 — huérfano en este build */
+    case 3:   /* drawPublishLogo @0x2a4e8 — huérfano en este build (sin
+               * callers con literal 3), portado 1:1 en u-D1 */
+        draw_publish_logo(b, vp);
+        break;
     case 4:
         draw_oddy_arts_logo(b, vp);
         break;
@@ -669,14 +831,37 @@ void boot_set_process_time(int32_t *rec, int32_t now_lo, int32_t now_hi)
 
 /* getProcessTime @ELF 0x61db4..0x61dd2 (Ghidra 0x71db4): bl 0x6c050
  * (now en r0:r1); r2 = rec[0], r3 = rec[1]; subs r4,r4,r2 + sbcs r5,r3
- * (resta 64-bit now - rec); asrs r3,r5,#31 + mvns r1,r3 + asrs r2,#31:
- * devuelve -1 si el bit 63 de la resta es 0 (now >= rec, timer cumplido)
- * y 0 si es 1 (now < rec). */
+ * (resta 64-bit now - rec). DEVUELVE EL ELAPSED, no un booleano:
+ * asrs r3,r5,#31 (signo del bit 63 de la resta) + mvns r1,r3 +
+ * asrs r2,r1,#31 + ands: si la resta es negativa, r0:r1 = (0,0)
+ * (mascara r3 invertida 0x00000000); si es >= 0, r0:r1 = lo:hi del
+ * elapsed 64-bit sin tocar. Verificado por bytes @0x61dc8-0x61dd0
+ * (u-D1, drawPublishLogo fase 2 consume el par r0:r1 completo). */
 int boot_get_process_time(const int32_t *rec, int32_t now_lo, int32_t now_hi)
 {
     uint64_t now = ((uint64_t)(uint32_t)now_hi << 32) | (uint32_t)now_lo;
     uint64_t t0 = ((uint64_t)(uint32_t)rec[1] << 32) | (uint32_t)rec[0];
-    return (int64_t)(now - t0) >= 0 ? -1 : 0;
+    uint64_t d = now - t0;
+    return d > 0x7fffffffffffffffULL ? 0 : (int32_t)(uint32_t)d;
+}
+
+/* Variante del port para consumidores del par r0:r1 completo (fase 2 de
+ * drawPublishLogo @0x2a4e8: hi != 0 lo trata distinto de lo > 0x3e8).
+ * Misma resta 64-bit; out_lo/out_hi = elapsed (0,0) si negativa. */
+void boot_get_process_time_ex(const int32_t *rec, int32_t now_lo,
+                              int32_t now_hi, int32_t *out_lo,
+                              int32_t *out_hi)
+{
+    uint64_t now = ((uint64_t)(uint32_t)now_hi << 32) | (uint32_t)now_lo;
+    uint64_t t0 = ((uint64_t)(uint32_t)rec[1] << 32) | (uint32_t)rec[0];
+    uint64_t d = now - t0;
+    if (d > 0x7fffffffffffffffULL) {
+        *out_lo = 0;
+        *out_hi = 0;
+    } else {
+        *out_lo = (int32_t)(uint32_t)d;
+        *out_hi = (int32_t)(uint32_t)(d >> 32);
+    }
 }
 
 /* setLocaleType @ELF 0x1cdb8..0x1ce0c (Ghidra 0x2cdb8): cadena de strcmp

@@ -3813,3 +3813,32 @@ lecturas PT_LOAD):
   documenta como requisito externo). Pendiente jornada 3: correr el
   golden en entorno con raylib y cerrar las filas 0x6c0fe/0x6c106 de la
   matriz.
+
+## CHECKPOINT FIN DE JORNADA 2 (DELTA) — 2026-12-18
+
+Cierre por orden del admin ("Tu jornada termina una vez pushees") tras
+la INTERVENCION backup GitLab. Duracion ~170 min de los 300.
+
+- **Unidades cerradas**: u-D6 paintGame2/paintGame (§104, 22/22 x2),
+  u-D7 GameMainInit (§105, 4/4), u-D8 drawMainMenuOption (§106, 6/6 x2),
+  u-D9 drawNewGame (§107, 6/6 x2). Matriz: 767 portadas / 735 con
+  golden. make -C port all 0 warnings en cada unidad; pycodestyle OK.
+- **u-D10 WIP** (§108): BGM_PlayMusic = wrapper JNI_StartBGMSound,
+  BGM_PauseMusic = no-op; replicas 1:1 + golden escritos pero NO
+  ejecutables en el sandbox (audio.c -> raylib.h, RAYLIB_HOME externo).
+  Pendiente jornada 3: correr el golden con raylib y cerrar filas
+  0x6c0fe/0x6c106.
+- **Persistencia**: TODO pusheado a GitLab (remoto de seguridad del
+  admin, intervencion 2026-12-18): agent/bravo 4d49ad2..77dc48e + tags
+  up-to-date. NADA queda solo en local de este repo.
+- **GitHub**: 403 "GitHub integration is not authenticated" TODA la
+  jornada (reintentos ~06:45, ~07:35, ~08:10, ~08:20 UTC aprox;
+  request_sign_in github_app x2 sin respuesta). Lo acumulado sube con
+  UN push a GitHub cuando reconecte (tip actual 77dc48e).
+- **Pendiente**: cola Bandas 3/4 (audio/boot sin golden); u-D10 cierre;
+  cuartel Central- tiene commit local 6287875 (aviso + PREGUNTA rayapp.c
+  flechas -3/-4) SIN pushear — GitHub caido y el backup GitLab de la
+  intervencion cubre solo open-aurum; pendiente de subir al reconectar.
+- **Friccion (PROTOCOLO §7)**: principal coste = desconexion GitHub
+  (request_sign_in timeouts, reintentos de push); resto del flujo
+  (trazado capstone, golden x2 configs, matriz) sin friccion notable.

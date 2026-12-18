@@ -1116,7 +1116,7 @@ no aplica = sistema/middleware sustituido · OMITIDA (red) = decision Ansmoun.
 | 0x2d8bc | 0x3d8bc | `drawMainMenuOption` | PORTADA | grp.c, optionsmenu.c, optionsmenu.h … |
 | 0x3af70 | 0x4af70 | `drawNewGame` | PORTADA | mainmenu.h, rayapp.c, selecthero.h |
 | 0x28e3c | 0x38e3c | `drawOddyArtsLogo` | PORTADA | boot.c |
-| 0x2a4e8 | 0x3a4e8 | `drawPublishLogo` | PORTADA | boot.c |
+| 0x2a4e8 | 0x3a4e8 | `drawPublishLogo` | PORTADA | boot.c (draw_publish_logo, u-D1: fases g<=4 / <=0x22 / fade + tablas T0 0x7ce1c / T1 0x7ce46 / T2 0x7cf45 volcadas del ELF; corregidos roles rotados de §65; cableada en open_paint case 3; getProcessTime 0x61db4 corregido a ELAPSED 64-bit + _ex; golden tests/bootpub_test.py) |
 | 0x5923c | 0x6923c | `freeMyBoots` | ENTENDIDO | — — entendido en docs/contract_paperdoll.md §3.2 (u147, sin port) |
 | 0x420b8 | 0x520b8 | `gameMenuPaint` | ENTENDIDO | contract_ingamemenu §18 (u273: dispatcher 0x142c B verificado insn-a-insn contra docs/fase0_gamemenupaint_jt.md — getPopupType r4 + estado (s8)*0x10ea41 (GOT 0x793d4), tabla u16 38 casos @0x420da, salida común 0x4349c = add sp+pop (return puro); cada bloque draw + touch/key gated r4==0 + drawBasePopup en ruta popup; casos RED 11-19/33 OMITIDOS; todas las llamadas ya trazadas/porteadas en sus contratos) | — |
 | 0x28db4 | 0x38db4 | `handleLogo` | PORTADA | boot.c, boot.h |

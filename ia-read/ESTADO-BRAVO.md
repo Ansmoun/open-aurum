@@ -3501,3 +3501,65 @@ lecturas PT_LOAD):
   base + ASAN+UBSan sin diagnosticos). Suite completa 196/196;
   make -C port all 0 warnings. pycodestyle OK.
 - Deuda A5 (getEffectTotalFrame): SIN CAMBIO.
+
+## u-D1 (DELTA) — drawPublishLogo @0x2a4e8 portado 1:1 + golden + fix getProcessTime (jornada continua, rev. 8)
+
+- **Port**: `draw_publish_logo` en port/src/boot.c (drawPublishLogo
+  @0x2a4e8..0x2a7c8, Ghidra 0x3a4e8; pool 0x2a7c8..0x2a7ec). Trazado
+  insn a insn re-verificado contra el ELF (0x2a4e8/0x2a524/0x2a660/
+  0x2a77a-0x2a7c8) y portado 1:1: fill blanco incondicional
+  (SetColor 0xffffff lit @0x2a7c8 + GL_FillRect(0,0,W,H) @0x69370);
+  g <= 4 → return; 4 < g <= 0x22 dibuja records T0[g] con
+  GRP_DrawSubImage @0x69618 (x = W/2+dx, y = H/2+dy, w/h/srcx/srcy =
+  metricas 4*c) y al salir con g == 0x22: setProcessTime @0x61d9c +
+  *(u16*)0x11c5ca = 0xff; g > 0x22: mismo loop con SetAlpha((s16)
+  alpha) re-armado por iteracion (back-edge 0x2a78e b 0x2a660 — NO
+  inocuo: el draw resetea alpha 0xff @0x7dd00), decay elapsed > 0x3e8
+  (getProcessTime @0x61db4) con alpha -= 0xf (u16) y salida al valor
+  NUEVO <= 0 (cmp/bgt @0x2a7b4-6) con freeTmpImgs @0x6066c +
+  setGameStatusGameMenu(4) @0x29eac. Tablas volcadas del binario
+  (PT_LOAD va 0x790c4): T0 @0x7ce1c (42 u8, indice {start,count}),
+  T1 @0x7ce46 (85 records x3 s8 {c,dx,dy}, termina exacto en
+  0x7cf45), T2 @0x7cf45 (25 entries x4 u8 {w,h,srcx,srcy},
+  0x7cf45..0x7cfa9; chars 20-24 = wordmark 151x22). Cableado:
+  open_paint case 3 → draw_publish_logo (antes caia a
+  draw_oddy_arts_logo).
+- **CORRECCIONES de documentacion**: §65 de docs/c05_fase2_retrazado.md
+  tenia los roles de las 3 tablas ROTADOS (stringData/quads/layout):
+  corregido con bloque de errata anexo (T0 = indice u8 ldrb; T1 =
+  records {c,dx,dy} s8 ldrsb; T2 = metricas u8 con lsls #2; dx/dy del
+  record, NO de quads).
+- **BUG REAL corregido (getProcessTime @0x61db4)**: el port devolvia
+  "-1 si now >= rec, 0 si no" (booleano); el asm devuelve el ELAPSED
+  64-bit (r0 = lo, r1 = hi) saturando la resta negativa a (0,0)
+  (asrs r3,r5,#31 + mvns + asrs + ands @0x61dc8-0x61dd0, verificado
+  por bytes). Fix: boot_get_process_time devuelve lo del elapsed (0 si
+  negativa) + variante boot_get_process_time_ex (par r0:r1 completo,
+  consumidor: fase 2 de publish). Sin otros callers (grep port/).
+  Espejo combo_test.py ppt actualizado (8 casos se recalculan con la
+  formula correcta; comentario §78 corregido). handle_logo (boot.c)
+  no usaba la funcion: sin cambio de comportamiento.
+- **Golden**: tests/bootpub_test.py (op CLI nueva "bootpub <frames>"
+  en main.c, dispatch aditivo junto a bootlogo; boot_golden_run_publish
+  en boot.c/boot.h: estado 3 forzado, counter = 0 documentado
+  [setGameStatusGameMenu(3) NO resetea counter ni logoStatus], canvas
+  480x320, PUB f counter alpha menu chk por frame). Espejo Python
+  INDEPENDIENTE con modelo de pixeles propio (fill GL_FillRect y blit
+  GL_DrawSubImage src-over sobre logo1.png/logo2.png via PIL, tablas
+  volcadas por separado): 76 frames píxel a píxel (f0..f72 fase
+  publish completa con reveal progresivo + fade; f73+ estado 4).
+  Quirk del desarrollo: T2 tenia 20 entries volcadas en el primer
+  intento y el char 20 desbordaba (25 entries reales) — detectado por
+  el espejo antes de comparar.
+- **Suite**: 231 tests / 0 fallos (corrida completa en /tmp/
+  suite_res.log; drivers *_golden.c recompilados a /tmp/ tras el
+  reset del sandbox: 140 bins, sa_key_name stub + audio stub +
+  --allow-multiple-definition para los drivers con stubs legacy de
+  precedencia hook). make -C port all 0 warnings. Matriz
+  regenerada: 767 portadas / 724 con golden / 8 REVISAR-CITA (beams,
+  falsos positivos conocidos).
+- **Estado del push**: commit local en agent/bravo; el push falla
+  porque la conexion GitHub del sandbox expiro (403, integration not
+  authenticated; request_sign_in sin respuesta 2x). Pendiente de
+  reconexion: pushear commit(s) y actualizar AVISOS del cuartel.
+- Siguiente unidad en cola: _INIT_0 @0x22fd4 (Fase 2 [C05]).

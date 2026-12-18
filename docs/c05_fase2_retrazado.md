@@ -2306,6 +2306,41 @@ fija la secuencia exacta para la fase render).
 
 Tiempo real: ~12 min. Cola plain "1:1": 9 -> 8.
 
+**CORRECCION u-D1 (2026-12-19, port 1:1 + golden)**: los roles de las
+3 tablas estaban ROTADOS en el trazado de arriba (verificado re-leyendo
+los literales GOT y los ldrsb/ldrb/lsls #2 insn a insn):
+
+- `stringData = *(GOT 0x796b8 = 0x7ce1c)` es la **TABLA INDICE** (T0,
+  42 u8 = 21 pares {start, count}), NO la de records: se lee con
+  `ldrb` (u8) y entra en idx2 = (g <= 0x18) ? (g-5)*2 : 0x26 y
+  bound = (g <= 0x18) ? g*2-9 : 0x27.
+- `quads = *(GOT 0x796bc = 0x7ce46)` son los **RECORDS {c, dx, dy}**
+  (T1, 85 records x 3 s8 = 0xff bytes, termina exacto en 0x7cf45), NO
+  cuartetos: c = (s8)T1[3*off] (ldrsb), dx = (s8)T1[3*off+1],
+  dy = (s8)T1[3*off+2]. dx/dy se suman a W/2 y H/2 — **NO vienen de
+  quads** como decia el trazado; el "d1/d2" del texto de arriba es
+  dx/dy del record.
+- `layout = *(GOT 0x796c0 = 0x7cf45)` son las **METRICAS por char**
+  (T2, 25 entries x 4 u8 {w, h, srcx, srcy}, 0x7cf45..0x7cfa9),
+  indexadas con 4*c (lsls #2): w = T2[4c], h = T2[4c+1],
+  srcx = T2[4c+2], srcy = T2[4c+3] (args [sp+4]/[sp+8] del bl
+  0x69618); chars 0-19 = linea de texto, 20-24 = wordmark 151x22.
+- El SetAlpha de fase 2 NO es inocuo: el back-edge 0x2a78e
+  `b 0x2a660` re-ejecuta `ldrsh + bl 0x69230` ANTES de cada draw y el
+  draw termina reseteando alpha a 0xff (@0x7dd00), asi que sin el
+  re-armado solo el primer glifo saldria atenuado.
+- getProcessTime @0x61db4 devuelve el **ELAPSED 64-bit (r0 = lo,
+  r1 = hi), no un booleano**: asrs r3,r5,#31 + mvns + asrs + ands
+  @0x61dc8-0x61dd0 saturan la resta negativa a (0,0) (verificado por
+  bytes; corregido en port/src/boot.c y espejo combo_test ppt).
+- El decay comprueba el valor NUEVO: subs 0xf + strh @0x2a7ae y
+  `lsls/asrs #0x10 + cmp #0 + bgt` @0x2a7b0-b6 sobre el valor ya
+  almacenado.
+
+Port: `draw_publish_logo` en port/src/boot.c (cableado en open_paint
+case 3); golden `tests/bootpub_test.py` (76 frames, checksum del
+canvas 480x320 píxel a píxel contra espejo PIL independiente).
+
 ## §66 u343 — drawUnitEffect 0x5b464 (928 B): re-trazado insn a insn
 
 Sin cambios de codigo (efectos sobre unidad en la pool; el trazado fija

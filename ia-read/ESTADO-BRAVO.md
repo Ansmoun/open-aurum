@@ -3870,3 +3870,29 @@ la INTERVENCION backup GitLab. Duracion ~170 min de los 300.
 - **u-D10 sigue WIP** (no executable sin RAYLIB_HOME). Pendiente: COORD
   proporcione raylib por canal permitido o levante la prohibition de GitHub.
 Reloj y friccion de jornada 3 al cierre en AVISOS.md (Reportes).
+
+## u-D12 (DELTA, doc) — GL_DrawMultiString @0x6c4f4 NO portable en host + CHECKPOINT jornada 3 (rev. 14)
+
+- **Hallazgo** (docs/c05_fase2_retrazado.md §110): GL_DrawMultiString
+  delega render/wrap en 0x6cb9c + cadenas JNI/GL; el port ya sustituye el
+  wrap (palabras ~30 chars, max 5 lineas). No se portea; evidencia real
+  del wrap = classes.dex (Banda 3).
+- **drawDialog @0x4ac54 sigue PENDIENTE (cola rev.8 pto.1)**: la prep
+  ia-read/B3-drawDialog-prep.md tiene slots GOT SIN resolver (marcados
+  "??"/"ish" en §2-§5; el aviso de jornada 2 ya corrige la mayoria en §6:
+  r6=*(0x791f8)->0x1ec190, ptrA/B=0x79524/0x79528->0x110953/0x110952,
+  idx=0x793ac, q=0x79a00, tab=0x79a04, store=0x79a08->0x1109b8,
+  y-base=0x79200->0x1ec18c, fontbyte=rodata 0x7d110). Quedan DOS slots con
+  imagen fuera de .bss por resolver con pdc/Ghidra antes del port:
+  0x794f0 (->0x106994, .text) y 0x797e0 (->0x102210). drawGameUIDialogueBox
+  0x618ac con r3=0x64 y stack {7,0xe,1} (la prep vieja invertia r1/r2).
+  Accion por defecto: NO portear con slots inciertos (regla NADA
+  inventado); la siguiente sesion resuelve esos 2 slots y luego port+golden.
+- **u-D10 WIP**: golden bgmpause escrito, no ejecutable sin RAYLIB_HOME
+  (raylib solo disponible via github.com, prohibido por sede).
+  bossready_test.py tambien bloqueado por la misma dependencia
+  (boot.c->audio.c->raylib.h): fallo ambiental preexistente.
+- **Setup jornada 3**: x11root + shim + Xvfb :99 OK; make all 0 warnings;
+  rayapp/smoke no corridos (raylib).
+- **Reloj**: medido con /tmp/jornada_inicio=1797612682; horas REALES al
+  cierre en el REPORTE de AVISOS.md (no infladas).

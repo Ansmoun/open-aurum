@@ -5858,3 +5858,25 @@ Golden: tests/texturecluster_golden.c + tests/texturecluster_test.py —
 Filas matriz 0x6cb58/0x6cb9c: wrappers exteriores declarados no
 observables en host (sustitucion documentada), el golden cubre el
 helper 0x6cb1c que si es portable.
+
+## §110 (u-D12, doc) — GL_DrawMultiString @0x6c4f4: NO portable en host (hallazgo, sin port)
+
+Trazado parcial capstone fresco 0x6c4f4..0x6c5a0 (u-D12, jornada 3):
+push {r4,r5,r6,r7,lr}; sub sp,0x34; guarda r3@[sp+0x20], r1@[sp+0x28],
+r2@[sp+0x2c]; bl 0x6c288 -> r7 (indice de fuente); bl 0x1cc74 (get
+string) -> ldrb primer byte; si 0 -> cola 0x6c5d0. Indice de tabla:
+r6 = r7*0x101; r6 = r6*2 + r7 = r7*0x203; r6 *= 4 -> r7*0x80c
+(record de 0x80c bytes); r3 = tabla + r6 + 0xc. Si el string no vacio:
+blx 0x1ad1c/0x1ad28 (cadenas JNI) y bl 0x6cb9c (GL_CreateMultiTextTexture
+@0x6cb9c, §109) con computacion de avance por metricas (ldrb [r5],
+rsbs/adcs/subs, muls por [sp+0x48] y [sp+0x20]). Cola: bl 0x6cc84/
+0x6cc9a/0x6cc9e (middleware de textura) + 0x6ce88 con literal 0xfc<<0x16.
+
+Conclusion: la funcion DELEGA el render y el wrap en 0x6cb9c y en
+cadenas JNI/GL (0x1ad1c/0x1ad28/0x6cc84/0x6cc9a/0x6cc9e) — middleware no
+observable en host, igual que §109. El port sustituye el wrap por
+partir por palabras (~30 caracteres, max 5 lineas, selecthero.h) —
+sustitucion ya documentada. NO se portea 1:1 en host; lo que queda
+PENDIENTE es la evidencia del lado Java (classes.dex) si COORD quiere
+verificar el wrap real del sistema. Sin port, sin golden: unidad
+documental honesta.

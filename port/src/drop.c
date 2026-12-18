@@ -511,3 +511,49 @@ void drop_draw_item(unsigned char *hero, const DropDrawEnv *env)
         }
     }
 }
+
+/* --- handleLootDropItem @0x4e9b0 (u555; contract_combate §17.1) ---
+ * Verificado insn a insn con capstone (0x4e9b0..0x4ea0a, pool
+ * 0x4ea0c..0x4ea17): push {r0,r1,r2,r4-r7,lr} (x=[sp], y=[sp,#4]);
+ * r4 = *(GOT 0x79ab4) = stDropItem 0x1101e4 (lit 0x2b0f8 @0x4ea0c);
+ * loop r5 = 0x54*i hasta 0x4ec (lit crudo @0x4ea14): r2 = [rec,#4]
+ * (px), r3 = [rec,#8] (py), bl withinRange 0x47ad8 @0x4e9cc con
+ * (r0,r1) = (x, y) del caller; 0xe1<<2 = 0x384 @0x4e9d0-2; dentro ->
+ * r0 = i*0x54 + base, r1 = 0, bl getDropItem 0x4e7f8 @0x4e9e0; ret
+ * != 0 -> r7 = 1 y (u8)*(GOT 0x79a54 -> 0x7d02a) currentComboType >
+ * 0x7f (cmp bls @0x4e9f2-f4) -> play(0x1e, 0) bl 0x58a20 @0x4e9fa.
+ * Retorna r7. ERRATA del contrato §17: el slot de currentComboType es
+ * 0x79a54 (word = 0x7d02a), no 0x79a56. */
+int drop_loot_at(int x, int y, DropLootEnv *env)
+{
+    int i, found = 0;
+
+    for (i = 0; i < DROP_ARRAY_SLOTS; i++) {        /* 0x4e9c2-0x4ea06 */
+        DropRecord *rec = &drop_array[i];
+        int d, ret;
+
+        d = env->within_range(x, y, (int)rec->px, (int)rec->py);
+        env->last_wr_x1 = x;                        /* registro golden */
+        env->last_wr_y1 = y;
+        env->last_wr_x2 = (int)rec->px;
+        env->last_wr_y2 = (int)rec->py;
+        env->last_wr_r = d;
+        env->wr_count++;
+        if (d > 0x384)                              /* cmp/bgt @0x4e9d4-6 */
+            continue;
+        ret = env->get_item(rec, 0, env->get_env);  /* bl 0x4e7f8 @0x4e9e0 */
+        env->last_gi_idx = i;
+        env->last_gi_ret = ret;
+        env->gi_count++;
+        if (ret == 0)                               /* cmp/beq @0x4e9e4-6 */
+            continue;
+        found = 1;                                  /* movs r7,#1 @0x4e9ea */
+        if (*env->combo_type > 0x7f) {              /* ldrb/cmp/bls */
+            env->play(0x1e, 0);                     /* bl 0x58a20 @0x4e9fa */
+            env->last_play_id = 0x1e;
+            env->last_play_flag = 0;
+            env->play_count++;
+        }
+    }
+    return found;                                   /* adds r0,r7,#0 */
+}

@@ -263,5 +263,39 @@ void drop_set_auto_loot_state(int v);
  * 0x1101e4 (verificado). */
 void drop_init_drop_item(void);
 
+/* ---- u555: handleLootDropItem @ELF 0x4e9b0..0x4ea0a ----------------
+ * (contract_combate §17.1): recoge los drops al alcance del heroe.
+ * Caller: checkAndDo @0x4eaa6 (bl @0x4ea18; 0x4ea18 PORTADA en
+ * rayapp.c). Slots GOT verificados con words crudos: stDropItem
+ * *(0x79ab4) = 0x1101e4 (lit 0x2b0f8 @0x4ea0c, add r4,pc @0x4e9b8 con
+ * pc = insn+4 = 0x4e9bc), currentComboType *(0x79a54) = 0x7d02a (lit
+ * 0x2b064 @0x4ea10, add r3,pc @0x4e9ec, pc = 0x4e9f0; ERRATA del
+ * contrato §17: cita el slot como 0x79a56), cota 0x4ec (lit crudo
+ * @0x4ea14). */
+typedef struct DropLootEnv {
+    int (*within_range)(int x1, int y1, int x2, int y2); /* 0x47ad8 */
+    int (*get_item)(DropRecord *rec, int arg2, DropGetEnv *genv);
+                                            /* 0x4e7f8 (real:
+                                               drop_get_item) */
+    DropGetEnv *get_env;                    /* globals de getDropItem */
+    void (*play)(int id, int flag);         /* 0x58a20 */
+    const unsigned char *combo_type;        /* currentComboType (u8) */
+
+    /* registro para golden (en orden de llamada) */
+    int wr_count, last_wr_x1, last_wr_y1, last_wr_x2, last_wr_y2,
+        last_wr_r;
+    int gi_count, last_gi_idx, last_gi_ret;
+    int play_count, last_play_id, last_play_flag;
+} DropLootEnv;
+
+/* handleLootDropItem @ELF 0x4e9b0 (u555, Thumb, verificado con
+ * capstone insn a insn): loop de los 15 records (r5 offset 0x54*i,
+ * cota 0x4ec); withinRange(x, y, rec[+4], rec[+8]) <= 0x384 (0xe1<<2,
+ * lsls @0x4e9d2) -> ret = getDropItem(rec, 0) (bl 0x4e7f8 @0x4e9e0);
+ * ret != 0 -> r7 = 1 y si (u8)currentComboType > 0x7f (ldrb/cmp/bls
+ * @0x4e9f0-f4) -> play(0x1e, 0) (bl 0x58a20 @0x4e9fa). Retorna r7
+ * (1 = recogio algo, 0 = no). */
+int drop_loot_at(int x, int y, DropLootEnv *env);
+
 #endif
 

@@ -1838,8 +1838,10 @@ freeParticleObjectUsingIndex, +0x1c = -1. dropItemCheckFlag = 0.
 
 1 función FALTANTE → ENTENDIDO: `handleLootDropItem` (ELF 0x4e9b0).
 Cierra el clúster de drops (§16). Anchor: add @0x4e9b8, base 0x4e9bc +
-0x2b0f8 → 0x79ab4 (stDropItem, ya en §16.0); slot nuevo 0x79a56 →
-0x7d02a currentComboType (u8).
+0x2b0f8 → 0x79ab4 (stDropItem, ya en §16.0); slot nuevo 0x79a54 →
+0x7d02a currentComboType (u8) — CORREGIDO u555 con words crudos (lit
+0x2b064 @0x4ea10 + add r3,pc @0x4e9ec con pc = insn+4 = 0x4e9f0 →
+0x79a54; la rev. anterior citaba 0x79a56, desalineado).
 
 ### 17.1 handleLootDropItem(x, y) — ELF 0x4e9b0 / G 0x5e9b0
 

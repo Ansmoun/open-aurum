@@ -6912,3 +6912,22 @@ porteados con golden y la matriz los tenia como "sin port", y
 golden (antes 767/723). Verificacion: make -C port all 0 warnings.
 Siguiente: clúster drop clearDropItem 0x4e038 + handleLootDropItem
 0x4e9b0 (drop.c, contract_combate §16.4/§17.1).
+
+## u555 (2026-12-18) — handleLootDropItem @0x4e9b0 portado 1:1 + golden 8 casos
+
+drop_loot_at(x, y, DropLootEnv*) en drop.c/drop.h (cierra el clúster
+drop §16-§17: clearDropItem ya estaba en drop_clear_all u290, fila
+stale corregida). Asm re-verificado insn a insn (0x4e9b0..0x4ea0a,
+pool 0x4ea0c..0x4ea17): loop 15 records cota 0x4ec; withinRange
+0x47ad8 (hook) <= 0x384 (0xe1<<2); getDropItem 0x4e7f8 via hook
+(cableable al port real drop_get_item con DropGetEnv); ret != 0 ->
+found=1 y (u8)currentComboType > 0x7f -> play(0x1e, 0) hook. ERRATA
+del contrato §17 corregida in situ: el slot de currentComboType es
+0x79a54 (lit 0x2b064 @0x4ea10 + pc 0x4e9f0), no 0x79a56 (desalineado;
+word 0x7d02a confirmado en .got). Golden nuevo tests/droplot_golden.c
++ droplot_test.py (espejo independiente, stubs de link en
+droplot_stubs.c): 8 casos OK. Matriz regenerada: 778 portadas / 734
+con golden. Verificacion: make -C port all 0 warnings. Siguiente:
+carga de bootes paperdoll §3.1 (loadMy<Slot> 0x59120..0x59280, 11
+funciones) o clúster unidades (drawAlphaUnit ya de DELTA; revisar
+matriz).
